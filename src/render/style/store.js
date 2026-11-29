@@ -1,5 +1,5 @@
 // 渲染風格：選擇與儲存（localStorage mech_cordon_style）、我的預設、伺服器上分享的風格（/api/styles）
-// 內容：{ sel: { k: 'builtin'|'mine'|'server', id }, metal, res, dyn, dynMin, mine: [{ id, name, base, params }],
+// 內容：{ sel: { k: 'builtin'|'mine'|'server', id }, metal, res, dyn, dynMin, menuLo, mine: [{ id, name, base, params }],
 //         server: { id: { name, author, params } }（伺服器清單的快取，伺服器暫時連不上時仍可使用）}
 import { BUILTIN_STYLES, DEFAULT_STYLE, builtinParams, normalizeStyle } from './params.js';
 
@@ -23,6 +23,8 @@ export const StyleStore = {
       // 動態解析度（game/render-setup.js 的 dynResTick）：0＝關閉（預設）、目標 fps 30／24；dynMin＝最低降到幾成
       dyn: o.dyn === 30 || o.dyn === 24 ? o.dyn : 0,
       dynMin: [0.5, 0.6, 0.7].includes(o.dynMin) ? o.dynMin : 0.6,
+      // 機甲庫與作戰室的畫面：0＝完整（預設）、1＝精簡（不畫環境光遮蔽；內顯上這兩個場景卡在顯示卡）
+      menuLo: o.menuLo === 1 ? 1 : 0,
       mine: Array.isArray(o.mine) ? o.mine.filter((m) => m && typeof m.id === 'string') : [],
       server: o.server && typeof o.server === 'object' ? o.server : {},
     };
@@ -82,6 +84,10 @@ export const StyleStore = {
   },
   setRes(r) {
     this.data.res = Math.min(1, Math.max(0.5, r));
+    this.save();
+  },
+  setMenuLo(v) {
+    this.data.menuLo = v ? 1 : 0;
     this.save();
   },
   setDyn(fps, min) {

@@ -768,7 +768,7 @@ Object.assign(Game.prototype, {
       this.hubDrawn = true;
       this.warmMsg(false);
     }
-    if (this.post.enabled && this.hubPipe) this.hubPipe.render(this.styleP, t);
+    if (this.post.enabled && this.hubPipe) this.hubPipe.render(this.menuP(), t);
     else this.renderer.render(this.hubScene, cam);
     // 游標停留的設施：發光輪廓（標籤或模型；淡入淡出）
     const hv = this.state === 'hub' ? this.hubHoverSpot() : null;

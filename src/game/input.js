@@ -830,6 +830,9 @@ Object.assign(Game.prototype, {
       StyleStore.setDyn(Number(e.target.value) || 0);
       this.dynResReset(); // 關掉時立刻回到設定的解析度
     };
+    document.getElementById('styleMenuLo').onchange = (e) => {
+      StyleStore.setMenuLo(e.target.value === '1');
+    };
     document.getElementById('styleDynMin').onchange = (e) => {
       StyleStore.setDyn(undefined, Number(e.target.value) || 0.6);
       this.dynResReset();

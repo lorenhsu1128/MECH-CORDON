@@ -1029,6 +1029,7 @@ export function fineReg(mesh, dist = FINE_DIST) {
   FINE.set(mesh, dist);
 }
 export const isFine = (mesh) => FINE.has(mesh);
+export const fineDist = (mesh) => FINE.get(mesh) || FINE_DIST;
 // 清除任務時（game/mission.js 的 clearMission）：幾何快取換代、小細節裡已經不在場景的網格放掉
 // （平常由 fineTick 每 120 格清一次，但只在任務中跑：留著的話上一張地圖的物件整個留在記憶體裡）
 export function detailSweep() {

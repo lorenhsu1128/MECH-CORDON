@@ -561,7 +561,7 @@ export class Game {
         h = innerHeight;
       this.garageCam.aspect = w / h;
       this.garageCam.updateProjectionMatrix();
-      if (this.post.enabled && this.garagePipe) this.garagePipe.render(this.styleP, now / 1000);
+      if (this.post.enabled && this.garagePipe) this.garagePipe.render(this.menuP(), now / 1000);
       else this.renderer.render(this.garageScene, this.garageCam);
       this.hctx.clearRect(0, 0, w, h);
       return;

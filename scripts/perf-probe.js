@@ -9,7 +9,7 @@
 //
 // 參數：--map＝地圖主題（預設 industrial）、--secs＝出擊後量幾秒（預設 45）、--size=1600x900、
 //       --cpu＝另外做一段 CPU 與記憶體配置取樣（暖機 12 秒後取樣 15 秒，印出前幾名）、
-//       --gp＝把 three.js 換成未壓縮版並記錄每次 getProgram 的原因（複製一份 dist 到系統暫存）、
+//       --gp＝把 three.js 換成未壓縮版並記錄每次 getProgram 的原因（複製一份 dist 到系統暫存；和 --cpu 一起用時另外印出 three.js 的函式）、
 //       --learn＝帶入上一次記下的著色器變體（render/shader-warm.js 的學習式預熱，test-results/perf-warm.json），
 //       --sync＝著色器預熱照自動化測試的同步方式（預設和玩家的瀏覽器一樣走非同步），
 //       --variant＝主題變體、--style＝內建的渲染風格、--full＝畫面設定全開（品質）、
@@ -45,7 +45,20 @@ function gpDist() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mech-cordon-perf-'));
   fs.copyFileSync(path.join(DIST, 'mech-cordon.html'), path.join(dir, 'mech-cordon.html'));
   fs.cpSync(path.join(DIST, 'lib'), path.join(dir, 'lib'), { recursive: true });
-  let src = fs.readFileSync(path.join(ROOT, 'node_modules/three/build/three.js'), 'utf8');
+  // 未壓縮的 three.js（和 scripts/build.js 的 buildThree 同樣的打包，只是不壓縮）
+  const out = path.join(dir, 'lib/three/three.js');
+  require('esbuild').buildSync({
+    entryPoints: [path.join(ROOT, 'scripts/three-bundle.js')],
+    bundle: true,
+    format: 'iife',
+    target: 'es2020',
+    minify: false,
+    legalComments: 'none',
+    define: { 'import.meta.url': '"https://mech-cordon.local/three/"' },
+    outfile: out,
+    logLevel: 'warning',
+  });
+  let src = fs.readFileSync(out, 'utf8');
   const a = `			} else {
 				needsProgramChange = true;
 				materialProperties.__version = material.version;
@@ -53,8 +66,10 @@ function gpDist() {
   const b = `			let program = materialProperties.currentProgram;
 
 			if (needsProgramChange === true) {`;
-  if (!src.includes(a) || !src.includes(b))
-    throw new Error('--gp：three.js 的 setProgram 和預期的不同（換版本了？）');
+  if (!src.includes(a) || !src.includes(b)) {
+    console.log('--gp：three.js 的 setProgram 和預期的不同，不記錄 getProgram 的原因（只換成未壓縮版）');
+    return dir;
+  }
   src = src.replace(a, a.replace('} //', '\tmaterialProperties.__vwhy = 1;\n\t\t\t} //'));
   src = src.replace(
     b,
@@ -66,7 +81,7 @@ function gpDist() {
 			}
 			if (needsProgramChange === true) {`,
   );
-  fs.writeFileSync(path.join(dir, 'lib/three/build/three.min.js'), src);
+  fs.writeFileSync(out, src);
   return dir;
 }
 
@@ -266,6 +281,16 @@ async function sampling(ctx, page) {
     .sort((a, b) => b[1] - a[1])
     .slice(0, 40))
     console.log(`${((v / tot) * 100).toFixed(1).padStart(5)}%  ${k}`);
+  // three.js 的函式（--gp 換成未壓縮版時才看得到名稱）
+  if (args.gp) {
+    console.log(`
+== CPU 包含子呼叫 前 30（three.js）`);
+    for (const [k, v] of [...incl]
+      .filter(([k]) => / @three\.js:/.test(k))
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 30))
+      console.log(`${((v / tot) * 100).toFixed(1).padStart(5)}%  ${k}`);
+  }
   console.log(`
 == self 前 10 的呼叫來源`);
   for (const [k, v] of [...callers].sort((a, b) => b[1] - a[1]).slice(0, 30)) {

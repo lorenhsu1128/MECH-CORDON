@@ -7,6 +7,7 @@ import { fineTick } from '../render/detail.js';
 import { StylePipeline, manualShadows } from '../render/style/pipeline.js';
 import { installStyleShader, SU } from '../render/style/shader.js';
 import { StyleStore } from '../render/style/store.js';
+import { installSkinBounds } from '../render/skin-bounds.js';
 import { DS } from '../core/scale.js';
 import { Game } from './game.js';
 import { WARM, saveWarm, transpWarm, warmGroup } from '../render/shader-warm.js';
@@ -14,6 +15,7 @@ import { legacyTarget } from '../render/legacy-rt.js';
 import { escHtml } from '../core/html.js';
 
 installStyleShader(); // 越早越好：之後建立的標準材質都會用風格著色器
+installSkinBounds(); // 蒙皮網格的外接球改用每根骨頭一顆球（render/skin-bounds.js）
 
 // 陰影的深度材質（docs/perf-campaign-plan.md 第 3 期）：three.js 對一般網格共用一個 MeshDepthMaterial，蒙皮網格
 // （合併過的專屬敵人）、InstancedMesh 和一般網格交替畫的時候，這個材質的 skinning／instancing 旗標一直切換，
@@ -120,12 +122,15 @@ Object.assign(Game.prototype, {
     const d = StyleStore.data;
     const on =
       d.dyn &&
-      (this.state === 'play' || this.state === 'cine' || this.state === 'hub' || this.state === 'brief');
+      (this.state === 'play' ||
+        this.state === 'cine' ||
+        this.state === 'hub' ||
+        this.state === 'brief' ||
+        this.state === 'garage'); // 機甲庫在內顯上也是卡在顯示卡（2026-11-29 的量測）
     const S = this.dynS || (this.dynS = { gap: 0, cpu: 0, n: 0, t: 0, upT: 0, skip: 0 });
     if (!on) {
-      // 關掉、回到機甲庫或標題時恢復（暫停之類的照目前的倍率，回到遊戲不用重新配置）
-      if (this.dynK && this.dynK !== 1 && (!d.dyn || this.state === 'garage' || this.state === 'title'))
-        this.dynResSet(1);
+      // 關掉、回到標題時恢復（暫停之類的照目前的倍率，回到遊戲不用重新配置）
+      if (this.dynK && this.dynK !== 1 && (!d.dyn || this.state === 'title')) this.dynResSet(1);
       return;
     }
     // 卡頓（載入、編譯）與剛改過解析度的那幾格不算
@@ -173,6 +178,17 @@ Object.assign(Game.prototype, {
       S.n = 0;
       S.t = 0;
     }
+  },
+  // 機甲庫與作戰室用的風格參數：設定「機甲庫與作戰室的畫面」精簡時拿掉環境光遮蔽（2026-11-29 的量測：內顯上這兩個
+  // 場景卡在顯示卡，機甲庫 63 → 52.6 ms；描線只是合成裡的 uniform，關掉量不出差別，所以保留）。依 styleP 快取一份副本
+  menuP() {
+    const P = this.styleP;
+    if (!StyleStore.data.menuLo || !P) return P;
+    if (this.menuPSrc !== P) {
+      this.menuPSrc = P;
+      this.menuPLo = Object.assign({}, P, { ssao: 0 });
+    }
+    return this.menuPLo;
   },
   // 設定改了、換地圖：從設定的解析度重新開始
   dynResReset() {
@@ -291,6 +307,7 @@ Object.assign(Game.prototype, {
   renderMainInner(lab, P, t) {
     if (this.fx) this.fx.flush(); // 粒子批次：fx.update 之後才產生的粒子也寫進去（fx/batch.js）
     if (this.bfVis) this.bfVis(this.lastDt || 0.016); // Boss 改版的場地效果（boss-field.js）
+    if (this.world && this.world.poolFineTick) this.world.poolFineTick(this.camera.position, 1); // 有小細節的隱藏群組
     fineTick(this.camera, 1); // 小細節的距離分級（render/detail.js）
     if (this.world && this.world.weather)
       this.world.weather.update(this.camera, t, this.renderer.getPixelRatio());

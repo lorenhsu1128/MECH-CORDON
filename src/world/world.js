@@ -15,7 +15,7 @@ import {
   warehouseRidge,
 } from './cover-models.js';
 import { attrSig, mergeList, mergeStatic } from '../render/mesh-merge.js';
-import { isFine } from '../render/detail.js';
+import { isFine, fineDist } from '../render/detail.js';
 import { isOutline } from '../render/geometry.js';
 import { markSmoothable, styleCat, tagStyle } from '../render/style/shader.js';
 import { propHpFor, propMatOf } from '../data/destruct.js';
@@ -454,6 +454,7 @@ function propMatSig(m) {
 const _tc = new THREE.Color();
 const _hw = new THREE.Vector3();
 // 不會動的子樹：關掉 matrixAutoUpdate（先算好一次）；回傳關掉的節點（解凍用）
+const _pfv = new THREE.Vector3();
 function freezeTree(g) {
   const F = [];
   g.traverse((q) => {
@@ -3299,6 +3300,43 @@ export class World {
     // 相接地圖的搬移（torus.js 的 hopObj）自己 updateMatrix＋updateMatrixWorld(true)
     for (const [g, P] of this.pool) P.frozen = freezeTree(g);
     freezeTree(root);
+    // 原本的網格都在合併網格裡的群組（一張地圖約 900 個節點）：連群組一起隱藏，三次走訪（算繪、軟粒子、陰影）
+    // 都不用走進去；拿出來（poolOut）時顯示、放回去（poolIn）時再隱藏。本來就隱藏的網格（受損階段的造型：換階段
+    // 之前一律 propUnmerge → poolOut 先顯示群組）也算。依距離切換的小細節（fineReg）也算，但那個群組記進
+    // poolFine，鏡頭夠近、裡面的小細節可能顯示時才顯示（poolFineTick）
+    const rend = (o) => o.isMesh || o.isPoints || o.isLine || o.isSprite;
+    const _wp = new THREE.Vector3();
+    let fineR = 0;
+    const onlyPooled = (o, c0) => {
+      if (rend(o)) {
+        if (this.poolOf.get(o)) return true;
+        if (isFine(o)) {
+          o.getWorldPosition(_wp);
+          fineR = Math.max(fineR, _wp.distanceTo(c0) + fineDist(o));
+          return true;
+        }
+        return !o.visible;
+      }
+      for (const c of o.children) if (!onlyPooled(c, c0)) return false;
+      return true;
+    };
+    this.poolFine = [];
+    const hideIn = (o, P) => {
+      if (!o.visible || rend(o)) return;
+      fineR = 0;
+      const c0 = o.getWorldPosition(new THREE.Vector3());
+      if (onlyPooled(o, c0)) {
+        o.visible = false;
+        P.hid.push(o);
+        if (fineR > 0) this.poolFine.push({ o, P, r2: fineR * fineR });
+        return;
+      }
+      for (const c of o.children) hideIn(c, P);
+    };
+    for (const [g, P] of this.pool) {
+      P.hid = [];
+      hideIn(g, P);
+    }
     if (this.decorG) {
       // 地形裝飾合併之後留下的空群組（一張地圖幾百個）：每格的矩陣、算繪、陰影的走訪都要走過，拿掉
       // （障礙物、物件參照到的不動）
@@ -3306,10 +3344,16 @@ export class World {
       for (const o of this.obstacles) if (o.group) held.add(o.group);
       for (const p of this.props || []) if (p.ob && p.ob.group) held.add(p.ob.group);
       const D = this.decorG;
+      this.emptyHid = new Set();
       for (let i = D.children.length - 1; i >= 0; i--) {
         const k = D.children[i];
-        if (k.isMesh || k.children.length || held.has(k) || Object.keys(k.userData).length) continue;
-        D.remove(k);
+        if (k.isMesh || k.children.length || Object.keys(k.userData).length) continue;
+        if (!held.has(k)) D.remove(k);
+        else if (k.visible) {
+          // 障礙物、物件參照著的空群組（一張地圖約 480 個）：留著、隱藏；propUnmerge 時顯示回來（之後可能掛東西上去）
+          k.visible = false;
+          this.emptyHid.add(k);
+        }
       }
       freezeTree(D);
     }
@@ -3338,6 +3382,7 @@ export class World {
     if (!P.in) return;
     P.in = false;
     P.t = performance.now();
+    if (P.hid) for (const o of P.hid) o.visible = true;
     for (const it of P.items) {
       const a = it.mesh.geometry.attributes.position;
       const arr = a.array,
@@ -3365,6 +3410,18 @@ export class World {
       a.addUpdateRange(it.v * 3, it.n * 3);
       a.needsUpdate = true;
       it.src.visible = false;
+    }
+    if (P.hid) for (const o of P.hid) o.visible = false;
+  }
+  // 每格（renderMain 的 fineTick 之前）：有小細節的隱藏群組依鏡頭距離顯示（k＝小細節的距離倍率）
+  poolFineTick(cp, k = 1) {
+    const L = this.poolFine;
+    if (!L || !L.length) return;
+    const k2 = k * k;
+    for (const f of L) {
+      if (!f.P.in) continue; // 拿出來的：poolOut 已經顯示
+      _pfv.setFromMatrixPosition(f.o.matrixWorld);
+      f.o.visible = _pfv.distanceToSquared(cp) < f.r2 * k2;
     }
   }
   // 每格（updateOcclusion 之後）：拿出來淡出的，淡回不透明、不再被擋住 1 秒後放回去
@@ -3429,6 +3486,10 @@ export class World {
     }
   }
   propUnmerge(p) {
+    if (this.emptyHid && p.ob && this.emptyHid.has(p.ob.group)) {
+      this.emptyHid.delete(p.ob.group);
+      p.ob.group.visible = true;
+    }
     if (this.pool && p.ob && p.ob.group) {
       this.poolOut(p.ob.group, true);
       // 解凍（mergeProps 關掉的 matrixAutoUpdate）：之後受損、倒塌會改位置與旋轉
