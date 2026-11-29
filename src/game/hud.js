@@ -136,6 +136,7 @@ Object.assign(Game.prototype, {
         mx = this.bosses.reduce((a, b) => a + b.maxHp, 0);
       document.getElementById('bossHp').style.width = clamp((hp / mx) * 100, 0, 100) + '%';
       this.bossAfHud(); // Boss 的詞綴（game/affix.js）
+      this.bossBodyHud(); // 身體部位破壞（game/boss-tier.js）
     }
   },
   // o：文字演出的種類與文字 { k, m 主字, s 副字 }（game/textfx.js；沒給時依顏色判斷種類）
@@ -584,6 +585,7 @@ Object.assign(Game.prototype, {
         mx = this.bosses.reduce((a, b) => a + b.maxHp, 0);
       document.getElementById('bossHp').style.width = clamp((hp / mx) * 100, 0, 100) + '%';
       this.bossAfHud(); // Boss 的詞綴（game/affix.js）
+      this.bossBodyHud(); // 身體部位破壞（game/boss-tier.js）
     }
     // 隊友列表與方位箭頭
     if (this.net && this.net.role && this.players && this.players.length > 1) {

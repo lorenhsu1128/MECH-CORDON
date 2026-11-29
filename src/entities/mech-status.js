@@ -14,6 +14,8 @@ import { mergeGeos } from '../render/geometry.js';
 import { MechEntity } from './mech-entity.js';
 
 const isClient = (g) => !!(g.net && g.net.role === 'client');
+const _cp = new THREE.Vector3(),
+  _cq = new THREE.Vector3();
 const now = () => performance.now() / 1000;
 // 只在本機播放的特效與音效（房主呼叫時不轉送給客機：客機由快照的變化自己播）
 function localFx(g, fn) {
@@ -190,7 +192,7 @@ Object.assign(MechEntity.prototype, {
   },
   // 有可以用 QB 掙脫的狀態（沒有方向也能 QB：原地甩動）
   stsQbEscape() {
-    return !!(this.sts && (this.sts.hook || this.sts.stick || this.sts.latch));
+    return !!(this.sts && (this.sts.hook || this.sts.stick || this.sts.latch || this.sts.carry));
   },
   stsSrc(s) {
     if (!(s.src >= 0)) return null;
@@ -228,7 +230,12 @@ Object.assign(MechEntity.prototype, {
         this.enDelay = Math.max(this.enDelay || 0, 0.25);
       }
       // 來源（鉤住的、纏附的、吸取的）被擊破或離場（depart 也會設 dead）：自動解除
-      if ((k === 'hook' || k === 'latch' || k === 'drain') && host && s.src >= 0 && !this.stsSrc(s)) {
+      if (
+        (k === 'hook' || k === 'latch' || k === 'drain' || k === 'carry') &&
+        host &&
+        s.src >= 0 &&
+        !this.stsSrc(s)
+      ) {
         this.clearStatus(k, 'lost');
         continue;
       }
@@ -239,6 +246,7 @@ Object.assign(MechEntity.prototype, {
       }
       if (s.t <= 0) {
         if (k === 'stick') this.statusBlast(s);
+        if (k === 'carry') this.statusDrop(s);
         if (this.sts) this.clearStatus(k, 'end');
       }
     }
@@ -265,12 +273,41 @@ Object.assign(MechEntity.prototype, {
       g.rumble(0.8, 0.8, 300);
     }
   },
+  // 抓投：時間到從高處丟下（房主／單機）——往下砸的速度＋落地前的一下傷害；掙脫（QB 兩次）就只是掉下去
+  statusDrop(s) {
+    const src = this.stsSrc(s);
+    this.vel.y = Math.min(this.vel.y, -(s.o.slam || 30) * DS);
+    if (src) this.vel.addScaledVector(src.vel, 0.4);
+    this.grounded = false;
+    if (s.o.dmg > 0)
+      this.takeDamage(s.o.dmg, s.o.im || 0, src, this.center(), null, null, null, s.o.attr || 'kin');
+  },
+  // 抓投中：跟著來源的爪子（move 在積分前呼叫，客機的自身預測也跑——爪子的位置各端從來源的模型算）
+  statusCarry(dt) {
+    const s = this.sts.carry;
+    const src = this.stsSrc(s);
+    if (!src || !src.model || !src.model.beast) return;
+    const N = src.model.beast.nodes;
+    const a = N.l_foot || N.chest,
+      b = N.r_foot || a;
+    if (!a) return;
+    a.getWorldPosition(_cp);
+    b.getWorldPosition(_cq);
+    _cp.add(_cq).multiplyScalar(0.5);
+    _cp.y -= (this.model.height || 3) * 0.95; // 爪子抓著頭頂
+    _cq.copy(_cp).sub(this.pos);
+    const L = _cq.length(),
+      mx = 120 * DS;
+    this.vel.copy(_cq).multiplyScalar(1 / Math.max(dt, 1 / 240));
+    if (L / Math.max(dt, 1 / 240) > mx) this.vel.setLength(mx);
+    this.grounded = false;
+  },
   // QB 一次（move 的 QB 成立時）：hook 掙脫；stick／latch 累積到兩次甩掉
   statusQB() {
     const S = this.sts;
     if (!S) return;
     if (S.hook) this.clearStatus('hook', 'esc');
-    for (const k of ['stick', 'latch']) {
+    for (const k of ['stick', 'latch', 'carry']) {
       const s = this.sts && this.sts[k];
       if (!s) continue;
       s.n++;
@@ -379,6 +416,9 @@ Object.assign(MechEntity.prototype, {
         SFX.play('charge', 0.5, 1.6, 0.05, 0.05, pos);
       } else if (kind === 'drain') {
         SFX.play('dome1', 0.6, 0.6, 0.05, 0.05, pos);
+      } else if (kind === 'carry') {
+        SFX.play('crunch1', 0.9, 0.8, 0.05, 0.05, pos);
+        SFX.play('plate1', 0.8, 0.6, 0.05, 0.05, pos);
       }
     });
     localFx(g, (fx) => {

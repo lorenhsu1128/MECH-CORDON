@@ -408,7 +408,7 @@ Object.assign(MechEntity.prototype, {
       g.later(i * gap, () => {
         if (this.dead || pl.dead) return;
         const a = Math.random() * Math.PI * 2,
-          r = (i === 0 ? rnd(0, 2) : rnd(2, R)) * DS;
+          r = (i === 0 ? rnd(0, 2) : rnd(2, R)) * DS * (this.body ? this.bodyKn('scatter') : 1); // 身體區域：落點更分散（data/boss-body.js）
         const lead = pl.vel
           .clone()
           .setY(0)

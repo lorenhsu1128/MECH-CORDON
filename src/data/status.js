@@ -2,7 +2,7 @@
 // 套用與移動效果在 entities/mech-status.js（MechEntity 的擴充），HUD 與畫面邊緣在 game/status-hud.js。
 // esc：掙脫方式（qb1＝QB 一次、qb2＝QB 兩次、melee＝近戰割開、mq＝近戰或 QB 兩次、null＝只能等）
 export const STATUS_MAX = 4; // 每種狀態最長幾秒（addStatus 的 sec 會被夾住）
-export const STATUS_KINDS = ['hook', 'stick', 'latch', 'slow', 'nojump', 'net', 'spotted', 'drain'];
+export const STATUS_KINDS = ['hook', 'stick', 'latch', 'slow', 'nojump', 'net', 'spotted', 'drain', 'carry'];
 export const STATUS_DEFS = {
   hook: {
     name: '鋼索鉤住',
@@ -68,6 +68,15 @@ export const STATUS_DEFS = {
     desc: 'EN 持續流失',
     first: 'EN 被吸取 — 能量持續流失，遠離吸取源',
   },
+  // 猛禽型機獸的抓投（mech-beast.js 的 rSnatch）：被爪子抓住帶上天，時間到從高處丟下來
+  carry: {
+    name: '被抓住',
+    ch: '抓',
+    hex: 0xff6a3a,
+    esc: 'qb2',
+    desc: '被帶上天・時間到會被丟下來',
+    first: '被抓住了 — 連按兩次 QB 掙脫，否則會被帶到高處丟下來',
+  },
 };
-// QB 掙脫需要的次數（hook 一次；stick、latch 兩次）
-export const STATUS_QB_N = { hook: 1, stick: 2, latch: 2 };
+// QB 掙脫需要的次數（hook 一次；stick、latch、carry 兩次）
+export const STATUS_QB_N = { hook: 1, stick: 2, latch: 2, carry: 2 };

@@ -188,11 +188,12 @@ Object.assign(MechEntity.prototype, {
           if (v.lengthSq() > 0.01) s.at.copy(this.pos).addScaledVector(v.normalize(), L);
           s.at.y = g.world.groundAt(s.at.x, s.at.z, this.pos.y + 4 * MS);
           this.yaw = yawTo(this.pos, s.at);
-          g.fx.warnCircle(s.at, 7 * MS, 1.1, 0xff4020);
+          s.lift = 1.1 + this.bodyPrep('lift'); // 持鎚臂壞了：舉鎚的預備變長（data/boss-body.js）
+          g.fx.warnCircle(s.at, 7 * MS * this.bodyKn('slamR'), s.lift, 0xff4020);
           if (!this.bossSnd('raise', 1)) SFX.play('heavy', 0.9, 0.6, 0.05, 0.05, this.center());
           this.bossVis |= 1;
         }
-        if (s.actT >= 1.1) {
+        if (s.actT >= (s.lift || 1.1)) {
           this.anvilHit_(s.at, 520 * dm, 1100 * dm, 7);
           // 熔岩裂地：本體到落點之間
           for (let i = 1; i <= 3; i++) {
@@ -211,11 +212,12 @@ Object.assign(MechEntity.prototype, {
           const f = dir.clone().setY(0).normalize();
           this.yaw = yawTo(this.pos, this.pos.clone().add(f));
           this.bossVis |= 1;
+          s.lift = this.bodyPrep('lift'); // 持鎚臂壞了：第一鎚晚一點
           for (let i = 0; i < 4; i++) {
             const p = this.pos.clone().addScaledVector(f, (10 + i * 9) * DS);
             p.y = g.world.groundAt(p.x, p.z, this.pos.y + 6 * MS);
-            const dl = 0.9 + i * 0.35;
-            g.fx.warnCircle(p, 6 * MS, dl, 0xff4020);
+            const dl = 0.9 + s.lift + i * 0.35;
+            g.fx.warnCircle(p, 6 * MS * this.bodyKn('slamR'), dl, 0xff4020);
             g.later(dl, () => {
               if (this.dead) return;
               this.anvilHit_(p, 420 * dm, 900 * dm, 6);
@@ -225,7 +227,7 @@ Object.assign(MechEntity.prototype, {
           g.alertAll('鍛造巨人連續鎚擊 — 離開直線！');
           this.bossSnd('chain', 1);
         }
-        if (s.actT >= 2.4) this.anvilStuck_(2);
+        if (s.actT >= 2.4 + (s.lift || 0)) this.anvilStuck_(2);
         break;
       }
       case 'stuck':
@@ -274,6 +276,7 @@ Object.assign(MechEntity.prototype, {
   },
   anvilHit_(at, dmg, im, R) {
     const g = this.game;
+    R *= this.bodyKn('slamR'); // 鎚頭壞了：衝擊波的半徑變小（data/boss-body.js）
     g.fx.explosion(at.clone().setY(at.y + 1), 4, 0xff8030, true);
     g.fx.shockwave(at.clone().setY(at.y + 0.3), R * MS, 0xffa060, 0.45);
     if (!this.bossSnd('slam', 1.1, at, 0.1)) SFX.explode(true, at);
@@ -304,8 +307,9 @@ Object.assign(MechEntity.prototype, {
     if (s.under) {
       this.bossVis = 1;
       this.noPush = true;
-      if (d > 8 * DS) wish.copy(dir).multiplyScalar(1.3);
-      else wish.copy(perp);
+      const bk = this.bodyKn('burrow'); // 前肢壞了：潛行變慢（data/boss-body.js）
+      if (d > 8 * DS) wish.copy(dir).multiplyScalar(1.3 * bk);
+      else wish.copy(perp).multiplyScalar(bk);
       if (Math.random() < dt * 4) g.fx.dust(this.pos.clone(), 1.5, 2, 0x5a3424);
       if (s.t <= 0 && d < 50 * DS && this.canAct()) {
         // 鑽出：在目標附近（地面冒火光 1 秒）
@@ -360,8 +364,8 @@ Object.assign(MechEntity.prototype, {
         s.flameT = 1.6;
         this.yaw = yawTo(this.pos, pl.pos);
         this.bossSnd('breath', 1, this.muzzle('rarm'));
-      } else if (d < 10 * DS) {
-        this.b3Shock(12); // 甩尾
+      } else if (d < 10 * DS && !this.bodyOff('tail')) {
+        this.b3Shock(12); // 甩尾（尾巴壞了停用，改丟熔渣：data/boss-body.js）
         this.bossSnd('tail', 1);
       } else {
         const n = p2 ? 4 : 3;
@@ -428,11 +432,24 @@ Object.assign(MechEntity.prototype, {
     }
     // 橫梁沿 Z 追目標、吊車沿 X 追目標（腳輪壞了變慢）
     const lost = (this.tierFlag('wheelL') ? 1 : 0) + (this.tierFlag('wheelR') ? 1 : 0);
-    const vz = (p2 ? 7 : 5) * DS * (1 - 0.3 * lost),
-      vx = 10 * DS;
+    const ck = this.bodyKn('crane'); // 橫樑壞了：吊臂移動變慢（data/boss-body.js）
+    const vz = (p2 ? 7 : 5) * DS * (1 - 0.3 * lost) * ck,
+      vx = 10 * DS * ck;
     const busy = s.act === 'drop' || s.act === 'slam';
-    const tz = clamp(pl.pos.z, Z[2] + 6 * MS, Z[3] - 6 * MS),
-      tx = clamp(pl.pos.x, Z[0] + 6 * MS, Z[1] - 6 * MS);
+    // 操作室壞了：追的目標每 2.5 秒換一個誤差（最多約 (1－倍率)×20 m）
+    const err = (1 - this.bodyKn('dropAim')) * 20 * DS;
+    s.errT = (s.errT || 0) - dt;
+    if (err > 0 && s.errT <= 0) {
+      s.errT = 2.5;
+      const a = Math.random() * Math.PI * 2,
+        rr = rnd(0.5, 1) * err;
+      s.ex = Math.cos(a) * rr;
+      s.ez = Math.sin(a) * rr;
+    }
+    const ex = err > 0 ? s.ex || 0 : 0,
+      ez = err > 0 ? s.ez || 0 : 0;
+    const tz = clamp(pl.pos.z + ez, Z[2] + 6 * MS, Z[3] - 6 * MS),
+      tx = clamp(pl.pos.x + ex, Z[0] + 6 * MS, Z[1] - 6 * MS);
     if (!busy) {
       s.fz += clamp(tz - s.fz, -vz * dt, vz * dt);
       s.tx += clamp(tx - s.tx, -vx * dt, vx * dt);
@@ -634,7 +651,8 @@ Object.assign(MechEntity.prototype, {
     }
     const want = yawTo(this.pos, pl.pos);
     let dA = Math.atan2(Math.sin(want - s.ty), Math.cos(want - s.ty));
-    const rate = (p2 ? 0.5 : 0.35) * (this.tierFlag('range') ? 0.7 : 1); // 測距儀壞了轉得更慢
+    // 測距儀壞了轉得更慢；砲座環卡住也是（data/boss-body.js 的 k.turn）
+    const rate = (p2 ? 0.5 : 0.35) * (this.tierFlag('range') ? 0.7 : 1) * this.bodyKn('turn');
     if (s.act !== 'salvo' && s.act !== 'vent') s.ty += clamp(dA, -rate * dt, rate * dt);
     dA = Math.atan2(Math.sin(want - s.ty), Math.cos(want - s.ty));
     s.cd -= dt;
@@ -767,6 +785,8 @@ Object.assign(MechEntity.prototype, {
         if (s.actT > 1) {
           s.act = null;
           s.cd = p2 ? rnd(2, 3) : rnd(3, 4);
+          // 外殼上下兩段都壞了：能量環之後多休息 1.5 秒（data/boss-body.js）
+          if (this.bodyFlag('upper') && this.bodyFlag('lower')) s.cd += 1.5;
         }
         break;
       case 'vent':
@@ -851,7 +871,7 @@ Object.assign(MechEntity.prototype, {
     if (s.act === 'auth' || s.act === 'down') wish.set(0, 0, 0);
     else if (d > s.want + 6 * DS) wish.copy(dir);
     else if (d < s.want - 8 * DS) wish.copy(dir).multiplyScalar(-0.8);
-    else wish.copy(perp).multiplyScalar(s.side || 1);
+    else wish.copy(perp).multiplyScalar((s.side || 1) * this.bodyKn('strafe')); // 下身裙甲壞了：橫移變慢（data/boss-body.js）
     if (ph >= 2 && Math.random() < dt * 0.25) r.hover = true;
     s.cd = (s.cd === undefined ? 4 : s.cd) - dt;
     if (!s.act && s.cd <= 0 && this.canAct()) {
@@ -899,7 +919,7 @@ Object.assign(MechEntity.prototype, {
         }
         if (s.actT > 1.2) {
           s.act = null;
-          s.cd = rnd(2.5, 3.5);
+          s.cd = rnd(2.5, 3.5) + this.bodyPrep('blades'); // 披甲壞了：浮游刃回收變慢（data/boss-body.js）
         }
         break;
       case 'auth': {

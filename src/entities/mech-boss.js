@@ -193,7 +193,8 @@ Object.assign(MechEntity.prototype, {
       // 三發一組的砲擊（落點有預警圈）
       s.salT = (s.salT === undefined ? rnd(2, 5) : s.salT) - dt;
       if (s.salT <= 0 && this.canAct() && d < 95 * DS) {
-        s.salT = p2 ? rnd(3.5, 5) : rnd(5, 7);
+        // 身體區域：彈藥庫壞了裝填變慢（data/boss-body.js 的 k.reload）
+        s.salT = (p2 ? rnd(3.5, 5) : rnd(5, 7)) * (par && par.bodyKn ? par.bodyKn('reload') : 1);
         // Boss 改版：雷達天線壞了不再預判落點
         const lead = pl.vel
           .clone()
@@ -261,7 +262,7 @@ Object.assign(MechEntity.prototype, {
         if (!s.lostAt || !this.tierFlag('track') || Math.random() < dt * 0.3) s.lostAt = pl.pos.clone();
         const to = (this.tierFlag('track') ? s.lostAt : pl.pos).clone().sub(this.pos).setY(0);
         const dd = to.length();
-        const sp = (p2 ? 22 : 17) * DS;
+        const sp = (p2 ? 22 : 17) * DS * this.bodyKn('burrow'); // 身體區域：尾節壞了潛地變慢
         if (dd > 0.1) to.divideScalar(dd);
         // 第二型態：從玩家身邊掠過，沿路連續噴發
         if (p2 && s.sweep) {
@@ -336,7 +337,7 @@ Object.assign(MechEntity.prototype, {
         s.wmT -= dt;
         if (s.wmT <= 0) {
           s.wm = 'up';
-          s.wmT = p2 ? 3.5 : 4.5;
+          s.wmT = (p2 ? 3.5 : 4.5) + this.bodyPrep('stay'); // 身體區域：前／後段體節壞了停留更久
           this.bossSnd('hover', 0.9);
           // Boss 改版：鑽出撲空＝身體卡在地上（停留更久、破綻）
           if (s.whiff && this.tierOn()) {
@@ -465,8 +466,11 @@ Object.assign(MechEntity.prototype, {
       if (this.airAlt !== undefined) this.airAlt = Math.max(160, this.airAlt * 0.55); // 空域
       this.bossOpen(6); // Boss 改版：降下之後＝破綻
     }
+    // 身體區域：尾翼壞了轉向與繞圈變慢（k.turn；空域的轉向由 airFortressTick 自己決定）
+    const tk = this.bodyKn('turn');
+    if (tk < 1 && !g.airMode) this.yawRate = 10 * tk;
     // 繞著目標慢慢盤旋
-    wish.copy(perp).multiplyScalar(0.8);
+    wish.copy(perp).multiplyScalar(0.8 * tk);
     if (d > 28 * DS) wish.add(dir.clone().multiplyScalar(0.7));
     else if (d < 12 * DS) wish.sub(dir.clone().multiplyScalar(0.7));
     wish.normalize();
@@ -563,9 +567,12 @@ Object.assign(MechEntity.prototype, {
       s.buffSndT = this.t; // 強化附近友軍（新進入範圍的；最多 6 秒一次）
       this.bossSnd('buff', 0.7);
     }
+    // 身體區域：左右臂（左右舷）壞了那一側肩上的副砲停火
+    if (this.bodyFlag('armR') && this.weapons.rback) this.weapons.rback.tierOff = true;
+    if (this.bodyFlag('armL') && this.weapons.lback) this.weapons.lback.tierOff = true;
     s.dropT = (s.dropT === undefined ? 15 : s.dropT) - dt;
     if (s.dropT <= 0) {
-      s.dropT = this.phase2() ? 24 : 32;
+      s.dropT = (this.phase2() ? 24 : 32) * this.bodyKn('drop'); // 身體區域：艦橋壞了運輸機來得慢
       // 場上活著的雜兵（不算部位）少於 10 台才叫：發生器、部位不佔名額，雜兵不會越堆越多
       if (
         g.enemies.filter((e) => !e.dead && !e.isBoss && e.ai !== 'part').length < 10 &&
@@ -602,7 +609,7 @@ Object.assign(MechEntity.prototype, {
         s.barI = 0.18;
         s.barN--;
         const a = Math.random() * Math.PI * 2,
-          rr = rnd(0, 18) * DS;
+          rr = rnd(0, 18) * DS * this.bodyKn('scatter'); // 身體區域：指揮塔壞了落點更分散
         g.mortarShot(this, s.barAt.clone().add(new THREE.Vector3(Math.cos(a) * rr, 0, Math.sin(a) * rr)), {
           dmg: 420 * this.dmgMul,
           im: 650 * this.dmgMul,
@@ -640,10 +647,11 @@ Object.assign(MechEntity.prototype, {
     s.empT = (s.empT === undefined ? rnd(5, 7) : s.empT) - dt;
     if (s.empT <= 0 && d < 24 * DS && this.grounded && this.canAct() && !this.melee.active) {
       s.empT = p2 ? rnd(7, 9) : rnd(10, 13);
-      s.empC = 1.3;
+      const ec = 1.3 + this.bodyPrep('emp'); // 身體區域：頭部感測器罩壞了預警變長
+      s.empC = ec;
       const p = this.pos.clone();
-      g.fx.warnCircle(p, 20 * MS, 1.3, 0x40a0ff);
-      g.netEv({ t: 'warn', p: p.toArray().map((x) => +x.toFixed(2)), R: 20 * MS, dl: 1.3, c: 0x40a0ff });
+      g.fx.warnCircle(p, 20 * MS, ec, 0x40a0ff);
+      g.netEv({ t: 'warn', p: p.toArray().map((x) => +x.toFixed(2)), R: 20 * MS, dl: ec, c: 0x40a0ff });
       if (!this.bossSnd('emp_charge', 1)) SFX.play('charge', 1, 0.8, 0.05, 0.05, this.center());
       g.alertAll('電磁脈衝充能 — 拉開距離或跳高！');
       return;
@@ -681,7 +689,7 @@ Object.assign(MechEntity.prototype, {
       s.qbT = rnd(0.8, 1.6);
       wish.copy(perp).normalize();
     }
-    if (d > 28 * DS && Math.random() < dt * 0.8) r.ab = true;
+    if (d > 28 * DS && Math.random() < dt * 0.8 * this.bodyKn('dash')) r.ab = true; // 身體區域：腿甲壞了突進變少
   },
   // ---------- 受傷前的修正（specialDefense 先呼叫）：回傳 [傷害, 衝擊]，null＝擋下 ----------
   bossDefense(dmg, impact, from, at, wid, melee) {
@@ -739,6 +747,17 @@ Object.assign(MechEntity.prototype, {
         }
         break;
     }
+    // 身體區域：正面裝甲壞了（data/boss-body.js 的 k.front），從正面 ±60° 打進來的傷害加重
+    if (this.body && this.isBoss) {
+      const fk = this.bodyKn('front');
+      const src = (from && from.pos) || at;
+      if (fk !== 1 && src) {
+        const dx = src.x - this.pos.x,
+          dz = src.z - this.pos.z,
+          L = Math.hypot(dx, dz);
+        if (L > 1e-3 && (-Math.sin(this.yaw) * dx - Math.cos(this.yaw) * dz) / L > 0.5) k *= fk;
+      }
+    }
     if (k < 1 && at && Math.random() < 0.5) g.fx.spark(at, 0xffd080);
     this.tkArmor = k; // 這隻自己的裝甲倍率（打斷量表以裝甲之前的傷害計算，mech-boss-tier.js）
     // Boss 改版的 D：本體平時減傷、破綻時加倍；蓄力的護盾擋住一側（mech-boss-tier.js）
@@ -774,6 +793,43 @@ Object.assign(MechEntity.prototype, {
     this.boss4Fx(dt); // 主線擴充的新 Boss（mech-boss4.js）
     this.beastFx(dt); // 機獸（mech-beast.js）
     if (this.isBoss) this.tierFx(dt); // 破綻的金色光環（mech-boss-tier.js）
+    this.bodyBossTick();
+  },
+  // 一般大型 Boss（MONOLITH、TETRARCH、ARCHON：bossAI 在 mech-entity.js）的身體區域削弱，房主／單機每格：
+  // k.turn 轉向（yawRate）、k.move 移動速度（speedMul，以上一格的倍率換算，型態加速照常疊上去）、
+  // k.dash 突進（pattern 3 的 rushT＝距離）、k.pa 斥力裝甲的時間（bt.pa.t）、k.kneel 前腳全毀時跪下的時間
+  bodyBossTick() {
+    if (this.remote || !this.body || !this.body.mask || this.dead) return;
+    if (!this.isBoss || this.ai === 'part' || this.opts.bossKind || this.game.airMode) return;
+    const s = this.aiState;
+    const tk = this.bodyKn('turn');
+    if (tk < 1) {
+      if (s.bkYaw0 === undefined) s.bkYaw0 = this.yawRate || 10; // move 的預設：面向目標 10
+      this.yawRate = s.bkYaw0 * tk;
+    }
+    const mk = this.bodyKn('move');
+    if (mk !== (s.bkMove || 1)) {
+      this.speedMul *= mk / (s.bkMove || 1);
+      s.bkMove = mk;
+    }
+    // 突進：新的一次衝刺（bossAI／tierRush 把 rushT 設成 1.3）縮短一次
+    const dk = this.bodyKn('dash');
+    if (s.rushT > 0) {
+      if (!s.bkRush && dk < 1) s.rushT *= dk;
+      s.bkRush = true;
+    } else s.bkRush = false;
+    const pa = this.bt && this.bt.pa;
+    if (pa && !pa.bk) {
+      pa.bk = true;
+      pa.t *= this.bodyKn('pa');
+    }
+    // TETRARCH：前腳全毀的跪下（boss-kit 的 onLost 設 knelt＋staggerT 6）時腳部也壞了＝跪下的時間 ×kneel
+    const kn = this.bodyKn('kneel');
+    if (kn > 1 && s.knelt && !s.bkKneel && this.staggerT > 0) {
+      s.bkKneel = true;
+      this.staggerT += 6 * (kn - 1);
+      this.bossOpen(this.staggerT);
+    }
   },
   // 身體各節沿著頭部走過的軌跡排列（入地的部分被地形擋住）
   wormFx() {

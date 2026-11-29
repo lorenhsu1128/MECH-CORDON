@@ -167,7 +167,10 @@ Object.assign(MechEntity.prototype, {
     const mz = this.muzzle('rback');
     // 瞄準點慢慢跟上目標（橫移能讓砲擊落後）
     const want = pl.center().addScaledVector(pl.vel, 0.15);
-    s.tp.lerp(want, Math.min(1, dt * (s.rg === 'aim' ? 2.0 : 4) * (this.tierFlag('aim') ? 0.4 : 1)));
+    s.tp.lerp(
+      want,
+      Math.min(1, dt * (s.rg === 'aim' ? 2.0 : 4) * (this.tierFlag('aim') ? 0.4 : 1) * this.bodyKn('turn')), // 基座壞了轉向變慢（data/boss-body.js）
+    );
     this.aimYaw = yawOf(s.tp.clone().sub(this.pos));
     this.bx = null;
     if (s.rg === 'idle') {
@@ -179,7 +182,9 @@ Object.assign(MechEntity.prototype, {
         s.rg = 'aim';
         s.charge = 0;
         s.lost = 0;
-        s.chargeMax = (s.burst ? 1.0 : p2 ? 2.0 : 2.6) * (this.tierFlag('cap') ? 1.5 : 1); // 電容器組壞了充能變慢
+        s.chargeMax =
+          (s.burst ? 1.0 : p2 ? 2.0 : 2.6) * (this.tierFlag('cap') ? 1.5 : 1) + // 電容器組壞了充能變慢
+          (s.burst ? 0 : this.bodyPrep('rail')); // 砲管護套壞了貫穿砲擊的充能多 0.6 秒
         if (!this.bossSnd('lock', 1)) SFX.play('charge', 1, 0.6, 0.05, 0.05, this.center());
         if (!s.burst) g.alertAll('電磁砲鎖定 — 躲到掩體後面擋住射線！');
       }
@@ -312,7 +317,7 @@ Object.assign(MechEntity.prototype, {
       }
       if ((s.shotI >= s.rounds || !bits.length) && !bits.some((b) => b.aiState.tele > 0)) {
         s.fm = 'recall';
-        s.fmT = 6;
+        s.fmT = 6 + this.bodyPrep('recall'); // 頭部（指揮感測器）壞了回收充能更久
         g.msgAll('浮游砲回收充能 — 攻擊本體！', 0x7ee081);
         this.bossSnd('recall', 1);
       }
@@ -391,7 +396,7 @@ Object.assign(MechEntity.prototype, {
         accel = 26 * DS;
         if ((s.stT -= dt) <= 0) {
           s.st = 'hot';
-          s.stT = this.tierFlag('valve') ? 6 : 3.5; // Boss 改版：煙囪閥壞了過熱更久
+          s.stT = (this.tierFlag('valve') ? 6 : 3.5) + this.bodyPrep('hot'); // Boss 改版：煙囪閥壞了過熱更久；鍋爐外殼壞了再多 1.5 秒
           g.msgAll('鍋爐過熱 — 列車減速！', 0x7ee081);
           this.bossSnd('overheat', 1);
         }
@@ -434,7 +439,14 @@ Object.assign(MechEntity.prototype, {
         const k = clamp(s.spd / (34 * DS), 0.35, 1);
         const push = V(c.perp.x, 0, c.perp.y).multiplyScalar(Math.sign(lat || 1));
         const ram = s.st === 'ram';
-        h.takeDamage((ram ? 850 : 280) * dm * k, (ram ? 1400 : 800) * dm * k, this, h.center(), push);
+        const bk = this.bodyKn('ram'); // 排障器壞了衝撞變弱（data/boss-body.js）
+        h.takeDamage(
+          (ram ? 850 : 280) * dm * k * bk,
+          (ram ? 1400 : 800) * dm * k * bk,
+          this,
+          h.center(),
+          push,
+        );
         h.vel
           .addScaledVector(push, 14 * DS)
           .add(V(tdir.x * s.td, 0, tdir.y * s.td).multiplyScalar(s.spd * 0.5));
@@ -563,6 +575,7 @@ Object.assign(MechEntity.prototype, {
       if (d > s.want + 4 * DS) wish.copy(dir).multiplyScalar(0.7);
       else if (d < s.want - 4 * DS) wish.copy(dir).multiplyScalar(-0.4);
       else wish.copy(perp).multiplyScalar(0.2);
+      wish.multiplyScalar(this.bodyKn('move')); // 履帶裙壞了移動變慢（data/boss-body.js）
       s.fcT = (s.fcT === undefined ? 3 : s.fcT) - dt;
       if (s.fcT <= 0 && this.canAct()) {
         s.fcT = p2 ? rnd(3, 4) : rnd(4, 5.5);
@@ -676,16 +689,17 @@ Object.assign(MechEntity.prototype, {
           s.done = true;
           const p = pl.pos.clone();
           p.y = g.world.groundAt(p.x, p.z, p.y);
-          g.fx.warnCircle(p, 9 * MS, 1.0, 0xff8a30);
-          g.netEv({ t: 'warn', p: p.toArray().map((x) => +x.toFixed(2)), R: 9 * MS, dl: 1.0, c: 0xff8a30 });
+          const HR = 9 * MS * this.bodyKn('heat'); // 爐頂壞了熱浪的範圍變小（data/boss-body.js）
+          g.fx.warnCircle(p, HR, 1.0, 0xff8a30);
+          g.netEv({ t: 'warn', p: p.toArray().map((x) => +x.toFixed(2)), R: HR, dl: 1.0, c: 0xff8a30 });
           g.alertAll('熱浪上升 — 離開橘色圈！');
           g.later(1.0, () => {
             if (this.dead) return;
             this.bossSnd('heatwave', 1, p);
             g.fx.flameCone(p.clone().setY(p.y + 0.5), V(0, 1, 0), 14 * DS, 0.35, 24);
-            g.fx.shockwave(p.clone().setY(p.y + 0.3), 10, 0xff8a30, 0.5);
+            g.fx.shockwave(p.clone().setY(p.y + 0.3), 10 * (HR / (9 * MS)), 0xff8a30, 0.5);
             for (const t of g.hostilesOfEnt(this)) {
-              if (t.dead || !t.pos || Math.hypot(t.pos.x - p.x, t.pos.z - p.z) > 9 * MS + t.radius) continue;
+              if (t.dead || !t.pos || Math.hypot(t.pos.x - p.x, t.pos.z - p.z) > HR + t.radius) continue;
               if (altOf(g, t) < 3 * MS) continue;
               t.takeDamage(500 * dm, 900 * dm, this, t.center(), V(0, -1, 0), undefined, undefined, 'exp');
               t.vel.y = Math.min(t.vel.y, -18 * DS);
@@ -797,7 +811,7 @@ Object.assign(MechEntity.prototype, {
       if (want.lengthSq() > 0.01) {
         want.normalize();
         const da = Math.atan2(cur.x * want.z - cur.z * want.x, cur.dot(want));
-        const turn = (p2 ? 1.6 : 1.3) * dt * ak;
+        const turn = (p2 ? 1.6 : 1.3) * dt * ak * this.bodyKn('track'); // 塔身中段壞了轉彎上限 −20%
         cur.applyAxisAngle(V(0, 1, 0), -clamp(da, -turn, turn));
       }
       s.pv.copy(cur).multiplyScalar(sp);
@@ -815,14 +829,14 @@ Object.assign(MechEntity.prototype, {
       this.bx = [1, +s.pp.x.toFixed(2), +s.pp.z.toFixed(2)];
       if ((s.omT -= dt) <= 0) {
         s.om = 'cool';
-        s.omT = 4.5;
+        s.omT = 4.5 + this.bodyPrep('cool'); // 基座冷卻器壞了冷卻多 1.5 秒
         g.msgAll('導引鏡冷卻中 — 現在攻擊！', 0x7ee081);
         this.bossSnd('cooldown', 1);
       }
     } else if (s.om === 'grid') {
       if ((s.omT -= dt) <= 0) {
         s.om = 'cool';
-        s.omT = 4.5;
+        s.omT = 4.5 + this.bodyPrep('cool'); // 基座冷卻器壞了冷卻多 1.5 秒
         g.msgAll('導引鏡冷卻中 — 現在攻擊！', 0x7ee081);
         this.bossSnd('cooldown', 1);
       }
@@ -938,7 +952,7 @@ Object.assign(MechEntity.prototype, {
         for (const e of subs) e.depart();
         this.pos.copy(s.mp);
         this.pos.y = g.world.groundAt(s.mp.x, s.mp.z, s.mp.y + 2 * MS);
-        this.hp = Math.min(this.maxHp, sum + this.maxHp * 0.25);
+        this.hp = Math.min(this.maxHp, sum + this.maxHp * 0.25 * this.bodyKn('merge')); // 合體接合部（左右臂）壞了回復變少
         this.flying = false;
         s.split = false;
         s.nextSplit = this.hp - this.maxHp * 0.3;
@@ -1050,7 +1064,8 @@ Object.assign(MechEntity.prototype, {
         // 掃射：沿航線打地面；目標就在前方航線上時直接瞄準
         let aim = this.pos.clone().addScaledVector(s.runDir, 22 * DS);
         aim.y = g.world.groundAt(aim.x, aim.z, 999) + 0.8 * MS;
-        aim.add(V(rnd(-2, 2), 0, rnd(-2, 2)).multiplyScalar(MS));
+        const ja = this.bodyKn('aim'); // 機鼻壞了掃射瞄得更散（data/boss-body.js）
+        aim.add(V(rnd(-2, 2), 0, rnd(-2, 2)).multiplyScalar(MS * ja));
         const rel = pl.center().sub(this.pos);
         const ahead = rel.dot(s.runDir);
         if (
@@ -1058,7 +1073,7 @@ Object.assign(MechEntity.prototype, {
           ahead < 40 * DS &&
           rel.clone().addScaledVector(s.runDir, -ahead).setY(0).length() < 8 * MS
         )
-          aim = pl.center().add(V(rnd(-1.5, 1.5), rnd(-1, 1), rnd(-1.5, 1.5)).multiplyScalar(MS));
+          aim = pl.center().add(V(rnd(-1.5, 1.5), rnd(-1, 1), rnd(-1.5, 1.5)).multiplyScalar(MS * ja));
         if ((s.gunT = (s.gunT || 0) - dt) <= 0) {
           s.gunT = 0.06;
           this.fire('rarm', aim, null);
@@ -1105,7 +1120,7 @@ Object.assign(MechEntity.prototype, {
           this.pos.x * s.runDir.x + this.pos.z * s.runDir.z > 0;
         if (past > 15 * DS || leaving || (s.vmT -= dt) <= 0) {
           s.vm = 'turn';
-          s.vmT = this.tierFlag('wing') ? 4.2 : 3; // Boss 改版：機翼壞了掉頭更慢（破綻更長）
+          s.vmT = (this.tierFlag('wing') ? 4.2 : 3) + this.bodyPrep('turn'); // Boss 改版：機翼壞了掉頭更慢（破綻更長）；尾噴口壞了再多 0.8 秒
           this.bossSnd('turn', 1);
           // 往航線的哪一側掉頭：目標在左邊就往左繞
           s.orbS = V(-s.runDir.z, 0, s.runDir.x).dot(pl.pos.clone().sub(this.pos)) >= 0 ? -1 : 1;
@@ -1251,9 +1266,11 @@ Object.assign(MechEntity.prototype, {
         }
         if (crash) {
           s.rm = 'stun';
-          s.rmT = 5;
+          // 左右履帶護甲都壞了：撞牆的硬直多 1 秒（data/boss-body.js）
+          const stun = 5 + (this.bodyFlag('skirtL') && this.bodyFlag('skirtR') ? 1 : 0);
+          s.rmT = stun;
           this.acs = this.acsMax;
-          this.staggerT = 5;
+          this.staggerT = stun;
           const fp = this.center().addScaledVector(s.cdir, 6 * MS);
           g.fx.explosion(fp, 5, 0xffa040, true);
           g.fx.dust(this.pos.clone(), 7, 22, 0xb09070);
@@ -1311,6 +1328,9 @@ Object.assign(MechEntity.prototype, {
     s.rm = 'aim';
     s.rmT = tele;
     s.cdir = cdir.clone().setY(0).normalize();
+    // 履帶護甲壞了衝撞的轉向變差：衝撞方向只轉到目標方向的一部分（data/boss-body.js）
+    const st = this.bodyKn('steer');
+    if (st < 1) s.cdir.lerp(fwdOf(this.yaw), 1 - st).normalize();
     let L = 4 * MS;
     for (; L < 75 * KS(this); L += 2 * MS) {
       const x = this.pos.x + s.cdir.x * L,
@@ -1396,14 +1416,15 @@ Object.assign(MechEntity.prototype, {
           const from = this.center();
           const base = pl.center().sub(from).normalize();
           s.fan = [];
+          s.fanW = this.bodyPrep('fan'); // 頭部壞了雷射扇形的掃描變慢（預警變長）
           for (let i = -2; i <= 2; i++) {
             const v = base.clone().applyAxisAngle(V(0, 1, 0), (i * 12 * Math.PI) / 180);
             s.fan.push(v);
-            g.fx.warnLine(from, from.clone().addScaledVector(v, 60 * DS), 0.8, 0xff3050, 0.08);
+            g.fx.warnLine(from, from.clone().addScaledVector(v, 60 * DS), 0.8 + s.fanW, 0xff3050, 0.08);
           }
           s.fanFrom = from;
         }
-        if (s.fan && s.paT > 0.8) {
+        if (s.fan && s.paT > 0.8 + (s.fanW || 0)) {
           for (const v of s.fan)
             g.beamAttack(this, s.fanFrom, v, {
               range: 60,
@@ -1440,7 +1461,8 @@ Object.assign(MechEntity.prototype, {
         break;
       case 'dashing': {
         r.done = true;
-        const step = 85 * DS * dt;
+        const dsp = 85 * DS * this.bodyKn('dash'); // 背部推進器壞了突刺變慢（data/boss-body.js）
+        const step = dsp * dt;
         this.pos.addScaledVector(s.dDir, step);
         const gy = g.world.groundAt(this.pos.x, this.pos.z, this.pos.y);
         if (this.pos.y < gy + 0.5 * MS) this.pos.y = gy + 0.5 * MS;
@@ -1462,7 +1484,7 @@ Object.assign(MechEntity.prototype, {
           g.fx.streaks(this.center(), 2, 0xff6080, 6, 0.3, 0, s.dDir.clone().negate());
         this.yaw = this.aimYaw = yawOf(s.dDir);
         this.bossTick(dt);
-        this.vel.copy(s.dDir).multiplyScalar(85 * DS);
+        this.vel.copy(s.dDir).multiplyScalar(dsp);
         if (s.dGone >= s.dLen) {
           s.pa = null;
           s.overT = 0.7;
@@ -1573,7 +1595,7 @@ Object.assign(MechEntity.prototype, {
       const rel = src.clone().sub(this.pos).setY(0);
       const fd = rel.lengthSq() > 0.01 ? rel.normalize().dot(fwdOf(this.yaw)) : 0;
       if (fd > 0.5) hint('正面裝甲極厚 — 繞到背後，或誘它撞上高台');
-      return fd > 0.5 ? 0.6 : fd < -0.5 ? 1.3 : 1;
+      return fd > 0.5 ? 0.6 : fd < -0.5 ? 1.3 * this.bodyKn('back') : 1; // 背部引擎蓋壞了背後更脆弱
     }
     switch (this.ai) {
       case 'railgun':
@@ -1592,14 +1614,21 @@ Object.assign(MechEntity.prototype, {
         hint('熔爐口關閉時裝甲很厚 — 等它打開');
         return 0.45;
       case 'phantom':
-        s.selfRev = Math.max(s.selfRev || 0, 1.5);
+        s.selfRev = Math.max(s.selfRev || 0, 1.5 + this.bodyPrep('hitRev')); // 肩甲壞了被打中現形更久
         return 1;
       case 'orbital':
         if (this.bossVis & 1) return 1.7;
         hint('導引塔有力場保護 — 等光柱結束、導引鏡冷卻');
         return 0.35;
-      case 'trinity':
-        return this.bossVis & 1 ? null : 1;
+      case 'trinity': {
+        if (this.bossVis & 1) return null;
+        // 腿部（腰的胸甲）壞了：合體狀態的正面變脆弱（data/boss-body.js）
+        const fk = this.bodyKn('frontM');
+        const src = fk !== 1 && (from && from.pos && from !== this ? from.pos : at);
+        if (!src) return 1;
+        const rel = src.clone().sub(this.pos).setY(0);
+        return rel.lengthSq() > 0.01 && rel.normalize().dot(fwdOf(this.yaw)) > 0.5 ? fk : 1;
+      }
       case 'interceptor': {
         const vm = s.vm;
         return vm === 'stall' ? 1.6 : vm === 'turn' ? 1.35 : vm === 'loiter' || vm === 'climb' ? 0.6 : 0.85;
@@ -1611,9 +1640,10 @@ Object.assign(MechEntity.prototype, {
           const rel = src.clone().sub(this.pos).setY(0);
           if (rel.lengthSq() > 0.01) fd = rel.normalize().dot(fwdOf(this.yaw));
         }
-        if (this.bossVis & 1) return fd < -0.3 ? 2.4 : fd > 0.5 ? 0.8 : 1.4;
+        const bb = this.bodyKn('back'); // 背部引擎蓋壞了背後更脆弱（data/boss-body.js）
+        if (this.bossVis & 1) return fd < -0.3 ? 2.4 * bb : fd > 0.5 ? 0.8 : 1.4;
         if (fd > 0.5) hint('正面裝甲極厚 — 繞到背後，或誘它撞上高台');
-        return fd > 0.5 ? 0.3 : fd < -0.5 ? 1.2 : 0.75;
+        return fd > 0.5 ? 0.3 : fd < -0.5 ? 1.2 * bb : 0.75;
       }
       case 'ibis':
         return this.bossVis & 1 ? 1.6 : this.bossVis & 4 ? 0.6 : 0.9;
@@ -1734,6 +1764,7 @@ Object.assign(MechEntity.prototype, {
         g.fx.smoke(this.center().setY(this.pos.y + 4.4), 1.4, 0xd0d0d0, 1, 4);
     }
     if (this.opts.bossKind === 'mirror') this.mirrorFx(dt);
+    if (this.body) this.bodyQbTick(); // 身體區域的 QB 距離（funnel、phantom、mirror 的腿部）
     if (m.fins) {
       const open = vis & 1 ? 1 : 0;
       this.finO = lerp(this.finO || 0, open, Math.min(1, dt * 5));
@@ -1994,6 +2025,20 @@ Object.assign(MechEntity.prototype, {
         mt.emissiveIntensity = 0.08 * lvl * (0.85 + 0.15 * Math.sin(this.t * 5));
       }
     });
+  },
+  // 身體區域打壞的那一刻（mech-body.js 的 bodyBreak 呼叫，房主／單機）
+  boss2BodyBreak() {
+    // 複製 AC：適應裝甲累積的抗性清掉一半
+    if (this.opts.bossKind === 'mirror' && this.aiState.ad) {
+      for (let i = 0; i < 4; i++) this.aiState.ad[i] *= 0.5; // 畫面的訊息是區域的 tip
+    }
+  },
+  // 腿部壞了：QB 的距離變短（data/boss-body.js 的 k.qb；QB 剛開始時把這一次的時間乘上去，房主／單機）
+  bodyQbTick() {
+    if (this.remote || !this.body || !this.body.mask || !(this.qbT > 0)) return;
+    if (this.qbStartT === this._bqS) return;
+    this._bqS = this.qbStartT;
+    this.qbT *= this.bodyKn('qb');
   },
   boss2Cleanup() {
     const g = this.game;

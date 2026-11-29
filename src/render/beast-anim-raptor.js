@@ -186,6 +186,44 @@ export const RAPTOR_CLIPS = {
     { t: 2.3, ry: 0, rf: 28, pitch: 0.1, grip: 0.3 },
     { t: 2.8, rf: 30 },
   ],
+  // 抓投（飛行中）：和俯衝爪擊一樣俯衝下來，雙爪抓住之後帶著目標往上爬升（大力拍翼），到高處張爪丟下
+  rSnatch: [
+    { t: 0.4, ry: 2, pitch: 0.15, wu: 0.5, glow: 1 },
+    { t: 0.62, ry: 1.5, rf: 2, fold: 0.6, pitch: -0.95, nx: 0.5, fire: 2 },
+    { t: 1.05, ry: -5, rf: 15, fold: 0.6, pitch: -0.85, nx: 0.5, fire: 2 },
+    {
+      t: 1.18,
+      ry: -6.2,
+      rf: 18.5,
+      ...FLARE,
+      tuck: -1,
+      lF: 1.6,
+      rF: 1.6,
+      lL: 0.4,
+      rL: 0.4,
+      grip: -0.6,
+      fire: 1,
+    },
+    { t: 1.26, ry: -6.3, rf: 19.5, ...FLARE, tuck: -1, lF: 0.6, rF: 0.6, grip: 1, shake: 1 },
+    { t: 1.7, ry: -3, rf: 21, wu: 0.6, flap: 1, pitch: 0.35, tuck: -0.8, grip: 1, fire: 2 },
+    { t: 2.4, ry: 3, rf: 23, wu: -0.4, flap: 1, pitch: 0.25, tuck: -0.8, grip: 1, fire: 2 },
+    {
+      t: 3.1,
+      ry: 6,
+      rf: 25,
+      wu: 0.5,
+      flap: 1,
+      pitch: 0.1,
+      tuck: -0.8,
+      grip: 1,
+      nx: -0.3,
+      hx: -0.4,
+      fire: 1.6,
+    },
+    { t: 3.25, ry: 6.3, rf: 25.5, spread: 1, wu: 0.3, tuck: -0.4, grip: -0.8, jaw: -0.4 },
+    { t: 3.9, ry: 0, rf: 28, pitch: 0.05, grip: 0.2 },
+    { t: 4.3, rf: 29 },
+  ],
   // 小受擊：身體一縮、翼抖開一下
   rHit: [{ t: 0.07, by: -0.15, spread: 0.25, hx: -0.15, hy: 0.25, jaw: -0.1 }, { t: 0.45 }],
   // 失衡：往前趴下、雙翼攤在地上、頭垂下（背上的推進器暴露）
@@ -200,6 +238,7 @@ export const RAPTOR_CLIPS = {
   ],
 };
 RAPTOR_CLIPS.rDive.air = true;
+RAPTOR_CLIPS.rSnatch.air = true;
 RAPTOR_CLIPS.rWingSlashR = mirror(RAPTOR_CLIPS.rWingSlashL);
 
 // ---------- 初始化 ----------
@@ -280,7 +319,9 @@ export function animateRaptor(rig, st, dt, clipAt) {
   const pitch = ch('pitch') - 0.35 * fl * (clip ? 0 : 1) + 0.03 * Math.sin(2 * p2 + 1) * mv;
   spring(N.chest.position, 'y', an.y0 + bob, SB[0] * 1.5, 0.8, dt);
   spring(N.chest.rotation, 'x', pitch + jit * 0.008, SB[0], SB[1], dt);
-  spring(N.chest.rotation, 'z', ch('roll') + 0.07 * Math.sin(p2) * mv - w * 0.25 * fl, SB[0], SB[1], dt);
+  // 飛行中轉彎的傾斜（盤旋時往圓心那一側傾；最多約 40°）
+  const bank = Math.max(-0.7, Math.min(0.7, -w * 0.42)) * fl * (clip ? 0.3 : 1);
+  spring(N.chest.rotation, 'z', ch('roll') + 0.07 * Math.sin(p2) * mv + bank, SB[0], SB[1], dt);
   spring(N.chest.rotation, 'y', ch('yaw') + 0.05 * Math.sin(p2) * mv, SB[0], SB[1], dt);
   const bobR = N.chest.position.y - an.y0,
     pR = N.chest.rotation.x;

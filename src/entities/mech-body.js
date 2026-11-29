@@ -23,13 +23,14 @@ Object.assign(MechEntity.prototype, {
     const key = this.isBoss && this.ai !== 'part' && this.boss3Key ? this.boss3Key() : null;
     return (this._bodyD = (key && BODY[key]) || null);
   },
-  // 名稱 → 模型上的節點（機獸＝區塊；其他 Boss＝rig.extra 或有名稱的節點）
+  // 名稱 → 模型上的節點（機獸＝區塊；其他 Boss＝rig.extra／rig 上的節點或有名稱的節點）
   bodyNode(name) {
     const m = this.model;
     if (!m || !name) return null;
     return (
       (m.beast && m.beast.nodes && m.beast.nodes[name]) ||
       (m.extra && m.extra[name] && m.extra[name].isObject3D && m.extra[name]) ||
+      (m[name] && m[name].isObject3D && m[name]) || // boss-models 的 rigOf 把 extra 攤在 rig 上（m.hammer…）
       m.group.getObjectByName(name) ||
       null
     );
@@ -113,6 +114,8 @@ Object.assign(MechEntity.prototype, {
     if (r < 0) return dmg;
     if (S.mask & (1 << r)) return dmg * (D[r].weak || BODY_WEAK);
     S.acc[r] += dmg;
+    S.hitR = r; // HUD：最近打中的區域（game/boss-tier.js 的 bossBodyHud）
+    S.hitAt = performance.now();
     const tier = this.bossTier ? this.bossTier() : 0;
     if (S.acc[r] >= this.maxHp * BODY_HP[tier >= 5 ? 1 : 0]) this.bodyBreak(r);
     return dmg;
@@ -122,6 +125,7 @@ Object.assign(MechEntity.prototype, {
     const S = this.bodyState();
     if (!S) return 0;
     if (S.mask & (1 << r)) return 0;
+    if (S.cf) return 1 - (S.cf[r] || 0) / 100; // 客機：快照的 bf
     const tier = this.bossTier ? this.bossTier() : 0;
     return Math.max(0, 1 - S.acc[r] / (this.maxHp * BODY_HP[tier >= 5 ? 1 : 0]));
   },
@@ -142,6 +146,7 @@ Object.assign(MechEntity.prototype, {
     this.bodyShow();
     const c = this.bodySpot(r, 0, new THREE.Vector3());
     if (R.fx && R.fx.dmg) this.dmgMul *= R.fx.dmg; // 火力下降（一次算進去）
+    if (this.boss2BodyBreak) this.boss2BodyBreak(R.id); // 第三批 Boss 打壞那一刻的效果（mech-boss2.js）
     if (g.spawnPickup && g.world && !g.lab && !g.mapv)
       g.spawnPickup('ammo', new THREE.Vector3(c.x, g.world.groundAt(c.x, c.z, c.y + 1) + 0.6, c.z));
     this.sndStag = true; // 這次的失衡不另外響失衡的提示訊號（mech-boss3.js 的 bossStagSnd）
@@ -170,10 +175,33 @@ Object.assign(MechEntity.prototype, {
     if (S.boxes[r]) return S.boxes[r].getCenter(out).applyMatrix4(m.group.matrixWorld);
     return out.copy(this.center());
   },
-  // 客機：照快照的遮罩
-  bodySet(mask) {
+  // 快照的 bf：還沒壞的區域累積了多少（0～100；都沒有＝不送）
+  bodySer() {
+    const S = this.body;
+    if (!S) return null;
+    let any = false;
+    const a = S.acc.map((v, r) => {
+      const k = S.mask & (1 << r) ? 0 : Math.round((1 - this.bodyFrac(r)) * 100);
+      if (k) any = true;
+      return k;
+    });
+    return any ? a : null;
+  },
+  // 客機：照快照的遮罩與累積（累積變了＝那個區域剛被打中）
+  bodySet(mask, bf) {
     const S = this.bodyState();
-    if (!S || S.mask === mask) return;
+    if (!S) return;
+    if (bf || S.cf) {
+      const old = S.cf || [];
+      S.cf = bf || S.acc.map(() => 0);
+      S.cf.forEach((v, r) => {
+        if (v > (old[r] || 0)) {
+          S.hitR = r;
+          S.hitAt = performance.now();
+        }
+      });
+    }
+    if (S.mask === mask) return;
     S.mask = mask;
     this.bodyShow();
   },
@@ -323,6 +351,19 @@ Object.assign(MechEntity.prototype, {
   bodyK(key) {
     let k = 1;
     this.bodyEach(key, (v) => (k *= typeof v === 'number' ? v : 1));
+    return k;
+  },
+  // 各 Boss 自己的削弱（data/boss-body.js 的 fx.k／fx.prep）：倍率全部乘起來、秒數全部加起來
+  bodyKn(name) {
+    if (!this.body) return 1;
+    let k = 1;
+    this.bodyEach('k', (v) => (k *= v[name] ?? 1));
+    return k;
+  },
+  bodyPrep(name) {
+    if (!this.body) return 0;
+    let k = 0;
+    this.bodyEach('prep', (v) => (k += v[name] || 0));
     return k;
   },
   // 依名稱的數值（招式的距離倍率 reach、武器的發數 gunN）：沒有＝def

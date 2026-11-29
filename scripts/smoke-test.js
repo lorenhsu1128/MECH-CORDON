@@ -1194,6 +1194,8 @@ async function testBossBody(browser, base) {
             broke: b.bodyFlag(R.id),
             weak: d1 > 0 ? d2 / d1 : 0,
             want: R.weak || 1.25,
+            // 正面打進來的倍率（k.front／k.frontM）：玩家剛好在正面時會一起乘上去
+            fk: (R.fx && R.fx.k && (R.fx.k.front || R.fx.k.frontM)) || 1,
           };
         });
         const wantDmg = D.reduce((k, R) => k * ((R.fx && R.fx.dmg) || 1), 1),
@@ -1220,7 +1222,12 @@ async function testBossBody(browser, base) {
         (x) =>
           !x.boxes ||
           !x.broke ||
-          !(x.weak === 0 || (adapt ? x.weak > 0.85 : Math.abs(x.weak - x.want) < 0.1)),
+          !(
+            x.weak === 0 ||
+            (adapt
+              ? x.weak > 0.85
+              : Math.abs(x.weak - x.want) < 0.1 || Math.abs(x.weak - x.want * x.fk) < 0.1)
+          ),
       );
       check(
         !bad.length && q.dmg && q.tempo && q.mask,
@@ -1357,8 +1364,19 @@ async function testBeast(browser, key) {
       heal();
       const hp0 = p.hp;
       window.__pump(1.5, () => S.clip !== k || S.clipT >= M.t + 0.25);
+      // 抓投：抓住之後被帶上天、時間到丟下來（mech-status.js 的 carry）
+      let cr = null;
+      if (M.carry) {
+        const y0 = p.pos.y,
+          held = !!(p.sts && p.sts.carry);
+        window.__pump(M.carry.t * 0.7);
+        const up = p.pos.y - y0;
+        window.__pump(M.carry.t + 1.5, () => !(p.sts && p.sts.carry) && p.grounded);
+        cr = { held, up: +up.toFixed(1), off: !(p.sts && p.sts.carry) };
+      }
       out.melee.push({
         k,
+        cr,
         dmg: Math.round(hp0 - p.hp),
         warned,
         ci: B.clips.indexOf(k),
@@ -1648,6 +1666,12 @@ async function testBeast(browser, key) {
       m.dmg > 0 && m.warned && m.ci >= 0,
       `近戰「${m.k}」：有預警、判定圓裡的玩家受傷（${m.dmg}）` + (m.dmg > 0 ? '' : ' — ' + m.dbg),
     );
+  for (const m of r.melee)
+    if (m.cr)
+      check(
+        m.cr.held && m.cr.up > 2 && m.cr.off,
+        `抓投「${m.k}」：抓住（${m.cr.held}）、帶上天 ${m.cr.up} m、時間到放開（${m.cr.off}）`,
+      );
   for (const q of r.guns) {
     const how = q.dmg > 0 ? `傷害 ${q.dmg}` : `投射物 ${q.proj} 個`;
     check(
@@ -26846,6 +26870,168 @@ async function testMpBosses(browser, url, only = null) {
   }
 }
 
+// 機獸的多人（docs/beast-design.md 的「還沒做」，2026-11-29）：房主生成猛禽，客機要看到動作片段、身體部位破壞、
+// 外掛武器打壞後藏起來、被抓投帶上天（客機自己的機體照爪子的位置跟著走）
+async function testMpBeast(browser, url) {
+  console.log('多人機獸：客機看到猛禽的動作片段、身體部位破壞、外掛武器打壞、抓投');
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 680 } });
+  const host = await ctx.newPage();
+  const cli = await ctx.newPage();
+  watch(host, 'mpbeast:host');
+  watch(cli, 'mpbeast:client');
+  await host.goto(url);
+  await cli.goto(url);
+  await host.click('#btnMP');
+  await setNick(host, 'HOST');
+  await host.click('#btnMPHost');
+  await waitVisible(host, 'lobby');
+  await host.check('#mpAuto');
+  await host.dispatchEvent('#mpAuto', 'change');
+  await cli.click('#btnMP');
+  await setNick(cli, 'CLIENT');
+  await wait(1000);
+  await cli.click('#btnMPList');
+  await cli.waitForSelector('#mpRooms .part', { timeout: 15000 });
+  await cli.click('#mpRooms .part');
+  await waitVisible(cli, 'lobby', 15000);
+  await host.evaluate(() => (window.__game.save.level = 1));
+  await cli.evaluate(() => (window.__game.hostLostMs = 15000));
+  await cli.click('#btnLobbyReady');
+  await wait(500);
+  await host.click('#btnLobbyReady');
+  await wait(500);
+  await host.click('#btnLobbySortie');
+  const ok = (await waitVisible(host, 'hudWrap', 20000)) && (await waitVisible(cli, 'hudWrap', 20000));
+  await cli.bringToFront();
+  const id = await host.evaluate(() => {
+    window.requestAnimationFrame = () => 0;
+    const g = window.__game;
+    for (const e of [...g.enemies]) e.dead || (e.depart ? e.depart() : e.die && e.die());
+    g.waves = [];
+    g.wavePend = null;
+    for (const p of g.players) p.hp = p.maxHp = 1e6;
+    const b = g.beastSpawn('raptor', 1, 5);
+    const c = g.players.find((p) => p !== g.player) || g.player;
+    b.pos.set(c.pos.x, c.pos.y + 14, c.pos.z - 30);
+    b.aiState.bCd = 99; // 招式由測試觸發
+    return b.id;
+  });
+  await cli.evaluate((id) => {
+    const seen = (window.__mpBeast = {
+      has: 0,
+      clips: [],
+      mask: 0,
+      hidden: 0,
+      carry: 0,
+      y0: null,
+      up: 0,
+      hud: 0,
+    });
+    setInterval(() => {
+      const g = window.__game;
+      const b = g && g.enemies.find((e) => e.id === id);
+      if (!b) return;
+      seen.has = 1;
+      const ci = (b.bossVis || 0) & 31;
+      if (ci && !seen.clips.includes(ci)) seen.clips.push(ci);
+      if (b.body) seen.mask = b.body.mask;
+      const N = b.model && b.model.beast && b.model.beast.nodes;
+      if (N && N.msl_l && !N.msl_l.visible) seen.hidden = 1;
+      const me = g.player;
+      if (me) {
+        if (seen.y0 === null) seen.y0 = me.pos.y;
+        if (me.sts && me.sts.carry) {
+          seen.carry++;
+          seen.up = Math.max(seen.up, me.pos.y - seen.y0);
+        } else seen.y0 = me.pos.y;
+      }
+      const hb = document.getElementById('bossBody');
+      if (hb && hb.style.display !== 'none' && hb.textContent) seen.hud = 1;
+    }, 50);
+  }, id);
+  const pumpH = async (n) => {
+    for (let i = 0; i < n; i++) {
+      await host.evaluate(() => window.__game.loop());
+      await wait(15);
+    }
+  };
+  await pumpH(60);
+  // 身體部位破壞＋外掛武器打壞（房主）
+  await host.evaluate((id) => {
+    const g = window.__game;
+    const b = g.enemies.find((e) => e.id === id);
+    b.bodyState();
+    b.bodyBreak(0);
+    // 外掛部位全部打壞（翼下導彈的部位也在裡面）
+    for (const e of g.enemies.filter((q) => q.ai === 'part' && !q.dead))
+      e.takeDamage(e.hp + 1e7, 0, g.player, e.center());
+  }, id);
+  await pumpH(60);
+  // 抓投：對準客機的機體，放到判定的位置
+  await host.evaluate((id) => {
+    const g = window.__game;
+    const b = g.enemies.find((e) => e.id === id);
+    const c = g.players.find((p) => p !== g.player);
+    const S = b.aiState;
+    S.air = true;
+    S.alt = b.beastInfo().fly.alt;
+    S.modeT = 99;
+    b.staggerT = 0;
+    b.pos.set(c.pos.x, c.pos.y + S.alt, c.pos.z - 26);
+    b.yaw = 0;
+    S.tgt = c;
+    b.beastMelee('rSnatch', c);
+    window.__snatchC = c;
+  }, id);
+  for (let i = 0; i < 200; i++) {
+    await host.evaluate(() => {
+      const g = window.__game;
+      const b = g.boss,
+        S = b && b.aiState,
+        c = window.__snatchC;
+      const D0 = window.__snDbg || { clip: 1 };
+      // 出手前把客機的機體放進判定圓（房主那份；客機的預測跟著快照）
+      // 客機那台自動操作的機體會打猛禽：抓投這段期間不讓牠被打出失衡、被彈刀（實際遊玩時被打斷＝放開，是對的）
+      if (S && D0.clip) {
+        b.staggerT = 0;
+        b.acs = 0;
+        S.flinch = 0;
+        c.meleeClash = () => false;
+      }
+      if (S && S.clip === 'rSnatch' && !S.carried && S.clipT > 1.0) {
+        const sp = S.spot || b.beastSpot(b.beastInfo().melee.rSnatch);
+        c.pos.set(sp.x, c.pos.y, sp.z);
+      }
+      g.loop();
+      const D = (window.__snDbg = window.__snDbg || { clip: 0, carried: 0, st: 0, maxT: 0 });
+      if (S && S.clip === 'rSnatch') {
+        D.clip++;
+        D.maxT = Math.max(D.maxT, S.clipT);
+      }
+      if (S && S.carried) D.carried = S.carried === c.id ? 'client' : S.carried;
+      if (S && D.clip && S.clip !== 'rSnatch' && !D.next)
+        D.next = `${S.clip || '無'}／失衡 ${(b.staggerT || 0).toFixed(1)}／空中 ${S.air}`;
+      if (c.sts && c.sts.carry) D.st++;
+    });
+    await wait(15);
+    const r = await cli.evaluate(() => window.__mpBeast);
+    if (r.carry > 3 && r.up > 2 && i > 120) break;
+  }
+  const r = await cli.evaluate(() => window.__mpBeast);
+  const hd = await host.evaluate(() => window.__snDbg);
+  await cli.screenshot({ path: path.join(SHOT_DIR, 'mp-beast-client.png') });
+  check(ok && r.has, '多人：客機有猛禽');
+  check(r.clips.length >= 1, `多人：客機照快照播猛禽的動作片段（${r.clips.join('、')}）`);
+  check(r.mask & 1, `多人：客機看到身體部位破壞（遮罩 ${r.mask}）`);
+  check(r.hidden, '多人：客機看到打壞的翼下導彈藏起來');
+  check(r.hud, '多人：客機的 Boss 血條下顯示壞掉的部位');
+  check(
+    r.carry > 0 && r.up > 2,
+    `多人：客機被抓投帶上天（${r.carry} 次、升高 ${r.up.toFixed(1)} m；房主：片段 ${hd.clip} 格到 ${hd.maxT.toFixed(2)} 秒、抓到 ${hd.carried}、狀態 ${hd.st} 格、之後 ${hd.next}）`,
+  );
+  await ctx.close();
+}
+
 // 主線第 5 期：多人合作推主線（房主的進度、出口投票、轉場等待與整備、各自三選一、紀錄點同步、全滅失敗、房主遷移）
 async function testMpCampaign(browser, url) {
   console.log('多人主線：出擊、出口投票、轉場整備、各自選模組、紀錄點同步、失敗、房主遷移');
@@ -36967,6 +37153,7 @@ const STEPS = [
     { family: 'testMpBosses' },
   ]),
   ['testMpStatus', (c) => testMpStatus(c.browser, c.base + '?lan=local&test')],
+  ['testMpBeast', (c) => testMpBeast(c.browser, c.base + '?lan=local&test')],
   ['testMpCrowd', (c) => testMpCrowd(c.browser, c.base + '?lan=local&test')],
   ['testMpMapVeh', (c) => testMpMapVeh(c.browser, c.base + '?lan=local&test')],
   ['testMpCampaign', (c) => testMpCampaign(c.browser, c.base + '?lan=local&test')],

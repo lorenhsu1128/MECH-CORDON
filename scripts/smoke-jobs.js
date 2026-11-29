@@ -14,6 +14,7 @@ const { spawn, spawnSync } = require('child_process');
 const SENSITIVE = [
   'testMultiplayer',
   'testMpBosses',
+  'testMpBeast',
   'testMpStatus',
   'testMpCrowd',
   'testMpMapVeh',

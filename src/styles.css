@@ -434,6 +434,45 @@ table.keys td {
   min-height: 0;
   text-shadow: 0 0 6px rgba(0, 0, 0, 0.9);
 }
+/* 身體部位破壞：壞掉的區域（✕）與剛打中的區域的耐久條（game/boss-tier.js 的 bossBodyHud） */
+#bossBody {
+  display: none;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 6px;
+  margin-top: 4px;
+  font-size: 11px;
+  text-shadow: 0 0 5px rgba(0, 0, 0, 0.9);
+}
+#bossBody span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: 9px;
+  background: rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+}
+#bossBody .bx {
+  color: #ffb050;
+  border: 1px solid rgba(255, 150, 60, 0.6);
+}
+#bossBody .bh {
+  color: #fff2c8;
+}
+#bossBody .bh i {
+  display: inline-block;
+  width: 46px;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.18);
+  border-radius: 2px;
+  overflow: hidden;
+}
+#bossBody .bh b {
+  display: block;
+  height: 100%;
+  background: #ffd060;
+}
 #bossBar .name {
   font-size: 13px;
   letter-spacing: 0.15em;

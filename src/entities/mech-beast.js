@@ -23,6 +23,14 @@ Object.assign(MechEntity.prototype, {
   beastInfo() {
     return this.beastDef || (this.beastDef = beastDefOf(this.opts.bossKind));
   },
+  // 抓投：放開抓著的目標（換片段、失衡、擊破）——只是掉下去，不砸
+  beastDrop() {
+    const s = this.aiState;
+    if (!s.carried) return;
+    const t = this.game.entById(s.carried);
+    s.carried = 0;
+    if (t && !t.dead && t.hasStatus && t.hasStatus('carry')) t.clearStatus('carry', 'lost');
+  },
   // 開始一個動作片段（房主）
   beastClip(name) {
     const s = this.aiState;
@@ -31,6 +39,7 @@ Object.assign(MechEntity.prototype, {
     s.rf = 0;
     s.rs = 0;
     s.hitDone = false;
+    this.beastDrop(); // 抓著的目標（抓投）一換片段就放開
     const B = this.beastInfo();
     const M = B && B.melee && B.melee[name];
     s.spot = null;
@@ -198,6 +207,15 @@ Object.assign(MechEntity.prototype, {
       if (dir.lengthSq() < 1e-4) dir.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
       dir.normalize();
       t.takeDamage(M.dmg * dm, M.im * dm, this, t.center(), dir.clone(), undefined, undefined, 'kin');
+      // 抓投（猛禽的 rSnatch）：一次只抓一台（Boss、不能推的除外），帶上天、時間到丟下來（mech-status.js 的 carry）
+      if (M.carry && !s.carried && t.addStatus && !t.dead && !t.isBoss && !t.noPush) {
+        const C = M.carry;
+        if (t.addStatus('carry', C.t, { src: this.id, dmg: C.dmg * dm, im: C.im * dm, slam: C.slam })) {
+          s.carried = t.id;
+          hit = true;
+          continue;
+        }
+      }
       if (t.vel && !t.dead) {
         t.vel.addScaledVector(dir, M.kb || 0);
         if (M.up) {
@@ -596,7 +614,8 @@ Object.assign(MechEntity.prototype, {
           this.beastClip(s.air ? FL.takeoff : FL.land);
         }
       }
-      const to = s.air ? FL.alt : 0;
+      // 盤旋時的高度慢慢起伏（±alt 的 20%）
+      const to = s.air ? FL.alt * (1 + 0.2 * Math.sin((this.t || 0) * 0.45 + this.id)) : 0;
       s.alt += clamp(to - s.alt, (-FL.alt / 0.9) * dt, (FL.alt / 1.3) * dt);
       this.flying = s.alt > 3;
     }
@@ -709,7 +728,12 @@ Object.assign(MechEntity.prototype, {
       if (s.bCd <= 0 && !(s.go > 0)) s.go = 3.5;
       let head = tyaw;
       if (!(s.go > 0) && d < want * 2.2) head = tyaw + s.orb * (d < want ? 1.9 : 1.2);
-      // 在空中：不貼到目標頭頂（太近就繞開，拉開距離之後回頭才有俯衝的角度）
+      // 在空中：繞著目標盤旋（半徑 orbR 的圓：比圓遠就切進去、比圓近就往外，2026-11-29），冷卻好了才切向目標俯衝；
+      // 貼到頭頂時照舊繞開（拉開距離之後回頭才有俯衝的角度）
+      if (FL && s.air && !(s.go > 0)) {
+        const R0 = (FL.orbR || 40) * DS;
+        head = tyaw + s.orb * clamp(Math.PI / 2 - ((d - R0) / R0) * 1.2, 0.35, 2.4);
+      }
       if (FL && s.air && d < this.radius + (pl.radius || 0) + 18) head = tyaw + s.orb * 2.3;
       const err = wrap(head - this.yaw);
       goalSpd = (d > 30 * DS ? B.run : d > 12 * DS || s.go > 0 ? B.trot : B.walk) * this.bodyK('spd'); // 後腿壞了變慢

@@ -1028,6 +1028,12 @@ export const BEAST_DEFS = [
         ...{ air: true, t: 1.26, f: 21, side: 0, R: 4, dmg: 1100, im: 1800, kb: 34, up: 10, high: 10 },
         ...{ path: true, ram: 1.0, sel: { d0: 6, d1: 46, a1: 0.35, w: 6 } },
       },
+      // 抓投（只在空中，2026-11-29）：俯衝抓住一台、帶上天約 1.9 秒（QB 兩次掙脫）、到高處丟下來（mech-status.js 的 carry）
+      rSnatch: {
+        ...{ air: true, t: 1.26, f: 19.5, side: 0, R: 3.4, dmg: 500, im: 600, kb: 0, high: 10 },
+        ...{ path: true, carry: { t: 1.9, dmg: 900, im: 1500, slam: 34 }, open: 1.4 },
+        ...{ sel: { d0: 6, d1: 44, a1: 0.3, w: 3 } },
+      },
     },
     guns: [
       // 翼下的空對地導彈（爆發，重擊）：空中、地面都會放
@@ -1077,7 +1083,7 @@ export const BEAST_DEFS = [
     ],
     clips: [
       ...['rPeck', 'rWingSlashL', 'rWingSlashR', 'rKick', 'rDive', 'rFeather', 'rGust', 'rScreech'],
-      ...['rTakeoff', 'rLand', 'rHit', 'rStagger', 'rDeath'],
+      ...['rTakeoff', 'rLand', 'rHit', 'rStagger', 'rDeath', 'rSnatch'],
     ],
     intro:
       '猛禽型機獸 SHRIKE — 弱爆發、抗能量；平時在空中盤旋，俯衝下來時看地上的路線躲開；打到失衡會掉下來；翼下的導彈與腹下的炸彈艙可以打壞',

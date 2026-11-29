@@ -6,6 +6,7 @@ import { SFX } from '../audio/audio.js';
 import { DS } from '../core/scale.js';
 import { clamp, rnd } from '../core/math.js';
 import { syRank } from '../data/style-meter.js';
+import { escHtml } from '../core/html.js';
 import { HABITS, HABIT_NAMES, bossKitOf } from '../data/boss-kit.js';
 import {
   J_COAM,
@@ -26,6 +27,8 @@ import {
   K_GUARD_K,
   K_GUARD_R,
 } from '../data/boss-tier.js';
+
+const BODY_HUD_MS = 2500; // 剛打中的區域的耐久條顯示多久
 
 // J：算進部位數、打壞時掉補給與結算加成的部位種類（浮游砲、分身、三機合體的分離機體不算）
 const J_KINDS = new Set([
@@ -425,6 +428,33 @@ Object.assign(Game.prototype, {
   },
   // ---------- HUD ----------
   // Boss 血條下的打斷量表與破綻（DOM）、Boss 頭上的量表（畫布）、自己的破甲充能、風格評價的傷害加成
+  // Boss 血條下：身體區域（docs/boss-part-break-design.md）——壞掉的一直留著小圖示，剛打中的還沒壞的區域短暫顯示耐久條
+  bossBodyHud() {
+    const el = document.getElementById('bossBody');
+    if (!el) return;
+    const now = performance.now();
+    const items = [];
+    for (const b of this.bosses || []) {
+      if (b.dead || !b.bodyDefs || !b.bodyDefs()) continue;
+      const S = b.body;
+      if (!S) continue;
+      b.bodyDefs().forEach((R, r) => {
+        if (S.mask & (1 << r)) items.push({ n: R.name, x: 1 });
+        else if (S.hitR === r && now - S.hitAt < BODY_HUD_MS) items.push({ n: R.name, f: b.bodyFrac(r) });
+      });
+    }
+    const key = items.map((i) => i.n + (i.x ? '!' : Math.round(i.f * 40))).join('|');
+    if (key === this._bodyHudK) return;
+    this._bodyHudK = key;
+    el.style.display = items.length ? 'flex' : 'none';
+    el.innerHTML = items
+      .map((i) =>
+        i.x
+          ? `<span class="bx" title="已破壞">✕ ${escHtml(i.n)}</span>`
+          : `<span class="bh">${escHtml(i.n)}<i><b style="width:${(clamp(i.f, 0, 1) * 100).toFixed(0)}%"></b></i></span>`,
+      )
+      .join('');
+  },
   tierHud(c, p, W, H) {
     const bar = document.getElementById('bossTier');
     const bs = (this.bosses || []).filter((b) => !b.dead);

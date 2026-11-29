@@ -811,6 +811,7 @@ export class MechEntity {
         (rb ? rb.spread : 1) *
         (pwfx ? pwfx.spread : 1) *
         (this.wpOff && this.wpOff.sen ? WP.SEN_SPREAD : 1) * // 感測器被打壞（mech-weak.js）
+        (this.body ? this.bodyK('spread') : 1) * // Boss 的身體區域壞了（mech-body.js）
         (this.gx ? this.gearSpreadK(distT, slot) : 1) * // 零件品級的詞條（mech-gear.js）
         airSp +
       (hmul > 1 ? 0.015 * (hmul - 1) * 4 : 0);
@@ -2217,6 +2218,7 @@ export class MechEntity {
   leadK(dist) {
     let k = leadOf(this.fcsAssist(dist));
     if (!this.pilotEnt()) k *= (this.isBoss ? 1.05 : 0.85) * clamp(this.aiSkill || 1, 0.5, 1.25);
+    if (this.body) k *= this.bodyK('lead'); // Boss 的身體區域壞了：預判變差（mech-body.js）
     if (this.gx) k = Math.min(1.1, k + this.gearLeadK(dist, this.lock)); // 近距離輔助、追擊預判（mech-gear.js）
     return k;
   }
@@ -3285,6 +3287,7 @@ export class MechEntity {
       }
     }
     if (this.pilotEnt()) this.oobPush(w, dt);
+    if (this.sts && this.sts.carry) this.statusCarry(dt); // 被猛禽抓著（mech-status.js）：跟著爪子
     // integrate
     const px0 = this.pos.x,
       pz0 = this.pos.z,
