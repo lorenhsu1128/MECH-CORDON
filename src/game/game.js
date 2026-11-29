@@ -39,6 +39,8 @@ export class Game {
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.68;
     this.scene = new THREE.Scene();
+    // 場景本身不動：開著的話每格的 updateMatrix 讓全部子節點強制重算世界矩陣（凍結的地圖物件也一樣）
+    this.scene.matrixAutoUpdate = false;
     this.post = {
       enabled: (() => {
         try {

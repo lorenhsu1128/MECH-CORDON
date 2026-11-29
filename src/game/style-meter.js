@@ -35,12 +35,29 @@ Object.assign(Game.prototype, {
     }
     c.save();
     c.textAlign = 'center';
-    c.shadowColor = 'rgba(0,0,0,.85)';
-    c.shadowBlur = 6;
-    c.font = `italic 900 ${name.length > 1 ? 40 : 48}px Rubik, Noto Sans TC`;
-    c.fillStyle = col;
-    c.fillText(name, x, y);
-    c.shadowBlur = 0;
+    // 等級的大字（帶模糊的陰影）：每格畫 shadowBlur 很貴，等級或畫布縮放改變時才畫進快取的小畫布
+    const sc = c.getTransform().a || 1;
+    const fs = name.length > 1 ? 40 : 48;
+    const key = name + col + sc;
+    let C = this.syCache;
+    if (!C || C.key !== key) {
+      const cv = (C && C.cv) || document.createElement('canvas');
+      const w = 200,
+        h = 80;
+      cv.width = Math.ceil(w * sc);
+      cv.height = Math.ceil(h * sc);
+      const x2 = cv.getContext('2d');
+      x2.setTransform(sc, 0, 0, sc, 0, 0);
+      x2.clearRect(0, 0, w, h);
+      x2.textAlign = 'center';
+      x2.shadowColor = 'rgba(0,0,0,.85)';
+      x2.shadowBlur = 6 * sc;
+      x2.font = `italic 900 ${fs}px Rubik, Noto Sans TC`;
+      x2.fillStyle = col;
+      x2.fillText(name, w / 2, 60); // 基線在 60：上下都留陰影的空間
+      C = this.syCache = { key, cv, w, h };
+    }
+    c.drawImage(C.cv, x - C.w / 2, y - 60, C.w, C.h);
     c.fillStyle = 'rgba(0,0,0,.5)';
     c.fillRect(x - 46, y + 8, 92, 5);
     c.fillStyle = col;

@@ -227,6 +227,51 @@ async function sampling(ctx, page) {
   console.log(`\n== CPU self time 前 30（取樣 ${(tot / 1000).toFixed(0)} ms）`);
   for (const [k, v] of [...self].sort((a, b) => b[1] - a[1]).slice(0, 30))
     console.log(`${((v / tot) * 100).toFixed(1).padStart(5)}%  ${k}`);
+  // 包含子呼叫的時間（同一個樣本裡同一個函式只算一次）與前 10 名 self 的呼叫來源（往上兩層）
+  const parent = new Map();
+  for (const n of profile.nodes) for (const c of n.children || []) parent.set(c, n);
+  const fname = (n) =>
+    `${n.callFrame.functionName || '(anon)'} @${path.basename(n.callFrame.url || '-')}:${n.callFrame.lineNumber}`;
+  const incl = new Map(),
+    callers = new Map();
+  const top10 = new Set(
+    [...self]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10)
+      .map((e) => e[0]),
+  );
+  for (let i = 0; i < profile.samples.length; i++) {
+    const dt = profile.timeDeltas[i] || 0;
+    let n = byId.get(profile.samples[i]);
+    const k0 = fname(n);
+    if (top10.has(k0)) {
+      const up = [];
+      for (let q = parent.get(n.id), d = 0; q && d < 2; q = parent.get(q.id), d++)
+        up.push(fname(q).replace(/ @mech-cordon\.html[^:]*/, ''));
+      const ck = k0 + ' ' + up.join(' < ');
+      callers.set(ck, (callers.get(ck) || 0) + dt);
+    }
+    const seen = new Set();
+    for (; n; n = parent.get(n.id)) {
+      const k = fname(n);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      incl.set(k, (incl.get(k) || 0) + dt);
+    }
+  }
+  console.log(`
+== CPU 包含子呼叫 前 40（遊戲的函式）`);
+  for (const [k, v] of [...incl]
+    .filter(([k]) => k.includes('mech-cordon.html'))
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 40))
+    console.log(`${((v / tot) * 100).toFixed(1).padStart(5)}%  ${k}`);
+  console.log(`
+== self 前 10 的呼叫來源`);
+  for (const [k, v] of [...callers].sort((a, b) => b[1] - a[1]).slice(0, 30)) {
+    const [f, up] = k.split(' ');
+    console.log(`${((v / tot) * 100).toFixed(1).padStart(5)}%  ${f.replace(/ @.*/, '')} < ${up}`);
+  }
   const alloc = new Map();
   const walk = (n, st) => {
     const s2 = [...st, `${n.callFrame.functionName || '(anon)'}@${n.callFrame.lineNumber}`];

@@ -108,10 +108,25 @@ Object.assign(Game.prototype, {
     const dt = Math.min(0.1, (now - this.ptLast) / 1000);
     this.ptLast = now;
     this.ptViews = (this.ptViews || []).filter((v) => v.wrap.isConnected);
+    // 任務中最多 30 Hz 重畫（整張分層圖每格重畫很貴；低標的電腦一格約 1～2 ms）
+    const play = this.state === 'play';
+    this.ptOdd = !this.ptOdd;
     for (const v of this.ptViews) {
-      // 畫面隱藏（display: none）時不畫
-      if (!v.wrap.offsetParent && getComputedStyle(v.wrap).position !== 'fixed') continue;
-      this.ptDraw(v, dt);
+      v.acc = (v.acc || 0) + dt;
+      // 畫面隱藏（display: none）時不畫；讀 offsetParent／getComputedStyle 會讓瀏覽器重新排版
+      // （HUD 每格改 DOM），所以每 8 格才查一次
+      if (!(v.vk > 0)) {
+        v.vk = 8;
+        v.vis = !!v.wrap.offsetParent || getComputedStyle(v.wrap).position === 'fixed';
+      }
+      v.vk--;
+      if (!v.vis) {
+        v.acc = 0;
+        continue;
+      }
+      if (play && this.ptOdd && v.acc < 0.05) continue;
+      this.ptDraw(v, Math.min(0.1, v.acc));
+      v.acc = 0;
     }
     this.ptRaf = this.ptViews.length ? requestAnimationFrame(() => this.ptTick()) : 0;
   },

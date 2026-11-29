@@ -453,6 +453,18 @@ function propMatSig(m) {
 
 const _tc = new THREE.Color();
 const _hw = new THREE.Vector3();
+// 不會動的子樹：關掉 matrixAutoUpdate（先算好一次）；回傳關掉的節點（解凍用）
+function freezeTree(g) {
+  const F = [];
+  g.traverse((q) => {
+    if (!q.matrixAutoUpdate) return;
+    q.updateMatrix();
+    q.matrixAutoUpdate = false;
+    F.push(q);
+  });
+  g.updateMatrixWorld(true);
+  return F;
+}
 export class World {
   constructor(scene, theme, seed, level, feat, opt = {}) {
     this.scene = scene;
@@ -3281,6 +3293,26 @@ export class World {
         v += n;
       }
     }
+    // 凍結矩陣（docs/perf-full-plan.md 的第二輪優化）：合併進去的物件位置已經烤進合併網格，本來就不會動
+    // （要改地圖物件之前一律 propUnmerge，那裡解凍；世界端沒有會動的地圖物件動畫）；整個群組、合併網格、
+    // 地形裝飾關掉 matrixAutoUpdate，場景每格的 updateMatrixWorld 只走過、不重算。
+    // 相接地圖的搬移（torus.js 的 hopObj）自己 updateMatrix＋updateMatrixWorld(true)
+    for (const [g, P] of this.pool) P.frozen = freezeTree(g);
+    freezeTree(root);
+    if (this.decorG) {
+      // 地形裝飾合併之後留下的空群組（一張地圖幾百個）：每格的矩陣、算繪、陰影的走訪都要走過，拿掉
+      // （障礙物、物件參照到的不動）
+      const held = new Set();
+      for (const o of this.obstacles) if (o.group) held.add(o.group);
+      for (const p of this.props || []) if (p.ob && p.ob.group) held.add(p.ob.group);
+      const D = this.decorG;
+      for (let i = D.children.length - 1; i >= 0; i--) {
+        const k = D.children[i];
+        if (k.isMesh || k.children.length || held.has(k) || Object.keys(k.userData).length) continue;
+        D.remove(k);
+      }
+      freezeTree(D);
+    }
     this.poolOutSet = new Set();
   }
   // 自訂關卡的遊玩（不是編輯器；2026-11-13）：建圖時不合併（編輯器要切換產生器物件的顯示），遊玩時擺好物件之後
@@ -3397,7 +3429,15 @@ export class World {
     }
   }
   propUnmerge(p) {
-    if (this.pool && p.ob && p.ob.group) this.poolOut(p.ob.group, true);
+    if (this.pool && p.ob && p.ob.group) {
+      this.poolOut(p.ob.group, true);
+      // 解凍（mergeProps 關掉的 matrixAutoUpdate）：之後受損、倒塌會改位置與旋轉
+      const P = this.pool.get(p.ob.group);
+      if (P && P.frozen) {
+        for (const q of P.frozen) q.matrixAutoUpdate = true;
+        P.frozen = null;
+      }
+    }
     const L = p.pillarMerge;
     if (!L) return;
     p.pillarMerge = null;

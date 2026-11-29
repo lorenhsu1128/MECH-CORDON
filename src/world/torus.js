@@ -212,6 +212,17 @@ export function wrapData(w, fx, fz) {
   w.fx = fx;
   w.fz = fz;
   let n = 0;
+  // 參考點離上一次掃描不到 2 m、障礙物與物件的數量也沒變：沒有東西會越過切口（WRAP_HYS 的緩衝遠大於 2 m），
+  // 不用每格走過幾千個障礙物與物件（低標的電腦每格約 1 ms）
+  const nOb = w.obstacles.length + (w.props ? w.props.length : 0) + (w.ramps ? w.ramps.length : 0);
+  const lazy = w._wdx !== undefined && Math.abs(fx - w._wdx) + Math.abs(fz - w._wdz) < 2 && w._wdn === nOb;
+  if (lazy) {
+    for (const fn of w.wrapHooks || []) n += fn(fx, fz, S, H, hop) || 0;
+    return n;
+  }
+  w._wdx = fx;
+  w._wdz = fz;
+  w._wdn = nOb;
   const done = (w._wd = w._wd || new Set());
   done.clear();
   const obs = (L) => {

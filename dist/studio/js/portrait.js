@@ -88,6 +88,25 @@ function canvas(w, h) {
   c.height = h;
   return c;
 }
+// 縮小過的圖層快取（分層動畫每格都畫整張圖層；在小畫布上從原尺寸縮下來很貴）：q＝縮放比例（0.05 一格），
+// 0.95 以上直接用原圖。回傳 { cv, q }，q 是實際的比例（cv 寬 ÷ 原圖寬）
+const SCALED = new WeakMap();
+function scaledImg(im, q) {
+  if (q >= 0.95) return { cv: im, q: 1 };
+  const W = im.naturalWidth || im.width,
+    H = im.naturalHeight || im.height;
+  let c = SCALED.get(im);
+  if (c && c.k === q) return c;
+  const w = Math.max(1, Math.ceil(W * q)),
+    h = Math.max(1, Math.ceil(H * q));
+  const cv = canvas(w, h);
+  const g = cv.getContext('2d');
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(im, 0, 0, w, h);
+  c = { cv, q: w / W, k: q };
+  SCALED.set(im, c);
+  return c;
+}
 // 圖片裡不透明的範圍 [x, y, w, h]
 function alphaBox(im) {
   const W = im.naturalWidth || im.width,
@@ -265,7 +284,9 @@ export class Portrait {
     const L = this.layersOn && this.pack.layers(P);
     if (L) this.drawLayers(ctx, P, L, patches);
     else {
-      ctx.drawImage(im, 0, 0, W, H);
+      const T = ctx.getTransform();
+      const q = Math.max(0.1, Math.min(1, Math.ceil(Math.hypot(T.a, T.b) * 1.2 * 20) / 20));
+      ctx.drawImage(scaledImg(im, q).cv, 0, 0, W, H);
       for (const [name, box] of patches) {
         const p = name && box && this.pack.patchMasked(P, name, box);
         if (p) ctx.drawImage(p, box[0], box[1], box[2], box[3]);
@@ -278,6 +299,9 @@ export class Portrait {
   // 頭、頭髮繞脖子微微轉動；頭髮由上往下越來越晃（橫向切成細條、各自位移）。不動的時候四層疊起來＝主圖
   drawLayers(ctx, P, L, patches) {
     const t = this.t;
+    // 畫在畫面上的縮放（含裝置像素）：圖層先縮到這個大小（多留兩成）再畫，原尺寸顯示時和以前一樣
+    const T = ctx.getTransform();
+    const q = Math.max(0.1, Math.min(1, Math.ceil(Math.hypot(T.a, T.b) * 1.2 * 20) / 20));
     const face = P.boxes.face;
     // 頭的轉動：繞脖子（臉框下緣再往下一點），很慢的兩個正弦相加；說話時跟著音量點一點
     const piv = [face[0] + face[2] / 2, face[1] + face[3] * 1.12];
@@ -292,33 +316,40 @@ export class Portrait {
       const im = this.pack.imgs[L[g].img];
       const [bx, by, bw, bh] = L[g].box;
       const H = P.h || im.height;
-      // 在原尺寸的暫存畫布上變形（條與條重疊 1 px），再整張畫上去：直接在縮放過的畫布上一條一條畫，條的邊緣會露出細縫
+      // 在暫存畫布上變形（條與條重疊 1 px），再整張畫上去：直接在縮放過的畫布上一條一條畫，條的邊緣會露出細縫。
+      // 暫存畫布照畫面上的大小（q），條的高度是暫存畫布的 4 px
+      const S = scaledImg(im, q),
+        Q = S.q;
       const m = Math.ceil(amp * H * 1.5) + 2;
+      const ow = Math.ceil((bw + m * 2) * Q),
+        oh = Math.ceil(bh * Q);
       const key = P.id + '|' + g;
       const C = (this.swayCv = this.swayCv || {});
-      const off = (C[key] = C[key] || canvas(bw + m * 2, bh));
+      let off = C[key];
+      if (!off || off.width !== ow || off.height !== oh) off = C[key] = canvas(ow, oh);
       const o = off.getContext('2d');
-      o.clearRect(0, 0, off.width, off.height);
+      o.clearRect(0, 0, ow, oh);
       const step = 4;
-      for (let y = by; y < by + bh; y += step) {
+      for (let oy = 0; oy < oh; oy += step) {
+        const y = by + oy / Q;
         const k = Math.pow((y - by) / bh, 1.6);
         const dx =
           k * amp * H * (Math.sin(t * spd + ph + y * 0.006) + 0.35 * Math.sin(t * spd * 2.3 + y * 0.013));
-        const h = Math.min(step + 1, by + bh - y);
-        o.drawImage(im, bx, y, bw, h, m + dx, y - by, bw, h);
+        const h = Math.min(step + 1, oh - oy);
+        o.drawImage(S.cv, bx * Q, by * Q + oy, bw * Q, h, (m + dx) * Q, oy, bw * Q, h);
       }
-      ctx.drawImage(off, bx - m, by);
+      ctx.drawImage(off, bx - m, by, ow / Q, oh / Q);
     };
     ctx.save();
     headT();
     sway('hairb', 0.0045, 1.3, 0);
     ctx.restore();
     const body = this.pack.imgs[L.body.img];
-    ctx.drawImage(body, 0, 0, P.w || body.width, P.h || body.height);
+    ctx.drawImage(scaledImg(body, q).cv, 0, 0, P.w || body.width, P.h || body.height);
     ctx.save();
     headT();
     const head = this.pack.imgs[L.head.img];
-    ctx.drawImage(head, 0, 0, P.w || head.width, P.h || head.height);
+    ctx.drawImage(scaledImg(head, q).cv, 0, 0, P.w || head.width, P.h || head.height);
     for (const [name, box] of patches) {
       const p = name && box && this.pack.patchIn(P, L, name, box);
       if (p) ctx.drawImage(p, box[0], box[1], box[2], box[3]);
