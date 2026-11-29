@@ -232,6 +232,7 @@ Object.assign(Game.prototype, {
         indoor: true,
         cmExp: () => 1.59, // 色彩管理打開時補回的亮度（docs/perf-threejs-upgrade.md 第 4 期，量測值）
         ssaoBase: { kernelRadius: 0.5, minDistance: 0.001, maxDistance: 0.03 },
+        nrmDepth: true, // SSAO 的法線從深度重建：省掉整個場景的再一次算繪（作戰室一格約兩成的 CPU）
       });
       this.hubPipe.setSize(innerWidth, innerHeight);
       this.hubPipe.applyStructural(this.styleP || {});

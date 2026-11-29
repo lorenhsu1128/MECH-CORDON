@@ -263,7 +263,14 @@ export function mergeList(list) {
 
 function mergeable(o, root, moving, names) {
   if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || moving.has(o)) return false;
-  if ((o.name && !names) || Object.keys(o.userData).length || o.children.length) return false;
+  // names＝名稱不重要：GLTFLoader 在 userData 留的原本名稱（userData.name）也不算
+  const ud = Object.keys(o.userData);
+  if (
+    (o.name && !names) ||
+    (ud.length && !(names && ud.length === 1 && ud[0] === 'name')) ||
+    o.children.length
+  )
+    return false;
   const m = o.material;
   // 半透明的只合併不寫深度的（貼花、加色的光）：彼此不重疊，不受排序影響
   // 描邊外殼的材質由渲染風格整個開關（style/pipeline.js 的 hull、hullOff），關著時照樣合併

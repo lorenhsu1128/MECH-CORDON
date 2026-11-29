@@ -5,6 +5,7 @@
 import { gBox, gCyl, gSph, mergeGeos, P } from './geometry.js';
 import { HA, haChar, haProp, pbrMat, splitMeshY } from './hangar-assets.js';
 import { MS } from '../core/scale.js';
+import { mergeStatic } from './mesh-merge.js';
 import { GpuFx } from '../fx/gpu.js';
 import { FXG, LINE, pickCell } from '../fx/atlas.js';
 
@@ -1903,7 +1904,39 @@ export function buildHangar(kind) {
   // 整備架的固定臂、走道的高度
   bakeStatic(st);
   H.light = L;
+  mergeHangar(H);
   return H;
+}
+// 不會動的部分（st 與直接放在根節點的道具、貼花、燈具）依材質合併成少數網格（docs/perf-full-plan.md 的
+// 第二輪優化：格納庫一個場景六百多次繪製，低標的內顯卡在顯示卡）。H 參照到的節點（固定臂、吊車、技師、燈、
+// 閃燈…）與它們底下的不合併
+function mergeHangar(H) {
+  const st = H.stRoot,
+    R = H.root;
+  const refs = new Set(),
+    seen = new Set();
+  const walk = (v, d) => {
+    if (!v || typeof v !== 'object' || seen.has(v) || d > 5) return;
+    seen.add(v);
+    if (v.isObject3D) {
+      if (v !== H.root && v !== st) refs.add(v);
+      return;
+    }
+    if (v.isMaterial || v.isTexture || v.isBufferGeometry) return;
+    for (const k in v) walk(v[k], d + 1);
+  };
+  for (const k in H) if (k !== 'root' && k !== 'stRoot' && k !== 'M') walk(H[k], 0);
+  const only = new Set();
+  R.traverse((o) => {
+    if (!o.isMesh) return;
+    for (let p = o; p && p !== R; p = p.parent) if (refs.has(p)) return;
+    only.add(o);
+  });
+  const before = new Set();
+  R.traverse((o) => o.isMesh && before.add(o));
+  mergeStatic(R, new Set(), new Set(), { names: true, only });
+  H.merged = [];
+  R.traverse((o) => o.isMesh && !before.has(o) && H.merged.push(o.geometry));
 }
 
 const _v = new THREE.Vector3(),
@@ -2365,6 +2398,7 @@ export function disposeHangar(H) {
     }
   }
   for (const tx of H.scroll) tx.dispose();
+  for (const g of H.merged || []) g.dispose(); // mergeHangar 合併出來的
 }
 
 // 作戰室窗外的格納庫（game/hub-holo.js）：隨機多放幾個走動的技師與來回的維修車（座標是格納庫的單位，1＝3 m）。
