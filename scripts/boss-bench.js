@@ -7,6 +7,7 @@
 //   node scripts/boss-bench.js --boss=artillery,spider  只跑這幾隻（BOSSES 的 kind）
 //   node scripts/boss-bench.js --boss=core              只跑每個刁鑽度一隻的代表（core，約 15 分鐘）
 //   node scripts/boss-bench.js --build=old,max --tag=now --cap=420
+//   node scripts/boss-bench.js --boss=core --nobody      不套用身體部位破壞（和平常的比較擊破時間）
 //
 // 配裝（BUILDS）：new＝剛開始（白裝、駕駛員 1 級、沒有模組）；old＝改版前的上限（白裝、駕駛員 35 級的 34 點、
 // 6 個一般模組 2 級）；max＝現在的上限（全金零件＋調校、駕駛員 45 級含極致技能、一般模組 3 級＋2 個傳說）。
@@ -159,6 +160,7 @@ function runFight(o) {
   window.__reseed(4242 + o.seed);
   g.autoPickMod = true;
   g.bossAfAuto = !o.noAf; // 依戰力的 Boss 詞綴（模擬器平常不帶）
+  g.bodyTestOff = !!o.noBody; // --nobody：不套用身體部位破壞（docs/boss-part-break-design.md，比較擊破時間用）
   g.simSeen = () => ({ bossT: { [o.kind]: o.tier } });
   g.simStart('boss', o.kind);
   const p = g.player;
@@ -388,7 +390,13 @@ const buildDefs = (L) => ({
         });
         const info = await page.evaluate(setupBuild, buildDefs(bo.L)[bn]);
         const r0 = Date.now();
-        const st = await page.evaluate(runFight, { kind: bo.kind, tier: bo.tier, cap: CAP, seed: 1 });
+        const st = await page.evaluate(runFight, {
+          kind: bo.kind,
+          tier: bo.tier,
+          cap: CAP,
+          seed: 1,
+          noBody: !!args.nobody,
+        });
         const row = {
           boss: bo.kind,
           tier: bo.tier,

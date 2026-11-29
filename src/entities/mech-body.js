@@ -20,6 +20,7 @@ Object.assign(MechEntity.prototype, {
   // 這隻的身體區域（沒有＝null）：只有 Boss 本體
   bodyDefs() {
     if (this._bodyD !== undefined) return this._bodyD;
+    if (this.game && this.game.bodyTestOff) return (this._bodyD = null); // 量測用（scripts/boss-bench.js --nobody）
     const key = this.isBoss && this.ai !== 'part' && this.boss3Key ? this.boss3Key() : null;
     return (this._bodyD = (key && BODY[key]) || null);
   },
