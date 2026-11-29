@@ -1432,6 +1432,25 @@ async function testBeast(browser, key) {
         ),
       });
     }
+    // 客機：快照的 bt（serTier）帶打壞的部位機能 → 客機的 tierFlag 與 beastFx 照樣藏起來
+    {
+      const hideB = B.hide || {};
+      const nodes = b.model.beast.nodes;
+      const lost = Object.keys(hideB).filter((f) => b.tierFlag(f));
+      const all = Object.values(hideB).flat();
+      for (const n of all) if (nodes[n]) nodes[n].visible = true;
+      const bt = b.serTier();
+      b.remote = true;
+      b.btC = bt ? JSON.parse(JSON.stringify(bt)) : null;
+      b.beastFx(1 / 60);
+      out.cli = {
+        n: lost.length,
+        flags: lost.every((f) => b.tierFlag(f)),
+        hidden: lost.every((f) => hideB[f].every((n) => nodes[n] && !nodes[n].visible)),
+      };
+      b.remote = false;
+      b.btC = null;
+    }
     b.hp = b.maxHp * 0.6;
     window.__pump(0.6);
     out.fix = {
@@ -1639,6 +1658,7 @@ async function testBeast(browser, key) {
     if (q.status !== null) check(q.status, `武器「${q.id}」：附加狀態效果`);
   }
   for (const q of r.parts) check(q.flag && q.hidden, `打壞部位「${q.f}」：機能停用、那一塊藏起來`);
+  if (r.cli.n) check(r.cli.flags && r.cli.hidden, `客機：照快照的 bt 也藏起打壞的武器（${r.cli.n} 個）`);
   check(
     r.fix.ph === 2 && r.fix.flags === 0 && r.fix.parts === r.spawn.want && r.fix.vis,
     `進第二型態：修復被打壞的武器（部位 ${r.fix.parts} 個）`,

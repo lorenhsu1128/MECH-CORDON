@@ -650,7 +650,10 @@ Object.assign(MechEntity.prototype, {
     if (!s || !this.isBoss) return null;
     const ch = s.ch;
     const hb = this.tierHabitBits();
-    if (!ch && !(s.openT > 0) && !s.cp && !hb && !s.pa && !s.shell) return null;
+    // 打壞的部位機能（BOSS_KIT 的 parts[].flag）：客機的 tierFlag 用它（機獸藏起武器、各 Boss 的外觀）
+    let lost = '';
+    if (s.lostF) for (const f in s.lostF) if (s.lostF[f] > 0) lost += (lost ? ',' : '') + f;
+    if (!ch && !(s.openT > 0) && !s.cp && !hb && !s.pa && !s.shell && !lost) return null;
     const T = tierRow(this.bossTier());
     return [
       ch ? Math.round((ch.t / ch.T) * 100) : -1,
@@ -661,6 +664,7 @@ Object.assign(MechEntity.prototype, {
       s.cp ? s.cp.by : -1, // 誰的反擊點
       hb, // 正在應對的習慣（1 空中 2 貼身 4 遠距 8 掩體）
       s.shell ? Math.max(1, Math.round(s.shell.t * 10)) : 0, // 裝甲殼的剩餘秒數 ×10
+      lost, // 打壞的部位機能，逗號分隔
     ];
   },
   // 顯示用的狀態（房主＝自己的 bt；客機＝快照）：{ chg, gauge, open, fake, guard, second, name }
@@ -755,6 +759,10 @@ Object.assign(MechEntity.prototype, {
   },
   // 部位負責的機能（BOSS_KIT 的 parts[].flag）被打壞了沒
   tierFlag(f) {
+    if (this.remote) {
+      const v = this.btC;
+      return !!(v && v[8] && (',' + v[8] + ',').includes(',' + f + ','));
+    }
     const s = this.bt;
     return !!(s && s.lostF && s.lostF[f] > 0);
   },
