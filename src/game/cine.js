@@ -205,23 +205,11 @@ Object.assign(Game.prototype, {
     // 3D 場景與演員先建好、預熱，台詞的語音先解碼（game/cine-prep.js）
     await this.cinePrep(c);
     if (this.cine !== c) return;
-    // 第一格先在載入畫面底下畫一次（時間停在開頭、不觸發事件）：第一鏡的演員、自動的人與車、2D 舞台的立繪與畫布在這裡建好，
-    // 開始播放時沿用（以前開始播放的第一格卡約 0.5 秒）
-    const p0 = c.paused;
-    try {
-      c.dry = true;
-      c.started = true;
-      c.paused = true;
-      this.cineTick(0);
-    } catch (err) {
-      /* 失敗就照原本的流程在第一格建 */
-    } finally {
-      c.dry = false;
-      c.paused = p0;
-      c.started = false;
-    }
+    // 載入畫面底下再等 3 格：預熱排進顯示卡的工作（著色器的連結、貼圖上傳）在第一次把畫面合成出來時才整批做完，
+    // 以前會落在開始播放的第一格（卡 0.25～0.75 秒，2026-11-29 量的）；在這裡等掉，開始之後第一格約 20 ms
+    for (let i = 0; i < 3 && this.cine === c; i++)
+      await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     if (this.cine !== c) return;
-    c.pre0 = c.shot >= 0 && c.t === 0;
     $('cineLoad').classList.remove('on');
     c.musicOk = ok || !!c.musReady;
     this.cineStartClock(c.t);
@@ -240,13 +228,9 @@ Object.assign(Game.prototype, {
     this.cineMusic(t);
     c.started = true;
     c.fired = new Set();
-    // 跳時間（劇場的跳鏡頭、cineSeek）：目前鏡頭的掛勾先收掉；開頭先畫過的第一鏡（cinePlay 的 pre0）沿用
-    if (c.pre0 && t === 0) c.pre0 = false;
-    else {
-      c.pre0 = false;
-      if (c.shot >= 0) this.cineHookCall(c.def.shots[c.shot], 'exit');
-      c.shot = -1;
-    }
+    // 跳時間（劇場的跳鏡頭、cineSeek）：目前鏡頭的掛勾先收掉
+    if (c.shot >= 0) this.cineHookCall(c.def.shots[c.shot], 'exit');
+    c.shot = -1;
     this.cineStartReset(c);
   },
   // 配樂：從第 t 秒開始依 ctx 時間排程（c.t0＝第 0 秒的 ctx 時間）
@@ -671,7 +655,7 @@ Object.assign(Game.prototype, {
     const lt = t - S.at;
     // 事件
     const evs = S.ev || [];
-    for (let i = 0; i < evs.length && !c.dry; i++) {
+    for (let i = 0; i < evs.length; i++) {
       const id = si + ':' + i;
       if (evs[i].t <= lt && !c.fired.has(id)) {
         c.fired.add(id);
