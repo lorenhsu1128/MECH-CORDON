@@ -19,7 +19,7 @@ import { styleCat, tagStyle } from './style/shader.js';
 // 網址帶 nomerge 時不合併遊戲實體（效能比較用）
 const OFF = typeof location !== 'undefined' && /[?&]nomerge\b/.test(location.search || '');
 // 網址帶 noshproxy 時不做陰影的代理（比較用）
-const SP_OFF = typeof location !== 'undefined' && /[?&]noshproxyb/.test(location.search || '');
+const SP_OFF = typeof location !== 'undefined' && /[?&]noshproxy\b/.test(location.search || '');
 
 // 只畫在陰影裡的網格（shadowProxy）：放在這個圖層，一般的鏡頭（只有圖層 0）看不到、射線也打不到；
 // 每個平行光的陰影鏡頭打開這個圖層（three.js r187 的陰影鏡頭有 0 以外的圖層時用它自己的圖層，否則跟著主鏡頭）
