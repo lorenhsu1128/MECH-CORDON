@@ -7,44 +7,53 @@
 // ============================================================
 import { isOutline } from '../render/geometry.js';
 
+// 批次（docs/perf-full-plan.md 的減少繪製次數第 3 期）：以前每條帶子一個網格與材質（戰鬥中二十幾次繪製），
+// 現在依種類（地面／一般 × 加色／一般混合）各一個網格，顏色、透明度、地面的條紋參數改成每個頂點的屬性
 const VS = `
 attribute float alpha;
+attribute vec3 rcol;
 varying float vA;
+varying vec3 vCol;
 void main() {
   vA = alpha;
+  vCol = rcol;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 const FS = `
-uniform vec3 color;
-uniform float opacity;
 varying float vA;
+varying vec3 vCol;
 void main() {
-  gl_FragColor = vec4(color, opacity * vA);
+  gl_FragColor = vec4(vCol, vA);
 }`;
 
-// 地面的帶子：cu.x＝橫向（0～1）、cu.y＝沿著帶子的世界距離（÷機體倍率）
+// 地面的帶子：cu.x＝橫向（0～1）、cu.y＝沿著帶子的世界距離（÷機體倍率）；
+// gp＝(soft, streak, freq, flow)、gq＝(core, along)
 const GVS = `
 attribute float alpha;
+attribute vec3 rcol;
 attribute vec2 cu;
+attribute vec4 gp;
+attribute vec2 gq;
 varying float vA;
+varying vec3 vCol;
 varying vec2 vC;
+varying vec4 vP;
+varying vec2 vQ;
 void main() {
   vA = alpha;
+  vCol = rcol;
   vC = cu;
+  vP = gp;
+  vQ = gq;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`;
 const GFS = `
-uniform vec3 color;
-uniform float opacity;
-uniform float soft;
-uniform float streak;
-uniform float freq;
-uniform float flow;
 uniform float time;
-uniform float core;
-uniform float along;
 varying float vA;
+varying vec3 vCol;
 varying vec2 vC;
+varying vec4 vP;
+varying vec2 vQ;
 float h1(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vn(vec2 p) {
   vec2 i = floor(p), f = fract(p);
@@ -52,6 +61,7 @@ float vn(vec2 p) {
   return mix(mix(h1(i), h1(i + vec2(1.0, 0.0)), f.x), mix(h1(i + vec2(0.0, 1.0)), h1(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 void main() {
+  float soft = vP.x, streak = vP.y, freq = vP.z, flow = vP.w, core = vQ.x, along = vQ.y;
   float e = 1.0 - abs(vC.x * 2.0 - 1.0);
   float a = smoothstep(0.0, soft, e);
   // 條紋：橫向分成幾條，沿著帶子慢慢變化（拉長的雜訊＝速度線）
@@ -59,60 +69,75 @@ void main() {
   float n = vn(vec2(vC.x * freq, y)) * 0.65 + vn(vec2(vC.x * freq * 2.3 + 7.0, y * 1.7)) * 0.35;
   a *= mix(1.0, smoothstep(0.28, 0.72, n), streak);
   // 中線比較亮（氣流的核心）
-  vec3 c = color + vec3(core) * smoothstep(0.55, 1.0, e);
-  gl_FragColor = vec4(c, opacity * vA * a);
+  vec3 c = vCol + vec3(core) * smoothstep(0.55, 1.0, e);
+  gl_FragColor = vec4(c, vA * a);
 }`;
 
+// 一條帶子：只有資料（點、參數），畫在所屬種類的批次網格裡
 class Ribbon {
-  constructor(scene, max, o) {
+  constructor(max, o) {
     this.max = max;
-    this.pts = []; // { a, b, t }（t＝已經存在的秒數）
-    const g = new THREE.BufferGeometry();
-    this.pos = new Float32Array(max * 2 * 3);
-    this.alp = new Float32Array(max * 2);
-    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('alpha', new THREE.BufferAttribute(this.alp, 1).setUsage(THREE.DynamicDrawUsage));
-    const G = o.ground;
-    if (G) {
-      this.cu = new Float32Array(max * 2 * 2);
-      g.setAttribute('cu', new THREE.BufferAttribute(this.cu, 2).setUsage(THREE.DynamicDrawUsage));
-      this.dist = 0; // 沿著帶子累積的距離
-    }
-    const idx = [];
-    for (let i = 0; i < max - 1; i++) {
-      const a = i * 2;
-      idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-    }
-    g.setIndex(idx);
-    g.setDrawRange(0, 0);
-    const U = { color: { value: new THREE.Color(o.color) }, opacity: { value: o.opacity } };
-    if (G)
-      Object.assign(U, {
-        soft: { value: G.soft != null ? G.soft : 0.6 },
-        streak: { value: G.streak != null ? G.streak : 0.6 },
-        freq: { value: G.freq || 6 },
-        flow: { value: G.flow || 0 },
-        core: { value: G.core || 0 },
-        along: { value: G.along || 0.7 },
-        time: { value: 0 },
-      });
+    this.pts = []; // { a, b, t, d }（t＝已經存在的秒數、d＝沿著帶子的距離）
+    this.ground = !!o.ground;
+    this.cu = this.ground; // 舊的欄位名稱：地面的帶子
+    this.kind = (this.ground ? 'g' : 'n') + (o.additive ? 'a' : 'b');
+    this.color = new THREE.Color(o.color);
+    this.opacity = o.opacity;
+    this.idle = 0;
+    this.o = o;
+  }
+}
+
+// 一種的批次網格：容量不夠時換更大的幾何
+class Batch {
+  constructor(scene, kind) {
+    this.scene = scene;
+    this.ground = kind[0] === 'g';
+    const add = kind[1] === 'a';
+    this.time = { value: 0 };
     this.mat = new THREE.ShaderMaterial({
-      vertexShader: G ? GVS : VS,
-      fragmentShader: G ? GFS : FS,
-      uniforms: U,
+      vertexShader: this.ground ? GVS : VS,
+      fragmentShader: this.ground ? GFS : FS,
+      uniforms: this.ground ? { time: this.time } : {},
       transparent: true,
       depthWrite: false,
       side: THREE.DoubleSide,
-      blending: o.additive ? THREE.AdditiveBlending : THREE.NormalBlending,
+      blending: add ? THREE.AdditiveBlending : THREE.NormalBlending,
     });
-    this.mesh = new THREE.Mesh(g, this.mat);
+    this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.mat);
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = G ? (o.additive ? 3 : 2) : o.additive ? 6 : 4;
+    this.mesh.renderOrder = this.ground ? (add ? 3 : 2) : add ? 6 : 4;
     this.mesh.userData.noFade = true;
     this.mesh.userData.helper = true;
+    this.cap = 0;
+    this.grow(256);
     scene.add(this.mesh);
-    this.idle = 0;
-    this.o = o;
+  }
+  // v＝頂點數
+  grow(v) {
+    let cap = this.cap || 256;
+    while (cap < v) cap *= 2;
+    if (cap === this.cap) return;
+    this.cap = cap;
+    const g = new THREE.BufferGeometry();
+    const at = (name, n, arr) => {
+      g.setAttribute(name, new THREE.BufferAttribute(arr, n).setUsage(THREE.DynamicDrawUsage));
+      return arr;
+    };
+    this.pos = at('position', 3, new Float32Array(cap * 3));
+    this.alp = at('alpha', 1, new Float32Array(cap));
+    this.col = at('rcol', 3, new Float32Array(cap * 3));
+    if (this.ground) {
+      this.cu = at('cu', 2, new Float32Array(cap * 2));
+      this.gp = at('gp', 4, new Float32Array(cap * 4));
+      this.gq = at('gq', 2, new Float32Array(cap * 2));
+    }
+    this.idx = new Uint32Array((cap / 2) * 6);
+    g.setIndex(new THREE.BufferAttribute(this.idx, 1).setUsage(THREE.DynamicDrawUsage));
+    g.setDrawRange(0, 0);
+    const old = this.mesh.geometry;
+    this.mesh.geometry = g;
+    old.dispose();
   }
 }
 
@@ -120,6 +145,7 @@ export class RibbonFx {
   constructor(scene) {
     this.scene = scene;
     this.map = new Map();
+    this.batches = new Map();
     this.time = 0;
   }
   // a、b：世界座標（會複製）；o：{ color, opacity, life（秒）, max（點數）, additive,
@@ -128,12 +154,12 @@ export class RibbonFx {
   push(key, a, b, o) {
     let r = this.map.get(key);
     if (!r) {
-      r = new Ribbon(this.scene, o.max || 16, o);
+      r = new Ribbon(o.max || 16, o);
       this.map.set(key, r);
     }
     r.o.life = o.life;
-    r.mat.uniforms.color.value.set(o.color);
-    r.mat.uniforms.opacity.value = o.opacity;
+    r.color.set(o.color);
+    r.opacity = o.opacity;
     r.idle = 0;
     r.o.shrink = o.shrink || 0;
     const P = r.pts;
@@ -151,7 +177,7 @@ export class RibbonFx {
       }
     }
     let d = 0;
-    if (r.cu && P.length) {
+    if (r.ground && P.length) {
       const q = P[P.length - 1];
       d =
         q.d +
@@ -166,60 +192,120 @@ export class RibbonFx {
     const r = this.map.get(key);
     if (r) r.pts.length = 0;
   }
+  batch(kind) {
+    let B = this.batches.get(kind);
+    if (!B) this.batches.set(kind, (B = new Batch(this.scene, kind)));
+    return B;
+  }
   update(dt) {
     this.time += dt;
+    // 這一格每種要幾個頂點
+    const need = new Map();
     for (const [key, r] of this.map) {
-      if (r.cu) r.mat.uniforms.time.value = this.time;
       r.idle += dt;
       const life = r.o.life;
-      let n = 0;
       for (const p of r.pts) p.t += dt;
       while (r.pts.length && r.pts[0].t >= life) r.pts.shift();
+      if (!r.pts.length && r.idle > 1) {
+        this.map.delete(key);
+        continue;
+      }
+      if (r.pts.length >= 2) need.set(r.kind, (need.get(r.kind) || 0) + r.pts.length * 2);
+    }
+    for (const [kind, B] of this.batches) if (!need.has(kind)) B.mesh.geometry.setDrawRange(0, 0);
+    if (!need.size) return;
+    const fill = new Map(); // 種類 → { v 頂點, i 索引 }
+    for (const [kind, n] of need) {
+      const B = this.batch(kind);
+      B.grow(n);
+      B.time.value = this.time;
+      fill.set(kind, { B, v: 0, i: 0 });
+    }
+    for (const r of this.map.values()) {
       const P = r.pts;
+      if (P.length < 2) continue;
+      const F = fill.get(r.kind),
+        B = F.B;
+      const life = r.o.life;
+      const edge = r.o.edge !== undefined ? r.o.edge : 1;
+      const c = r.color,
+        op = r.opacity;
+      const G = r.o.ground;
+      const v0 = F.v;
       for (let i = 0; i < P.length; i++) {
         const p = P[i],
-          j = n * 6,
+          v = F.v,
+          j = v * 3,
           // 越舊越透明；最新的一點也稍微淡一點，帶子的頭比較尖
-          f = (1 - p.t / life) * (i === P.length - 1 ? 0.6 : 1);
+          f = (1 - p.t / life) * (i === P.length - 1 ? 0.6 : 1) * op;
         // 越舊越窄（往中線收）
         const sh = r.o.shrink ? (r.o.shrink * p.t) / life / 2 : 0;
-        r.pos[j] = p.a.x + (p.b.x - p.a.x) * sh;
-        r.pos[j + 1] = p.a.y + (p.b.y - p.a.y) * sh;
-        r.pos[j + 2] = p.a.z + (p.b.z - p.a.z) * sh;
-        r.pos[j + 3] = p.b.x + (p.a.x - p.b.x) * sh;
-        r.pos[j + 4] = p.b.y + (p.a.y - p.b.y) * sh;
-        r.pos[j + 5] = p.b.z + (p.a.z - p.b.z) * sh;
-        if (r.cu) {
-          const c = n * 4;
-          r.cu[c] = 0;
-          r.cu[c + 1] = p.d;
-          r.cu[c + 2] = 1;
-          r.cu[c + 3] = p.d;
+        B.pos[j] = p.a.x + (p.b.x - p.a.x) * sh;
+        B.pos[j + 1] = p.a.y + (p.b.y - p.a.y) * sh;
+        B.pos[j + 2] = p.a.z + (p.b.z - p.a.z) * sh;
+        B.pos[j + 3] = p.b.x + (p.a.x - p.b.x) * sh;
+        B.pos[j + 4] = p.b.y + (p.a.y - p.b.y) * sh;
+        B.pos[j + 5] = p.b.z + (p.a.z - p.b.z) * sh;
+        for (let k = 0; k < 2; k++) {
+          B.col[j + k * 3] = c.r;
+          B.col[j + k * 3 + 1] = c.g;
+          B.col[j + k * 3 + 2] = c.b;
         }
-        r.alp[n * 2] = f;
-        r.alp[n * 2 + 1] = f * (r.o.edge !== undefined ? r.o.edge : 1);
-        n++;
+        B.alp[v] = f;
+        B.alp[v + 1] = f * edge;
+        if (B.ground) {
+          const q = v * 2;
+          B.cu[q] = 0;
+          B.cu[q + 1] = p.d;
+          B.cu[q + 2] = 1;
+          B.cu[q + 3] = p.d;
+          for (let k = 0; k < 2; k++) {
+            const s = (v + k) * 4;
+            B.gp[s] = G.soft != null ? G.soft : 0.6;
+            B.gp[s + 1] = G.streak != null ? G.streak : 0.6;
+            B.gp[s + 2] = G.freq || 6;
+            B.gp[s + 3] = G.flow || 0;
+            B.gq[(v + k) * 2] = G.core || 0;
+            B.gq[(v + k) * 2 + 1] = G.along || 0.7;
+          }
+        }
+        F.v += 2;
       }
-      const g = r.mesh.geometry;
-      g.attributes.position.needsUpdate = true;
-      g.attributes.alpha.needsUpdate = true;
-      if (r.cu) g.attributes.cu.needsUpdate = true;
-      g.setDrawRange(0, Math.max(0, n - 1) * 6);
-      if (!P.length && r.idle > 1) {
-        this.scene.remove(r.mesh);
-        g.dispose();
-        r.mat.dispose();
-        this.map.delete(key);
+      // 這條帶子相鄰兩對點之間的四邊形
+      for (let i = 0; i < P.length - 1; i++) {
+        const a = v0 + i * 2;
+        B.idx[F.i++] = a;
+        B.idx[F.i++] = a + 1;
+        B.idx[F.i++] = a + 2;
+        B.idx[F.i++] = a + 1;
+        B.idx[F.i++] = a + 3;
+        B.idx[F.i++] = a + 2;
       }
+    }
+    for (const { B, v, i } of fill.values()) {
+      const g = B.mesh.geometry;
+      for (const name of B.ground
+        ? ['position', 'alpha', 'rcol', 'cu', 'gp', 'gq']
+        : ['position', 'alpha', 'rcol']) {
+        const at = g.attributes[name];
+        at.clearUpdateRanges();
+        at.addUpdateRange(0, v * at.itemSize);
+        at.needsUpdate = true;
+      }
+      g.index.clearUpdateRanges();
+      g.index.addUpdateRange(0, i);
+      g.index.needsUpdate = true;
+      g.setDrawRange(0, i);
     }
   }
   clear() {
-    for (const r of this.map.values()) {
-      this.scene.remove(r.mesh);
-      r.mesh.geometry.dispose();
-      r.mat.dispose();
-    }
     this.map.clear();
+    for (const B of this.batches.values()) {
+      this.scene.remove(B.mesh);
+      B.mesh.geometry.dispose();
+      B.mat.dispose();
+    }
+    this.batches.clear();
   }
 }
 
