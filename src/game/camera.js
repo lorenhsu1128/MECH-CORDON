@@ -245,7 +245,7 @@ Object.assign(Game.prototype, {
       ent.xrayFor = ent.mesh;
       const list = [];
       ent.mesh.traverse((o) => {
-        if (!o.isMesh || o.userData.xray || !o.geometry) return;
+        if (!o.isMesh || o.userData.xray || o.userData.shadowOnly || !o.geometry) return;
         const m = o.material;
         if (!m || Array.isArray(m) || m.transparent || isOutline(m) || m.blending === THREE.AdditiveBlending)
           return;

@@ -161,7 +161,7 @@ export function foeMerged(key, build0) {
       return s;
     };
     measureBodyBoxes(rig, moving); // 命中用的外框（render/hit-parts.js）：合併網格之前量
-    const restore = mergeStatic(root, moving, detach());
+    const restore = mergeStatic(root, moving, detach(), { shadowProxy: true });
     rig.merged = true; // 遊戲實體的 mergeRig 不再合併一次
     if (d && restore) {
       d.unmerge = () => {
@@ -171,7 +171,7 @@ export function foeMerged(key, build0) {
       // 裝甲板拆下之後再合併一次（只剩擊破時拆開的區塊要記下來）
       d.remerge = () => {
         if (d.unmerge) return;
-        const r = mergeStatic(root, moving, detach());
+        const r = mergeStatic(root, moving, detach(), { shadowProxy: true });
         d.unmerge = r
           ? () => {
               r();

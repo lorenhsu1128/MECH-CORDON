@@ -14,7 +14,15 @@ import {
   buildWarehouse,
   warehouseRidge,
 } from './cover-models.js';
-import { attrSig, mergeList, mergeStatic } from '../render/mesh-merge.js';
+import {
+  attrSig,
+  mergeList,
+  mergeStatic,
+  SHADOW_LAYER,
+  SHADOW_PROXY_MAT,
+  shadowProxyOK,
+  PROXY_SRC,
+} from '../render/mesh-merge.js';
 import { isFine, fineDist } from '../render/detail.js';
 import { isOutline } from '../render/geometry.js';
 import { markSmoothable, styleCat, tagStyle } from '../render/style/shader.js';
@@ -455,6 +463,7 @@ const _tc = new THREE.Color();
 const _hw = new THREE.Vector3();
 // 不會動的子樹：關掉 matrixAutoUpdate（先算好一次）；回傳關掉的節點（解凍用）
 const _pfv = new THREE.Vector3();
+const POOL_SHADOW = 2; // 陰影的代理：幾格合併格合成一個（poolShadowProxy）
 function freezeTree(g) {
   const F = [];
   g.traverse((q) => {
@@ -3294,6 +3303,7 @@ export class World {
         v += n;
       }
     }
+    this.poolShadowProxy(root, cell);
     // 凍結矩陣（docs/perf-full-plan.md 的第二輪優化）：合併進去的物件位置已經烤進合併網格，本來就不會動
     // （要改地圖物件之前一律 propUnmerge，那裡解凍；世界端沒有會動的地圖物件動畫）；整個群組、合併網格、
     // 地形裝飾關掉 matrixAutoUpdate，場景每格的 updateMatrixWorld 只走過、不重算。
@@ -3359,6 +3369,78 @@ export class World {
     }
     this.poolOutSet = new Set();
   }
+  // 陰影的代理（docs/perf-full-plan.md 的減少繪製次數第 1 期）：合併網格依 2×2 格（POOL_SHADOW 倍的合併格）
+  // 再合成只有位置的網格，只畫在陰影裡（SHADOW_LAYER），合併網格自己不再投影（陰影那一次一張地圖約 40 → 10 次繪製）。
+  // 拿出來（poolOut）時代理裡同一段頂點也縮成一點，放回去時還原（it.pm／it.pb）
+  poolShadowProxy(root, cell) {
+    const big = cell * POOL_SHADOW;
+    const by = new Map();
+    for (const m of root.children) {
+      if (!m.isMesh || !shadowProxyOK(m)) continue;
+      const g = m.geometry;
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      const c = g.boundingSphere.center;
+      const k = Math.floor(c.x / big) + ',' + Math.floor(c.z / big);
+      let L = by.get(k);
+      if (!L) by.set(k, (L = []));
+      L.push(m);
+    }
+    const at = new Map(); // 合併網格 → { pm 代理, base 在代理裡的起點 }
+    for (const L of by.values()) {
+      if (L.length < 2) continue;
+      let n = 0,
+        ni = 0;
+      for (const m of L) {
+        const g = m.geometry;
+        n += g.attributes.position.count;
+        ni += g.index ? g.index.count : g.attributes.position.count;
+      }
+      const pos = new Float32Array(n * 3),
+        ix = n > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+      let o = 0,
+        oi = 0;
+      const geo = new THREE.BufferGeometry();
+      for (const m of L) {
+        const g = m.geometry,
+          P = g.attributes.position,
+          c = P.count;
+        for (let i = 0; i < c; i++) {
+          pos[(o + i) * 3] = P.getX(i);
+          pos[(o + i) * 3 + 1] = P.getY(i);
+          pos[(o + i) * 3 + 2] = P.getZ(i);
+        }
+        if (g.index) for (let k = 0; k < g.index.count; k++) ix[oi++] = g.index.getX(k) + o;
+        else for (let k = 0; k < c; k++) ix[oi++] = k + o;
+        at.set(m, { geo, base: o });
+        o += c;
+      }
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setIndex(new THREE.BufferAttribute(ix, 1));
+      geo.computeBoundingSphere();
+      const pm = new THREE.Mesh(geo, SHADOW_PROXY_MAT);
+      pm.layers.set(SHADOW_LAYER);
+      pm.castShadow = true;
+      pm.receiveShadow = false;
+      pm.userData.shadowOnly = true;
+      pm.userData.helper = true;
+      pm.userData.noFade = true;
+      pm.raycast = () => {};
+      root.add(pm);
+      for (const m of L) {
+        m.castShadow = false;
+        at.get(m).pm = pm;
+      }
+      PROXY_SRC.set(pm, L);
+    }
+    for (const P of this.pool.values())
+      for (const it of P.items) {
+        const a = at.get(it.mesh);
+        if (a) {
+          it.pm = a.pm;
+          it.pb = a.base + it.v;
+        }
+      }
+  }
   // 自訂關卡的遊玩（不是編輯器；2026-11-13）：建圖時不合併（編輯器要切換產生器物件的顯示），遊玩時擺好物件之後
   // 才合併產生器放的物件、甲板格子的支柱與地形裝飾。玩家擺的物件（level/build.js 的 lvProps：觸發器會顯示／隱藏）不合併。
   // 已移除的產生器物件是隱藏的，合併時略過
@@ -3394,6 +3476,18 @@ export class World {
       }
       a.addUpdateRange(b, it.n * 3);
       a.needsUpdate = true;
+      if (it.pm) {
+        const q = it.pm.geometry.attributes.position,
+          qa = q.array,
+          qb = it.pb * 3;
+        for (let i = 0; i < it.n; i++) {
+          qa[qb + i * 3] = it.save[0];
+          qa[qb + i * 3 + 1] = it.save[1];
+          qa[qb + i * 3 + 2] = it.save[2];
+        }
+        q.addUpdateRange(qb, it.n * 3);
+        q.needsUpdate = true;
+      }
       it.src.visible = true;
     }
     if (!P.no) this.poolOutSet.add(g);
@@ -3409,6 +3503,12 @@ export class World {
       a.array.set(it.save, it.v * 3);
       a.addUpdateRange(it.v * 3, it.n * 3);
       a.needsUpdate = true;
+      if (it.pm) {
+        const q = it.pm.geometry.attributes.position;
+        q.array.set(it.save, it.pb * 3);
+        q.addUpdateRange(it.pb * 3, it.n * 3);
+        q.needsUpdate = true;
+      }
       it.src.visible = false;
     }
     if (P.hid) for (const o of P.hid) o.visible = false;
@@ -4699,7 +4799,7 @@ export class World {
       let hit = false;
       for (const g of roots) {
         g.traverse((o) => {
-          if (hit || !o.isMesh || !o.visible) return;
+          if (hit || !o.isMesh || !o.visible || o.userData.shadowOnly) return;
           if (this.segMesh(rc, o, camPos, end, floor)) hit = true;
         });
         if (hit) {

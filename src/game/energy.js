@@ -27,7 +27,15 @@ Object.assign(Game.prototype, {
     const list = [];
     const src = [];
     ent.mesh.traverse((o) => {
-      if (!o.isMesh || o.isInstancedMesh || o.userData.xray || o.userData.enL || !o.geometry) return;
+      if (
+        !o.isMesh ||
+        o.isInstancedMesh ||
+        o.userData.xray ||
+        o.userData.shadowOnly ||
+        o.userData.enL ||
+        !o.geometry
+      )
+        return;
       const m = o.material;
       if (!m || Array.isArray(m) || m.transparent || isOutline(m) || m.blending === THREE.AdditiveBlending)
         return;

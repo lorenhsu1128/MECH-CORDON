@@ -18,6 +18,145 @@ import { styleCat, tagStyle } from './style/shader.js';
 
 // 網址帶 nomerge 時不合併遊戲實體（效能比較用）
 const OFF = typeof location !== 'undefined' && /[?&]nomerge\b/.test(location.search || '');
+// 網址帶 noshproxy 時不做陰影的代理（比較用）
+const SP_OFF = typeof location !== 'undefined' && /[?&]noshproxy/.test(location.search || '');
+
+// 只畫在陰影裡的網格（shadowProxy）：放在這個圖層，一般的鏡頭（只有圖層 0）看不到、射線也打不到；
+// 每個平行光的陰影鏡頭打開這個圖層（three.js r187 的陰影鏡頭有 0 以外的圖層時用它自己的圖層，否則跟著主鏡頭）
+export const SHADOW_LAYER = 29;
+export const isShadowOnly = (o) => !!(o && o.userData && o.userData.shadowOnly);
+{
+  const S = Object.getPrototypeOf(new THREE.DirectionalLight().shadow);
+  let P = S;
+  while (P && !Object.prototype.hasOwnProperty.call(P, 'updateMatrices')) P = Object.getPrototypeOf(P);
+  if (P && !P.__shadowLayer) {
+    P.__shadowLayer = true;
+    const um = P.updateMatrices;
+    P.updateMatrices = function (light, cam) {
+      this.camera.layers.enable(SHADOW_LAYER);
+      return um.call(this, light, cam);
+    };
+  }
+}
+const _rm = new THREE.Matrix4();
+// 代理 → 來源網格；比較用的 shadowProxyToggle(scene, on) 切換代理與原本的投影（scripts 的量測腳本以 THREE.__shProxy 呼叫）
+export const PROXY_SRC = new WeakMap();
+export function shadowProxyToggle(scene, on) {
+  scene.traverse((o) => {
+    const L = o.userData && o.userData.shadowOnly && PROXY_SRC.get(o);
+    if (!L) return;
+    o.castShadow = on;
+    for (const m of L) m.castShadow = !on;
+  });
+}
+THREE.__shProxy = shadowProxyToggle;
+// 陰影的代理（docs/perf-full-plan.md 的減少繪製次數第 1 期）：陰影的那一次算繪所有網格都用同一個深度材質，
+// 但每個網格還是一次繪製（一台敵人 6～9 次）。把這次合併出來、會投影的不透明網格再合成一個只有位置與蒙皮的
+// SkinnedMesh（共用同一副骨架；不是蒙皮的合併網格依它的錨點加一根骨頭），只放在 SHADOW_LAYER；來源不再投影。
+// 回傳 { proxy, src }，沒有做時 null
+// 沒有合併的網格（會動的零件本身、只有一個的材質）也放進來：骨頭就是它自己，所以照樣跟著它動、隱藏
+// （遊戲實體的網格在建模之後不改幾何；之後換材質變透明的照舊投影，和原本的深度材質一樣不看透明度）
+const proxyOK = (m) =>
+  m.castShadow &&
+  !m.isInstancedMesh &&
+  m.geometry &&
+  m.geometry.attributes.position &&
+  !(m.geometry.morphAttributes && Object.keys(m.geometry.morphAttributes).length) &&
+  !Array.isArray(m.material) &&
+  m.material &&
+  skinOK(m.material) &&
+  !isOutline(m.material) &&
+  !(m.material.transparent && m.material.opacity < 1) &&
+  m.material.visible !== false &&
+  !m.material.alphaTest &&
+  // 雙面、背面的材質投影的面不同（代理一律正面），照舊自己投影
+  m.material.side === THREE.FrontSide &&
+  (m.material.shadowSide === null || m.material.shadowSide === undefined) &&
+  !(m.userData && (m.userData.helper || m.userData.xray || m.userData.shadowOnly));
+// 地圖物件（world.js 的 mergeProps）也用：這個網格可以交給陰影的代理
+export const shadowProxyOK = (m) => proxyOK(m);
+function shadowProxy(root, made, bones, boneIdx, only) {
+  const mine = new Set(made);
+  const L = made.filter(proxyOK);
+  root.traverse((o) => {
+    if (!o.isMesh || mine.has(o) || o.isSkinnedMesh || (only && !only.has(o))) return;
+    if (proxyOK(o)) L.push(o);
+  });
+  if (L.length < 2) return null;
+  const inv = _rm.copy(root.matrixWorld).invert();
+  let n = 0,
+    ni = 0;
+  for (const m of L) {
+    const g = m.geometry;
+    n += g.attributes.position.count;
+    ni += g.index ? g.index.count : g.attributes.position.count;
+  }
+  const pos = new Float32Array(n * 3),
+    si = new Uint16Array(n * 4),
+    sw = new Float32Array(n * 4),
+    ix = n > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+  const v = new THREE.Vector3(),
+    mm = new THREE.Matrix4();
+  let o = 0,
+    oi = 0;
+  for (const m of L) {
+    const g = m.geometry,
+      P = g.attributes.position,
+      c = P.count;
+    let bi = -1;
+    if (!m.isSkinnedMesh) {
+      const a = mine.has(m) ? m.parent : m; // 合併的網格跟著錨點；沒合併的自己當骨頭
+      bi = boneIdx.get(a);
+      if (bi === undefined) {
+        bi = bones.length;
+        boneIdx.set(a, bi);
+        bones.push(a);
+      }
+      mm.multiplyMatrices(inv, m.matrixWorld); // 錨點的局部座標 → 根的局部座標（＝綁定時的空間）
+    }
+    const SI = g.attributes.skinIndex,
+      SW = g.attributes.skinWeight;
+    for (let i = 0; i < c; i++) {
+      v.fromBufferAttribute(P, i);
+      if (bi >= 0) v.applyMatrix4(mm);
+      pos[(o + i) * 3] = v.x;
+      pos[(o + i) * 3 + 1] = v.y;
+      pos[(o + i) * 3 + 2] = v.z;
+      if (bi >= 0) {
+        si[(o + i) * 4] = bi;
+        sw[(o + i) * 4] = 1;
+      } else
+        for (let k = 0; k < 4; k++) {
+          si[(o + i) * 4 + k] = SI.getComponent(i, k);
+          sw[(o + i) * 4 + k] = SW.getComponent(i, k);
+        }
+    }
+    if (g.index) for (let k = 0; k < g.index.count; k++) ix[oi++] = g.index.getX(k) + o;
+    else for (let k = 0; k < c; k++) ix[oi++] = k + o;
+    o += c;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
+  geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+  geo.setIndex(new THREE.BufferAttribute(ix, 1));
+  geo.computeBoundingSphere();
+  geo.boundingSphere.radius *= 1.5;
+  const proxy = new THREE.SkinnedMesh(geo, SHADOW_PROXY_MAT);
+  proxy.layers.set(SHADOW_LAYER);
+  proxy.castShadow = true;
+  proxy.receiveShadow = false;
+  proxy.userData.shadowOnly = true;
+  // 疊加效果（殘影、焦黑、受擊的紅色、槍口量測…）略過 helper 的網格；透視輪廓、冰殼、能量另外看 shadowOnly
+  proxy.userData.helper = true;
+  proxy.raycast = () => {};
+  for (const m of L) m.castShadow = false;
+  PROXY_SRC.set(proxy, L);
+  root.add(proxy);
+  return { proxy, src: L };
+}
+// 代理自己的材質不會畫出來（主畫面看不到這個圖層；陰影用深度材質）
+export const SHADOW_PROXY_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
 
 export const isUnder = (o, root) => {
   for (let p = o; p; p = p.parent) if (p === root) return true;
@@ -458,6 +597,7 @@ export function mergeStatic(root, moving, detach = new Set(), opts = {}) {
     }
   }
   const undo = [];
+  const made = [];
   const bones = [];
   const boneIdx = new Map();
   const skinned = [];
@@ -500,6 +640,7 @@ export function mergeStatic(root, moving, detach = new Set(), opts = {}) {
         return { geo: o.geometry, mm, bi };
       });
       const mesh = make(mergeList(items), list[0], skin);
+      made.push(mesh);
       const src = list.map((o) => [o, o.parent]);
       for (const o of list) o.parent.remove(o);
       a.add(mesh);
@@ -517,7 +658,10 @@ export function mergeStatic(root, moving, detach = new Set(), opts = {}) {
       if (det) undo.push({ a, mesh, src });
     }
   }
-  if (skinned.length) {
+  // 陰影的代理：只有遊戲實體與地圖專屬敵人（opts.shadowProxy）；地圖物件的地形裝飾另外處理
+  root.updateMatrixWorld(true);
+  const sp = opts.shadowProxy && !SP_OFF ? shadowProxy(root, made, bones, boneIdx, opts.only) : null;
+  if (skinned.length || sp) {
     const syncs = [...skinMats.values()].map((x) => x.sync).filter(Boolean);
     const sk = makeSkeleton(root, bones, syncs);
     // root 此時沒有上層（或在場景裡也只取 root 的世界矩陣）：之後整台移動、縮放都不影響（bindMode 'attached'）
@@ -525,9 +669,19 @@ export function mergeStatic(root, moving, detach = new Set(), opts = {}) {
       m.updateMatrixWorld(true);
       m.bind(sk, m.matrixWorld);
     }
+    if (sp) {
+      sp.proxy.updateMatrixWorld(true);
+      sp.proxy.bind(sk, sp.proxy.matrixWorld);
+    }
   }
   if (!undo.length) return null;
   return () => {
+    if (sp && sp.proxy.parent) {
+      // 還原時拿掉代理，留下來的合併網格自己投影
+      sp.proxy.parent.remove(sp.proxy);
+      sp.proxy.geometry.dispose();
+      for (const m of sp.src) m.castShadow = true;
+    }
     for (const u of undo.splice(0)) {
       u.a.remove(u.mesh);
       u.mesh.geometry.dispose();
@@ -556,7 +710,12 @@ export function mergeRig(rig, opts = {}) {
   const build = () => {
     const moving = rigRefs(rig, rig.dmg);
     moving.delete(root);
-    return mergeStatic(root, moving, true, { names: opts.names !== false, skinCache, only });
+    return mergeStatic(root, moving, true, {
+      names: opts.names !== false,
+      skinCache,
+      only,
+      shadowProxy: true,
+    });
   };
   let restore = build();
   rig.merged = true;

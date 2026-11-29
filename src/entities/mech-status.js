@@ -641,7 +641,15 @@ Object.assign(MechEntity.prototype, {
       v.frost = [];
       const list = [];
       this.mesh.traverse((o) => {
-        if (!o.isMesh || o.isInstancedMesh || !o.geometry || o.userData.xray || o.userData.stsFx) return;
+        if (
+          !o.isMesh ||
+          o.isInstancedMesh ||
+          !o.geometry ||
+          o.userData.xray ||
+          o.userData.shadowOnly ||
+          o.userData.stsFx
+        )
+          return;
         const m = o.material;
         if (
           !m ||
