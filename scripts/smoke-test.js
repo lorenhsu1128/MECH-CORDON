@@ -22645,6 +22645,7 @@ async function testBoss4(browser, base) {
         let tris = 0;
         b.model.group.traverse((o) => {
           if (o.isMesh && o.material && o.material.side === THREE.BackSide) return;
+          if (o.userData.shadowOnly || o.userData.slotHid) return;
           if (o.isMesh && o.geometry)
             tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
         });
@@ -33535,6 +33536,8 @@ async function testFoeModelsD2(browser, base) {
         e.mesh.traverseVisible((o) => {
           if (
             !o.isMesh ||
+            o.userData.shadowOnly || // 陰影的代理、合成網格裡的原本零件（docs/perf-full-plan.md 的減少繪製次數）
+            o.userData.slotHid ||
             o.material.type === 'ShaderMaterial' ||
             o.material.blending === THREE.AdditiveBlending
           )
@@ -34092,6 +34095,8 @@ async function testFoesB1(browser, base) {
       e.mesh.traverse((o) => {
         if (
           !o.isMesh ||
+          o.userData.shadowOnly ||
+          o.userData.slotHid ||
           o.material.type === 'ShaderMaterial' ||
           o.material.blending === THREE.AdditiveBlending
         )

@@ -69,7 +69,7 @@ export class GhostFx {
         !o.isMesh ||
         o.isInstancedMesh ||
         !o.geometry ||
-        (o.userData && (o.userData.helper || o.userData.xray))
+        (o.userData && (o.userData.helper || o.userData.xray || o.userData.slotHid))
       )
         return;
       const om = Array.isArray(o.material) ? o.material[0] : o.material;

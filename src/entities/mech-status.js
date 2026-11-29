@@ -647,6 +647,7 @@ Object.assign(MechEntity.prototype, {
           !o.geometry ||
           o.userData.xray ||
           o.userData.shadowOnly ||
+          o.userData.slotHid ||
           o.userData.stsFx
         )
           return;

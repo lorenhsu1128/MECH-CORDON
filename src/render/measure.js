@@ -43,7 +43,8 @@ export function modelStats(obj, includeFx = false) {
   const mats = new Set(),
     texs = new Set();
   obj.traverseVisible((o) => {
-    if (!o.isMesh) return;
+    // 只畫在陰影裡的代理、合成網格裡的原本零件（看不到的圖層）不算（docs/perf-full-plan.md 的減少繪製次數）
+    if (!o.isMesh || o.userData.shadowOnly || o.userData.slotHid) return;
     draws++;
     if (!includeFx && isFxMaterial(o.material)) return;
     tris += triCount(o.geometry);

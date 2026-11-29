@@ -14,11 +14,21 @@
 // 只在遊戲實體使用：模型庫、組裝調整頁、GLB 編輯器、機甲庫的展示台要點選與編輯各個區塊，不合併。
 
 import { OUTLINE_MAT, OUTLINE_SKIN, isOutline } from './geometry.js';
-import { styleCat, tagStyle } from './style/shader.js';
+import {
+  SLOT_N,
+  isSmoothable,
+  hasDecal,
+  setSlotMat,
+  styleAuth,
+  styleCat,
+  styleTeam,
+  tagStyle,
+} from './style/shader.js';
 
 // 網址帶 nomerge 時不合併遊戲實體（效能比較用）
 const OFF = typeof location !== 'undefined' && /[?&]nomerge\b/.test(location.search || '');
 // 網址帶 noshproxy 時不做陰影的代理（比較用）
+const SLOT_OFF = typeof location !== 'undefined' && /[?&]noslot\b/.test(location.search || '');
 const SP_OFF = typeof location !== 'undefined' && /[?&]noshproxy\b/.test(location.search || '');
 
 // 只畫在陰影裡的網格（shadowProxy）：放在這個圖層，一般的鏡頭（只有圖層 0）看不到、射線也打不到；
@@ -50,6 +60,12 @@ export function shadowProxyToggle(scene, on) {
   });
 }
 THREE.__shProxy = shadowProxyToggle;
+const SLOT_CMP = new WeakMap();
+THREE.__slotToggle = (scene, on) => {
+  const L = [];
+  scene.traverse((o) => SLOT_CMP.has(o) && L.push(o));
+  for (const o of L) SLOT_CMP.get(o)(on);
+};
 // 陰影的代理（docs/perf-full-plan.md 的減少繪製次數第 1 期）：陰影的那一次算繪所有網格都用同一個深度材質，
 // 但每個網格還是一次繪製（一台敵人 6～9 次）。把這次合併出來、會投影的不透明網格再合成一個只有位置與蒙皮的
 // SkinnedMesh（共用同一副骨架；不是蒙皮的合併網格依它的錨點加一根骨頭），只放在 SHADOW_LAYER；來源不再投影。
@@ -157,6 +173,265 @@ function shadowProxy(root, made, bones, boneIdx, only) {
 }
 // 代理自己的材質不會畫出來（主畫面看不到這個圖層；陰影用深度材質）
 export const SHADOW_PROXY_MAT = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false });
+
+// ---------- 一台模型合成一個網格（docs/perf-full-plan.md 的減少繪製次數第 2 期）----------
+// 主畫面的那一次：一台敵人約 6 個蒙皮網格（每種材質一個）＋幾個沒合併的零件，每個都是這台自己的材質複本，
+// 每次換材質 three.js 都重新上傳整組 uniform。這裡把共用同一組程式貼圖（或沒有貼圖）的不透明標準材質網格合成
+// 一個 SkinnedMesh：頂點記原本是第幾個材質（mSlot），材質的參數放進每組一個的 uniform（style/shader.js 的
+// slotPatch），每格從原本的材質同步（受擊、預警發光、受損變色照舊改原本的材質）。
+// 合併出來的網格從模型拿掉（restore 時放回去）；沒合併的零件留在原處當骨頭（動作、顯示／隱藏照舊），
+// 改放到看不到的圖層 SLOT_HIDE_LAYER，標 userData.slotHid（疊加效果略過）
+export const SLOT_HIDE_LAYER = 28;
+const slotSrcOK = (m, tex) =>
+  m &&
+  !Array.isArray(m) &&
+  m.isMeshStandardMaterial &&
+  !m.isMeshPhysicalMaterial &&
+  !m.transparent &&
+  !m.alphaTest &&
+  m.side === THREE.FrontSide &&
+  m.visible !== false &&
+  !m.emissiveMap &&
+  !m.aoMap &&
+  !m.lightMap &&
+  !m.alphaMap &&
+  !m.metalnessMap &&
+  !m.bumpMap &&
+  !m.displacementMap &&
+  !m.envMap &&
+  !hasDecal(m) &&
+  !isSmoothable(m) &&
+  (!m.map || !tex.map || m.map === tex.map) &&
+  (!m.normalMap || !tex.normalMap || m.normalMap === tex.normalMap) &&
+  (!m.roughnessMap || !tex.roughnessMap || m.roughnessMap === tex.roughnessMap);
+const slotGeoOK = (o) => {
+  const g = o.geometry;
+  return (
+    g &&
+    g.attributes.position &&
+    g.attributes.normal &&
+    !g.groups.length &&
+    !(g.morphAttributes && Object.keys(g.morphAttributes).length) &&
+    g.drawRange.start === 0 &&
+    g.drawRange.count === Infinity
+  );
+};
+function slotMerge(root, made, bones, boneIdx, only, syncs, castProxy) {
+  const mine = new Set(made);
+  const cand = [];
+  for (const m of made) if (m.isMesh && !isOutline(m.material)) cand.push(m);
+  root.traverse((o) => {
+    if (!o.isMesh || mine.has(o) || o.isSkinnedMesh || o.isInstancedMesh || (only && !only.has(o))) return;
+    if (o.userData && Object.keys(o.userData).length) return;
+    cand.push(o);
+  });
+  // 共用的貼圖：第一個有貼圖的材質
+  const tex = { map: null, normalMap: null, roughnessMap: null };
+  const L = [];
+  for (const o of cand) {
+    const m = o.material;
+    if (!slotGeoOK(o) || !slotSrcOK(m, tex)) continue;
+    if ((m.map || m.normalMap || m.roughnessMap) && !o.geometry.attributes.uv) continue;
+    if (m.map && !tex.map) tex.map = m.map;
+    if (m.normalMap && !tex.normalMap) tex.normalMap = m.normalMap;
+    if (m.roughnessMap && !tex.roughnessMap) tex.roughnessMap = m.roughnessMap;
+    L.push(o);
+  }
+  // 材質 → 第幾組（最多 SLOT_N 組；超過的照舊自己畫）
+  const slots = [];
+  const slotOf = new Map();
+  const use = [];
+  for (const o of L) {
+    let i = slotOf.get(o.material);
+    if (i === undefined) {
+      if (slots.length >= SLOT_N) continue;
+      i = slots.length;
+      slots.push(o.material);
+      slotOf.set(o.material, i);
+    }
+    use.push(o);
+  }
+  if (use.length < 2) return null;
+  const inv = _rm.copy(root.matrixWorld).invert();
+  let n = 0,
+    ni = 0;
+  for (const o of use) {
+    const g = o.geometry;
+    n += g.attributes.position.count;
+    ni += g.index ? g.index.count : g.attributes.position.count;
+  }
+  const pos = new Float32Array(n * 3),
+    nor = new Float32Array(n * 3),
+    uv = new Float32Array(n * 2),
+    col = new Float32Array(n * 3),
+    si = new Uint16Array(n * 4),
+    sw = new Float32Array(n * 4),
+    sl = new Float32Array(n),
+    ix = n > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+  const v = new THREE.Vector3(),
+    mm = new THREE.Matrix4(),
+    nm = new THREE.Matrix3();
+  let off = 0,
+    oi = 0;
+  for (const o of use) {
+    const g = o.geometry,
+      P = g.attributes.position,
+      Nn = g.attributes.normal,
+      Uv = g.attributes.uv,
+      C = o.material.vertexColors ? g.attributes.color : null,
+      c = P.count;
+    const skin = o.isSkinnedMesh;
+    let bi = -1;
+    if (!skin) {
+      const a = mine.has(o) ? o.parent : o; // 合併的網格跟著錨點；沒合併的自己當骨頭
+      bi = boneIdx.get(a);
+      if (bi === undefined) {
+        bi = bones.length;
+        boneIdx.set(a, bi);
+        bones.push(a);
+      }
+      mm.multiplyMatrices(inv, o.matrixWorld);
+      nm.getNormalMatrix(mm);
+    }
+    const flip = !skin && mm.determinant() < 0;
+    const SI = g.attributes.skinIndex,
+      SW = g.attributes.skinWeight,
+      slot = slotOf.get(o.material);
+    for (let i = 0; i < c; i++) {
+      const k = off + i;
+      v.fromBufferAttribute(P, i);
+      if (!skin) v.applyMatrix4(mm);
+      pos[k * 3] = v.x;
+      pos[k * 3 + 1] = v.y;
+      pos[k * 3 + 2] = v.z;
+      v.fromBufferAttribute(Nn, i);
+      if (!skin) v.applyMatrix3(nm).normalize();
+      nor[k * 3] = v.x;
+      nor[k * 3 + 1] = v.y;
+      nor[k * 3 + 2] = v.z;
+      if (Uv) {
+        uv[k * 2] = Uv.getX(i);
+        uv[k * 2 + 1] = Uv.getY(i);
+      }
+      if (C) {
+        col[k * 3] = C.getX(i);
+        col[k * 3 + 1] = C.getY(i);
+        col[k * 3 + 2] = C.getZ(i);
+      } else col[k * 3] = col[k * 3 + 1] = col[k * 3 + 2] = 1;
+      if (skin)
+        for (let q = 0; q < 4; q++) {
+          si[k * 4 + q] = SI.getComponent(i, q);
+          sw[k * 4 + q] = SW.getComponent(i, q);
+        }
+      else {
+        si[k * 4] = bi;
+        sw[k * 4] = 1;
+      }
+      sl[k] = slot;
+    }
+    const tri = g.index ? g.index.count : c;
+    for (let t = 0; t < tri; t += 3) {
+      const a = g.index ? g.index.getX(t) : t,
+        b = g.index ? g.index.getX(t + 1) : t + 1,
+        d = g.index ? g.index.getX(t + 2) : t + 2;
+      ix[oi++] = a + off;
+      ix[oi++] = (flip ? d : b) + off;
+      ix[oi++] = (flip ? b : d) + off;
+    }
+    off += c;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
+  geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+  geo.setAttribute('mSlot', new THREE.BufferAttribute(sl, 1));
+  geo.setIndex(new THREE.BufferAttribute(ix, 1));
+  geo.computeBoundingSphere();
+  geo.boundingSphere.radius *= 1.5;
+  const t0 = slots.find((m) => m.normalMap) || slots[0];
+  const mat = new THREE.MeshStandardMaterial({
+    map: tex.map,
+    normalMap: tex.normalMap,
+    roughnessMap: tex.roughnessMap,
+    vertexColors: true,
+    color: 0xffffff,
+    emissive: 0x000000,
+    roughness: 1,
+    metalness: 0,
+  });
+  if (t0.normalScale) mat.normalScale.copy(t0.normalScale);
+  const U = { a: [], b: [], c: [], d: [] };
+  for (let i = 0; i < SLOT_N; i++) for (const k of 'abcd') U[k].push(new THREE.Vector4());
+  // 每組不會變的：用不用共用的貼圖、美術畫的貼圖
+  slots.forEach((m, i) =>
+    U.d[i].set(m.map ? 1 : 0, m.normalMap ? 1 : 0, m.roughnessMap ? 1 : 0, styleAuth(m) ? 1 : 0),
+  );
+  setSlotMat(mat, U);
+  tagStyle(new THREE.Mesh(undefined, mat), styleCat(slots[0]));
+  const mesh = new THREE.SkinnedMesh(geo, mat);
+  mesh.castShadow = !castProxy && use.some((o) => o.castShadow);
+  mesh.receiveShadow = true;
+  // 每格同步（在材質複本的同步之後）：讀這一格的材質（行為端可能整個換掉），所以每次用網格現在的材質
+  const srcOf = slots.map((m) => use.find((o) => o.material === m));
+  const _e = new THREE.Color();
+  syncs.push(() => {
+    for (let i = 0; i < srcOf.length; i++) {
+      const m = srcOf[i].material;
+      if (!m || Array.isArray(m)) continue;
+      const a = U.a[i],
+        b = U.b[i];
+      if (m.color) a.set(m.color.r, m.color.g, m.color.b, styleCat(m) || styleCat(mat));
+      else a.set(1, 1, 1, styleCat(m) || styleCat(mat));
+      if (m.emissive)
+        _e.copy(m.emissive).multiplyScalar(m.emissiveIntensity === undefined ? 1 : m.emissiveIntensity);
+      else _e.setRGB(0, 0, 0);
+      b.set(_e.r, _e.g, _e.b, styleTeam(m) || styleTeam(mat) ? 1 : 0);
+      const al = m.visible === false ? 0 : m.transparent ? m.opacity : 1;
+      U.c[i].set(m.roughness === undefined ? 1 : m.roughness, m.metalness || 0, m._stFlat ? 1 : 0, al);
+    }
+  });
+  // 合併出來的拿掉、沒合併的改到看不到的圖層
+  const out = [];
+  const hid = [];
+  for (const o of use) {
+    if (mine.has(o)) {
+      out.push([o, o.parent]);
+      o.parent.remove(o);
+    } else {
+      hid.push([o, o.layers.mask]);
+      o.layers.set(SLOT_HIDE_LAYER);
+      o.userData.slotHid = true;
+    }
+  }
+  root.add(mesh);
+  // 比較用（THREE.__slotToggle(scene, on)）：暫時改回原本的網格，合成的網格隱藏
+  SLOT_CMP.set(mesh, (on) => {
+    mesh.visible = on;
+    for (const [o, p] of out) {
+      if (on && o.parent) o.parent.remove(o);
+      else if (!on && !o.parent) p.add(o);
+    }
+    for (const [o, mk] of hid)
+      if (on) o.layers.set(SLOT_HIDE_LAYER);
+      else o.layers.mask = mk;
+  });
+  return {
+    mesh,
+    undo() {
+      if (mesh.parent) mesh.parent.remove(mesh);
+      for (const [o, p] of out) p.add(o);
+      for (const [o, mk] of hid) {
+        o.layers.mask = mk;
+        delete o.userData.slotHid;
+      }
+      geo.dispose();
+      mat.dispose();
+    },
+  };
+}
 
 export const isUnder = (o, root) => {
   for (let p = o; p; p = p.parent) if (p === root) return true;
@@ -661,8 +936,10 @@ export function mergeStatic(root, moving, detach = new Set(), opts = {}) {
   // 陰影的代理：只有遊戲實體與地圖專屬敵人（opts.shadowProxy）；地圖物件的地形裝飾另外處理
   root.updateMatrixWorld(true);
   const sp = opts.shadowProxy && !SP_OFF ? shadowProxy(root, made, bones, boneIdx, opts.only) : null;
-  if (skinned.length || sp) {
-    const syncs = [...skinMats.values()].map((x) => x.sync).filter(Boolean);
+  const syncs = [...skinMats.values()].map((x) => x.sync).filter(Boolean);
+  const sm =
+    opts.slotMerge && !SLOT_OFF ? slotMerge(root, made, bones, boneIdx, opts.only, syncs, !!sp) : null;
+  if (skinned.length || sp || sm) {
     const sk = makeSkeleton(root, bones, syncs);
     // root 此時沒有上層（或在場景裡也只取 root 的世界矩陣）：之後整台移動、縮放都不影響（bindMode 'attached'）
     for (const m of skinned) {
@@ -673,9 +950,14 @@ export function mergeStatic(root, moving, detach = new Set(), opts = {}) {
       sp.proxy.updateMatrixWorld(true);
       sp.proxy.bind(sk, sp.proxy.matrixWorld);
     }
+    if (sm) {
+      sm.mesh.updateMatrixWorld(true);
+      sm.mesh.bind(sk, sm.mesh.matrixWorld);
+    }
   }
   if (!undo.length) return null;
   return () => {
+    if (sm) sm.undo();
     if (sp && sp.proxy.parent) {
       // 還原時拿掉代理，留下來的合併網格自己投影
       sp.proxy.parent.remove(sp.proxy);
@@ -715,6 +997,7 @@ export function mergeRig(rig, opts = {}) {
       skinCache,
       only,
       shadowProxy: true,
+      slotMerge: true,
     });
   };
   let restore = build();

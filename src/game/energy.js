@@ -32,6 +32,7 @@ Object.assign(Game.prototype, {
         o.isInstancedMesh ||
         o.userData.xray ||
         o.userData.shadowOnly ||
+        o.userData.slotHid ||
         o.userData.enL ||
         !o.geometry
       )

@@ -731,7 +731,15 @@ export function charParts(rig, nodes, boxes = []) {
   };
   const list = [];
   rig.group.traverse((o) => {
-    if (!o.isMesh || o.isInstancedMesh || !o.geometry || o.userData.xray || o.userData.helper) return;
+    if (
+      !o.isMesh ||
+      o.isInstancedMesh ||
+      !o.geometry ||
+      o.userData.xray ||
+      o.userData.helper ||
+      o.userData.slotHid
+    )
+      return;
     const mt = o.material;
     if (!mt || Array.isArray(mt) || mt.transparent || isOutline(mt) || mt.blending === THREE.AdditiveBlending)
       return;
@@ -798,7 +806,15 @@ function buildFlash(m) {
   const F = { mat: old ? old.mat : redMat(), ov: [], bones: new Map() };
   const list = [];
   root.traverse((o) => {
-    if (!o.isMesh || o.isInstancedMesh || !o.geometry || o.userData.xray || o.userData.helper) return;
+    if (
+      !o.isMesh ||
+      o.isInstancedMesh ||
+      !o.geometry ||
+      o.userData.xray ||
+      o.userData.helper ||
+      o.userData.slotHid
+    )
+      return;
     const mt = o.material;
     if (!mt || Array.isArray(mt) || mt.transparent || isOutline(mt) || mt.blending === THREE.AdditiveBlending)
       return;

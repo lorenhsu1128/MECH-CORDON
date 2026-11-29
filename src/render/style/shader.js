@@ -19,6 +19,15 @@ export function tagStyle(root, cat = 1) {
   return root;
 }
 export const styleCat = (m) => CAT.get(m) || 0;
+export const styleTeam = (m) => TEAM.has(m);
+export const styleAuth = (m) => !!(m && m.map && AUTH.has(m.map));
+export const isSmoothable = (m) => SMOOTHABLE.has(m);
+// 一台模型合成一個網格的材質（render/mesh-merge.js 的 slotMerge，docs/perf-full-plan.md 的減少繪製次數第 2 期）：
+// 頂點的 mSlot＝原本的第幾個材質，顏色、發光、粗糙度、金屬感、平面著色、透明度、分類、敵人配色、用不用共用的貼圖
+// 從每個材質一組的 uniform 讀（stSa～stSd，每個 SLOT_N 個 vec4；每格由原本的材質同步）
+export const SLOT_N = 12;
+const SLOT = new WeakMap();
+export const setSlotMat = (m, u) => SLOT.set(m, u);
 // 敵人（MechEntity 的 team 是 enemy）的材質：渲染風格的「敵人配色」只換這些（玩家與友軍保留自己的配色）
 const TEAM = new WeakSet();
 export function tagTeam(root) {
@@ -572,10 +581,81 @@ for ( int i = 0; i < 4; i ++ ) {
       '#include <dithering_fragment>\nif ( any( isnan( gl_FragColor ) ) || any( isinf( gl_FragColor.rgb ) ) ) gl_FragColor = vec4( diffuseColor.rgb * 0.6, 1.0 );\ngl_FragColor.a = mix( gl_FragColor.a, 1.0 - 0.5 * stCat, stOpq );',
     );
     shader.fragmentShader = f;
+    const S = SLOT.get(mat);
+    if (S) slotPatch(shader, S);
   };
   proto.customProgramCacheKey = function () {
     return (
-      (hasDecal(this) ? 'mech-cordon-style-2d' : 'mech-cordon-style-2') + (SMOOTHABLE.has(this) ? 's' : '')
+      (hasDecal(this) ? 'mech-cordon-style-2d' : 'mech-cordon-style-2') +
+      (SMOOTHABLE.has(this) ? 's' : '') +
+      (SLOT.has(this) ? 'slot' + SLOT_N : '')
     );
   };
+}
+
+// 合成材質的著色器：每個像素依 vMSlot 取那一組參數，取代原本來自材質 uniform 的值（diffuse、emissive、roughness、
+// metalness、stCat、stTeam、stAuth、stFlat）。半透明（原本的材質變透明、或 visible 關掉）用網點丟棄像素
+function slotPatch(shader, S) {
+  const N = SLOT_N;
+  Object.assign(shader.uniforms, {
+    stSa: { value: S.a },
+    stSb: { value: S.b },
+    stSc: { value: S.c },
+    stSd: { value: S.d },
+  });
+  let v = shader.vertexShader;
+  v = 'attribute float mSlot;\nvarying float vMSlot;\n' + v;
+  v = rep(v, '#include <begin_vertex>', '#include <begin_vertex>\nvMSlot = mSlot;');
+  shader.vertexShader = v;
+  let f = shader.fragmentShader;
+  f = rep(
+    f,
+    'uniform float stCat, stOpq, stAuth, stFlat, stTeam, stNoCut;',
+    `uniform float stOpq, stNoCut;
+float stCat, stAuth, stFlat, stTeam;
+varying float vMSlot;
+uniform vec4 stSa[ ${N} ], stSb[ ${N} ], stSc[ ${N} ], stSd[ ${N} ];
+vec3 stSlotCol, stSlotEmi;
+float stSlotR, stSlotM;
+vec4 stSlotFl;`,
+  );
+  f = rep(
+    f,
+    'void main() {',
+    `void main() {
+	int stSi = clamp( int( vMSlot + 0.5 ), 0, ${N - 1} );
+	vec4 stA0 = stSa[ stSi ], stB0 = stSb[ stSi ], stC0 = stSc[ stSi ];
+	stSlotFl = stSd[ stSi ];
+	stSlotCol = stA0.rgb * diffuse;
+	stCat = stA0.w;
+	stSlotEmi = stB0.rgb + emissive;
+	stTeam = stB0.w;
+	stSlotR = stC0.x;
+	stSlotM = stC0.y;
+	stFlat = stC0.z;
+	stAuth = stSlotFl.w;
+	float stSlotA = stC0.w * opacity;
+	if ( stSlotA < 0.999 && stSlotA <= fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) ) discard;`,
+  );
+  f = rep(f, 'vec4 diffuseColor = vec4( diffuse, opacity );', 'vec4 diffuseColor = vec4( stSlotCol, 1.0 );');
+  f = rep(f, 'vec3 c = diffuse;', 'vec3 c = stSlotCol;');
+  f = rep(f, 'vec3 totalEmissiveRadiance = emissive;', 'vec3 totalEmissiveRadiance = stSlotEmi;');
+  f = rep(
+    f,
+    MAP,
+    'vec4 stPreMap = diffuseColor;\n' + MAP + '\ndiffuseColor = mix( stPreMap, diffuseColor, stSlotFl.x );',
+  );
+  f = rep(
+    f,
+    '#include <roughnessmap_fragment>',
+    `float roughnessFactor = stSlotR;
+#ifdef USE_ROUGHNESSMAP
+	roughnessFactor *= mix( 1.0, texture2D( roughnessMap, vRoughnessMapUv ).g, stSlotFl.z );
+#endif`,
+  );
+  f = rep(f, '#include <metalnessmap_fragment>', 'float metalnessFactor = stSlotM;');
+  // 法線貼圖：style 已經把 normal_fragment_maps 展開，接在它最後的 NaN 檢查後面
+  const NM = 'if ( any( isnan( normal ) ) || any( isinf( normal ) ) ) normal = nonPerturbedNormal;';
+  f = rep(f, NM, NM + '\nnormal = normalize( mix( nonPerturbedNormal, normal, stSlotFl.y ) );');
+  shader.fragmentShader = f;
 }
