@@ -406,7 +406,7 @@ SEG_TYPES.stealth = {
 - **指令**（動作 `wing`：Z 鍵、手把十字鍵左；設定的按鍵清單也有）：集中攻擊（打玩家鎖定的目標，預設）→ 自由攻擊 → 跟著我（待在 28 m×DS 內、不追遠的敵人）→ 守在這裡（守住下指令的位置）。`entities/mech-wing.js`：`updateAI` 選好目標後 `wingTarget`、要開始移動前 `wingMove`（離錨點太遠時先回去）。
 - **倒地與救援**：AP 歸零時 `wingDown`（不擊破、`downed`、敵人不再瞄準、無敵），站在旁邊（7 m×MS）3 秒救起來（AP 40%，`wingTick`）。2026-11-10 使用者回報 Boss 戰救不起來後改成：倒地的僚機腳下有綠色的救援圈（範圍＝`REVIVE_R` 7 m×MS 的水平距離，高度容許 `REVIVE_Y` 12 m×MS，跳起來、懸浮躲攻擊不中斷），圈本身兼進度條（從 12 點方向順時針填滿，`render/ground-marks.js` 的 `buildReviveRing`／`reviveRingSet`）；被打不會中斷；離開圈時進度每秒退回 `REVIVE_DECAY` 0.2 秒（以前一離開就歸零）；救起來要的時間 `REVIVE_T` 3 → 2 秒。
 - **好感度** `save.story.bond[角色]`：救起來 +1、出擊完成時僚機還站著 +1、倒地沒救就離開 −1（−5～10）。通訊的條件 `wing`、`bondHi`（好感度 3 以上）；台詞：第一次的自我介紹（once）、區段開始、倒地、救起、出擊完成（好感度高時不同）。
-- 和原本的設計不同：雇用（委託板）在第 11 期、結局的台詞與第 3 周目的專屬委託在第 12～13 期（新章節）一起做；新台詞還沒有語音（語音要在有 CUDA 的電腦上用 VoxCPM2 產生，沒有語音的台詞照常顯示文字）。
+- 和原本的設計不同：雇用（委託板）在第 11 期、結局的台詞與第 3 周目的專屬委託在第 12～13 期（新章節）一起做；新台詞的語音之後由語音 v3 補上（2026-11-18，`docs/voice-casting.md`）。
 - **測試**：`testWing`。
 
 ### 第 10 期（2026-11-08）：宿敵
@@ -445,7 +445,7 @@ SEG_TYPES.stealth = {
 - **出擊**：c8s1（聖域，KEEL、ARACHNE）、c8s2（維爾威，依抉擇 2 的 UNDERTOW／MARSH、CERBERUS）、c8s3（卡斯特隆，**終章**：KEEL → ZENITH 的最後的抉擇 → LEVIATHAN）。c6s3 拿掉 `final` 與抉擇（ZENITH 只留伏筆，完成時機械語音「認證終端：不在此處。所在地：方舟。」），第 6 章多一個章末（轉折），第 7、8 章的開場、第 7 章的章末（第 8 章的章末＝結局）。第 7 章的簡報開放（拿掉 `cycle: 99`）。結局的舞台改到方舟的認證終端（交出／墜落各改一句、真結局多一句）。僚機同行多 c7s1、c8s1。
 - **周目**：c7x、c8x（第 2 周目，米拉；真結局的紫色委託變成 8 個）、c7y、c8y（第 3 周目，記憶片段 7「熔爐」、8「按鈕」；`MEMORIES` 8 片，`MEM_N` 取代寫死的 6）。
 - **協定**：`NET_VERSION` 11.35。
-- **沒有做的**：新台詞沒有語音（要用 VoxCPM2 重新產生，`scripts/voice-lines.js`＋`voice-gen.py`）；第 6 章的章末與第 7、8 章的開場／章末沒有過場動畫（改顯示文字畫面）；第 7、8 章的 Boss 沿用既有的種類。
+- **當時沒有做、之後補上的**（2026-11-30 核對）：新台詞的語音（2026-11-18 語音 v3 重做全部中文台詞、11-21 補機獸出擊的 88 句，`docs/voice-casting.md`）；第 6 章的章末與第 7、8 章的開場、第 7 章的章末的過場動畫（`src/data/cine/ch6-anime.js`、`ch7-anime.js`，過場目錄 `CINES` 的 `i<周目>_7`／`_8`、`o<周目>_6`／`_7`；第 8 章的章末＝結局畫面）；第 7、8 章的新 Boss（`entities/mech-boss4.js`：第 7 章 anvil／salamander／gantry、第 8 章 deckgun／reactor／sovereign）。
 - **測試**：`testArk`（7 種地形、甲板與虛空、出生點在甲板、主題物件、6 個地標、4 種專屬敵人的行為與面數、降下無敵與散熱倍率），`testMaps`／`testTraps`／`testEvents` 加上火山與方舟，`testChapter6` 加上第 7、8 章的出擊與「抉擇搬到 c8s3」，`testCycle3`／`testStory`／`testTextFx`／`testMpCampaign` 改成 c8s3 與 8 片記憶。卡頓檢查 `perf-campaign.js --only=c7s1,…,c8y`。
 
 ## 10. 第 7、8 章的劇情大綱（第 12、13 期）

@@ -1,7 +1,7 @@
 # 各章開場／章末與抉擇演出的分鏡（第二版：每章一種導演風格；第三版：加入人物）
 
-> 狀態：實作中。取代第一版（每章同一套「黑底字卡 → 空景 → 通訊 → 宿敵名牌 → 追尾對射 → 章名卡」的模板）。
-> 劇本在 `data/cine/ch<章>.js`，各章專用的效果在 `game/cine-c<章>.js`（Game 的 mixin：`cineHook_*`、`cineOv_*`、`cineRender_*`，見 `docs/cinematics.md`）。台詞沿用 `CHAPTER_TEXT`／`story-comms.js`（依抉擇的 `pickLines`），〔 〕是畫面。
+> 狀態：**已被取代，只留作紀錄**。這份分鏡曾經實作過，之後在過場改版（`docs/cine-redesign-design.md`，2026-11-12～14）整個重做：第 2～7 章舊的 `data/cine/ch<章>.js` 與 `game/cine-c<章>.js` 已經刪掉（只剩第 1 章的 `ch1.js`＋`game/cine-c1.js` 還在用），現在的劇本是 `data/cine/chapters.js`＋`ch<章>-anime.js`。改過場時看 `docs/cine-redesign-design.md` 與 `docs/cinematics.md`，不要照這份。
+> 當時的說明：取代第一版（每章同一套「黑底字卡 → 空景 → 通訊 → 宿敵名牌 → 追尾對射 → 章名卡」的模板）。劇本在 `data/cine/ch<章>.js`，各章專用的效果在 `game/cine-c<章>.js`（Game 的 mixin：`cineHook_*`、`cineOv_*`、`cineRender_*`）。台詞沿用 `CHAPTER_TEXT`／`story-comms.js`（依抉擇的 `pickLines`），〔 〕是畫面。
 
 ## 第三版（2026-10-31 定案）：把「人」放進畫面
 
