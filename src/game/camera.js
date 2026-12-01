@@ -136,6 +136,12 @@ Object.assign(Game.prototype, {
   camK() {
     return DS;
   },
+  // 鏡頭遮擋淡出的射線每幾格打一條（World.fadeMeshes）：觸控裝置（平板、手機）隔格，電腦每格；
+  // 自動化測試的 window.__occEvery 可以指定
+  occEvery() {
+    if (window.__occEvery) return window.__occEvery;
+    return document.body.classList.contains('touchDev') ? 2 : 1;
+  },
   camOff() {
     return CAM_OFF;
   },
@@ -584,7 +590,7 @@ Object.assign(Game.prototype, {
       h = p.model.height || 4;
     const pts = [c, c.clone().setY(p.pos.y + h * 0.95), c.clone().setY(p.pos.y + 0.4 * MS)];
     const occ = this.world.updateOcclusion(this.camera.position, c, dt, pts);
-    const fade = this.world.fadeMeshes(this.camera.position, pts, dt);
+    const fade = this.world.fadeMeshes(this.camera.position, pts, dt, this.occEvery());
     // 透視輪廓只給地形擋住的時候：物件擋住時有透視洞（camCut），機體本身看得到，輪廓整個蓋住機體反而看不清
     const hid = pts.some((q) => this.world.terrainBlocks(this.camera.position, q));
     this.camXray(p, hid && !p.dead, dt);

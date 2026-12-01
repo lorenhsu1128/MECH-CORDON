@@ -23,7 +23,7 @@ const SET_TABS = {
 const PRESETS = {
   gfx: {
     name: '畫面品質',
-    tip: '一次調整解析度、動態解析度、機甲庫與作戰室的畫面、水面、機甲特效、砲火特效、文字演出、介面動畫與殘影；效能＝比較慢的電腦、平板與手機',
+    tip: '一次調整解析度、動態解析度、陰影、環境光遮蔽、機甲庫與作戰室的畫面、水面、機甲特效、砲火特效、文字演出、介面動畫與殘影；效能＝比較慢的電腦、平板與手機',
     list: [
       [
         '效能',
@@ -31,6 +31,8 @@ const PRESETS = {
           styleRes: '0.7',
           styleDyn: '24',
           styleMenuLo: '1',
+          styleShadow: '1',
+          styleAo: '0',
           ctrlWater: 'low',
           ctrlMechFx: 'simple',
           ctrlFxLv: 'std',
@@ -45,6 +47,8 @@ const PRESETS = {
           styleRes: '1',
           styleDyn: '0',
           styleMenuLo: '0',
+          styleShadow: '2',
+          styleAo: '2',
           ctrlWater: '',
           ctrlMechFx: 'full',
           ctrlFxLv: 'rich',
@@ -59,6 +63,8 @@ const PRESETS = {
           styleRes: '1',
           styleDyn: '0',
           styleMenuLo: '0',
+          styleShadow: '2',
+          styleAo: '2',
           ctrlWater: 'high',
           ctrlMechFx: 'full',
           ctrlFxLv: 'rich',
@@ -521,6 +527,9 @@ Object.assign(Game.prototype, {
     $('styleDyn').value = String(d.dyn);
     $('styleDynMin').value = String(d.dynMin);
     $('styleMenuLo').value = String(d.menuLo);
+    $('styleShadow').value = String(d.shadow);
+    $('styleAo').value = String(d.ao);
+    $('styleHudDpr').value = String(d.hudDpr);
     $('btnStyleLab2').disabled = inMission || !!(this.net && this.net.role);
     $('styleNote').textContent = inMission
       ? '任務中也能切換（色調或陰影種類不同的風格要重新編譯材質，回到遊戲時可能會頓一下）'

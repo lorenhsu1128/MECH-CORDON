@@ -392,11 +392,12 @@ export class Game {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.postResize(w, h);
-    this.hudC.width = w * devicePixelRatio;
-    this.hudC.height = h * devicePixelRatio;
+    const hd = this.hudDpr(); // 設定「HUD 的解析度」（render-setup.js）
+    this.hudC.width = Math.round(w * hd);
+    this.hudC.height = Math.round(h * hd);
     this.hudC.style.width = w + 'px';
     this.hudC.style.height = h + 'px';
-    this.hctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+    this.hctx.setTransform(hd, 0, 0, hd, 0, 0);
   }
   zTagBack() {
     for (const b of document.querySelectorAll(
@@ -462,7 +463,8 @@ export class Game {
       const w = this.hudC.width;
       this.hudC.width = 0;
       this.hudC.width = w;
-      this.hctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+      const hd = this.hudDpr();
+      this.hctx.setTransform(hd, 0, 0, hd, 0, 0);
     }
     if (this.updateVpad) this.updateVpad();
     if (this.commPlace) this.commPlace();

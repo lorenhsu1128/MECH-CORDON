@@ -236,6 +236,7 @@ Object.assign(Game.prototype, {
       });
       this.hubPipe.setSize(innerWidth, innerHeight);
       this.hubPipe.applyStructural(this.styleP || {});
+      this.gfxApply(); // 設定的環境光遮蔽（render-setup.js）
     }
     // 拖曳背景：繞桌子轉一點
     const el = document.getElementById('hub');

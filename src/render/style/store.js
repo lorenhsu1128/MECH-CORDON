@@ -1,5 +1,5 @@
 // 渲染風格：選擇與儲存（localStorage mech_cordon_style）、我的預設、伺服器上分享的風格（/api/styles）
-// 內容：{ sel: { k: 'builtin'|'mine'|'server', id }, metal, res, dyn, dynMin, menuLo, mine: [{ id, name, base, params }],
+// 內容：{ sel: { k: 'builtin'|'mine'|'server', id }, metal, res, dyn, dynMin, menuLo, shadow, ao, hudDpr, mine: [{ id, name, base, params }],
 //         server: { id: { name, author, params } }（伺服器清單的快取，伺服器暫時連不上時仍可使用）}
 import { BUILTIN_STYLES, DEFAULT_STYLE, builtinParams, normalizeStyle } from './params.js';
 
@@ -25,6 +25,12 @@ export const StyleStore = {
       dynMin: [0.5, 0.6, 0.7].includes(o.dynMin) ? o.dynMin : 0.6,
       // 機甲庫與作戰室的畫面：0＝完整（預設）、1＝精簡（不畫環境光遮蔽；內顯上這兩個場景卡在顯示卡）
       menuLo: o.menuLo === 1 ? 1 : 0,
+      // 陰影（game/render-setup.js 的 gfxApply）：2＝高（預設）、1＝低（任務中的陰影貼圖 1024）、0＝關
+      shadow: [0, 1].includes(o.shadow) ? o.shadow : 2,
+      // 環境光遮蔽：2＝高（預設）、1＝低（半解析度）、0＝關（任務、機甲庫、作戰室都不畫）
+      ao: [0, 1].includes(o.ao) ? o.ao : 2,
+      // HUD 畫布的像素比上限：0＝照螢幕（預設）、1.5、1（高解析度的平板與手機省 HUD 的繪製）
+      hudDpr: [1, 1.5].includes(o.hudDpr) ? o.hudDpr : 0,
       mine: Array.isArray(o.mine) ? o.mine.filter((m) => m && typeof m.id === 'string') : [],
       server: o.server && typeof o.server === 'object' ? o.server : {},
     };
@@ -88,6 +94,13 @@ export const StyleStore = {
   },
   setMenuLo(v) {
     this.data.menuLo = v ? 1 : 0;
+    this.save();
+  },
+  // 陰影／環境光遮蔽的品質（2 高＝預設、1 低、0 關）、HUD 畫布的像素比上限（0＝照螢幕）
+  setGfx(k, v) {
+    const d = this.data;
+    if (k === 'shadow' || k === 'ao') d[k] = [0, 1, 2].includes(v) ? v : 2;
+    else if (k === 'hudDpr') d.hudDpr = [1, 1.5].includes(v) ? v : 0;
     this.save();
   },
   setDyn(fps, min) {

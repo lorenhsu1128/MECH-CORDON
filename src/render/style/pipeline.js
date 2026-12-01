@@ -561,6 +561,7 @@ export class StylePipeline {
       ? new THREE.UnrealBloomPass(new THREE.Vector2(4, 4), 0.45, 0.4, 0.9)
       : null;
     this.low = null; // 低特效（setLowFx）
+    this.aoQ = 2; // 設定「環境光遮蔽」（setAoQ）
     // SSAO 的法線從場景的深度貼圖重建（不再重畫整個場景一次；2026-11-13 遊戲的主管線預設開，機甲庫與作戰室照舊畫法線）
     this.nrmDepth = !!ctx.nrmDepth;
     this.hullOff = false; // true＝暫時不畫描邊外殼
@@ -586,12 +587,19 @@ export class StylePipeline {
   }
   sizeSSAO() {
     if (!this.ssao || !this.w) return;
-    const k = this.low && (this.low.ssao === 'half' || this.low.ssao === 'depth') ? 2 : 1;
+    const k = (this.low && (this.low.ssao === 'half' || this.low.ssao === 'depth')) || this.aoQ === 1 ? 2 : 1;
     this.ssao.setSize(Math.max(1, Math.ceil(this.w / k)), Math.max(1, Math.ceil(this.h / k)));
   }
   // 低特效（給大量單位的場面）：o＝{ ssao, mblur: 是否保留動態模糊（預設 false）}；ssao：
   // 'off'（預設）關掉、'depth' 半解析度且法線從深度貼圖重建（不重畫場景，最省）、'half' 半解析度、'full' 照原本。
   // null／false＝恢復（照風格參數）。只影響這條管線，風格參數不變。
+  // 設定「環境光遮蔽」：2＝高（照原本）、1＝低（半解析度）、0＝關；和低特效（會關掉軟粒子）分開
+  setAoQ(q) {
+    q = q === 0 || q === 1 ? q : 2;
+    if (q === this.aoQ) return;
+    this.aoQ = q;
+    this.sizeSSAO();
+  }
   setLowFx(o) {
     const prev = this.low && this.low.ssao;
     this.low = o ? { ssao: o.ssao || 'off', mblur: !!o.mblur } : null;
@@ -736,7 +744,7 @@ export class StylePipeline {
     }
     // 2. SSAO（只畫法線＋算 AO，不再重畫一次場景）
     const low = this.low;
-    const ao = this.ssao && P.ssao > 0 && !(low && low.ssao === 'off');
+    const ao = this.ssao && P.ssao > 0 && !(low && low.ssao === 'off') && this.aoQ !== 0;
     if (ao) {
       const S = this.ssao,
         b = this.ssaoBase;

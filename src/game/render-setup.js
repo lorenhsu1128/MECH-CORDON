@@ -109,6 +109,7 @@ Object.assign(Game.prototype, {
       rays: () => !!(this.fx && this.fx.rich && this.world && !this.world.theme.roof),
     });
     this.stylePipe.applyStructural(this.styleP);
+    this.gfxApply(); // 設定的陰影與環境光遮蔽
   },
   // 渲染解析度（效能設定，不屬於風格）：裝置像素比上限 1.75 再乘上設定值
   // 動態解析度（dynK）再乘在上面：只往下調，不超過設定的解析度
@@ -189,6 +190,41 @@ Object.assign(Game.prototype, {
       this.menuPLo = Object.assign({}, P, { ssao: 0 });
     }
     return this.menuPLo;
+  },
+  // HUD 畫布的像素比：設定「HUD 的解析度」有上限時取較小的（高解析度的平板與手機，HUD 每格的繪製與合成少一半以上）
+  hudDpr() {
+    const lim = StyleStore.data.hudDpr;
+    const d = devicePixelRatio || 1;
+    return lim ? Math.min(d, lim) : d;
+  },
+  // 設定「陰影」「環境光遮蔽」（docs/perf-threejs-upgrade.md 的「陰影與環境光遮蔽的設定」）：
+  // 陰影 關＝renderer 不畫陰影（材質要重新編譯：換成沒有陰影的著色器變體，標 needsUpdate）、低＝任務中的陰影貼圖 1024；
+  // 環境光遮蔽交給各條管線（setAoQ）。開遊戲、改設定、建立機甲庫與作戰室的管線時呼叫
+  gfxApply() {
+    const d = StyleStore.data,
+      R = this.renderer;
+    if (!R) return;
+    const on = d.shadow > 0;
+    if (R.shadowMap.enabled !== on) {
+      R.shadowMap.enabled = on;
+      R.shadowMap.needsUpdate = true;
+      for (const s of [this.scene, this.garageScene, this.hubScene])
+        if (s)
+          s.traverse((o) => {
+            const m = o.material;
+            if (m) for (const x of Array.isArray(m) ? m : [m]) x.needsUpdate = true;
+          });
+    }
+    const ms = d.shadow === 1 ? 1024 : 2048;
+    const sh = this.sun && this.sun.shadow;
+    if (sh && sh.mapSize.x !== ms) {
+      sh.mapSize.set(ms, ms);
+      if (sh.map) {
+        sh.map.dispose();
+        sh.map = null;
+      }
+    }
+    for (const p of [this.stylePipe, this.garagePipe, this.hubPipe]) if (p && p.setAoQ) p.setAoQ(d.ao);
   },
   // 設定改了、換地圖：從設定的解析度重新開始
   dynResReset() {

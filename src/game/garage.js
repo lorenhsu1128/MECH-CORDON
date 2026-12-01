@@ -49,6 +49,7 @@ Object.assign(Game.prototype, {
         nrmDepth: true, // SSAO 的法線從深度重建：省掉整個場景的再一次算繪（作戰室一格約兩成的 CPU）
       });
       this.garagePipe.setSize(innerWidth, innerHeight);
+      this.gfxApply(); // 設定的環境光遮蔽（render-setup.js）
     }
     this.garageCam.position.set(3.8, 3.4, 6.2);
     this.garageCam.lookAt(0, 1.9, 0);

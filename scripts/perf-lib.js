@@ -14,7 +14,8 @@ const BROWSERS = [
 // 模擬弱的裝置（docs/perf-full-plan.md 第 4 期）：環境變數 PERF_GPU=low 改用省電的顯示卡（這台是內顯 Intel UHD 770）、
 // PERF_CPU=4 把 CPU 降速成 1/4（Chrome DevTools 的 CPU throttling，每個新分頁自動套用）、
 // PERF_TABLET=1180x820（寬x高）＝平板：畫面改成這個大小、2 倍像素、觸控（取代各腳本自己的 viewport）、
-// PERF_DYN=24|30（＋PERF_DYN_MIN=0.6）＝打開動態解析度（設定的預設是關閉）
+// PERF_DYN=24|30（＋PERF_DYN_MIN=0.6）＝打開動態解析度（設定的預設是關閉）、
+// PERF_STYLE='{"shadow":0,"ao":1,"hudDpr":1}'＝其他畫面設定（併進 localStorage mech_cordon_style）
 async function launch() {
   const exe = BROWSERS.find((p) => fs.existsSync(p));
   if (!exe) throw new Error('找不到 Edge 或 Chrome');
@@ -35,7 +36,15 @@ async function launch() {
   const tab = /^(\d+)x(\d+)$/.exec(process.env.PERF_TABLET || '');
   const dyn = +process.env.PERF_DYN || 0,
     dynMin = +process.env.PERF_DYN_MIN || 0.6;
-  if (cpu > 1 || tab || dyn) {
+  let sty = {};
+  try {
+    sty = JSON.parse(process.env.PERF_STYLE || '{}') || {};
+  } catch (e) {
+    throw new Error('PERF_STYLE 不是 JSON');
+  }
+  if (dyn) Object.assign(sty, { dyn, dynMin });
+  const styOn = Object.keys(sty).length > 0;
+  if (cpu > 1 || tab || styOn) {
     const nc = br.newContext.bind(br);
     br.newContext = async (o = {}, ...a) => {
       if (tab)
@@ -45,19 +54,14 @@ async function launch() {
           hasTouch: true,
         });
       const ctx = await nc(o, ...a);
-      if (dyn)
-        await ctx.addInitScript(
-          ([f, m]) => {
-            let o = {};
-            try {
-              o = JSON.parse(localStorage.getItem('mech_cordon_style') || '{}') || {};
-            } catch (e) {}
-            o.dyn = f;
-            o.dynMin = m;
-            localStorage.setItem('mech_cordon_style', JSON.stringify(o));
-          },
-          [dyn, dynMin],
-        );
+      if (styOn)
+        await ctx.addInitScript((add) => {
+          let o = {};
+          try {
+            o = JSON.parse(localStorage.getItem('mech_cordon_style') || '{}') || {};
+          } catch (e) {}
+          localStorage.setItem('mech_cordon_style', JSON.stringify(Object.assign(o, add)));
+        }, sty);
       if (!(cpu > 1)) return ctx;
       const np = ctx.newPage.bind(ctx);
       ctx.newPage = async () => {

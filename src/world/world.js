@@ -4724,7 +4724,8 @@ export class World {
   // 半透明材質只略過 updateOcclusion 管理的（occluders 的群組）與特效類的（很淡、加色）：可以淡出的材質（fadeMat）沒登記
   // 成 occluders 時（岩石、橋墩、研究特區的高塔、倒下的結構…）以前會被當成已經處理而永遠不淡出。
   // 用群組判斷、不用材質：同一個材質可能也被別的 occluder 用到（那個沒擋住時這個就永遠不淡出）。回傳有沒有網格擋住
-  fadeMeshes(camPos, pts, dt) {
+  // every：每幾格打一條射線（觸控裝置 2：每個檢查點約 0.1 秒更新一次，淡出慢一點點；game/camera.js 的 occEvery）
+  fadeMeshes(camPos, pts, dt, every = 1) {
     const rc = this._rc || (this._rc = new THREE.Raycaster());
     const last = this.meshes[this.meshes.length - 1];
     const key = this.meshes.length + ':' + (last ? last.id : 0);
@@ -4741,11 +4742,13 @@ export class World {
       this._fadeHitP && this._fadeHitP.length === n
         ? this._fadeHitP
         : (this._fadeHitP = pts.map(() => new Set()));
-    this._fadeN = (this._fadeN || 0) + 1;
+    this._fadeT = (this._fadeT || 0) + 1;
+    const ray = this._fadeT % every === 0;
+    if (ray) this._fadeN = (this._fadeN || 0) + 1;
     const first = !this._fadeHit;
     const floor = Math.min(...pts.map((p) => p.y)) - 0.1 * MS; // 比腳底低的命中是地面上的東西（道路、貼花），不淡出
     for (let k = 0; k < n; k++)
-      if (first || k === this._fadeN % n) this.fadeRay(rc, camPos, pts[k], floor, hp[k]);
+      if (first || (ray && k === this._fadeN % n)) this.fadeRay(rc, camPos, pts[k], floor, hp[k]);
     const hit = this._fadeHit || (this._fadeHit = new Set());
     hit.clear();
     for (const h of hp) for (const o of h) hit.add(o);

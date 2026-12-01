@@ -833,6 +833,16 @@ Object.assign(Game.prototype, {
     document.getElementById('styleMenuLo').onchange = (e) => {
       StyleStore.setMenuLo(e.target.value === '1');
     };
+    for (const [id, k] of [
+      ['styleShadow', 'shadow'],
+      ['styleAo', 'ao'],
+      ['styleHudDpr', 'hudDpr'],
+    ])
+      document.getElementById(id).onchange = (e) => {
+        StyleStore.setGfx(k, Number(e.target.value));
+        this.gfxApply();
+        if (k === 'hudDpr') this.resize();
+      };
     document.getElementById('styleDynMin').onchange = (e) => {
       StyleStore.setDyn(undefined, Number(e.target.value) || 0.6);
       this.dynResReset();
