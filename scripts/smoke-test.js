@@ -25334,7 +25334,7 @@ async function testCine(browser, base) {
     const g = window.__game;
     const had = document.body.classList.contains('touchDev');
     document.body.classList.add('touchDev');
-    // 記憶體的條件（用量超過上限 55% 一律拒絕）另外算：這裡只測地圖的張數。前面播過很多段過場，用量隨 GC 的時機
+    // 記憶體的條件（估計的常駐量、用量超過上限 85% 一律拒絕）另外算：這裡只測地圖的張數。前面播過很多段過場，用量隨 GC 的時機
     // 浮動，會讓五個全是 false（偶發失敗），所以暫時把用量固定在很低
     Object.defineProperty(performance, 'memory', {
       configurable: true,
