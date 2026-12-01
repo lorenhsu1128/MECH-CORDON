@@ -1,7 +1,7 @@
 // 過場的時間線追蹤（docs/cine-redesign-design.md 的「序章剩下的卡頓」）：播一段過場，記錄每個 3D 場景
 // 建立／預熱／釋放／提前建／停下來建的時間與 JS 記憶體，以及每次卡頓（≥ 50 ms）發生在哪一鏡、那一格做了什麼。
 //   node scripts/cine-trace.js p1 [--tag=名稱]   要先 npm run build；結果 test-results/cine-trace-<鍵>-<tag>.json
-/* global window, requestAnimationFrame-- page.evaluate 的回呼在瀏覽器端執行 */
+/* global window, requestAnimationFrame -- page.evaluate 的回呼在瀏覽器端執行 */
 const fs = require('fs');
 const path = require('path');
 const { launch } = require('./perf-lib');
