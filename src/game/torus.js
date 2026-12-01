@@ -5,7 +5,7 @@
 //  遊戲從第 TILE0 格開始，真正的位置數值都很大，和速度、方向分得出來，不用逐一列舉欄位。
 //  座標不取餘數：玩家永遠不會被搬，被搬的都離參考點半張地圖以上（看不到、也超出互動距離）。
 // ============================================================
-import { WRAP_HYS, deepCtx, deepWrap } from '../world/torus.js';
+import { WRAP_HYS, deepCtx, deepWrap, wrapNetMsg } from '../world/torus.js';
 import { Game } from './game.js';
 
 const DEEP_STEP = 60; // 參考點每走這麼遠（m）做一次通用的掃描
@@ -145,6 +145,13 @@ Object.assign(Game.prototype, {
       a[2] = w.iz(a[2]);
     }
     return a;
+  },
+  // 連線收到的事件（房主的座標）裡所有的位置搬到自己的參考點附近：特效的參數、音效、各種事件的 x／z。
+  // 玩家相隔超過半張地圖時，房主那邊的一份和自己這邊的不同（以前只搬 e.p，特效可能畫在另一份）
+  wrapNet(e) {
+    const w = this.world;
+    if (!w || !w.torus || !w.tile0) return;
+    wrapNetMsg(w, e, w.fx, w.fz); // 和地圖資料同一個參考點
   },
   // 一台機體記著的位置（剛被搬到另一份的那一台）
   wrapEnt(e, fx, fz) {

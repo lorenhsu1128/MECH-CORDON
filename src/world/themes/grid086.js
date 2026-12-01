@@ -21,7 +21,7 @@ import {
 // 巨型構造體本來就是機甲的尺寸：格子、平台高度、板厚跟著放大 G 倍（機甲三倍高改版）；
 // 上面的棚屋、油桶照現實尺寸（docs/world-scale.md）
 const G = WS;
-const TILE = 24 * G,
+const TILE0 = 24 * G,
   Y1 = 11 * G,
   Y2 = 21 * G,
   THICK = 1.2 * G;
@@ -428,7 +428,9 @@ function buildStructures(w) {
     n2 = w.noise2;
   const lim = w.lim - 4 * G;
   const cells = [];
-  const N = Math.floor((lim * 2) / TILE);
+  // 相接的地圖：格子鋪滿一整格（格寬稍微放大到整除地圖邊長，接縫上不再有一條沒有平台的帶子；2026-12-01）
+  const N = w.torus ? Math.max(1, Math.round(w.size / TILE0)) : Math.floor((lim * 2) / TILE0);
+  const TILE = w.torus ? w.size / N : TILE0;
   const off = -(N * TILE) / 2 + TILE / 2;
   const key = (i, j) => i + ',' + j;
   const L1 = new Set(),
@@ -481,6 +483,7 @@ function buildStructures(w) {
     L2,
     off,
     key,
+    T: TILE, // 格寬（相接的地圖不是 24 m×G）
     covered: (x, z) => L1.has(key(Math.round((x - off) / TILE), Math.round((z - off) / TILE))),
   };
   // 坡道：地面 → 第一層（在沒有平台的鄰格），第一層 → 第二層（懸空坡道，在沒有第二層的第一層格子）
@@ -608,8 +611,8 @@ function buildProps(w) {
   for (const k of Gd.L1) {
     if (Gd.L2.has(k) || RNG() > 0.4) continue;
     const [i, j] = k.split(',').map(Number);
-    const cx = Gd.off + i * TILE + rnd(-6, 6) * G,
-      cz = Gd.off + j * TILE + rnd(-6, 6) * G;
+    const cx = Gd.off + i * Gd.T + rnd(-6, 6) * G,
+      cz = Gd.off + j * Gd.T + rnd(-6, 6) * G;
     if ((w.ramps || []).some((r) => Math.abs(r.x - cx) < r.w / 2 + 9 && Math.abs(r.z - cz) < r.d / 2 + 9))
       continue;
     if (RNG() < 0.5) {

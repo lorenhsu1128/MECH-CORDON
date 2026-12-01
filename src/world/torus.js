@@ -371,6 +371,36 @@ export function deepWrap(root, C, depth = 0) {
     if (deeper && v && typeof v === 'object' && !C.skip.test(k)) deepWrap(v, C, depth + 1);
   }
 }
+// 連線收到的訊息（房主的座標）：裡面的位置搬到自己的參考點附近。物件與 Vector3 照 deepWrap，另外認得
+// 序列化成陣列的位置 [x, y, z]（特效的參數、音效的 v）。方向、速度的數值小，分得出來不會被搬。
+// 第 0 格（自動化測試、靶場…）分不出來，回傳 0（那時房主與客機在同一格，不用搬）
+export function wrapNetMsg(w, msg, fx, fz) {
+  const C = deepCtx(w, fx, fz, /^$/, 5);
+  if (!C) return 0;
+  const walk = (v, d) => {
+    if (!v || typeof v !== 'object' || d > 5) return;
+    if (Array.isArray(v)) {
+      if (v.length >= 3 && typeof v[0] === 'number' && typeof v[2] === 'number') {
+        if (isPos(v[0], v[2], C)) {
+          v[0] += hop(C.fx - v[0], C.S, C.H);
+          v[2] += hop(C.fz - v[2], C.S, C.H);
+        }
+        return;
+      }
+      for (const x of v) walk(x, d + 1);
+      return;
+    }
+    if (v.isVector3 || v.isBox3) return deepWrap(v, C, 0);
+    for (const k in v) {
+      const x = v[k];
+      if (x && typeof x === 'object') walk(x, d + 1);
+    }
+  };
+  walk(msg, 0);
+  deepWrap(msg, C, 0); // 物件裡成對的座標欄位（x／z、tx／tz…）
+  C.seen.clear();
+  return C.n;
+}
 function isPos(x, z, C) {
   return (
     (x > C.T || x < -C.T) && (z > C.T || z < -C.T) && Math.abs(x - C.fx) < C.W && Math.abs(z - C.fz) < C.W

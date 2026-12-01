@@ -305,6 +305,7 @@ Object.assign(Game.prototype, {
   },
   clientEvent(e) {
     if (e.p) this.wrapArr(e.p); // 無邊界地圖：事件的位置搬到自己的參考點附近
+    this.wrapNet(e); // 其他欄位裡的位置（特效的參數、音效、x／z…；game/torus.js）
     if (CROWD_EV.has(e.t)) return this.crowdNetEvent(e); // 地圖上的小人（crowd.js）：放最前面，別的處理不會先接走
     if (MV_EV.has(e.t)) return this.mvNetEvent(e); // 地圖上會動的載具（map-veh.js）
     if (this.clientMapEvent(e)) return;

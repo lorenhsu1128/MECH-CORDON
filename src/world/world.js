@@ -719,6 +719,11 @@ export class World {
     const d = a - ref;
     return this.torus ? d - this.size * Math.round(d / this.size) : d;
   }
+  // 擺放物件的範圍（半邊長）：有邊界的地圖＝R×k（離邊留一圈）；相接的地圖沒有邊，整格都放（以前照舊用 R×k，
+  // 接縫兩側合起來約 100 m 幾乎沒有物件；2026-12-01）。重疊檢查要用 dx（繞過接縫的距離）
+  span(R) {
+    return this.torus ? this.size / 2 : R * this.k;
+  }
   // 每格：資料搬到參考點 (fx, fz) 附近（遊戲端的東西由 Game.wrapTick 搬）
   wrap(fx, fz) {
     if (!this.torus) return 0;
@@ -1224,12 +1229,12 @@ export class World {
       // 模擬訓練場的方塊（虛擬空間，本來就是機甲的尺寸：跟著放大 G 倍；數量依面積多一些）
       const pm = mat(0xc9cdd5, { roughness: 0.9, metalness: 0.05 });
       for (let k = 0, n = this.cnt(34, 50); k < n; k++) {
-        let x = rnd(-55 * this.k, 55 * this.k),
-          z = rnd(-55 * this.k, 55 * this.k);
+        let x = rnd(-this.span(55), this.span(55)),
+          z = rnd(-this.span(55), this.span(55));
         if (
           Math.hypot(x, z) < 10 * G ||
           this.onCorridor(x, z, 3) ||
-          this.obstacles.some((o) => Math.hypot(o.x - x, o.z - z) < 9 * G)
+          this.obstacles.some((o) => Math.hypot(this.dx(o.x, x), this.dx(o.z, z)) < 9 * G)
         )
           continue;
         const w = rnd(3, 7) * G,
@@ -1361,8 +1366,8 @@ export class World {
     // 照明桿（高 10–14 m；細柱不擋子彈的視線判定）
     const pm = mat(0x33373c);
     for (let k = 0, n = this.cnt(10, 16); k < n; k++) {
-      const x = rnd(-55 * this.k, 55 * this.k),
-        z = rnd(-55 * this.k, 55 * this.k);
+      const x = rnd(-this.span(55), this.span(55)),
+        z = rnd(-this.span(55), this.span(55));
       if (Math.hypot(x, z) < 8 * MS || this.onCorridor(x, z, 2) || !this.slopeOK(x, z)) continue;
       const h = rnd(10, 14);
       const m = buildLampPost(h, pm);
@@ -1399,14 +1404,14 @@ export class World {
         this.regProp('rock', ob, big ? 9000 : 1500, T.rock);
       };
       for (let k = 0, n = this.cnt(8, 14); k < n; k++) {
-        const x = rnd(-58 * this.k, 58 * this.k),
-          z = rnd(-58 * this.k, 58 * this.k);
+        const x = rnd(-this.span(58), this.span(58)),
+          z = rnd(-this.span(58), this.span(58));
         if (Math.hypot(x, z) < 12 * MS || this.onCorridor(x, z, 6)) continue;
         rock(x, z, rnd(6, 14), true);
       }
       for (let k = 0, n = this.cnt(20, 30); k < n; k++) {
-        const x = rnd(-58 * this.k, 58 * this.k),
-          z = rnd(-58 * this.k, 58 * this.k);
+        const x = rnd(-this.span(58), this.span(58)),
+          z = rnd(-this.span(58), this.span(58));
         if (Math.hypot(x, z) < 6 * MS || this.onCorridor(x, z, 3)) continue;
         rock(x, z, rnd(1, 3), false);
       }
@@ -1414,8 +1419,8 @@ export class World {
     // 碎屑（純裝飾，合併）
     const dm = mat(0x55595e);
     for (let k = 0, n = Math.round(60 * this.kk); k < n; k++) {
-      const x = rnd(-60 * this.k, 60 * this.k),
-        z = rnd(-60 * this.k, 60 * this.k);
+      const x = rnd(-this.span(60), this.span(60)),
+        z = rnd(-this.span(60), this.span(60));
       const m = buildDebris(rnd(0.3, 1.2), rnd(0.2, 0.5), rnd(0.3, 1.2), dm);
       m.position.set(x, this.terrainHeight(x, z) + 0.1, z);
       m.rotation.y = rnd(0, 3);
@@ -1887,10 +1892,13 @@ export class World {
     this.obstacles = all;
     if (!spot) return null;
     const [x0, x1, z0, z1] = spot.aabb;
-    const hit = (o) =>
-      o.kind === 'box'
-        ? o.x + o.w / 2 > x0 - 1 && o.x - o.w / 2 < x1 + 1 && o.z + o.d / 2 > z0 - 1 && o.z - o.d / 2 < z1 + 1
-        : o.x + o.r > x0 - 1 && o.x - o.r < x1 + 1 && o.z + o.r > z0 - 1 && o.z - o.r < z1 + 1;
+    const hit = (o) => {
+      const ox = spot.x + this.dx(o.x, spot.x),
+        oz = spot.z + this.dx(o.z, spot.z); // 隔著接縫的也算
+      return o.kind === 'box'
+        ? ox + o.w / 2 > x0 - 1 && ox - o.w / 2 < x1 + 1 && oz + o.d / 2 > z0 - 1 && oz - o.d / 2 < z1 + 1
+        : ox + o.r > x0 - 1 && ox - o.r < x1 + 1 && oz + o.r > z0 - 1 && oz - o.r < z1 + 1;
+    };
     const gone = new Set(all.filter((o) => !big(o) && hit(o)));
     for (const o of gone) if (o.group) this.scene.remove(o.group);
     this.obstacles = all.filter((o) => !gone.has(o));
@@ -1998,8 +2006,8 @@ export class World {
         z,
         tries = 0;
       do {
-        x = rnd(-52 * this.k, 52 * this.k);
-        z = rnd(-52 * this.k, 52 * this.k);
+        x = rnd(-this.span(52), this.span(52));
+        z = rnd(-this.span(52), this.span(52));
         tries++;
       } while (
         tries < 20 &&
@@ -2011,8 +2019,8 @@ export class World {
           (slope && !this.slopeOK(x, z)) ||
           this.obstacles.some((o) =>
             o.kind === 'box'
-              ? Math.abs(x - o.x) < o.w / 2 + gap / 2 && Math.abs(z - o.z) < o.d / 2 + gap / 2
-              : Math.hypot(o.x - x, o.z - z) < gap + (o.r > 3 ? o.r : 0),
+              ? Math.abs(this.dx(x, o.x)) < o.w / 2 + gap / 2 && Math.abs(this.dx(z, o.z)) < o.d / 2 + gap / 2
+              : Math.hypot(this.dx(o.x, x), this.dx(o.z, z)) < gap + (o.r > 3 ? o.r : 0),
           ))
       );
       if (tries >= 20) continue;
@@ -2061,8 +2069,8 @@ export class World {
   // 純裝飾（不碰撞）：n 個 make() 的網格，避開虛空；sink：往下埋的深度
   addDecor(n, make, sink = 0) {
     for (let k = 0; k < n; k++) {
-      const x = rnd(-60 * this.k, 60 * this.k),
-        z = rnd(-60 * this.k, 60 * this.k);
+      const x = rnd(-this.span(60), this.span(60)),
+        z = rnd(-this.span(60), this.span(60));
       const m = make();
       if (this.isVoid(x, z)) continue;
       m.position.set(x, this.terrainHeight(x, z) - sink, z);
@@ -2120,8 +2128,8 @@ export class World {
   // 純裝飾的廢鐵（不碰撞）
   addScrap(n, color) {
     for (let k = 0; k < n; k++) {
-      const x = rnd(-60 * this.k, 60 * this.k),
-        z = rnd(-60 * this.k, 60 * this.k);
+      const x = rnd(-this.span(60), this.span(60)),
+        z = rnd(-this.span(60), this.span(60));
       const m = buildScrap(rnd(0.8, 2), rnd(0.4, 1), rnd(0.6, 1.6), color);
       m.position.set(x, this.terrainHeight(x, z), z);
       m.rotation.y = rnd(0, 6.28);
@@ -2260,8 +2268,8 @@ export class World {
         this.addSmall(buildBeacon(h), x, y - 0.2, z, { r: 0.6, h }, 'beacon', 1000, 0xc8322a);
       });
       for (let k = 0, n = Math.round(30 * this.kk); k < n; k++) {
-        const x = rnd(-60 * this.k, 60 * this.k),
-          z = rnd(-60 * this.k, 60 * this.k);
+        const x = rnd(-this.span(60), this.span(60)),
+          z = rnd(-this.span(60), this.span(60));
         const m = buildIceShard(rnd(0.6, 1.6), rnd(0.2, 0.5), rnd(0.5, 1.3));
         m.position.set(x, this.terrainHeight(x, z), z);
         m.rotation.y = rnd(0, 6.28);
@@ -2286,8 +2294,8 @@ export class World {
   // 地面高低差不超過 maxRange。回傳 { x, z, q, rotY, lo, avg, aabb } 或 null
   findSpot(bx, maxRange, tries = 24) {
     for (let t = 0; t < tries; t++) {
-      const x = rnd(-46 * this.k, 46 * this.k),
-        z = rnd(-46 * this.k, 46 * this.k),
+      const x = rnd(-this.span(46), this.span(46)),
+        z = rnd(-this.span(46), this.span(46)),
         q = rndi(0, 3);
       const c = [
         [bx[0], bx[2]],
@@ -2301,7 +2309,11 @@ export class World {
         z + Math.min(...c.map((p) => p[1])),
         z + Math.max(...c.map((p) => p[1])),
       ];
-      if (Math.max(Math.abs(a[0]), Math.abs(a[1]), Math.abs(a[2]), Math.abs(a[3])) > 56 * this.k) continue;
+      if (
+        !this.torus &&
+        Math.max(Math.abs(a[0]), Math.abs(a[1]), Math.abs(a[2]), Math.abs(a[3])) > 56 * this.k
+      )
+        continue;
       const nx = clamp(0, a[0], a[1]),
         nz = clamp(0, a[2], a[3]);
       if (Math.hypot(nx, nz) < 16 * MS) continue;
@@ -2329,14 +2341,17 @@ export class World {
         }
       if (!ok || hi - lo > maxRange) continue;
       if (
-        this.obstacles.some((o) =>
-          o.kind === 'box'
-            ? o.x + o.w / 2 + 3 > a[0] &&
-              o.x - o.w / 2 - 3 < a[1] &&
-              o.z + o.d / 2 + 3 > a[2] &&
-              o.z - o.d / 2 - 3 < a[3]
-            : o.x + o.r + 3 > a[0] && o.x - o.r - 3 < a[1] && o.z + o.r + 3 > a[2] && o.z - o.r - 3 < a[3],
-        )
+        this.obstacles.some((o) => {
+          // 障礙物取離這個位置最近的那一份（相接的地圖：隔著接縫的也算）
+          const ox = x + this.dx(o.x, x),
+            oz = z + this.dx(o.z, z);
+          return o.kind === 'box'
+            ? ox + o.w / 2 + 3 > a[0] &&
+                ox - o.w / 2 - 3 < a[1] &&
+                oz + o.d / 2 + 3 > a[2] &&
+                oz - o.d / 2 - 3 < a[3]
+            : ox + o.r + 3 > a[0] && ox - o.r - 3 < a[1] && oz + o.r + 3 > a[2] && oz - o.r - 3 < a[3];
+        })
       )
         continue;
       return { x, z, q, rotY: (q * Math.PI) / 2, lo, avg: sum / cnt, aabb: a };
@@ -4053,8 +4068,8 @@ export class World {
         }
       } else if (f.k === 'bunkers') {
         for (let i = 0; i < f.count; i++) {
-          let x = rnd(-48 * this.k, 48 * this.k),
-            z = rnd(-48 * this.k, 48 * this.k);
+          let x = rnd(-this.span(48), this.span(48)),
+            z = rnd(-this.span(48), this.span(48));
           const w = rnd(9, 14) * G,
             d = rnd(9, 14) * G;
           {
@@ -4067,8 +4082,8 @@ export class World {
                 this.isReserved(x, z, Math.max(w, d) * 0.72) ||
                 !this.slopeOK(x, z))
             ) {
-              x = rnd(-48 * this.k, 48 * this.k);
-              z = rnd(-48 * this.k, 48 * this.k);
+              x = rnd(-this.span(48), this.span(48));
+              z = rnd(-this.span(48), this.span(48));
             }
             if (tr > 10) continue;
           }
@@ -4125,8 +4140,8 @@ export class World {
       } else if (f.k === 'platforms') {
         const pm = mat(0x7a7f88, { roughness: 0.8 });
         for (let i = 0; i < f.count; i++) {
-          let x = rnd(-45 * this.k, 45 * this.k),
-            z = rnd(-45 * this.k, 45 * this.k);
+          let x = rnd(-this.span(45), this.span(45)),
+            z = rnd(-this.span(45), this.span(45));
           const w = rnd(10, 18) * G,
             d = rnd(10, 18) * G,
             h = rnd(4, 7) * G;
@@ -4139,8 +4154,8 @@ export class World {
                 this.isVoid(x, z) ||
                 this.isReserved(x, z, Math.max(w, d) * 0.72 + 4 * G))
             ) {
-              x = rnd(-45 * this.k, 45 * this.k);
-              z = rnd(-45 * this.k, 45 * this.k);
+              x = rnd(-this.span(45), this.span(45));
+              z = rnd(-this.span(45), this.span(45));
             }
             if (tr > 10) continue;
           }

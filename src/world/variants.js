@@ -1569,8 +1569,8 @@ const NIGHT = {
 const free = (w, x, z, hw, hd, m = 1) =>
   !w.obstacles.some((o) =>
     o.kind === 'box'
-      ? Math.abs(o.x - x) < o.w / 2 + hw + m && Math.abs(o.z - z) < o.d / 2 + hd + m
-      : Math.abs(o.x - x) < o.r + hw + m && Math.abs(o.z - z) < o.r + hd + m,
+      ? Math.abs(w.dx(o.x, x)) < o.w / 2 + hw + m && Math.abs(w.dx(o.z, z)) < o.d / 2 + hd + m
+      : Math.abs(w.dx(o.x, x)) < o.r + hw + m && Math.abs(w.dx(o.z, z)) < o.r + hd + m,
   );
 // 調度場的貨車：四成的位置留空
 const RNG_SKIP = () => rnd(0, 1) > 0.4;
@@ -2079,7 +2079,7 @@ export const VARIANTS = {
       build(w) {
         const Gd = w.grid086;
         if (!Gd) return;
-        const T = 24 * G;
+        const T = Gd.T || 24 * G; // 格寬（相接的地圖放大到整除地圖邊長）
         const done = new Set();
         for (const k of Gd.L1) {
           const [i, j] = k.split(',').map(Number);

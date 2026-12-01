@@ -11553,7 +11553,11 @@ async function testTorus(browser, base) {
       w.ramps = [];
       w.obstacles = [];
       w.obsAt = () => [];
+      w.props = []; // 接縫附近也會有地圖物件（2026-12-01 起整格都放），擋住子彈與視線
       g.destructiblesF = () => [];
+      // 其他敵人也拿掉：開場的時間是實際時間，護盾產生器、盾牌步行機有時剛好站在中間把子彈全部擋下
+      for (const q of [...g.enemies]) if (q !== e && q.depart) q.depart();
+      g.enemies = g.enemies.filter((q) => q === e);
       put(h - 30, 0);
       window.__pump(0.2);
       setE();

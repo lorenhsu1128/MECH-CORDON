@@ -640,8 +640,8 @@ function blocks(w) {
 export function overlaps(w, x, z, r) {
   return w.obstacles.some((o) =>
     o.kind === 'box'
-      ? Math.abs(x - o.x) < o.w / 2 + r && Math.abs(z - o.z) < o.d / 2 + r
-      : Math.hypot(x - o.x, z - o.z) < o.r + r,
+      ? Math.abs(w.dx(x, o.x)) < o.w / 2 + r && Math.abs(w.dx(z, o.z)) < o.d / 2 + r
+      : Math.hypot(w.dx(x, o.x), w.dx(z, o.z)) < o.r + r,
   );
 }
 
