@@ -1,4 +1,5 @@
 // Game：任務流程、敵人生成、道具與支援
+import { pressDmgK } from '../data/boss-pressure.js';
 import { PACE, pv } from '../data/pace.js';
 import { SFX } from '../audio/audio.js';
 import { escHtml } from '../core/html.js';
@@ -500,7 +501,8 @@ Object.assign(Game.prototype, {
     this.bossPw = this.isClient ? 0 : this.bossPower(); // 結構損傷與大招的比例依戰力（bossPowK）
     this.spawnAf = this.bossAfRoll(this.spawnTier); // 依玩家戰力的 Boss 詞綴（game/affix.js）
     // Boss 本體的血量與火力加強（部位與增援用原本的 scaleHp）
-    const bd = { ...bd0, hpMul: bd0.hpMul * BOSS_HP_K, dmgMul: bd0.dmgMul * BOSS_DMG_K };
+    // 火力的校正（data/boss-pressure.js：不閃的坦克倒得太慢的 Boss）
+    const bd = { ...bd0, hpMul: bd0.hpMul * BOSS_HP_K, dmgMul: bd0.dmgMul * BOSS_DMG_K * pressDmgK(bd0) };
     this.spawnRes = bd0.res || null; // 本體的弱點（spawnEnemy 依 isBoss 套用）
     if (bd.kind === 'heli') {
       const b = this.spawnEnemy({

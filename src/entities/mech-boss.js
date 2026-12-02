@@ -157,7 +157,9 @@ Object.assign(MechEntity.prototype, {
     if (!b || !b.bossPhase) return 1;
     // 身體區域壞了動作變慢（mech-body.js 的 fx.tempo）
     return (
-      (BOSS_TEMPO[b.bossPhase() - 1] + (b.enraged ? BOSS_ENRAGE_TEMPO : 0)) * (b.body ? b.bodyK('tempo') : 1)
+      (BOSS_TEMPO[b.bossPhase() - 1] + (b.enraged ? BOSS_ENRAGE_TEMPO : 0)) *
+      (b.body ? b.bodyK('tempo') : 1) *
+      b.prTempo() // 攻勢節奏：壓迫時快、喘息時慢（mech-boss-rhythm.js）
     );
   },
   // ---------- 附屬部位 ----------

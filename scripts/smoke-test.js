@@ -1279,6 +1279,10 @@ async function testBeast(browser, key) {
     // 玩家搬到地圖中央附近：出生點在地圖邊緣，機獸放在它後面會超出活動範圍、被邊界夾住走不動
     const home = () => p.pos.set(0, 0, 25);
     home();
+    // 玩家不會被擊破（2026-12-02 的火力校正之後，一連串的招式與武器會把等級 1 的玩家打倒；倒了 Boss 就沒有目標）
+    p.die = function () {
+      this.hp = this.maxHp;
+    };
     const out = { keys: g.beastKeys() };
     // 專屬的聲音：記下這一段測試裡播過的鍵
     const snd = (out.snd = {});
@@ -21813,6 +21817,170 @@ async function testJumpCam(browser, base) {
 
 // Boss 變難（不堆血量，docs/boss-design.md 第 8 節，2026-11-10）：型態閘門與裝甲殼、EMP 與壓制的抗性、起身衝擊波、
 // 結構損傷、不看防禦的大招、讀 QB、雜兵燃料的限制、依戰力的 Boss 詞綴、HUD 的三種畫面大小
+// Boss 的壓力（docs/boss-pressure-design.md）：目標選擇（友軍約一成）、完美 QB 的時間窗、耐打配裝的倍率、
+// Boss 打的衝擊不打折、攻勢節奏（壓迫 → 換位 → 喘息）、機獸的預警時間與出手的重新排時、跳躍重擊、繞圈的反制
+async function testBossPressure(browser, base) {
+  console.log('Boss 的壓力：目標選擇、完美 QB、耐打配裝、攻勢節奏、機獸的出手');
+  const { ctx, page } = await newPage(browser, 'bosspress');
+  await seededRandom(page);
+  await page.goto(base + '?test');
+  await waitVisible(page, 'title');
+  await freezeLoop(page);
+  const r = await page.evaluate(() => {
+    const g = window.__game;
+    const out = {};
+    const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
+    // ---- 機獸（獅型，刁鑽度 8）：模擬器的 Boss ----
+    g.simSeen = () => ({ bossT: { beast_lion: 8 } });
+    g.save.level = 24;
+    g.simStart('boss', 'beast_lion');
+    g.state = 'bp-test';
+    const pl = g.player;
+    const b = g.bosses.find((e) => e.isBoss);
+    out.has = !!b;
+    // 1. 目標選擇：友軍比玩家近也大多打玩家，約一成的時間打友軍
+    g.callAlly({ dur: 1e6 });
+    const al = g.allies[g.allies.length - 1];
+    pl.pos.copy(b.pos).add(V3(0, 0, -40));
+    al.pos.copy(b.pos).add(V3(0, 0, -15));
+    let onAl = 0,
+      n = 0;
+    b.bag = null;
+    for (let t = 0; t < 120; t += 0.1) {
+      g.time += 0.1;
+      const c = b.bossTarget(0.1);
+      n++;
+      if (c === al) onAl++;
+    }
+    out.allyK = onAl / n;
+    out.tgtPl = b.bossTarget(0.01) === pl || b.bag.div === al;
+    // 部位跟著本體的目標
+    // 2. 完美 QB：Boss 的直接攻擊 0.1 秒、範圍招 0.16 秒；QB 的無敵擋不住 Boss 的直接攻擊；一般敵人照舊 0.3 秒
+    const qbAt = (ago) => {
+      pl.qbStartT = pl.t - ago;
+      pl.qbIfUntil = pl.t - ago + 0.14;
+      pl.iFrames = Math.max(0, 0.14 - ago);
+    };
+    const took = (fn) => {
+      pl.hp = pl.maxHp;
+      fn();
+      return pl.maxHp - pl.hp;
+    };
+    b.hitKind = 'hit';
+    qbAt(0.08);
+    out.hitIn = took(() => pl.takeDamage(500, 0, b, pl.center(), null, null, null, 'kin')) === 0;
+    qbAt(0.12);
+    out.hitOut = took(() => pl.takeDamage(500, 0, b, pl.center(), null, null, null, 'kin')) > 0;
+    b.hitKind = null;
+    qbAt(0.14);
+    out.areaIn = took(() => pl.takeDamage(500, 0, b, pl.center(), null, null, null, 'exp')) === 0;
+    qbAt(0.2);
+    pl.iFrames = 0;
+    out.areaOut = took(() => pl.takeDamage(500, 0, b, pl.center(), null, null, null, 'exp')) > 0;
+    // 「!」之後提早按 QB 不再算
+    b.atkCue(pl, 0.4, 0.3);
+    b.t += 0.15;
+    b.cueTick();
+    pl.qbStartT = pl.t;
+    pl.cueArmSet('q');
+    pl.qbStartT = pl.t - 1;
+    pl.iFrames = 0;
+    b.t += 0.25;
+    out.cueOld = took(() => pl.takeDamage(500, 0, b, pl.center(), null, null, null, 'kin')) > 0;
+    // 3. 耐打配裝：AP 上限 14400 → ×√(14400/9800)；標準 → ×1
+    const ap0 = pl.stats.ap;
+    pl.stats.ap = 14400;
+    out.apK = pl.bossApK();
+    pl.stats.ap = 9800;
+    out.apK1 = pl.bossApK();
+    pl.stats.ap = ap0;
+    // 4. Boss 打的衝擊不打 PvE 的折扣
+    pl.acs = 0;
+    pl.staggerT = 0;
+    pl.stagGuardT = 0;
+    pl.iFrames = 0;
+    pl.qbStartT = -99;
+    pl.takeDamage(1, 400, b, pl.center(), null, null, null, 'kin');
+    out.imp = Math.round(pl.acs);
+    // 5. 攻勢節奏：壓迫（n 招）→ 換位 → 喘息 → 壓迫；喘息時不出近戰、不放遠程
+    b.pr = null;
+    const P = b.prState();
+    out.prPress = P.st === 'press' && P.n >= 2;
+    const n0 = P.n;
+    for (let i = 0; i < n0; i++) b.prMoveDone();
+    out.prReset = P.st === 'reset';
+    b.prTick(P.T + 0.01);
+    out.prRest = P.st === 'rest' && P.T > 0.5 && P.T < 3;
+    b.prTick(P.T + 0.01);
+    out.prBack = P.st === 'press';
+    // 6. 機獸的預警：快的招式只在出手前 0.42 秒以內才畫；撲擊（路線）留得比較長
+    const B = b.beastInfo();
+    out.leadClaw = b.beastWarnLead(B.melee.clawL);
+    out.leadPounce = b.beastWarnLead(B.melee.pounce);
+    b.beastClip('clawL');
+    out.warnLate = !b.aiState.warned && b.aiState.warnAt > 0.05;
+    b.aiState.clip = null;
+    // 7. 跳躍重擊：壓迫中、中距離時跳過去（有預警圈）
+    b.aiState.lpCd = 0;
+    b.aiState.leap = null;
+    pl.pos.copy(b.pos).add(V3(0, 0, -30));
+    b.beastSlam(pl, 30, 0);
+    out.slam = !!(b.aiState.leap && b.aiState.leap.M && b.aiState.leap.h > 0 && b.aiState.warned);
+    b.aiState.leap = null;
+    b.aiState.clip = null;
+    // 8. 繞圈的反制：砲擊落在前進方向的前面
+    const shots = [];
+    const ms = g.mortarShot;
+    g.mortarShot = (src, tp) => shots.push(tp.clone());
+    const lt = g.later;
+    g.later = (sec, fn) => fn();
+    pl.pos.copy(b.pos).add(V3(0, 0, -40));
+    pl.vel.set(30, 0, 0);
+    b.b3Lead(pl, 3);
+    g.mortarShot = ms;
+    g.later = lt;
+    out.lead = shots.length === 3 && shots.every((p) => p.x > pl.pos.x + 30);
+    pl.vel.set(0, 0, 0);
+    // 9. 其他 Boss 的節奏倍率：壓迫 > 1、喘息 < 1
+    b.ai = 'ac';
+    P.st = 'press';
+    out.tmpPress = b.prTempo();
+    P.st = 'rest';
+    out.tmpRest = b.prTempo();
+    b.ai = 'beast';
+    g.state = 'title';
+    return out;
+  });
+  // 機獸出手的重新排時（render/beast-anim.js）：爪擊在打中前有定住（往後拉）、出手越來越快、打中後定格
+  const clip = await page.evaluate(() => window.__beastClip && window.__beastClip('clawL'));
+  check(r.has, 'Boss 的壓力：模擬器生成獅型機獸');
+  check(
+    r.allyK > 0.03 && r.allyK < 0.2,
+    `目標選擇：友軍比玩家近，Boss 打友軍的時間約一成（${(r.allyK * 100).toFixed(0)}%）`,
+  );
+  check(r.tgtPl, '目標選擇：主要目標是玩家');
+  check(r.hitIn && r.hitOut, '完美 QB：Boss 的直接攻擊要 0.1 秒內（0.08 躲過、0.12 打中，QB 的無敵擋不住）');
+  check(r.areaIn && r.areaOut, '完美 QB：Boss 的範圍招 0.16 秒內（0.14 躲過、0.2 打中）');
+  check(r.cueOld, '完美 QB：「!」之後提早按 QB 不再躲過 Boss 的攻擊');
+  check(
+    Math.abs(r.apK - Math.sqrt(14400 / 9800)) < 0.01 && r.apK1 === 1,
+    `耐打配裝：Boss 的傷害 ×${r.apK.toFixed(2)}（AP 14400）、標準 ×${r.apK1}`,
+  );
+  check(r.imp === 400, `Boss 打的衝擊不打折（${r.imp}／400）`);
+  check(r.prPress && r.prReset && r.prRest && r.prBack, '攻勢節奏：壓迫 n 招 → 換位 → 喘息 → 壓迫');
+  check(
+    r.leadClaw <= 0.42 && r.leadPounce > 0.5 && r.warnLate,
+    `機獸的預警：爪擊出手前 ${r.leadClaw.toFixed(2)} 秒才畫、撲擊 ${r.leadPounce.toFixed(2)} 秒`,
+  );
+  check(r.slam, '跳躍重擊：中距離跳過去、有預警圈');
+  check(r.lead, '繞圈的反制：砲擊落在前進方向的前面');
+  check(r.tmpPress > 1.2 && r.tmpRest < 0.6, `其他 Boss 的節奏：壓迫 ×${r.tmpPress}、喘息 ×${r.tmpRest}`);
+  check(
+    !!clip && clip.hold && clip.snap && clip.after,
+    `機獸出手的力道：爪擊${clip ? `定住 ${clip.hold}、出手 ${clip.snap}、定格 ${clip.after}` : '（讀不到片段）'}`,
+  );
+  await ctx.close();
+}
 async function testBossHard(browser, base) {
   console.log('Boss 變難：型態閘門、裝甲殼、結構損傷、不看防禦的大招、讀 QB、雜兵燃料、依戰力的詞綴');
   const { ctx, page } = await newPage(browser, 'bosshard');
@@ -21999,11 +22167,12 @@ async function testBossHard(browser, base) {
     g.useKit();
     out.scarKit = Math.round(pl.scar);
     pl.scar = 0;
-    // 6. 不看防禦的大招（刁鑽度 3：每發 12%）：放出後 4 秒；一般武器的小傷害照常
+    // 6. 不看防禦的大招（刁鑽度 3：每發 24%，2026-12-02 從 12% 加倍）：放出後 4 秒；一般武器的小傷害照常
     fresh(3);
     pl.hp = pl.maxHp;
     pl.iFrames = 0;
     b.bigT = b.t + 4;
+    pl.bigKey = null; // 同一次大招的合計上限（前面的步驟用過同一個時間）
     pl.takeDamage(400 * b.dmgMul, 0, b, pl.center(), null, null, null, 'exp');
     out.big = Math.round(pl.maxHp - pl.hp);
     pl.hp = pl.maxHp;
@@ -22121,7 +22290,7 @@ async function testBossHard(browser, base) {
     `結構損傷：5 秒內反擊 Boss 回復（剩 ${r.rally}）、超過 5 秒不算`,
   );
   check(r.scarKit === 0, '結構損傷：修復套件先修');
-  check(r.big === 1200 && r.bigSmall, `不看防禦的大招：每發 12%（${r.big}）、小傷害照常`);
+  check(r.big === 2400 && r.bigSmall, `不看防禦的大招：每發 24%（${r.big}）、小傷害照常`);
   check(r.bigWid, '不看防禦的大招：Boss 的一般武器在這段時間開火照常算');
   check(r.duoGate, '雙 AC 剩一台（狂暴）時型態閘門不再擋');
   check(r.phFloat === 0, `停在型態門檻上判斷成下一個型態（401 種最大 AP 裡錯 ${r.phFloat} 個）`);
@@ -37087,6 +37256,7 @@ const STEPS = [
   ['testBossPower', (c) => testBossPower(c.browser, c.base)],
   ['testBossTier', (c) => testBossTier(c.browser, c.base)],
   ['testBossHard', (c) => testBossHard(c.browser, c.base)],
+  ['testBossPressure', (c) => testBossPressure(c.browser, c.base)], // Boss 的壓力（docs/boss-pressure-design.md）
   ['testBossZone', (c) => testBossZone(c.browser, c.base)],
   ['testVoidMaps', (c) => testVoidMaps(c.browser, c.base)],
   ['testJumpCam', (c) => testJumpCam(c.browser, c.base)],

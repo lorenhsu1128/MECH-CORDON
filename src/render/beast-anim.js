@@ -8,7 +8,8 @@
 import { MANTIS_CLIPS, animateMantis } from './beast-anim-mantis.js';
 import { RAPTOR_CLIPS, animateRaptor } from './beast-anim-raptor.js';
 import { SCORP_CLIPS, animateScorpion } from './beast-anim-scorpion.js';
-import { spring } from './mech-spring.js';
+import { spring, springBoost } from './mech-spring.js';
+import { BEAST_DEFS } from '../data/beasts.js';
 
 const TAU = Math.PI * 2;
 // 步態：T＝一個循環的秒數、b＝著地的比例、ph＝各腳的相位（後左 bl、前左 fl、後右 br、前右 fr）、lift＝抬腳高度
@@ -1733,6 +1734,106 @@ export const clipDur = (name) => {
   const c = BEAST_CLIPS[name];
   return c ? c[c.length - 1].t : 0;
 };
+// 一段（到這個關鍵影格為止）的時間曲線：預設＝緩進緩出；in＝越來越快（出手打下去）；out＝一開始快、慢慢停（打中之後的收勢、蓄力的定住）
+function ease(e, u) {
+  if (e === 'in') return u * u * u;
+  if (e === 'out') return 1 - (1 - u) * (1 - u) * (1 - u);
+  if (e === 'lin') return u;
+  return u * u * (3 - 2 * u);
+}
+// 出手的那一段（snap：從蓄力定住到打中、打中之後的定格）：0～1，animateBeast 依它把彈簧變硬
+function clipSnap(clip, t) {
+  if (!clip) return 0;
+  for (const k of clip) if (t < k.t) return k.snap || 0;
+  return 0;
+}
+// ---------- 出手的力道（docs/boss-pressure-design.md 的 D；2026-12-02 使用者回饋「動作看起來軟、沒力道」）----------
+// 原本每兩個關鍵影格之間一律緩進緩出、再疊一層彈簧，出手那一下被抹平。這裡依招式的出手時間（data/beasts.js 的 melee.t／hits）
+// 把片段重新排時間（出手的時間不變，判定照舊）：
+//   蓄力的頂點 → 定住（再往後拉一點點：繃緊）→ 出手（越來越快，snap）→ 打中定格 → 慢慢收回
+// 撲擊、衝鋒這類整隻移動的（ram／path／leap）不在半空中定住，只把出手改成越來越快、打中之後定格。
+const P_STRIKE = [0.06, 0.12], // 出手的秒數（依蓄力到打中的間隔的 45%，夾在這個範圍）
+  P_PULL = 0.07, // 定住時再往後拉的比例
+  P_HOLD = 0.09, // 打中之後的定格秒數
+  P_FOLLOW = 0.05; // 打中之後的下一個姿勢（拍到地上、甩到底）最晚幾秒到
+function punchAt(K, th, travel, multi) {
+  const iS = K.findIndex((k) => k.t >= th - 0.001);
+  if (iS <= 0) return K;
+  const S = K[iS],
+    P = K[iS - 1];
+  const gap = S.t - P.t;
+  if (gap < 0.04) return K;
+  const out = K.slice(0, iS - 1);
+  out.push(P);
+  if (travel) {
+    S.e = 'in';
+    S.snap = 1;
+    out.push(S);
+  } else {
+    const st = Math.min(P_STRIKE[1], Math.max(P_STRIKE[0], gap * 0.45), gap);
+    if (gap - st > 0.02) {
+      // 定住：蓄力的姿勢再往後拉一點（P＋(P−S)×比例）
+      const H = { t: S.t - st, e: 'out' };
+      const keys = new Set([...Object.keys(P), ...Object.keys(S)]);
+      keys.delete('t');
+      keys.delete('e');
+      keys.delete('snap');
+      for (const k of keys) H[k] = (P[k] || 0) + ((P[k] || 0) - (S[k] || 0)) * P_PULL;
+      out.push(H);
+    }
+    S.e = 'in';
+    S.snap = 1;
+    out.push(S);
+  }
+  // 打中之後：緊接著的姿勢（拍到地上）提早到、定格一下，之後的收招照原本的時間（變得比較慢）
+  const rest = K.slice(iS + 1);
+  if (multi) return out.concat(rest); // 連打：下一下緊接著來，不定格
+  const end = K[K.length - 1].t;
+  const F = rest[0];
+  if (F && F.t - S.t <= 0.16 && F !== K[K.length - 1]) {
+    const nt = S.t + Math.min(P_FOLLOW, F.t - S.t);
+    const nx = rest[1] ? rest[1].t : end;
+    const F2 = { ...F, t: nt, e: 'out', snap: 1 };
+    out.push(F2);
+    const ht = Math.min(nt + P_HOLD, nx - 0.03);
+    if (ht > nt + 0.02) {
+      const Fh = { ...F, t: ht, e: 'lin', snap: 0.6 };
+      out.push(Fh);
+    }
+    for (const k of rest.slice(1)) out.push(k.e ? k : { ...k, e: 'out' });
+  } else {
+    const nx = F ? F.t : end;
+    const ht = Math.min(S.t + P_HOLD, nx - 0.03);
+    if (F && ht > S.t + 0.02) out.push({ ...S, t: ht, e: 'lin', snap: 0.6 });
+    for (const k of rest) out.push(k.e ? k : { ...k, e: 'out' });
+  }
+  return out;
+}
+const PUNCHED = new Set();
+// 冒煙測試：片段出手的重新排時（定住、出手、定格的時間）
+export function clipPunchInfo(name) {
+  const c = BEAST_CLIPS[name];
+  if (!c) return null;
+  const i = c.findIndex((k) => k.snap === 1 && k.e === 'in');
+  if (i < 1) return null;
+  const f = (x) => +x.toFixed(3);
+  const after = c.slice(i + 1).find((k) => k.snap === 0.6);
+  return { hold: c[i - 1].e === 'out' ? f(c[i - 1].t) : 0, snap: f(c[i].t), after: after ? f(after.t) : 0 };
+}
+function punchClips() {
+  for (const D of BEAST_DEFS)
+    for (const [name, M] of Object.entries(D.melee || {})) {
+      const c = BEAST_CLIPS[name];
+      if (!c || PUNCHED.has(name) || M.leap) continue;
+      PUNCHED.add(name);
+      const travel = M.ram !== undefined || !!M.path;
+      let K = c.map((k) => ({ ...k }));
+      const hs = M.hits ? [...M.hits] : [M.t];
+      hs.sort((x, y) => y - x); // 從最後一下往前（插入的影格不影響前面的時間）
+      for (const th of hs) K = punchAt(K, th, travel, hs.length > 1);
+      BEAST_CLIPS[name] = K;
+    }
+}
 // 片段在 t 秒的各頻道（寫進 out）
 function clipAt(clip, t, out) {
   let a = null,
@@ -1751,7 +1852,7 @@ function clipAt(clip, t, out) {
   }
   const t0 = a ? a.t : 0;
   let u = (t - t0) / (b.t - t0 || 1);
-  u = u * u * (3 - 2 * u);
+  u = ease(b.e, u);
   if (a) for (const k in a) if (k !== 't') out[k] = a[k] * (1 - u);
   for (const k in b) if (k !== 't') out[k] = (out[k] || 0) + b[k] * u;
 }
@@ -1823,10 +1924,22 @@ const S_LEG = [48, 0.85],
   S_TAIL_ACT = [14, 0.45];
 const sp = (node, key, to, s, dt) => spring(node.rotation, key, to, s[0], s[1], dt);
 
+// 出手的那一段彈簧變硬（×SNAP_K）：關鍵影格的「快」不被彈簧抹平
+const SNAP_K = 2.8;
 export function animateBeast(rig, st, dt) {
-  if (rig.kind === 'scorpion') return animateScorpion(rig, st, dt, clipAt);
-  if (rig.kind === 'mantis') return animateMantis(rig, st, dt, clipAt);
-  if (rig.kind === 'raptor') return animateRaptor(rig, st, dt, clipAt);
+  if (!PUNCHED.size) punchClips();
+  const snap = st.act ? clipSnap(BEAST_CLIPS[st.act.name], st.act.t) : 0;
+  springBoost(1 + (SNAP_K - 1) * snap);
+  try {
+    if (rig.kind === 'scorpion') return animateScorpion(rig, st, dt, clipAt);
+    if (rig.kind === 'mantis') return animateMantis(rig, st, dt, clipAt);
+    if (rig.kind === 'raptor') return animateRaptor(rig, st, dt, clipAt);
+    return animateQuad(rig, st, dt);
+  } finally {
+    springBoost(1);
+  }
+}
+function animateQuad(rig, st, dt) {
   const an = rig.an || (rig.an = init(rig));
   const N = rig.nodes;
   const t = st.t || 0;
@@ -2086,3 +2199,4 @@ export function animateBeast(rig, st, dt) {
   }
   if (st.spin) rig.group.rotation.y += w * dt;
 }
+punchClips(); // 全部的片段（含鏡像、其他機獸的）定義好之後

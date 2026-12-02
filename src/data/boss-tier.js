@@ -31,7 +31,7 @@ export const TIER = [
       gShell: false,
       wake: false,
       sScar: 0.2,
-      bPct: 0.1,
+      bPct: 0.2,
       kGuard: false,
     },
     ...{ dBase: 0.8, dOpenT: 4, dWhich: 'all' },
@@ -41,7 +41,7 @@ export const TIER = [
     ...{ lDrop: 1, lRepeat: 1 },
     ...{ mHits: 1, mFake: false, mDodge: false, mCounter: 2 },
     ...{ oS: 1.3 },
-    ...{ cKinds: 1, cWin: 15, cMax: 1 },
+    ...{ cKinds: 1, cWin: 9, cMax: 1 }, // 2026-12-02：15 → 9 秒（docs/boss-pressure-design.md）
     ...{ eWhen: [3], eZone: 1, eMove: false },
   }),
 ];
@@ -49,14 +49,14 @@ export const TIER = [
 TIER[2] = { ...TIER[1] };
 TIER[3] = {
   ...TIER[1],
-  ...{ aFree: 2, aUp: 0.25, aCut: 0.1, aMin: 1.2, aMax: 2.5, eRes: 0.15, sScar: 0.3, bPct: 0.12 },
+  ...{ aFree: 2, aUp: 0.25, aCut: 0.1, aMin: 1.2, aMax: 2.5, eRes: 0.15, sScar: 0.3, bPct: 0.24 },
   ...{ dBase: 0.65, dOpenT: 3, dWhich: 'two' },
   ...{ iCharge: 2.4, iNeed: 0.05, iStun: 4.5, iTrick: 'retreat' },
   ...{ jParts: 3, jHp: 0.1 },
   ...{ kNeed: 6, kDecay: 10, kSquad: [3, 4] },
   ...{ mHits: 2.5, mCounter: 1.5 },
   ...{ oS: 1.1 },
-  ...{ cKinds: 2, cWin: 10 },
+  ...{ cKinds: 2, cWin: 7 },
   ...{ eWhen: [2, 3] },
 };
 TIER[4] = { ...TIER[3] };
@@ -72,7 +72,7 @@ TIER[5] = {
     gShell: true,
     wake: true,
     sScar: 0.4,
-    bPct: 0.14,
+    bPct: 0.28,
   },
   ...{ dBase: 0.55, dOpenT: 2.2, dWhich: 'one' },
   ...{ iCharge: 2, iNeed: 0.06, iStun: 4, iTrick: 'guard' },
@@ -81,7 +81,7 @@ TIER[5] = {
   ...{ lDrop: 2 },
   ...{ mFake: true, mCounter: 1.2 },
   ...{ oS: 0.9 },
-  ...{ cKinds: 4, cWin: 6 },
+  ...{ cKinds: 4, cWin: 5 },
   ...{ eWhen: [1, 2, 3], eZone: 0.75 },
 };
 TIER[6] = { ...TIER[5] };
@@ -95,7 +95,7 @@ TIER[7] = {
     aMax: 3.5,
     eRes: 0.25,
     sScar: 0.5,
-    bPct: 0.16,
+    bPct: 0.32,
     kGuard: true,
   },
   ...{ dBase: 0.5, dOpenT: 1.8, dWhich: 'fake' },
@@ -128,7 +128,7 @@ export const K_GUARD_K = 0.5;
 export const EMP_MIN = 0.3; // EMP 對 Boss 的硬直：越打越短，最短到原本的幾成
 export const D_OPEN = 1.6; // D：破綻時受到的傷害
 export const D_FAKE_T = 0.4; // D：假收招之後 0.4 秒接下一招
-export const I_CD = [9, 16]; // I：大招的間隔秒數（型態開頭先等 I_CD[0]，之後 I_CD[1]）
+export const I_CD = [8, 12]; // I：大招的間隔秒數（型態開頭先等 I_CD[0]，之後 I_CD[1]；2026-12-02 從 [9, 16] 加快，docs/boss-pressure-design.md）
 export const K_HIT = 0.04; // K：破甲彈的額外傷害（Boss 最大 AP 比例）
 export const K_SQUAD_T = 25; // K：Boss 戰的雜兵小隊間隔
 export const K_SQUAD_MAX = 8; // K：場上的雜兵已經這麼多時不派
@@ -141,8 +141,9 @@ export const J_COAM_MAX = 0.4; // J：最多 +40%
 export const M_HIT = 0.015; // M：打回去的彈打中 Boss：最大 AP 1.5%
 export const M_ACS = 0.6; // M：打回去的彈的衝擊（Boss 的 ACS 上限比例）
 export const C_SAMPLE = 0.25; // C：每 0.25 秒看一次玩家的位置
-export const C_RESP = 12; // C：應對持續 12 秒
-export const C_THR = { air: 0.6, close: 0.6, far: 0.6, cover: 0.4 }; // C：這種習慣佔觀察時間的比例超過它就應對
+export const C_ACT = 2.6; // C：應對中每幾秒出一次反制的招式
+export const C_RESP = 14; // C：應對持續 14 秒
+export const C_THR = { air: 0.6, close: 0.6, far: 0.6, cover: 0.4, circle: 0.5 }; // C：這種習慣佔觀察時間的比例超過它就應對
 export const C_QB_RATE = 0.5; // C：QB 連打＝觀察時間內平均每秒 QB 幾次以上
 export const C_QB_SNAP = 2.5; // C：應對 QB 連打時，QB 結束的瞬間補一輪射擊（最短間隔秒數）
 export const E_ZONE_T = 6; // E：作戰區域縮小花的秒數

@@ -1,6 +1,7 @@
 // ============================================================
 //  GAME
 // ============================================================
+import { clipPunchInfo } from '../render/beast-anim.js';
 import { hbFrame } from '../render/hit-parts.js';
 import { PACE, pv } from '../data/pace.js';
 import { SFX } from '../audio/audio.js';
@@ -142,6 +143,7 @@ export class Game {
       window.__game = this;
       this.encLazy = false; // 冒煙測試：遠處的敵群與據點守衛照舊一開場就生成（延後生成由 testEncLazy 另外測）
       window.__sfx = SFX; // 冒煙測試檢查混音與回饋音
+      window.__beastClip = clipPunchInfo; // 機獸出手的重新排時（testBossPressure）
       window.__PARTS = PARTS; // 冒煙測試列出零件（受擊反應的武器清單）
       window.__MELEE = { FIST_DEF, MELEE_HR, REACT_T, meleeAll, meleeReactOf }; // 近戰每一招的受擊變化
       window.__FOES = { FOES, FOE_HR }; // 專屬敵人的受擊（第 4 期）

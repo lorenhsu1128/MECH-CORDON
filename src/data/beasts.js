@@ -22,6 +22,7 @@
 //   cone＝火焰錐（配合片段 t0～t1 噴：前方 len 公尺、半角 ang，每秒 dps；f／y＝噴口相對機獸的前後與高度；noFx＝不畫火、push＝往外推：強風）。
 // - fly＝會飛的：alt＝盤旋的高度（公尺）、airT／groundT＝在空中／地面待多久 [秒, 隨機再加]、land／takeoff＝降落與起飛的片段；
 //   近戰的 air＝只在空中用（沒寫＝只在地面用）、武器的 air＝true 只在空中／false 只在地面／沒寫都可以。
+// - noSlam＝沒有中距離的跳躍重擊（攻勢節奏的壓迫中、近戰構不到時跳過去砸，entities/mech-beast.js 的 beastSlam；鑽地的、會飛的本來就沒有）。
 // - hide＝部位的 flag → 打壞時藏起來的區塊；aim＝[偏航的區塊, 俯仰的區塊]（瞄準時轉它們；沒寫＝獅型那種 turret／guns，交給動作程式）。
 // - atk＝攻擊的屬性（簡報寫出來）、tier＝主線那一章的刁鑽度（地圖預覽器的「依自由出擊」用）。
 const BEAST_ASM = {
@@ -412,6 +413,7 @@ export const BEAST_DEFS = [
     asm: { ...BEAST_ASM, rarm: 'w_mg', rback: 'bw_ms', lback: 'bw_ms' }, // 背甲砲塔的重機砲（實彈）、兩側的魚雷架（爆發）
     scale: BEAST_SCALE.turtle,
     tier: 2,
+    noSlam: true, // 不跑不跳：沒有中距離的跳躍重擊（entities/mech-beast.js 的 beastSlam）
     hide: { cannon: ['turret'], rackL: ['rack_l'], rackR: ['rack_r'] },
     stag: 'uFlip',
     death: 'uDeath',

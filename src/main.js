@@ -29,6 +29,9 @@ import './entities/mech-beast-fx.js'; // 機獸的地形貼合、專屬音效與
 import './entities/mech-boss3.js';
 import './entities/mech-body.js'; // Boss 的身體部位破壞（docs/boss-part-break-design.md）
 import './entities/mech-boss-tier.js'; // Boss 改版：刁鑽度、失衡遞增、破綻、打斷大招、破甲彈（docs/boss-design.md）
+import './entities/mech-boss-aggro.js'; // Boss 的目標選擇：玩家優先、友軍約一成（docs/boss-pressure-design.md）
+import './entities/mech-boss-press.js'; // Boss 的壓力：完美 QB 的時間窗、耐打配裝的倍率（docs/boss-pressure-design.md）
+import './entities/mech-boss-rhythm.js'; // Boss 的攻勢節奏：壓迫、換位、喘息（docs/boss-pressure-design.md）
 import './game/map-extras.js';
 import './game/destruct.js';
 import './game/shockwave.js';

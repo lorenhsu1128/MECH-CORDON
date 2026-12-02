@@ -1670,8 +1670,15 @@ export class MechEntity {
     return true;
   }
   // 完美 QB 的迴避（takeDamage）：提示中按過 QB 的那個敵人的這一擊（cueArmed），或 QB 開始後 PQB_WIN 秒內（PvP 除外）
-  pqbDodge(from) {
+  pqbDodge(from, melee, wid) {
     if (!from || from.team === this.team || !this.pilotEnt()) return false;
+    // Boss：快打到時才 QB 才算（範圍招／直接的攻擊各自的時間窗；mech-boss-press.js）
+    const bw = this.bossPqbWin(from, melee, wid);
+    if (bw !== null)
+      return (
+        this.t - (this.qbStartT === undefined ? -9 : this.qbStartT) <=
+        bw * pk(this, 'pPqb') + this.pmv('qbIF')
+      );
     if (this.cueArmed('q', from)) return true;
     return (
       !this.game.pvp &&
@@ -2371,11 +2378,13 @@ export class MechEntity {
     // 彈刀：玩家的近戰在有效期間、面向攻擊者時，敵人的近戰被彈開（出招時的短暫無敵也算）
     if (melee && !melee.exec && from && this.meleeClash(from)) return;
     // 完美 QB：提示中按了 QB、或 QB 剛開始時被打到＝迴避（不受傷）
-    if (this.pqbDodge(from)) {
+    if (this.pqbDodge(from, melee, wid)) {
       this.pqbCheck(from, true);
       return;
     }
-    if (this.iFrames > 0) {
+    // Boss 的直接攻擊：只有 QB 給的無敵時間擋不住（要在完美 QB 的時間窗裡，mech-boss-press.js）
+    const qbOnly = this.iFrames > 0 && this.qbOnlyIF() && this.bossPqbWin(from, melee, wid) !== null;
+    if (this.iFrames > 0 && !qbOnly) {
       if (this.dg) this.dgAbsorb(from); // 敵人閃避中：「閃避」字（mech-dodge.js）
       this.pqbCheck(from); // 完美 QB：QB 的無敵剛開始時躲掉了敵人的攻擊（docs/melee-combo-design.md 第 4 期）
       return;
@@ -2391,6 +2400,9 @@ export class MechEntity {
         this.bigHitNow = true;
       }
     }
+    // Boss 打耐打的配裝：依 AP 上限超過標準的比例放大（大招已經照比例，不再乘；mech-boss-press.js）
+    if (!this.bigHitNow && this.pressBoss(from))
+      dmg = Math.min(dmg * this.bossApK(), this.maxHp * this.bossHitCap()); // 一般的一下最多扣 AP 上限的 3 成
     // 暗殺：玩家從背後（±60°）近戰還沒交戰的一般敵人＝一擊無聲擊破（主線擴充 A2，docs/campaign-expansion-design.md）
     const bs = !!(melee && !melee.exec && this.sn && this.sn.st !== 2 && this.backstabBy(from));
     if (bs) {
@@ -2613,6 +2625,8 @@ export class MechEntity {
         dist: Math.hypot(this.pos.x - from.pos.x, this.pos.z - from.pos.z),
       });
     if (real > 0 && this.sy) this.syHurt(real);
+    if (real > 0 && from && this.team === 'enemy' && (this.isBoss || this.ai === 'part'))
+      this.bossAggroHit(from, real); // Boss 的仇恨（mech-boss-aggro.js）
     if (g.range) g.rangeHit(this, from, real, real / Math.max(0.05, 1 - this.defCut(A)), impact, wid, A); // 靶場的量測
     const mp = g.net && g.net.role;
     if (mp && this.team === 'player' && this.downed) {
@@ -2673,8 +2687,8 @@ export class MechEntity {
         from && from !== this && from.center && from.center().y - this.center().y > 4 * this.dk ? 1.25 : 1;
       const guard = this.stagGuardT > 0; // 失衡後保護：累積變少、不會再次過載
       const pve = this.pilotEnt() && !this.game.pvp; // PvE 的玩家：衝擊較小、ACS 較快開始回復
-      this.acs +=
-        impact * (this.shield ? 0.6 : 1) * high * (guard ? STAG_GUARD_K : 1) * (pve ? PVE_IMP_K : 1);
+      const impK = pve ? (this.pressBoss(from) ? 1 : PVE_IMP_K) : 1; // Boss 打的不打折（坦克腳也會失衡）
+      this.acs += impact * (this.shield ? 0.6 : 1) * high * (guard ? STAG_GUARD_K : 1) * impK;
       if (guard) this.acs = Math.min(this.acs, this.acsMax * STAG_GUARD_CAP);
       this.acsDecayDelay = pve ? PVE_ACS_DELAY : 1.2;
       // Boss 改版的 A：每打出一次失衡，下一次需要的 ACS 變多、失衡時間變短（換型態重置，mech-boss-tier.js）
@@ -3160,6 +3174,7 @@ export class MechEntity {
       g.fx.chevrons(this.pos.clone(), this.qbDir.clone().negate(), 0xffffff);
       if (this.grounded) g.fx.dust(this.pos.clone(), (2.2 * this.scale) / g.fx.k, 7);
       this.iFrames = (0.14 + this.pmv('qbIF')) * pk(this, 'pQbIF');
+      this.qbIfUntil = this.t + this.iFrames; // Boss 的直接攻擊不吃 QB 的無敵（mech-boss-press.js）
       if (this.dg && this.dg.act) this.dgQbStart(); // 閃避的 QB：長一點、無敵也長一點（mech-dodge.js）
       this.qbCdT = PACE.on && this.pilotEnt() ? pv('pQbCd') + 0.16 : 0; // 節奏調整室的 QB 冷卻
       if (this.pmv('qbRam') > 0) {
@@ -3902,7 +3917,8 @@ export class MechEntity {
     if (this.dead) return;
     if (this.rangeB && g.range && g.rangeAI(this, dt)) return; // 靶場的目標：靜止／橫移（game/range.js）
     if (this.tutD && g.tut && g.tutAI(this, dt)) return; // 近戰訓練的假人（game/tutorial.js）
-    dt *= this.bossTempo(); // Boss 與部位：型態越後面、狂暴時節奏越快（mech-boss.js）
+    if (this.isBoss) this.prTick(dt); // 攻勢節奏：壓迫、換位、喘息（mech-boss-rhythm.js）
+    dt *= this.bossTempo(); // Boss 與部位：型態越後面、狂暴時節奏越快、攻勢節奏（mech-boss.js）
     if ((this.ai === 'objective' || this.ai === 'convoy') && this.objectiveAI(dt)) return; // 主線的目標物（mech-objective.js）
     if (this.ai === 'colossus' && this.colAI(dt)) return; // 大型兵器的本體（mech-colossus.js）
     // 據點的守衛：還沒出動時守在原地（game/outposts.js）
@@ -3916,6 +3932,12 @@ export class MechEntity {
     if (sense) {
       if (this.senseTick(dt)) return; // 待機、起疑、搜索：自己移動
       pl = this.sn.tgt;
+    } else if (
+      this.team === 'enemy' &&
+      (this.isBoss || this.ai === 'part' || this.ai === 'holo') &&
+      this.bossAggroOn()
+    ) {
+      pl = this.bossTarget(dt); // Boss：玩家優先、友軍約一成（mech-boss-aggro.js）
     } else {
       // pick nearest hostile
       let bd = 1e9;

@@ -705,6 +705,30 @@ const THEME = [
 // ---------- Boss 的招式 ----------
 const BOSS = [
   {
+    id: 'bs_lead',
+    name: '反制「繞圈」：砲擊打在前進方向的前面',
+    who: '每隻有刁鑽度的 Boss（應對玩家的「繞圈」）',
+    src: 'entities/mech-boss-rhythm.js 的 b3Lead（3 發、依飛行時間預判、R 5 × MS）',
+    srcAt: [0, -40],
+    run: (S) => {
+      const c = tp(S);
+      for (let i = 0; i < 3; i++)
+        S.at(i * 0.22, () => S.mortar(c.clone().add(V((10 + i * 6) * DS, 0, 0)), 5 * MS));
+    },
+  },
+  {
+    id: 'bs_beastSlam',
+    name: '機獸：跳躍重擊（中距離）',
+    who: '機獸（獅、虎、熊、猩猩、螳螂）',
+    src: 'entities/mech-beast.js 的 beastSlam（起跳就畫預警圈、0.95 秒後落地，R 4.2 × 體型倍率）',
+    srcAt: [0, -36],
+    run: (S) => {
+      const p = tp(S);
+      S.warnCircle(p, 4.2 * 1.6, 0.95, 0xff4020);
+      S.at(0.95, () => S.boom(p, 4.2 * 1.6));
+    },
+  },
+  {
     id: 'bs_artSalvo',
     name: '砲兵陣地：砲台的三連發',
     who: 'BASTILLE（artillery）的砲台',

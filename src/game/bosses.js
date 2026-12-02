@@ -1,4 +1,5 @@
 // Game：新 Boss 的生成、附屬部位、電磁狩獵機的 EMP、鑽地蟲擊破（行為在 entities/mech-boss.js）
+import { pressDmgK } from '../data/boss-pressure.js';
 import { SFX } from '../audio/audio.js';
 import { clamp, rnd } from '../core/math.js';
 import { DS, MS } from '../core/scale.js';
@@ -96,7 +97,7 @@ Object.assign(Game.prototype, {
       pal: boss.palKey || 'boss',
       scale: o.scale || 1,
       hpMul: P.hpMul * sh,
-      dmgMul: P.dmgMul * sd,
+      dmgMul: P.dmgMul * sd * pressDmgK({ kind: boss.opts.bossKind, name: boss.name }), // 火力的校正跟著本體（data/boss-pressure.js）
       stabMul: P.stabMul,
       ai: 'part',
       partKind: kind,

@@ -15,7 +15,25 @@ const yawTo = (from, to) => Math.atan2(-(to.x - from.x), -(to.z - from.z));
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const PARRY_FLINCH = 0.9, // 被彈刀：踉蹌的秒數
   PARRY_OPEN = 1.8; // 之後破綻的秒數
-const LIVE_WARN = 0.32; // live 的近戰招式：出手前幾秒畫地面的預警
+const IMP_T = 0.07, // 打中的頓格（秒，依招式的傷害 ×0.7～1.6）
+  IMP_SLOW = 0.05; // 頓格中片段的時間倍率
+const LIVE_WARN = 0.32;
+// 跳躍重擊（每隻共用；模型的公尺，再乘體型倍率）
+const SLAM = {
+  t: 0.95,
+  f: 0,
+  side: 0,
+  R: 4.2,
+  dmg: 760,
+  im: 1300,
+  kb: 22,
+  up: 8,
+  high: 5,
+  arc: 6,
+  open: 0.9,
+};
+const GO_T = 4.5, // 冷卻好了之後追著找出手機會的秒數
+  DASH_K = 1.3; // 壓迫中離得遠：衝過去的速度（奔跑的倍率） // live 的近戰招式：出手前幾秒畫地面的預警
 
 const _dgZ = new THREE.Vector3(); // 閃避的 dgMove 不用的移動
 
@@ -49,7 +67,9 @@ Object.assign(MechEntity.prototype, {
     if (M) {
       // 目標玩家的紅色「!」（彈刀／完美 QB 的提示）；地面的預警：一般的招式現在就畫（出手時長滿），判定用這時候算好的位置；
       // live 的招式（先閃到旁邊再出手）等到出手前才知道打哪裡，beastMove 在出手前 LIVE_WARN 秒畫
-      if (!M.live && !M.hits) this.beastWarn(M, M.t);
+      // 2026-12-02（docs/boss-pressure-design.md 的 C）：地面的預警不再一開始就畫——出手前 warnLead 秒才畫，
+      // 之前一直轉向目標對準（看動作的蓄力判斷；快的招式只在最後一下標出範圍）
+      s.warnAt = M.live || M.hits ? 1e9 : M.t - this.beastWarnLead(M);
       const pl = this.aiState.tgt;
       if (pl && !pl.dead && this.atkCue) this.atkCue(pl, M.t, 0.3);
     }
@@ -66,6 +86,37 @@ Object.assign(MechEntity.prototype, {
     s.spot = V(s.leap.x1, s.leap.y1, s.leap.z1);
     s.warned = true;
     this.game.fx.warnCircle(s.spot.clone(), M.R * this.beastK(), s.leap.dur, 0xff4020);
+    if (this.atkCue) this.atkCue(pl, s.leap.dur, 0.3);
+  },
+  // 出手前幾秒畫地面的預警：快的招式只有最後一下（刁鑽度越高越短），慢的（撲擊、衝鋒這類有路線或出手很晚的）留比較長；
+  // 撞擊判定（ram）開始之前一定要畫出來
+  beastWarnLead(M) {
+    const tier = (this.bossTier && this.bossTier()) || 4;
+    let lead = 0.42 - (Math.min(8, Math.max(1, tier)) - 1) * 0.02;
+    if (M.path || M.t >= 0.9) lead = Math.max(lead, M.t * 0.6);
+    if (M.ram !== undefined) lead = Math.max(lead, M.t - M.ram + 0.08);
+    return Math.min(M.t, lead);
+  },
+  // 跳躍重擊：朝目標（依速度預判落點）跳過去、落地時範圍判定（預警圈從起跳就畫）
+  beastSlam(pl, d, tyaw) {
+    const s = this.aiState;
+    const lead = Math.min(14, Math.hypot(pl.vel.x, pl.vel.z) * 0.5);
+    const lx = pl.pos.x + (pl.vel.x ? (pl.vel.x / (Math.hypot(pl.vel.x, pl.vel.z) || 1)) * lead : 0),
+      lz = pl.pos.z + (pl.vel.z ? (pl.vel.z / (Math.hypot(pl.vel.x, pl.vel.z) || 1)) * lead : 0);
+    const tgt = { pos: V(lx, pl.pos.y, lz), radius: pl.radius };
+    const dd = Math.hypot(lx - this.pos.x, lz - this.pos.z);
+    this.beastLeap(
+      tgt,
+      dd + this.radius + (pl.radius || 0) + 6,
+      yawTo(this.pos, tgt.pos),
+      SLAM,
+      this.beastInfo().jump || 'jump',
+    );
+    if (!s.leap) return;
+    s.lpCd = 5 + Math.random() * 3;
+    s.spot = V(s.leap.x1, s.leap.y1, s.leap.z1);
+    s.warned = true;
+    this.game.fx.warnCircle(s.spot.clone(), SLAM.R * this.beastK(), s.leap.dur, 0xff4020);
     if (this.atkCue) this.atkCue(pl, s.leap.dur, 0.3);
   },
   beastWarn(M, sec) {
@@ -96,7 +147,7 @@ Object.assign(MechEntity.prototype, {
       x1: lx,
       z1: lz,
       y1: w.groundAt(lx, lz, pl.pos.y + 2 * MS),
-      h: (M ? 0 : this.beastInfo().leapH === undefined ? 9 : this.beastInfo().leapH) * this.beastK(), // 鑽地的不走拋物線
+      h: (M ? M.arc || 0 : this.beastInfo().leapH === undefined ? 9 : this.beastInfo().leapH) * this.beastK(), // 鑽地的不走拋物線；跳躍重擊 arc
       yaw: tyaw,
     };
     this.beastClip(clip || this.beastInfo().jump || 'jump');
@@ -206,7 +257,9 @@ Object.assign(MechEntity.prototype, {
       const dir = V(t.pos.x - this.pos.x, 0, t.pos.z - this.pos.z);
       if (dir.lengthSq() < 1e-4) dir.set(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
       dir.normalize();
+      this.hitKind = 'hit'; // 直接的攻擊：完美 QB 的時間窗比較短（mech-boss-press.js）
       t.takeDamage(M.dmg * dm, M.im * dm, this, t.center(), dir.clone(), undefined, undefined, 'kin');
+      this.hitKind = null;
       // 抓投（猛禽的 rSnatch）：一次只抓一台（Boss、不能推的除外），帶上天、時間到丟下來（mech-status.js 的 carry）
       if (M.carry && !s.carried && t.addStatus && !t.dead && !t.isBoss && !t.noPush) {
         const C = M.carry;
@@ -224,6 +277,13 @@ Object.assign(MechEntity.prototype, {
         }
       }
       hit = true;
+      // 打中玩家：機獸自己與被打的機體一起頓一下（重的招式久一點），鏡頭跟著震
+      if (t.pilotEnt && t.pilotEnt()) {
+        const hs = IMP_T * Math.min(1.6, Math.max(0.7, (M.dmg || 600) / 700));
+        this.bImpT = Math.max(this.bImpT || 0, hs);
+        t.hsT = Math.max(t.hsT || 0, hs);
+        g.camShake = Math.max(g.camShake || 0, 0.18 + 0.12 * Math.min(1, (M.im || 900) / 1500));
+      }
     }
     if (parried) {
       s.flinch = PARRY_FLINCH;
@@ -344,12 +404,18 @@ Object.assign(MechEntity.prototype, {
       return;
     }
     this.bx = null;
-    s.rCd = (s.rCd === undefined ? 4 : s.rCd) - dt;
-    if (s.rCd > 0 || s.clip || !this.canAct() || s.go > 0) return;
+    // 攻勢節奏（mech-boss-rhythm.js）：壓迫中冷卻快一點、追擊時可以同時放不必停下來的武器；喘息不放
+    const pr = this.prOn();
+    if (pr && this.prIs('rest')) return;
+    s.rCd = (s.rCd === undefined ? 4 : s.rCd) - dt * (pr && this.prIs('press') ? 1.3 : 1);
+    const par = pr && s.go > 0 && !s.clip; // 邊追邊放
+    if (s.rCd > 0 || s.clip || !this.canAct() || (s.go > 0 && !par)) return;
     const far = d > 28 * DS;
     const list = (B.guns || []).filter(
       (G) =>
         this.beastGunOk(G) &&
+        !(par && (G.clip || G.hold || G.type === 'rail' || G.type === 'cone')) &&
+        !(pr && this.prIs('press') && !far && G.clip) && // 壓迫中貼近時不放要停下來播片段的（留給換位、遠距離）
         (far ? G.far : G.near) > 0 &&
         (G.air === undefined || !B.fly || !!G.air === !!s.air),
     );
@@ -645,6 +711,10 @@ Object.assign(MechEntity.prototype, {
         s.leap = null;
         s.clip = null;
         s.bCd = L.M ? 1.2 : 0.5;
+        if (L.M && this.prOn()) {
+          this.prMoveDone(); // 攻勢節奏：這一招也算（mech-boss-rhythm.js）
+          if (this.prIs('press')) s.bCd = 0.15;
+        }
       }
       this.bossVis = ((this.bossVis || 0) & ~31) | (s.clip ? B.clips.indexOf(s.clip) + 1 : 0);
       this.bossTick(dt);
@@ -660,6 +730,7 @@ Object.assign(MechEntity.prototype, {
     if (this.hitStunT > 0) this.hitStunT = 0; // 機獸不吃一般的硬直（不經過 move()，不會倒數）
     if (this.dgOn()) this.dgMove(dt, _dgZ, false, false); // 敵人的閃避：側跳、後跳、伏低（mech-dodge.js）
     if (s.flinch > 0) s.flinch -= dt;
+    if (s.lpCd > 0) s.lpCd -= dt;
     if (!this.canAct() || s.flinch > 0) {
       // 失衡、被彈刀：站不穩（片段播完停在最後的姿勢）
       if (s.clip !== SG) this.beastClip(SG);
@@ -669,7 +740,9 @@ Object.assign(MechEntity.prototype, {
       s.bCd = 1.2;
     } else if (s.clip) {
       // 動作片段中：不走；片段自己的前進量（撲擊）照 rootF 的變化移動
-      s.clipT += dt;
+      // 打中的頓格（beastStrike 的 bImpT）：片段的時間幾乎停住（beastFx 的動作時間一起停）
+      if (this.bImpT > 0) this.bImpT -= dt;
+      s.clipT += this.bImpT > 0 ? dt * IMP_SLOW : dt;
       const rig = this.model.beast;
       const k = (rig && rig.group.scale.x) || 1;
       const rf = ((rig && rig.rootF) || 0) * k,
@@ -681,6 +754,7 @@ Object.assign(MechEntity.prototype, {
       const M = B.melee && B.melee[s.clip];
       if (s.clipT < ((M && M.track) || 0.25))
         turn = clamp(off * 3, -1, 1) * B.turn * (M && M.track ? 2.5 : 1.5); // 出手前還會對準（track＝閃開之後轉回來對準的秒數）
+      else if (M && !s.warned && s.clipT < s.warnAt) turn = clamp(off * 3, -1, 1) * B.turn * 2; // 預警出來之前一直對準
       if (M && M.hits) {
         // 連打（hits＝每一下的時間）：每一下出手前才畫預警、各自判定
         const n = s.hitN || 0;
@@ -699,7 +773,7 @@ Object.assign(MechEntity.prototype, {
           }
         }
       } else {
-        if (M && M.live && !s.warned && s.clipT >= M.t - LIVE_WARN)
+        if (M && !s.warned && s.clipT >= (M.live ? M.t - LIVE_WARN : s.warnAt))
           this.beastWarn(M, Math.max(0.05, M.t - s.clipT));
         if (M && M.ram !== undefined && !s.hitDone && s.clipT >= M.ram) this.beastStrike(M, true);
         if (M && !s.hitDone && s.clipT >= M.t) {
@@ -714,6 +788,11 @@ Object.assign(MechEntity.prototype, {
         this.yaw = wrap(this.yaw + ((rig && rig.rootYaw) || 0)); // 片段轉了身（迴旋）：結束時接到實體的朝向
         s.clip = null;
         s.bCd = 0.9 + Math.random() * 0.9;
+        // 攻勢節奏（mech-boss-rhythm.js）：壓迫中一招接一招（玩家失衡時立刻接），換位、喘息照各自的時間
+        if (M && this.prOn()) {
+          this.prMoveDone();
+          if (this.prIs('press')) s.bCd = pl && pl.staggerT > 0 ? 0 : 0.1 + Math.random() * 0.2;
+        }
       }
     } else {
       // 走位：遠了直接追；近了繞著目標走（每隔一陣子換方向）
@@ -724,10 +803,15 @@ Object.assign(MechEntity.prototype, {
       }
       const want = B.wantDist * DS;
       s.bCd -= dt;
-      // 冷卻好了：不再繞，直接衝向目標找出手的機會（最多 3.5 秒）
-      if (s.bCd <= 0 && !(s.go > 0)) s.go = 3.5;
+      // 攻勢節奏：換位、喘息不出近戰（換位往外繞開、喘息慢慢走）
+      const pr = this.prOn(),
+        hold = pr && !this.prIs('press');
+      if (hold) s.go = 0;
+      // 冷卻好了：不再繞，直接衝向目標找出手的機會（最多 GO_T 秒）
+      else if (s.bCd <= 0 && !(s.go > 0)) s.go = GO_T;
       let head = tyaw;
       if (!(s.go > 0) && d < want * 2.2) head = tyaw + s.orb * (d < want ? 1.9 : 1.2);
+      if (pr && this.prIs('reset') && d < want * 3) head = tyaw + s.orb * 2.2; // 換位：拉開
       // 在空中：繞著目標盤旋（半徑 orbR 的圓：比圓遠就切進去、比圓近就往外，2026-11-29），冷卻好了才切向目標俯衝；
       // 貼到頭頂時照舊繞開（拉開距離之後回頭才有俯衝的角度）
       if (FL && s.air && !(s.go > 0)) {
@@ -737,6 +821,9 @@ Object.assign(MechEntity.prototype, {
       if (FL && s.air && d < this.radius + (pl.radius || 0) + 18) head = tyaw + s.orb * 2.3;
       const err = wrap(head - this.yaw);
       goalSpd = (d > 30 * DS ? B.run : d > 12 * DS || s.go > 0 ? B.trot : B.walk) * this.bodyK('spd'); // 後腿壞了變慢
+      // 壓迫中離得遠：爆發起步衝過去（比平常的奔跑快）；喘息：慢慢走
+      if (pr && s.go > 0 && d > 14 * DS) goalSpd = Math.max(goalSpd, B.run * DASH_K * this.bodyK('spd'));
+      if (pr && this.prIs('rest')) goalSpd = Math.min(goalSpd, B.walk * 0.6);
       // 轉彎半徑＝速度÷轉身速度：方向差得多時先慢下來（差越多越慢），貼近目標要出手時也放慢，低速時轉得更快
       goalSpd *= clamp(1.25 - Math.abs(err) * 0.9, 0.12, 1);
       if (s.go > 0 && d < this.radius + (pl.radius || 0) + 10 && !(FL && s.air))
@@ -774,7 +861,7 @@ Object.assign(MechEntity.prototype, {
             continue;
           if (S.sgn && Math.sign(off || 1) !== S.sgn) continue;
           if (FL && !!B.melee[k].air !== !!s.air) continue; // 會飛的：空中的招式只在空中用、地面的只在地面用
-          if (S.d0 && s.go > 3) continue; // 撲擊這類中距離的招式：先對準一下再出
+          if (S.d0 && s.go > GO_T - 0.5) continue; // 撲擊這類中距離的招式：先對準一下再出
           ok.push(k);
           tot += S.w || 1;
         }
@@ -791,6 +878,19 @@ Object.assign(MechEntity.prototype, {
         }
         if (c) {
           this.beastMelee(c, pl);
+          s.go = 0;
+        } else if (
+          // 中距離（壓迫中、近戰構不到、撲擊沒選到）：跳過去重擊（2026-12-02，docs/boss-pressure-design.md 的 C5）
+          pr &&
+          !FL &&
+          !B.noSlam &&
+          (B.leapH === undefined || B.leapH > 0) &&
+          !(s.lpCd > 0) &&
+          dd > 14 &&
+          dd < 42 &&
+          s.go < GO_T - 0.6
+        ) {
+          this.beastSlam(pl, d, tyaw);
           s.go = 0;
         } else if (s.go <= 0) s.bCd = 1;
       }
@@ -889,7 +989,7 @@ Object.assign(MechEntity.prototype, {
     if (ci !== F.ci) {
       F.ci = ci;
       F.ct = 0;
-    } else F.ct += dt;
+    } else F.ct += this.bImpT > 0 ? dt * IMP_SLOW : dt; // 打中的頓格（房主；客機照常）
     const name = ci && B ? B.clips[ci - 1] : null;
     const sc = rig.group.scale.x || 1;
     if (B && B.hide)

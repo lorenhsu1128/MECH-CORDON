@@ -3,17 +3,23 @@
 // IK 每格開頭把關節還原成動作層的結果（ikRestore），彈簧從那裡接著算，所以速度不受 IK 影響。
 const VEL = new WeakMap();
 const AX = { x: 0, y: 1, z: 2 };
+// 全部彈簧的角頻率倍率（機獸出手那一下：彈簧變硬、跟得上關鍵影格，render/beast-anim.js 的 animateBeast 設定後還原）
+let BOOST = 1;
+export function springBoost(k) {
+  BOOST = k > 0 ? k : 1;
+}
 
 // obj[key] 以角頻率 w（rad/s）、阻尼比 z 往 to 前進 dt 秒（半隱式尤拉，每步最多 1/90 秒）
 export function spring(obj, key, to, w, z, dt) {
   if (!(dt > 0)) return;
+  w *= BOOST;
   let v = VEL.get(obj);
   if (!v) VEL.set(obj, (v = [0, 0, 0]));
   const i = AX[key];
   let x = obj[key],
     vv = v[i];
   if (!Number.isFinite(x) || !Number.isFinite(vv)) ((x = to), (vv = 0));
-  const n = Math.min(12, Math.ceil(dt * 90)),
+  const n = Math.min(24, Math.ceil(dt * 90 * Math.max(1, BOOST))),
     h = dt / n,
     w2 = w * w,
     c = 2 * z * w;

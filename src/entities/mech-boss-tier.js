@@ -13,6 +13,7 @@ import {
   BIG_WIN,
   C_QB_RATE,
   C_QB_SNAP,
+  C_ACT,
   C_RESP,
   C_SAMPLE,
   C_THR,
@@ -37,6 +38,7 @@ import { BOSS_PHASES } from '../data/enemies.js';
 
 // 第一、二型態的大招（第三型態＝mech-boss3.js 的 SPECIALS）：[名稱, fn(Boss, 目標)]；
 // 種類鍵照 boss3Key()。各 Boss 的專屬內容（第 3～5 期）會換成自己的招式，這裡先用共用零件組成。
+const BIG_CAP = 0.45; // 大招一發最多扣 AP 上限的幾成（2026-12-02：bPct 加倍之後的上限）
 const BIG = {
   artillery: [
     ['集中砲擊', (b, pl) => b.b3Rain(pl, 6, 6, 0.2)],
@@ -261,7 +263,17 @@ Object.assign(MechEntity.prototype, {
     const k = Math.min(1.5, dmg / ref);
     if (tgt.isPlayer)
       this.game.tierIntro('big', '大招 — 依 AP 上限的比例扣、不看防禦與減傷，看到預警一定要躲開');
-    return tgt.maxHp * tierRow(this.bossTier()).bPct * k * this.game.bossPowK();
+    const pct = Math.min(BIG_CAP, tierRow(this.bossTier()).bPct * k * this.game.bossPowK());
+    // 同一次大招（多發的砲擊、連續衝擊波）合計最多 2 發的量
+    const key = this.id + ':' + this.bigT;
+    if (tgt.bigKey !== key) {
+      tgt.bigKey = key;
+      tgt.bigSum = 0;
+    }
+    const cap = Math.min(BIG_CAP, tierRow(this.bossTier()).bPct * 2) - tgt.bigSum;
+    const v = Math.max(0, Math.min(pct, cap));
+    tgt.bigSum += v;
+    return v > 0 ? tgt.maxHp * v : 1e-6;
   },
   // ---------- 第 8 節：結構損傷（玩家機體；Boss 打中的一部分變成補不回來的灰色 AP）----------
   // takeDamage 扣完 AP 之後（this＝被打的玩家機體）
@@ -899,7 +911,7 @@ Object.assign(MechEntity.prototype, {
     }
     // 應對中：每 4 秒出一次反制的招式
     if (H.resp.length && pl && !pl.dead && this.staggerT <= 0 && !s.ch && (H.act -= dt) <= 0) {
-      H.act = 4;
+      H.act = C_ACT; // 2026-12-02：4 → 2.6 秒
       const r = H.resp[Math.floor(Math.random() * H.resp.length)];
       this.tierCounterMove(r.h, pl);
     }
@@ -908,7 +920,19 @@ Object.assign(MechEntity.prototype, {
     const gy = g.world.groundAt(pl.pos.x, pl.pos.z, pl.pos.y + 1);
     const dd = Math.hypot(pl.pos.x - this.pos.x, pl.pos.z - this.pos.z);
     const blocked = g.world.losBlocked ? g.world.losBlocked(this.center(), pl.center()) : false;
-    H.smp.push({ air: pl.pos.y - gy > 4 * DS, close: dd < 15 * DS, far: dd > 60 * DS, cover: blocked });
+    // 繞圈：橫向的速度大、和 Boss 的距離幾乎不變（2026-12-02）
+    const rx = (pl.pos.x - this.pos.x) / (dd || 1),
+      rz = (pl.pos.z - this.pos.z) / (dd || 1);
+    const vr = pl.vel.x * rx + pl.vel.z * rz,
+      vt = Math.abs(pl.vel.x * rz - pl.vel.z * rx);
+    const circle = vt > 25 * DS && Math.abs(vr) < vt * 0.5 && dd > 12 * DS;
+    H.smp.push({
+      air: pl.pos.y - gy > 4 * DS,
+      close: dd < 15 * DS,
+      far: dd > 60 * DS,
+      cover: blocked,
+      circle,
+    });
     const n = Math.round(T.cWin / C_SAMPLE);
     while (H.smp.length > n) H.smp.shift();
     if (H.smp.length < n || H.resp.length >= T.cMax) return;
@@ -933,9 +957,11 @@ Object.assign(MechEntity.prototype, {
     const T = tierRow(this.bossTier());
     const kit = this.tierKit();
     const star = kit.star || C_STAR[this.boss3Key()] || 'close';
-    if (T.cKinds <= 1) return [star];
+    // 繞圈一律看（2026-12-02：繞圈是最常見的打法）
+    if (T.cKinds <= 1) return [star, 'circle'];
     // 刁鑽度 3 起另外看 QB 連打（第 8 節）
-    if (T.cKinds === 2) return [...(kit.habits || [star, HABITS.find((h) => h !== star)]).slice(0, 2), 'qb'];
+    if (T.cKinds === 2)
+      return [...(kit.habits || [star, HABITS.find((h) => h !== star)]).slice(0, 2), 'qb', 'circle'];
     return HABITS;
   },
   tierHabitBits() {
@@ -957,6 +983,7 @@ Object.assign(MechEntity.prototype, {
     if (h === 'close') return this.b3Shock(18); // 貼身：周圍的衝擊波
     if (h === 'far') return this.b3Rain(pl, 4, 6, 0.3); // 遠距：砲擊追著落點
     if (h === 'qb') return this.b3Mines(pl, 4, 9); // QB 連打：周圍布雷（亂閃會踩到）
+    if (h === 'circle') return this.b3Lead(pl, 3); // 繞圈：砲擊打在前進方向的前面（mech-boss-rhythm.js）
     return this.b3Rain(pl, 5, 4, 0.25); // 掩體：曲射越過掩體
   },
 });
