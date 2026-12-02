@@ -3295,6 +3295,7 @@ body.mvGame #mvPanel {
 #hubLogBox,
 #hubFacBox,
 #hubEchoBox,
+#hubNemBox,
 #hubStoryBox,
 #hubSaveBox,
 #rangeLogBox {
@@ -3315,6 +3316,7 @@ body.mvGame #mvPanel {
 #hubLogList,
 #hubFacList,
 #hubEchoList,
+#hubNemList,
 #rangeLogList {
   overflow: auto;
   flex: 1;
@@ -4081,6 +4083,7 @@ body.touchDev #cineSkip span::after {
 
 #hubFacBox,
 #hubEchoBox,
+#hubNemBox,
 #hubStoryBox,
 #hubSaveBox {
   z-index: 45;
@@ -4097,6 +4100,116 @@ body.touchDev #cineSkip span::after {
   justify-content: space-between;
   gap: 12px;
   text-align: left;
+}
+/* 宿敵一覽（nemesis.js 的 hubNem） */
+.nemNote {
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.5;
+  margin-bottom: 8px;
+}
+.nemCard {
+  border-left: 3px solid var(--danger);
+  background: rgba(255, 59, 59, 0.05);
+  padding: 8px 12px;
+  margin: 8px 0;
+}
+.nemCard.new {
+  box-shadow: inset 0 0 0 1px rgba(255, 59, 59, 0.45);
+}
+.nemTop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 4px;
+}
+.nemTop b {
+  font-size: 16px;
+  color: var(--ink);
+}
+.nemTop em {
+  font-style: normal;
+  font-family: var(--fd);
+  font-weight: 700;
+  font-size: 11px;
+  padding: 1px 8px;
+  border-radius: var(--rp);
+  background: var(--danger);
+  color: #fff;
+}
+.nemLv {
+  font-family: var(--fd);
+  font-weight: 700;
+  color: var(--org);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.nemPips {
+  display: inline-flex;
+  gap: 3px;
+}
+.nemPips i {
+  width: 10px;
+  height: 6px;
+  background: var(--char);
+  transform: skewX(-20deg);
+}
+.nemPips i.on {
+  background: var(--org);
+}
+.nemRow {
+  display: flex;
+  gap: 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  padding: 2px 0;
+}
+.nemRow > span {
+  flex: 0 0 5.5em;
+  color: var(--dim);
+}
+.nemRow > div {
+  flex: 1;
+  min-width: 0;
+}
+.nemArms {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.nemArms b {
+  margin-left: 4px;
+  font-size: 11px;
+}
+.nemGoneH {
+  margin: 14px 0 4px;
+  font-size: 13px;
+  color: var(--dim);
+}
+.nemGone {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--dim);
+}
+.nemGone b {
+  color: var(--ink);
+  font-weight: 500;
+}
+@media (max-height: 540px) {
+  .nemNote {
+    font-size: 11px;
+    line-height: 1.4;
+    margin-bottom: 4px;
+  }
+  .nemRow > span {
+    flex-basis: 4.8em;
+  }
 }
 /* ECHO 的紀錄（hub.js 的 hubEcho） */
 .echoNote {
@@ -7778,6 +7891,7 @@ body.vpad #subBar {
 #hubFacBox,
 #hubLogBox,
 #hubEchoBox,
+#hubNemBox,
 #hubStoryBox,
 #hubSaveBox {
   z-index: 47;
@@ -7787,6 +7901,7 @@ body.vpad #subBar {
   #hubFacBox,
   #hubLogBox,
   #hubEchoBox,
+  #hubNemBox,
   #hubStoryBox,
   #hubSaveBox {
     top: 56px;

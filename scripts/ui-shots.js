@@ -273,6 +273,64 @@ const SHOTS = {
       .catch(() => {});
     await wait(1500);
   },
+  // 作戰室的宿敵一覽（game/nemesis.js 的 hubNem）：三個宿敵＋退場的紀錄
+  'hub-nem': async (page) => {
+    await page.evaluate(() => {
+      const g = window.__game;
+      const st = g.campStory();
+      const asm = (r) => ({ ...r });
+      const A = {
+        head: 'h_hv',
+        core: 'c_hv',
+        arms: 'a_hv',
+        legs: 'l_hv',
+        rarm: 'w_bz',
+        larm: 'w_mg',
+        rback: 'bw_pm',
+        lback: 'bw_ms8',
+      };
+      st.nemesis = [
+        {
+          id: 1,
+          name: '夜鴉的 CROW-33',
+          asm: asm(A),
+          lv: 4,
+          wins: 4,
+          losses: 1,
+          hate: 'kin',
+          place: '礦坑遺跡',
+          seen: false,
+        },
+        {
+          id: 2,
+          name: 'OXIDE',
+          asm: asm({ ...A, rarm: 'w_lr', larm: 'w_blade' }),
+          lv: 2,
+          wins: 2,
+          losses: 0,
+          hate: 'en',
+          place: '荒涼工業荒野',
+        },
+        {
+          id: 3,
+          name: '黑潮的 TIDE-45',
+          asm: asm({ ...A, rback: '', lback: '' }),
+          lv: 1,
+          wins: 1,
+          losses: 0,
+          hate: 'exp',
+          place: '沙丘地帶',
+        },
+      ];
+      st.nemGone = [
+        { name: '斷刃的 EDGE-7', lv: 3, wins: 3, losses: 2, place: '冰原' },
+        { name: '灰燼的 ASH-27', lv: 1, wins: 1, losses: 0, pushed: true },
+      ];
+    });
+    await SHOTS.hub(page);
+    await page.evaluate(() => window.__game.hubNem(true));
+    await wait(600);
+  },
   // 遊戲節奏調整室（game/pace-lab.js）：右側的調整面板
   pacelab: async (page) => {
     await page.evaluate(() => window.__game.openPace());

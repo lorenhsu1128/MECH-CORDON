@@ -364,6 +364,17 @@
               <path d="M4 5h16v11H9l-5 4z M8 9h8 M8 12h5" /></svg
             ><span class="hdT">通訊紀錄</span><i class="hdN"></i>
           </button>
+          <button
+            id="btnHubNem"
+            style="display: none"
+            title="擊倒過你的敵人：宿敵的等級、戰績、強化與擊破獎金（主線擴充 D2）"
+          >
+            <svg viewBox="0 0 24 24" class="hdI" aria-hidden="true">
+              <path
+                d="M12 3l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8z M12 9v4 M12 15v.5"
+              /></svg
+            ><span class="hdT">宿敵</span><i class="hdN"></i>
+          </button>
           <button id="btnHubEcho" style="display: none" title="第 3 周目：ECHO 的委託回收的記憶片段">
             <svg viewBox="0 0 24 24" class="hdI" aria-hidden="true">
               <path d="M12 4a8 8 0 1 0 .01 0 M12 8l3 4-3 4-3-4z" /></svg
@@ -414,6 +425,12 @@
         <div id="hubEchoBox" class="hubBox" style="display: none">
           <div class="hubLogHead"><b>ECHO 的紀錄</b><button id="btnHubEchoClose">關閉</button></div>
           <div id="hubEchoList"></div>
+        </div>
+        <div id="hubNemBox" class="hubBox" style="display: none">
+          <div class="hubLogHead">
+            <b>宿敵一覽（擊倒過你的敵人）</b><button id="btnHubNemClose">關閉</button>
+          </div>
+          <div id="hubNemList"></div>
         </div>
         <div id="hubStoryBox" class="hubBox" style="display: none">
           <div class="hubLogHead"><b>章節回顧</b><button id="btnHubStoryClose">關閉</button></div>

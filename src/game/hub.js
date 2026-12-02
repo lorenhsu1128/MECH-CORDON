@@ -246,6 +246,7 @@ Object.assign(Game.prototype, {
     badge('btnHubLog', newLog);
     badge('btnHubPilot', pts);
     badge('btnHubSim', this.tutDone('L1') ? 0 : 1); // 近戰訓練的第 1 課還沒上
+    this.renderHubNem(); // 宿敵（nemesis.js）：有宿敵才出現、新的宿敵與升級的紅點
     // 場景裡的設施標籤（hub-holo.js）
     const nOpen = Object.keys(SORTIES).filter((sid) => this.hubSortieState(sid) === 'open').length;
     this.hubSpotsUi({

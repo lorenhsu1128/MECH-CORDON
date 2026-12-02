@@ -21180,8 +21180,31 @@ async function testNemesis(browser, base) {
     const e2 = g.nemSpawn(n1);
     e2.takeDamage(1e9, 0, g.player, e2.center(), new THREE.Vector3(0, 0, 1));
     out.retire = g.nemList().length === 0;
+    // 作戰室的宿敵一覽：退場的記進紀錄；新的宿敵讓圖示列的按鈕出現、帶紅點；打開後紅點清掉
+    out.gone = (st.nemGone || []).length;
+    g.campEnd(false, true);
+    st.sortie = null;
+    g.campBegin('c1s2');
+    enter();
+    g.player.lastHitEnt = g.spawnType('ac', 1, 1, g.player.pos.clone().add(new THREE.Vector3(30, 0, 0)), 1);
+    g.nemRecord();
+    g.campEnd(false, true);
+    st.sortie = null;
+    g.openHub();
+    const b = document.getElementById('btnHubNem');
+    out.btn = b.style.display !== 'none' && /宿敵（1／3）/.test(b.textContent);
+    out.dot = b.querySelector('.hdN').classList.contains('on');
+    g.hubNem(true);
+    const box = document.getElementById('hubNemBox');
+    out.box = box.style.display !== 'none' && getComputedStyle(box).backgroundColor !== 'rgba(0, 0, 0, 0)';
+    out.cards = document.querySelectorAll('#hubNemList .nemCard').length;
+    out.txt = document.getElementById('hubNemList').textContent;
+    out.goneRows = document.querySelectorAll('#hubNemList .nemGone').length;
+    out.dot2 = b.querySelector('.hdN').classList.contains('on');
+    out.name = g.nemList()[0] && g.nemList()[0].name;
     return out;
   });
+  await page.screenshot({ path: path.join(SHOT_DIR, 'hub-nemesis.png') });
   check(r.plain === 0, '一般的 MT 擊倒玩家不會變成宿敵');
   check(
     r.ac && r.ac.lv === 1 && r.ac.asm && !!r.ac.hate,
@@ -21193,6 +21216,19 @@ async function testNemesis(browser, base) {
   check(!!r.res && Math.max(...r.res) > 0.1, `對玩家常用的武器屬性有抗性（${(r.res || []).join('／')}）`);
   check(r.bounty > 8000, `擊破宿敵的獎金 +${r.bounty}`);
   check(r.loss1 && r.retire, '被擊破 2 次退場');
+  check(r.gone === 1, `退場的宿敵記進紀錄（${r.gone}）`);
+  check(r.btn && r.dot, '作戰室：有宿敵時圖示列出現「宿敵（1／3）」、帶紅點');
+  check(
+    r.box &&
+      r.cards === 1 &&
+      r.txt.includes(r.name) &&
+      /擊倒你 1 次/.test(r.txt) &&
+      /擊破獎金/.test(r.txt) &&
+      /武裝/.test(r.txt),
+    `宿敵一覽：卡片的名稱、戰績、武裝、擊破獎金（${r.cards} 張）`,
+  );
+  check(r.goneRows === 1 && /已退場/.test(r.txt), '宿敵一覽：已退場的紀錄');
+  check(!r.dot2, '宿敵一覽：打開之後紅點清掉');
   await ctx.close();
 }
 

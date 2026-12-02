@@ -1372,6 +1372,8 @@ Object.assign(Game.prototype, {
         this.hubFacTab(b.dataset.ft);
       };
     $('btnHubEcho').onclick = () => this.hubEcho(true);
+    $('btnHubNem').onclick = () => this.hubNem(true); // 宿敵一覽（nemesis.js）
+    $('btnHubNemClose').onclick = () => this.hubNem(false);
     $('btnHubStory').onclick = () => this.hubStory(true);
     $('btnHubStoryClose').onclick = () => this.hubStory(false);
     $('btnStoryNext').onclick = () => this.storyContinue();
