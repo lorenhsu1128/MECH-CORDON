@@ -178,7 +178,7 @@ export const SHADOW_PROXY_MAT = new THREE.MeshBasicMaterial({ colorWrite: false,
 // 主畫面的那一次：一台敵人約 6 個蒙皮網格（每種材質一個）＋幾個沒合併的零件，每個都是這台自己的材質複本，
 // 每次換材質 three.js 都重新上傳整組 uniform。這裡把共用同一組程式貼圖（或沒有貼圖）的不透明標準材質網格合成
 // 一個 SkinnedMesh：頂點記原本是第幾個材質（mSlot），材質的參數放進每組一個的 uniform（style/shader.js 的
-// slotPatch），每格從原本的材質同步（受擊、預警發光、受損變色照舊改原本的材質）。
+// slotUniforms／slotSrc），每格從原本的材質同步（受擊、預警發光、受損變色照舊改原本的材質）。
 // 合併出來的網格從模型拿掉（restore 時放回去）；沒合併的零件留在原處當骨頭（動作、顯示／隱藏照舊），
 // 改放到看不到的圖層 SLOT_HIDE_LAYER，標 userData.slotHid（疊加效果略過）
 export const SLOT_HIDE_LAYER = 28;

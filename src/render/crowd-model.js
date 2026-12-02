@@ -29,6 +29,15 @@ const _m = new THREE.Matrix4(),
 const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
 
 // 姿勢（每個人每格）：{ x, y, z, yaw, sw 擺動（-1～1）, run 0／1, crouch 0～1, work 0～1（手在前面做事）, wave 0～1（揮手、慌張）, aim 0～1（兩手平舉瞄準）, lean }
+// 零件的矩陣：在身體座標（_b）裡的位置與旋轉（pose 用；模組層級的函式，不在每次 pose 時建閉包）
+function put(mesh, j, x, y, z, rx, rz) {
+  _e.set(rx, 0, rz);
+  _q.setFromEuler(_e);
+  _m.compose(_p.set(x, y, z), _q, _s);
+  _m.premultiply(_b);
+  mesh.setMatrixAt(j, _m);
+}
+
 export class CrowdMesh {
   constructor(max) {
     this.max = max;
@@ -83,7 +92,7 @@ export class CrowdMesh {
     M.head.setMatrixAt(i, ZERO);
     M.hat.setMatrixAt(i, ZERO);
   }
-  // 一個人的姿勢 → 各零件的矩陣
+  // 一個人的姿勢 → 各零件的矩陣（每格每人都呼叫：不建閉包與暫存物件；P 由呼叫端重複使用，這裡不留著）
   pose(i, P, hatOn) {
     const M = this.mesh;
     const cr = P.crouch || 0;
@@ -91,13 +100,6 @@ export class CrowdMesh {
     _e.set(0, P.yaw, 0);
     _q.setFromEuler(_e);
     _b.compose(_p.set(P.x, P.y, P.z), _q, _s);
-    const put = (mesh, j, x, y, z, rx, rz, ry = 0) => {
-      _e.set(rx, ry, rz);
-      _q.setFromEuler(_e);
-      _m.compose(_p.set(x, y, z), _q, _s);
-      _m.premultiply(_b);
-      mesh.setMatrixAt(j, _m);
-    };
     const sw = P.sw || 0,
       run = P.run || 0;
     const legA = sw * (0.45 + run * 0.45);

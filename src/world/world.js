@@ -144,6 +144,24 @@ const _fend = new THREE.Vector3();
 const OG_C = 8 * WS,
   OG_PAD = 6 * MS;
 const OG_EMPTY = [];
+// 障礙物放進格子（obsGrid）：外框加 OG_PAD 碰到的每一格；認不得的形狀回傳 false
+function ogAdd(m, o, NG) {
+  const hw = o.kind === 'box' ? o.w / 2 : o.r,
+    hd = o.kind === 'box' ? o.d / 2 : o.r;
+  if (!(hw >= 0 && hd >= 0) || !isFinite(o.x) || !isFinite(o.z)) return false;
+  const x0 = Math.floor((o.x - hw - OG_PAD) / OG_C),
+    x1 = Math.floor((o.x + hw + OG_PAD) / OG_C),
+    z0 = Math.floor((o.z - hd - OG_PAD) / OG_C),
+    z1 = Math.floor((o.z + hd + OG_PAD) / OG_C);
+  for (let i = x0; i <= x1; i++)
+    for (let j = z0; j <= z1; j++) {
+      const k = NG ? (((i % NG) + NG) % NG) * 65536 + (((j % NG) + NG) % NG) : i * 65536 + j;
+      let c = m.get(k);
+      if (!c) m.set(k, (c = []));
+      c.push(o);
+    }
+  return true;
+}
 // 網格建造在 prop-models.js（純函式）；這裡只用亂數決定參數與位置，亂數呼叫順序不可改變
 // 主題的公路／鐵路設定：{ p 出現機率, kinds 可出現的種類 }（noCorridor 時沒有）
 export function corridorSpec(T) {
@@ -4261,29 +4279,19 @@ export class World {
       last = L[L.length - 1];
     const G = this._og;
     if (G && G.ref === L && G.n === L.length && G.last === last) return G;
+    // 只在尾端加了障礙物（殘骸、臨時障礙物、倒下的結構）：放進既有的格子就好。整張重建也是照陣列順序放進
+    // 每一格，所以結果相同（2026-12-02：連鎖倒塌時每加一塊殘骸就整張重建，一次幾 MB 的配置）
+    if (G && G.ref === L && L.length > G.n && (G.n === 0 || L[G.n - 1] === G.last)) {
+      for (let k = G.n; k < L.length; k++) if (!ogAdd(G.m, L[k], G.NG)) G.bad = true;
+      G.n = L.length;
+      G.last = last;
+      return G;
+    }
     const m = new Map();
     let bad = false;
     // 相接的地圖：格子的索引取餘數（地圖邊長是格子的整數倍），資料搬了 ±S 還是在同一格、不用重建
     const NG = this.torus ? Math.round(this.size / OG_C) : 0;
-    for (const o of L) {
-      const hw = o.kind === 'box' ? o.w / 2 : o.r,
-        hd = o.kind === 'box' ? o.d / 2 : o.r;
-      if (!(hw >= 0 && hd >= 0) || !isFinite(o.x) || !isFinite(o.z)) {
-        bad = true; // 認不得的形狀：查詢一律退回整個陣列
-        continue;
-      }
-      const x0 = Math.floor((o.x - hw - OG_PAD) / OG_C),
-        x1 = Math.floor((o.x + hw + OG_PAD) / OG_C),
-        z0 = Math.floor((o.z - hd - OG_PAD) / OG_C),
-        z1 = Math.floor((o.z + hd + OG_PAD) / OG_C);
-      for (let i = x0; i <= x1; i++)
-        for (let j = z0; j <= z1; j++) {
-          const k = NG ? (((i % NG) + NG) % NG) * 65536 + (((j % NG) + NG) % NG) : i * 65536 + j;
-          let c = m.get(k);
-          if (!c) m.set(k, (c = []));
-          c.push(o);
-        }
-    }
+    for (const o of L) if (!ogAdd(m, o, NG)) bad = true; // 認不得的形狀：查詢一律退回整個陣列
     return (this._og = { ref: L, n: L.length, last, m, bad, NG });
   }
   // 點 (x, z) 半徑 r 以內可能碰到的障礙物（照陣列的順序）；r 超過 OG_PAD 時是整個陣列

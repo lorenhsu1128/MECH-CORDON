@@ -23,6 +23,8 @@ const BLOOD_LIFE = 45; // 秒（最後 6 秒淡出）
 const BLOOD_COL = { red: 0x1c0403, oil: 0x070605 }; // 紅褐（預設）／深色油污（線性值：r128 的 setHex 不做 sRGB 轉換，畫面上會亮很多）
 
 // 狀態（多人同步用的編號）
+// 姿勢的暫存（CrowdMesh.pose 每格每人呼叫，不留著這個物件）
+const POSE = { x: 0, y: 0, z: 0, yaw: 0, sw: 0, run: 0, crouch: 0, work: 0, wave: 0, aim: 0, lean: 0 };
 const ST = ['idle', 'walk', 'run', 'hide', 'flee', 'shoot', 'chute', 'post', 'engage', 'eject'];
 // 膚色（衣服與帽子依主題：data/crowd-themes.js）
 const SKIN = [0xe0b896, 0xc69072, 0x8d5a3c, 0xf0cfb0];
@@ -776,23 +778,19 @@ Object.assign(Game.prototype, {
       const crT = h.st === 'hide' ? 1 : h.st === 'engage' && h.soldier && h.i % 2 ? 0.55 : 0;
       h.cr += (crT - h.cr) * Math.min(1, dt * 6);
       const t = this.time || 0;
-      C.mesh.pose(
-        h.i,
-        {
-          x: h.x,
-          y: h.y,
-          z: h.z,
-          yaw: h.yaw,
-          sw: sp > 0.4 ? Math.sin(h.ph) : 0,
-          run: sp > 3 ? 1 : 0,
-          crouch: h.cr,
-          work: h.st === 'idle' && h.i % 5 < 3 ? 0.6 + 0.4 * Math.sin(t * 5 + h.i) : 0,
-          wave: h.st === 'chute' || h.st === 'eject' ? 0.85 : h.st === 'run' && h.i % 3 === 0 ? 0.6 : 0,
-          aim: h.st === 'shoot' || h.st === 'engage' ? 1 : 0,
-          lean: h.st === 'hide' ? 0.3 : 0,
-        },
-        h.look.hat !== null,
-      );
+      const P = POSE; // 同一個物件重複使用（crowdTick 也是）
+      P.x = h.x;
+      P.y = h.y;
+      P.z = h.z;
+      P.yaw = h.yaw;
+      P.sw = sp > 0.4 ? Math.sin(h.ph) : 0;
+      P.run = sp > 3 ? 1 : 0;
+      P.crouch = h.cr;
+      P.work = h.st === 'idle' && h.i % 5 < 3 ? 0.6 + 0.4 * Math.sin(t * 5 + h.i) : 0;
+      P.wave = h.st === 'chute' || h.st === 'eject' ? 0.85 : h.st === 'run' && h.i % 3 === 0 ? 0.6 : 0;
+      P.aim = h.st === 'shoot' || h.st === 'engage' ? 1 : 0;
+      P.lean = h.st === 'hide' ? 0.3 : 0;
+      C.mesh.pose(h.i, P, h.look.hat !== null);
     }
     C.mesh.commit(C.used);
     this.crowdBloodTick(dt);
@@ -1004,256 +1002,257 @@ Object.assign(Game.prototype, {
     const pls = (this.players && this.players.length ? this.players : [this.player]).filter(
       (p) => p && !p.dead,
     );
-    for (const h of C.list) {
-      if (!h.alive) continue;
-      // 機甲：踩到＝死；靠近＝受驚
-      let near = null,
-        nd = 1e9;
-      for (const m of mechs) {
-        const dx = h.x - m.pos.x,
-          dz = h.z - m.pos.z;
-        const d = Math.hypot(dx, dz);
-        if (d < nd) {
-          nd = d;
-          near = m;
-        }
-        const air = m.pos.y - h.y;
-        if (d < this.crowdCrushR(m) && air < 2.2 && air > -3) {
-          this.crowdKill(h, m, 'crush');
-          break;
-        }
-      }
-      if (!h.alive) continue;
-      if (near && h.soldier) {
-        if (nd < INF_K.NEAR) this.crowdScareOne(h, near.pos.x, near.pos.z); // 步兵：機甲很近時才散開
-      } else if (near && !h.crew) {
-        const mv = Math.hypot(near.vel ? near.vel.x : 0, near.vel ? near.vel.z : 0) > 1.5;
-        if (nd < NEAR_R || (nd < SCARE_R && mv)) this.crowdScareOne(h, near.pos.x, near.pos.z);
-      }
-      if (h.sc > 0) h.sc -= dt;
-      let sp = 0;
-      // 最近的玩家（乘員逃開的對象、駕駛員射擊的目標）
-      let tp = null,
-        td = 1e9;
-      if (h.crew || h.soldier)
-        for (const p of pls) {
-          const d = Math.hypot(p.pos.x - h.x, p.pos.z - h.z);
-          if (d < td) {
-            td = d;
-            tp = p;
-          }
-        }
-      if (h.st === 'eject') {
-        // 從艙口跳出來：拋物線落到旁邊，落地後逃跑（駕駛員開槍）
-        const E = h.ej;
-        if (!E) h.st = h.armed ? 'shoot' : 'flee';
-        else {
-          E.t += dt;
-          const k = Math.min(1, E.t / E.T);
-          h.x = E.x0 + (E.x1 - E.x0) * k;
-          h.z = E.z0 + (E.z1 - E.z0) * k;
-          h.y = E.y0 + (E.y1 - E.y0) * k + 2.2 * 4 * k * (1 - k);
-          h.yaw = Math.atan2(E.x1 - E.x0, E.z1 - E.z0);
-          if (k >= 1) {
-            h.ej = null;
-            h.st = h.armed ? 'shoot' : 'flee';
-            h.t = 0;
-          }
-        }
-      } else if (h.st === 'chute') {
-        // 降落傘：慢慢落下，落地後逃跑（駕駛員開槍）
-        h.y -= CREW_K.CHUTE_V * dt;
-        const gy = W.groundAt(h.x, h.z, h.y + 0.5);
-        if (h.chute) {
-          h.chute.position.set(h.x, h.y + 2.6, h.z);
-          h.chute.rotation.z = Math.sin((this.time || 0) * 1.3 + h.i) * 0.12;
-        }
-        if (h.y <= gy) {
-          h.y = gy;
-          this.crowdChuteOff(h);
-          h.st = h.armed ? 'shoot' : 'flee';
-          h.t = 0;
-        }
-      } else if (h.st === 'flee') {
-        // 逃跑的乘員：一直離開最近的玩家，跑遠了就消失
-        h.t += dt;
-        sp = RUN;
-        if (tp && (h.t < 0.05 || h.sc <= 0)) {
-          const dx = h.x - tp.pos.x,
-            dz = h.z - tp.pos.z;
-          const d = Math.hypot(dx, dz) || 1;
-          h.dx = dx / d;
-          h.dz = dz / d;
-          h.sc = 1.5;
-        }
-        if (h.t > CREW_K.GONE_T && td > CREW_K.GONE_R) {
-          h.alive = false;
-          h.gone = true;
-          C.mesh.hide(h.i);
-          if (this.crowdHost()) this.netEv({ t: 'hgone', i: h.i });
-          continue;
-        }
-      } else if (h.st === 'post' || h.st === 'engage') {
-        // 敵方步兵：守在原地；玩家進到射程就轉向、開槍（一部分拿火箭筒），蹲著或站著
-        h.st = tp && td < INF_K.RANGE ? 'engage' : 'post';
-        if (h.st === 'engage') {
-          const ty = Math.atan2(tp.pos.x - h.x, tp.pos.z - h.z);
-          let dy = ty - h.yaw;
-          dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-          h.yaw += dy * Math.min(1, dt * 5);
-          h.sT -= dt;
-          h.rT -= dt;
-          const eye = new THREE.Vector3(h.x, h.y + 1.5, h.z);
-          if (h.rocket && h.rT <= 0) {
-            h.rT = INF_K.ROCKET_DT[0] + rng() * (INF_K.ROCKET_DT[1] - INF_K.ROCKET_DT[0]);
-            if (!W.losBlocked(eye, tp.center())) this.crowdRocket(h, tp);
-          } else if (h.sT <= 0) {
-            h.sT = CREW_K.SHOOT_DT[0] + rng() * (CREW_K.SHOOT_DT[1] - CREW_K.SHOOT_DT[0]) * 1.5;
-            if (!W.losBlocked(eye, tp.center())) this.crowdShoot(h, tp);
-          }
-        } else if (h.sc <= 0) {
-          // 站哨：偶爾轉頭
-          h.yaw += Math.sin((this.time || 0) * 0.4 + h.i) * dt * 0.3;
-        }
-      } else if (h.st === 'shoot') {
-        // 敵對 AC 的駕駛員：站在原地拿槍射玩家
-        if (tp) {
-          const ty = Math.atan2(tp.pos.x - h.x, tp.pos.z - h.z);
-          let dy = ty - h.yaw;
-          dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-          h.yaw += dy * Math.min(1, dt * 6);
-          h.sT -= dt;
-          if (h.sT <= 0 && td < CREW_K.SHOOT_R) {
-            h.sT = CREW_K.SHOOT_DT[0] + rng() * (CREW_K.SHOOT_DT[1] - CREW_K.SHOOT_DT[0]);
-            this.crowdShoot(h, tp);
-          }
-        }
-      } else if (h.st === 'idle') {
-        h.t -= dt;
-        if (h.t <= 0) {
-          // 換一個地方：家附近 10 m 內
-          for (let k = 0; k < 4; k++) {
-            const a = rng() * Math.PI * 2,
-              r = 2 + rng() * 9;
-            const x = h.hx + Math.cos(a) * r,
-              z = h.hz + Math.sin(a) * r;
-            if (this.crowdFree(x, z)) {
-              h.tx = x;
-              h.tz = z;
-              break;
-            }
-          }
-          h.st = 'walk';
-          h.t = 10;
-          h.work = 0;
-        }
-      } else if (h.st === 'walk') {
-        h.t -= dt;
-        const dx = h.tx - h.x,
-          dz = h.tz - h.z,
-          d = Math.hypot(dx, dz);
-        if (d < 0.4 || h.t <= 0) {
-          h.st = 'idle';
-          h.t = 3 + rng() * 7;
-          h.work = rng() < 0.6 ? 1 : 0;
-        } else {
-          h.dx = dx / d;
-          h.dz = dz / d;
-          sp = WALK;
-        }
-      } else if (h.st === 'run') {
-        h.t -= dt;
-        sp = RUN;
-        if (h.t <= 0) {
-          h.st = 'hide';
-          h.t = 2.5 + rng() * 3;
-        }
-      } else if (h.st === 'hide') {
-        if (h.sc <= 0) h.t -= dt;
-        if (h.t <= 0 && h.soldier) {
-          h.st = 'engage'; // 步兵：躲完回到戰鬥
-          h.hx = h.x;
-          h.hz = h.z;
-        } else if (h.t <= 0) {
-          h.st = 'idle';
-          h.t = 2 + rng() * 4;
-          // 躲完之後在這裡重新開始（家改成這裡）
-          h.hx = h.x;
-          h.hz = h.z;
-        }
-      }
-      if (sp > 0 && dt > 0) {
-        let nx = h.x + h.dx * sp * dt,
-          nz = h.z + h.dz * sp * dt;
-        const blocked =
-          (W.isVoid && W.isVoid(nx, nz)) ||
-          (W.waterDepth && W.waterDepth(nx, nz) > 0.8) ||
-          W.groundAt(nx, nz, 999) > h.y + 2.2; // 不鑽到高台、橋面底下
-        if (!blocked) {
-          const [cx, cz] = W.collide(nx, nz, h.y, 0.35);
-          // 被擋住：逃跑時轉個方向，走路時放棄這個目的地
-          if (Math.abs(cx - nx) + Math.abs(cz - nz) > 0.01) {
-            if (h.st === 'run' || h.st === 'flee') {
-              // 換一個走得通的方向（先試偏一點的，再試更偏的）
-              const sg = rng() < 0.5 ? 1 : -1,
-                ox = h.dx,
-                oz = h.dz;
-              for (const a of [0.7, -0.7, 1.3, -1.3, 2, -2, 2.8]) {
-                const b = a * sg,
-                  ux = ox * Math.cos(b) - oz * Math.sin(b),
-                  uz = ox * Math.sin(b) + oz * Math.cos(b);
-                if (this.crowdFree(h.x + ux * 1.5, h.z + uz * 1.5)) {
-                  h.dx = ux;
-                  h.dz = uz;
-                  break;
-                }
-              }
-            } else h.t = 0;
-          }
-          nx = cx;
-          nz = cz;
-        } else if (h.st === 'run' || h.st === 'flee') {
-          h.dx = -h.dx;
-          h.dz = -h.dz;
-          nx = h.x;
-          nz = h.z;
-        } else {
-          h.t = 0;
-          nx = h.x;
-          nz = h.z;
-        }
-        h.x = nx;
-        h.z = nz;
-        h.y = W.groundAt(nx, nz, h.y + 0.6);
-        const ty = Math.atan2(h.dx, h.dz);
-        let dy = ty - h.yaw;
-        dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-        h.yaw += dy * Math.min(1, dt * 10);
-      }
-      h.ph += dt * (sp >= RUN ? 11 : sp > 0 ? 6.5 : 0);
-      const crT = h.st === 'hide' ? 1 : h.st === 'engage' && h.kneel ? 0.55 : 0;
-      h.cr += (crT - h.cr) * Math.min(1, dt * 6);
-      const t = this.time || 0;
-      C.mesh.pose(
-        h.i,
-        {
-          x: h.x,
-          y: h.y,
-          z: h.z,
-          yaw: h.yaw,
-          sw: sp > 0 ? Math.sin(h.ph) : 0,
-          run: sp >= RUN ? 1 : 0,
-          crouch: h.cr,
-          work: h.st === 'idle' && h.work ? 0.6 + 0.4 * Math.sin(t * 5 + h.i) : 0,
-          wave: h.st === 'chute' || h.st === 'eject' ? 0.85 : h.st === 'run' && h.i % 3 === 0 ? 0.6 : 0,
-          aim: h.st === 'shoot' || h.st === 'engage' ? 1 : 0,
-          lean: h.st === 'hide' ? 0.3 : 0,
-        },
-        h.look.hat !== null,
-      );
-    }
+    for (const h of C.list) if (h.alive) this.crowdStep(h, dt, mechs, pls, W, rng, C);
     C.mesh.commit(C.used);
     this.crowdRocketTick(dt, pls);
     this.crowdBloodTick(dt);
+  },
+  // 一個人這一格（房主／單機，crowdTick 呼叫）：拆成獨立的函式——整段寫在 crowdTick 裡時函式太長，V8 不最佳化，
+  // 每個浮點數的中間結果都配置一個物件（2026-12-02 量到 Lattice-9 戰鬥中 15 秒 44 MB，戰鬥中最大的配置）
+  crowdStep(h, dt, mechs, pls, W, rng, C) {
+    // 機甲：踩到＝死；靠近＝受驚
+    let near = null,
+      nd = 1e9;
+    for (const m of mechs) {
+      const dx = h.x - m.pos.x,
+        dz = h.z - m.pos.z;
+      const d = Math.sqrt(dx * dx + dz * dz);
+      if (d < nd) {
+        nd = d;
+        near = m;
+      }
+      const air = m.pos.y - h.y;
+      if (d < this.crowdCrushR(m) && air < 2.2 && air > -3) {
+        this.crowdKill(h, m, 'crush');
+        break;
+      }
+    }
+    if (!h.alive) return;
+    if (near && h.soldier) {
+      if (nd < INF_K.NEAR) this.crowdScareOne(h, near.pos.x, near.pos.z); // 步兵：機甲很近時才散開
+    } else if (near && !h.crew) {
+      const mv = Math.hypot(near.vel ? near.vel.x : 0, near.vel ? near.vel.z : 0) > 1.5;
+      if (nd < NEAR_R || (nd < SCARE_R && mv)) this.crowdScareOne(h, near.pos.x, near.pos.z);
+    }
+    if (h.sc > 0) h.sc -= dt;
+    let sp = 0;
+    // 最近的玩家（乘員逃開的對象、駕駛員射擊的目標）
+    let tp = null,
+      td = 1e9;
+    if (h.crew || h.soldier)
+      for (const p of pls) {
+        const px = p.pos.x - h.x,
+          pz = p.pos.z - h.z;
+        const d = Math.sqrt(px * px + pz * pz);
+        if (d < td) {
+          td = d;
+          tp = p;
+        }
+      }
+    if (h.st === 'eject') {
+      // 從艙口跳出來：拋物線落到旁邊，落地後逃跑（駕駛員開槍）
+      const E = h.ej;
+      if (!E) h.st = h.armed ? 'shoot' : 'flee';
+      else {
+        E.t += dt;
+        const k = Math.min(1, E.t / E.T);
+        h.x = E.x0 + (E.x1 - E.x0) * k;
+        h.z = E.z0 + (E.z1 - E.z0) * k;
+        h.y = E.y0 + (E.y1 - E.y0) * k + 2.2 * 4 * k * (1 - k);
+        h.yaw = Math.atan2(E.x1 - E.x0, E.z1 - E.z0);
+        if (k >= 1) {
+          h.ej = null;
+          h.st = h.armed ? 'shoot' : 'flee';
+          h.t = 0;
+        }
+      }
+    } else if (h.st === 'chute') {
+      // 降落傘：慢慢落下，落地後逃跑（駕駛員開槍）
+      h.y -= CREW_K.CHUTE_V * dt;
+      const gy = W.groundAt(h.x, h.z, h.y + 0.5);
+      if (h.chute) {
+        h.chute.position.set(h.x, h.y + 2.6, h.z);
+        h.chute.rotation.z = Math.sin((this.time || 0) * 1.3 + h.i) * 0.12;
+      }
+      if (h.y <= gy) {
+        h.y = gy;
+        this.crowdChuteOff(h);
+        h.st = h.armed ? 'shoot' : 'flee';
+        h.t = 0;
+      }
+    } else if (h.st === 'flee') {
+      // 逃跑的乘員：一直離開最近的玩家，跑遠了就消失
+      h.t += dt;
+      sp = RUN;
+      if (tp && (h.t < 0.05 || h.sc <= 0)) {
+        const dx = h.x - tp.pos.x,
+          dz = h.z - tp.pos.z;
+        const d = Math.hypot(dx, dz) || 1;
+        h.dx = dx / d;
+        h.dz = dz / d;
+        h.sc = 1.5;
+      }
+      if (h.t > CREW_K.GONE_T && td > CREW_K.GONE_R) {
+        h.alive = false;
+        h.gone = true;
+        C.mesh.hide(h.i);
+        if (this.crowdHost()) this.netEv({ t: 'hgone', i: h.i });
+        return;
+      }
+    } else if (h.st === 'post' || h.st === 'engage') {
+      // 敵方步兵：守在原地；玩家進到射程就轉向、開槍（一部分拿火箭筒），蹲著或站著
+      h.st = tp && td < INF_K.RANGE ? 'engage' : 'post';
+      if (h.st === 'engage') {
+        const ty = Math.atan2(tp.pos.x - h.x, tp.pos.z - h.z);
+        let dy = ty - h.yaw;
+        dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        h.yaw += dy * Math.min(1, dt * 5);
+        h.sT -= dt;
+        h.rT -= dt;
+        const eye = new THREE.Vector3(h.x, h.y + 1.5, h.z);
+        if (h.rocket && h.rT <= 0) {
+          h.rT = INF_K.ROCKET_DT[0] + rng() * (INF_K.ROCKET_DT[1] - INF_K.ROCKET_DT[0]);
+          if (!W.losBlocked(eye, tp.center())) this.crowdRocket(h, tp);
+        } else if (h.sT <= 0) {
+          h.sT = CREW_K.SHOOT_DT[0] + rng() * (CREW_K.SHOOT_DT[1] - CREW_K.SHOOT_DT[0]) * 1.5;
+          if (!W.losBlocked(eye, tp.center())) this.crowdShoot(h, tp);
+        }
+      } else if (h.sc <= 0) {
+        // 站哨：偶爾轉頭
+        h.yaw += Math.sin((this.time || 0) * 0.4 + h.i) * dt * 0.3;
+      }
+    } else if (h.st === 'shoot') {
+      // 敵對 AC 的駕駛員：站在原地拿槍射玩家
+      if (tp) {
+        const ty = Math.atan2(tp.pos.x - h.x, tp.pos.z - h.z);
+        let dy = ty - h.yaw;
+        dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+        h.yaw += dy * Math.min(1, dt * 6);
+        h.sT -= dt;
+        if (h.sT <= 0 && td < CREW_K.SHOOT_R) {
+          h.sT = CREW_K.SHOOT_DT[0] + rng() * (CREW_K.SHOOT_DT[1] - CREW_K.SHOOT_DT[0]);
+          this.crowdShoot(h, tp);
+        }
+      }
+    } else if (h.st === 'idle') {
+      h.t -= dt;
+      if (h.t <= 0) {
+        // 換一個地方：家附近 10 m 內
+        for (let k = 0; k < 4; k++) {
+          const a = rng() * Math.PI * 2,
+            r = 2 + rng() * 9;
+          const x = h.hx + Math.cos(a) * r,
+            z = h.hz + Math.sin(a) * r;
+          if (this.crowdFree(x, z)) {
+            h.tx = x;
+            h.tz = z;
+            break;
+          }
+        }
+        h.st = 'walk';
+        h.t = 10;
+        h.work = 0;
+      }
+    } else if (h.st === 'walk') {
+      h.t -= dt;
+      const dx = h.tx - h.x,
+        dz = h.tz - h.z,
+        d = Math.hypot(dx, dz);
+      if (d < 0.4 || h.t <= 0) {
+        h.st = 'idle';
+        h.t = 3 + rng() * 7;
+        h.work = rng() < 0.6 ? 1 : 0;
+      } else {
+        h.dx = dx / d;
+        h.dz = dz / d;
+        sp = WALK;
+      }
+    } else if (h.st === 'run') {
+      h.t -= dt;
+      sp = RUN;
+      if (h.t <= 0) {
+        h.st = 'hide';
+        h.t = 2.5 + rng() * 3;
+      }
+    } else if (h.st === 'hide') {
+      if (h.sc <= 0) h.t -= dt;
+      if (h.t <= 0 && h.soldier) {
+        h.st = 'engage'; // 步兵：躲完回到戰鬥
+        h.hx = h.x;
+        h.hz = h.z;
+      } else if (h.t <= 0) {
+        h.st = 'idle';
+        h.t = 2 + rng() * 4;
+        // 躲完之後在這裡重新開始（家改成這裡）
+        h.hx = h.x;
+        h.hz = h.z;
+      }
+    }
+    if (sp > 0 && dt > 0) {
+      let nx = h.x + h.dx * sp * dt,
+        nz = h.z + h.dz * sp * dt;
+      const blocked =
+        (W.isVoid && W.isVoid(nx, nz)) ||
+        (W.waterDepth && W.waterDepth(nx, nz) > 0.8) ||
+        W.groundAt(nx, nz, 999) > h.y + 2.2; // 不鑽到高台、橋面底下
+      if (!blocked) {
+        const [cx, cz] = W.collide(nx, nz, h.y, 0.35);
+        // 被擋住：逃跑時轉個方向，走路時放棄這個目的地
+        if (Math.abs(cx - nx) + Math.abs(cz - nz) > 0.01) {
+          if (h.st === 'run' || h.st === 'flee') {
+            // 換一個走得通的方向（先試偏一點的，再試更偏的）
+            const sg = rng() < 0.5 ? 1 : -1,
+              ox = h.dx,
+              oz = h.dz;
+            for (const a of [0.7, -0.7, 1.3, -1.3, 2, -2, 2.8]) {
+              const b = a * sg,
+                ux = ox * Math.cos(b) - oz * Math.sin(b),
+                uz = ox * Math.sin(b) + oz * Math.cos(b);
+              if (this.crowdFree(h.x + ux * 1.5, h.z + uz * 1.5)) {
+                h.dx = ux;
+                h.dz = uz;
+                break;
+              }
+            }
+          } else h.t = 0;
+        }
+        nx = cx;
+        nz = cz;
+      } else if (h.st === 'run' || h.st === 'flee') {
+        h.dx = -h.dx;
+        h.dz = -h.dz;
+        nx = h.x;
+        nz = h.z;
+      } else {
+        h.t = 0;
+        nx = h.x;
+        nz = h.z;
+      }
+      h.x = nx;
+      h.z = nz;
+      h.y = W.groundAt(nx, nz, h.y + 0.6);
+      const ty = Math.atan2(h.dx, h.dz);
+      let dy = ty - h.yaw;
+      dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      h.yaw += dy * Math.min(1, dt * 10);
+    }
+    h.ph += dt * (sp >= RUN ? 11 : sp > 0 ? 6.5 : 0);
+    const crT = h.st === 'hide' ? 1 : h.st === 'engage' && h.kneel ? 0.55 : 0;
+    h.cr += (crT - h.cr) * Math.min(1, dt * 6);
+    const t = this.time || 0;
+    // 姿勢：同一個物件重複使用（每格每人一個新物件，人多時是戰鬥中最大的記憶體配置之一）
+    const P = POSE;
+    P.x = h.x;
+    P.y = h.y;
+    P.z = h.z;
+    P.yaw = h.yaw;
+    P.sw = sp > 0 ? Math.sin(h.ph) : 0;
+    P.run = sp >= RUN ? 1 : 0;
+    P.crouch = h.cr;
+    P.work = h.st === 'idle' && h.work ? 0.6 + 0.4 * Math.sin(t * 5 + h.i) : 0;
+    P.wave = h.st === 'chute' || h.st === 'eject' ? 0.85 : h.st === 'run' && h.i % 3 === 0 ? 0.6 : 0;
+    P.aim = h.st === 'shoot' || h.st === 'engage' ? 1 : 0;
+    P.lean = h.st === 'hide' ? 0.3 : 0;
+    C.mesh.pose(h.i, P, h.look.hat !== null);
   },
 });

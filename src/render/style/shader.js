@@ -451,6 +451,63 @@ for ( int i = 0; i < 4; i ++ ) {
   const nmaps =
     C.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * stE.z;') +
     '\nif ( any( isnan( normal ) ) || any( isinf( normal ) ) ) normal = nonPerturbedNormal;\n';
+  // 著色器原始碼的修改（onBeforeCompile 用）：結果只看輸入的原始碼與這三個組合，所以快取起來——
+  // three.js 每遇到一個新材質都呼叫一次 onBeforeCompile（即使最後共用同一個程式），擊破的碎片、淡出的複本
+  // 這類戰鬥中新建的材質每個都重做十幾次字串替換，每次幾百 KB 的配置（2026-12-02 量到 Lattice-9 戰鬥中
+  // 15 秒 28 MB）。輸入一律是 ShaderLib 的同一份字串（比對參照，不同時重算）
+  const SRC_CACHE = new Map();
+  function styleSrc(v0, f0, dec, sm, slot) {
+    const key = (dec ? 'd' : '') + (sm ? 's' : '') + (slot ? 'o' : '');
+    const c = SRC_CACHE.get(key);
+    if (c && c.v0 === v0 && c.f0 === f0) return c;
+    let v = v0;
+    let f = f0;
+    v = 'varying vec3 vStW;\n' + v;
+    // 地形的平滑顏色（world.js 的 stCol2）：「場景平滑」時取代每個面的頂點色
+    if (sm) {
+      v = 'attribute vec3 stCol2;\nattribute vec3 stNrm2;\nvarying vec3 vStC2;\nuniform float stSm;\n' + v;
+      v = rep(v, '#include <color_vertex>', '#include <color_vertex>\nvStC2 = stCol2;');
+      v = rep(
+        v,
+        '#include <beginnormal_vertex>',
+        '#include <beginnormal_vertex>\nif ( stSm > 0.5 ) objectNormal = stNrm2;',
+      );
+    }
+    v = rep(
+      v,
+      '#include <project_vertex>',
+      '#include <project_vertex>\nvec4 stWP = vec4( transformed, 1.0 );\n#ifdef USE_INSTANCING\nstWP = instanceMatrix * stWP;\n#endif\nvStW = ( modelMatrix * stWP ).xyz;',
+    );
+    if (dec) f = '#define ST_DECAL\n' + f;
+    if (sm) f = '#define ST_SMOOTH\nvarying vec3 vStC2;\nuniform float stSm;\n' + f;
+    f = rep(
+      f,
+      '#include <lights_physical_pars_fragment>',
+      '#include <lights_physical_pars_fragment>\n' + PARS,
+    );
+    f = rep(f, '#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nstCutTest();');
+    f = rep(f, '#include <map_fragment>', MAP);
+    f = rep(f, '#include <color_fragment>', '#include <color_fragment>\n' + AFTER_COLOR + RECOLOR);
+    f = rep(f, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + AFTER_METAL);
+    // 平面著色（stFlat）：同 three.js 的 FLAT_SHADED，以畫面上的導數算面法線（在算切線空間之前，法線貼圖照面法線擾動）
+    f = rep(f, '#include <normal_fragment_begin>', nbegin);
+    f = rep(f, '#include <normal_fragment_maps>', nmaps);
+    f = rep(f, '#include <lights_fragment_begin>', begin + fxl);
+    f = rep(f, '#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + AFTER_MAPS);
+    f = rep(f, OUTGOING, OUTGOING + '\n' + TOON);
+    f = rep(f, '#include <fog_fragment>', FOG);
+    // 不透明材質的 alpha 記分類（1＝環境、0.5＝機體），描線與動態模糊用；透明材質維持原本的 alpha
+    f = rep(
+      f,
+      '#include <dithering_fragment>',
+      '#include <dithering_fragment>\nif ( any( isnan( gl_FragColor ) ) || any( isinf( gl_FragColor.rgb ) ) ) gl_FragColor = vec4( diffuseColor.rgb * 0.6, 1.0 );\ngl_FragColor.a = mix( gl_FragColor.a, 1.0 - 0.5 * stCat, stOpq );',
+    );
+    if (slot) [v, f] = slotSrc(v, f);
+    const out = { v0, f0, v, f };
+    SRC_CACHE.set(key, out);
+    return out;
+  }
+
   const proto = THREE.MeshStandardMaterial.prototype;
   // 平面著色改成每個材質的 uniform（stFlat），不再是編譯時的 FLAT_SHADED：平面與平滑共用同一個程式，
   // 著色器的變體約少一半（每個變體在 Windows 上要編譯 0.2～0.4 秒，docs/perf-threejs-upgrade.md）。
@@ -531,58 +588,18 @@ for ( int i = 0; i < 4; i ++ ) {
         },
       });
     }
-    let v = shader.vertexShader;
-    v = 'varying vec3 vStW;\n' + v;
-    // 地形的平滑顏色（world.js 的 stCol2）：「場景平滑」時取代每個面的頂點色
     const sm = SMOOTHABLE.has(mat);
-    if (sm) {
-      v = 'attribute vec3 stCol2;\nattribute vec3 stNrm2;\nvarying vec3 vStC2;\nuniform float stSm;\n' + v;
-      v = rep(v, '#include <color_vertex>', '#include <color_vertex>\nvStC2 = stCol2;');
-      v = rep(
-        v,
-        '#include <beginnormal_vertex>',
-        '#include <beginnormal_vertex>\nif ( stSm > 0.5 ) objectNormal = stNrm2;',
-      );
+    if (sm)
       shader.uniforms.stSm = {
         get value() {
           return envSmooth ? 1 : 0;
         },
       };
-    }
-    v = rep(
-      v,
-      '#include <project_vertex>',
-      '#include <project_vertex>\nvec4 stWP = vec4( transformed, 1.0 );\n#ifdef USE_INSTANCING\nstWP = instanceMatrix * stWP;\n#endif\nvStW = ( modelMatrix * stWP ).xyz;',
-    );
-    shader.vertexShader = v;
-    let f = shader.fragmentShader;
-    if (dec) f = '#define ST_DECAL\n' + f;
-    if (sm) f = '#define ST_SMOOTH\nvarying vec3 vStC2;\nuniform float stSm;\n' + f;
-    f = rep(
-      f,
-      '#include <lights_physical_pars_fragment>',
-      '#include <lights_physical_pars_fragment>\n' + PARS,
-    );
-    f = rep(f, '#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\nstCutTest();');
-    f = rep(f, '#include <map_fragment>', MAP);
-    f = rep(f, '#include <color_fragment>', '#include <color_fragment>\n' + AFTER_COLOR + RECOLOR);
-    f = rep(f, '#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\n' + AFTER_METAL);
-    // 平面著色（stFlat）：同 three.js 的 FLAT_SHADED，以畫面上的導數算面法線（在算切線空間之前，法線貼圖照面法線擾動）
-    f = rep(f, '#include <normal_fragment_begin>', nbegin);
-    f = rep(f, '#include <normal_fragment_maps>', nmaps);
-    f = rep(f, '#include <lights_fragment_begin>', begin + fxl);
-    f = rep(f, '#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n' + AFTER_MAPS);
-    f = rep(f, OUTGOING, OUTGOING + '\n' + TOON);
-    f = rep(f, '#include <fog_fragment>', FOG);
-    // 不透明材質的 alpha 記分類（1＝環境、0.5＝機體），描線與動態模糊用；透明材質維持原本的 alpha
-    f = rep(
-      f,
-      '#include <dithering_fragment>',
-      '#include <dithering_fragment>\nif ( any( isnan( gl_FragColor ) ) || any( isinf( gl_FragColor.rgb ) ) ) gl_FragColor = vec4( diffuseColor.rgb * 0.6, 1.0 );\ngl_FragColor.a = mix( gl_FragColor.a, 1.0 - 0.5 * stCat, stOpq );',
-    );
-    shader.fragmentShader = f;
     const S = SLOT.get(mat);
-    if (S) slotPatch(shader, S);
+    const src = styleSrc(shader.vertexShader, shader.fragmentShader, dec, sm, !!S);
+    shader.vertexShader = src.v;
+    shader.fragmentShader = src.f;
+    if (S) slotUniforms(shader, S);
   };
   proto.customProgramCacheKey = function () {
     return (
@@ -595,19 +612,21 @@ for ( int i = 0; i < 4; i ++ ) {
 
 // 合成材質的著色器：每個像素依 vMSlot 取那一組參數，取代原本來自材質 uniform 的值（diffuse、emissive、roughness、
 // metalness、stCat、stTeam、stAuth、stFlat）。半透明（原本的材質變透明、或 visible 關掉）用網點丟棄像素
-function slotPatch(shader, S) {
-  const N = SLOT_N;
+function slotUniforms(shader, S) {
   Object.assign(shader.uniforms, {
     stSa: { value: S.a },
     stSb: { value: S.b },
     stSc: { value: S.c },
     stSd: { value: S.d },
   });
-  let v = shader.vertexShader;
+}
+// 合成材質的原始碼（和材質無關，styleSrc 一起快取）
+function slotSrc(v0, f0) {
+  const N = SLOT_N;
+  let v = v0;
   v = 'attribute float mSlot;\nvarying float vMSlot;\n' + v;
   v = rep(v, '#include <begin_vertex>', '#include <begin_vertex>\nvMSlot = mSlot;');
-  shader.vertexShader = v;
-  let f = shader.fragmentShader;
+  let f = f0;
   f = rep(
     f,
     'uniform float stCat, stOpq, stAuth, stFlat, stTeam, stNoCut;',
@@ -657,5 +676,5 @@ vec4 stSlotFl;`,
   // 法線貼圖：style 已經把 normal_fragment_maps 展開，接在它最後的 NaN 檢查後面
   const NM = 'if ( any( isnan( normal ) ) || any( isinf( normal ) ) ) normal = nonPerturbedNormal;';
   f = rep(f, NM, NM + '\nnormal = normalize( mix( nonPerturbedNormal, normal, stSlotFl.y ) );');
-  shader.fragmentShader = f;
+  return [v, f];
 }
