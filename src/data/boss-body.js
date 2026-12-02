@@ -337,8 +337,8 @@ export const BODY = {
   MONOLITH: [
     // k.front：正面（±60°）來的攻擊倍率（mech-boss.js 的 bossDefense）
     { id: 'head', name: '頭部', parts: [1], tip: '正面變成弱點', fx: { k: { front: 1.25 } } },
-    { id: 'armR', name: '右臂', parts: [3], tip: '射擊的擴散變大', fx: { spread: 1.15 } },
-    { id: 'armL', name: '左臂', parts: [4], tip: '射擊的擴散變大', fx: { spread: 1.15 } },
+    { id: 'armR', name: '右臂', parts: [3], tip: '射擊的擴散變大', fx: { spread: 1.3 } },
+    { id: 'armL', name: '左臂', parts: [4], tip: '射擊的擴散變大', fx: { spread: 1.3 } },
     // k.turn：轉向速度（mech-boss.js 的 bodyBossTick → yawRate）
     { id: 'legs', name: '履帶', parts: [2, 5, 6], tip: '轉向變慢', fx: { k: { turn: 0.7 } } },
   ],
@@ -369,9 +369,9 @@ export const BODY = {
   mirror: [
     // lead：通用（MechEntity.leadK）
     { id: 'head', name: '頭部', parts: [1], weak: 1.4, tip: '預判變差、抗性減半', fx: { lead: 0.8 } },
-    // spread：通用（MechEntity.fire，整台的：兩臂各 ×1.15）
-    { id: 'armR', name: '右臂', parts: [3], tip: '武器擴散變大、抗性減半', fx: { spread: 1.15 } },
-    { id: 'armL', name: '左臂', parts: [4], tip: '武器擴散變大、抗性減半', fx: { spread: 1.15 } },
+    // spread：通用（MechEntity.fire，整台的：兩臂各 ×1.3）
+    { id: 'armR', name: '右臂', parts: [3], tip: '武器擴散變大、抗性減半', fx: { spread: 1.3 } },
+    { id: 'armL', name: '左臂', parts: [4], tip: '武器擴散變大、抗性減半', fx: { spread: 1.3 } },
     // k.qb：mech-boss2.js 的 bodyQbTick（QB 的時間＝距離）
     { id: 'legs', name: '腿部', parts: [2, 5, 6], tip: 'QB 變短、抗性減半', fx: { k: { qb: 0.8 } } },
   ],
@@ -379,25 +379,26 @@ export const BODY = {
   flagship: [
     // k.drop：呼叫運輸機的間隔（mech-boss.js 的 flagshipAI）
     { id: 'head', name: '頭部', parts: [1], weak: 1.4, tip: '運輸機來得慢', fx: { k: { drop: 1.4 } } },
-    // 右臂＝右肩的副砲 rback、左臂＝左肩的副砲 lback 停火（flagshipAI 看 bodyFlag 設 tierOff）
-    { id: 'armR', name: '右臂', parts: [3], tip: '右肩的副砲停火' },
-    { id: 'armL', name: '左臂', parts: [4], tip: '左肩的副砲停火' },
+    // 右臂＝右肩的副砲 rback、左臂＝左肩的副砲 lback 一半的時間停火（flagshipAI 看 bodyFlag 設 bodyOff；
+    // 原本整個停火，2026-12-02 校正量到一邊就少 3 成的威脅，太強）
+    { id: 'armR', name: '右臂', parts: [3], tip: '右肩的副砲時打時停' },
+    { id: 'armL', name: '左臂', parts: [4], tip: '左肩的副砲時打時停' },
     { id: 'legs', name: '腿部', parts: [2, 5, 6], tip: '動作變慢', fx: { tempo: 0.93 } },
   ],
   // 浮游砲指揮機（背部收納翼沒有獨立的區塊：回收充能的削弱放在頭部＝指揮感測器）
   funnel: [
     // prep.recall：mech-boss2.js 的 funnelAI（回收充能＝破綻的時間）
     { id: 'head', name: '頭部', parts: [1], weak: 1.4, tip: '回收充能變久', fx: { prep: { recall: 1.5 } } },
-    { id: 'armR', name: '右臂', parts: [3], tip: '武器擴散變大', fx: { spread: 1.15 } },
-    { id: 'armL', name: '左臂', parts: [4], tip: '武器擴散變大', fx: { spread: 1.15 } },
+    { id: 'armR', name: '右臂', parts: [3], tip: '武器擴散變大', fx: { spread: 1.3 } },
+    { id: 'armL', name: '左臂', parts: [4], tip: '武器擴散變大', fx: { spread: 1.3 } },
     // k.qb：mech-boss2.js 的 bodyQbTick
     { id: 'legs', name: '腿部', parts: [2, 5, 6], tip: 'QB 變短', fx: { k: { qb: 0.8 } } },
   ],
   // 雙機小隊（AI 在 mech-entity.js 的一般 AC，只用通用的削弱）
   duo: [
     { id: 'head', name: '頭部', parts: [1], weak: 1.4, tip: '感測器外露：預判變差', fx: { lead: 0.8 } },
-    { id: 'armR', name: '右臂', parts: [3], tip: '武器擴散變大', fx: { spread: 1.15 } }, // 通用的擴散是整台的：兩臂各 ×1.15
-    { id: 'armL', name: '左臂', parts: [4], tip: '武器擴散變大', fx: { spread: 1.15 } },
+    { id: 'armR', name: '右臂', parts: [3], tip: '武器擴散變大', fx: { spread: 1.3 } }, // 通用的擴散是整台的：兩臂各 ×1.3
+    { id: 'armL', name: '左臂', parts: [4], tip: '武器擴散變大', fx: { spread: 1.3 } },
     { id: 'legs', name: '腿部', parts: [2, 5, 6], tip: '動作變慢', fx: { tempo: 0.9 } },
   ],
   // 光學迷彩電戰機（左右肩甲＝左右臂；迷彩中原本就不減傷，改成被打中後現形得更久）
@@ -428,8 +429,9 @@ export const BODY = {
   hunter: [
     // prep.emp：EMP 充能（預警圈）多幾秒（mech-boss.js 的 hunterAI）
     { id: 'head', name: '頭部', parts: [1], weak: 1.4, tip: 'EMP 的預警變長', fx: { prep: { emp: 0.4 } } },
-    { id: 'armR', name: '右臂', parts: [3], tip: '射擊的擴散變大', fx: { spread: 1.15 } },
-    { id: 'armL', name: '左臂', parts: [4], tip: '射擊的擴散變大', fx: { spread: 1.15 } },
+    // 爪子的近戰是主要的傷害，擴散沒有作用（2026-12-02 校正）：改成火力
+    { id: 'armR', name: '右臂', parts: [3], tip: '攻擊力下降', fx: { dmg: 0.93 } },
+    { id: 'armL', name: '左臂', parts: [4], tip: '攻擊力下降', fx: { dmg: 0.93 } },
     // k.dash：追擊的突擊推進的頻率（＝總距離，mech-boss.js 的 hunterAI）
     { id: 'legs', name: '腿部', parts: [2, 5, 6], tip: '追擊的突進變短', fx: { k: { dash: 0.8 } } },
   ],

@@ -9,7 +9,8 @@ import { SFX } from '../audio/audio.js';
 import { BODY, BODY_HP, BODY_SMOKE_DT, BODY_STUN, BODY_WEAK } from '../data/boss-body.js';
 import { rnd } from '../core/math.js';
 import { fling, local } from '../render/foe-damage.js';
-import { charParts, nearestSurface } from '../render/hit-parts.js';
+import { bodyChar, bodyNodeOf, bodyRegions } from '../render/body-regions.js';
+import { nearestSurface } from '../render/hit-parts.js';
 import { MechEntity } from './mech-entity.js';
 
 const _bp = new THREE.Vector3(),
@@ -24,17 +25,9 @@ Object.assign(MechEntity.prototype, {
     const key = this.isBoss && this.ai !== 'part' && this.boss3Key ? this.boss3Key() : null;
     return (this._bodyD = (key && BODY[key]) || null);
   },
-  // 名稱 → 模型上的節點（機獸＝區塊；其他 Boss＝rig.extra／rig 上的節點或有名稱的節點）
+  // 名稱 → 模型上的節點（render/body-regions.js）
   bodyNode(name) {
-    const m = this.model;
-    if (!m || !name) return null;
-    return (
-      (m.beast && m.beast.nodes && m.beast.nodes[name]) ||
-      (m.extra && m.extra[name] && m.extra[name].isObject3D && m.extra[name]) ||
-      (m[name] && m[name].isObject3D && m[name]) || // boss-models 的 rigOf 把 extra 攤在 rig 上（m.hammer…）
-      m.group.getObjectByName(name) ||
-      null
-    );
+    return bodyNodeOf(this.model, name);
   },
   // 狀態（第一次用到時建）：reg＝每個外框屬於哪個區域（−1＝都不是）
   bodyState() {
@@ -42,59 +35,7 @@ Object.assign(MechEntity.prototype, {
     const D = this.bodyDefs(),
       m = this.model;
     if (!D || !m || !m.hb) return null;
-    const of = new Map();
-    D.forEach((R, i) => {
-      for (const n of R.nodes || []) {
-        const o = this.bodyNode(n);
-        if (o) of.set(o, i);
-      }
-    });
-    const reg = new Int8Array(m.hb.length).fill(-1);
-    // 模型座標裡全部外框的範圍（frac 的區域用）
-    m.group.updateMatrixWorld(true);
-    const inv = new THREE.Matrix4().copy(m.group.matrixWorld).invert();
-    const all = new THREE.Box3();
-    const ctr = m.hb.map((h) => {
-      const c = new THREE.Vector3().copy(h.min).add(h.max).multiplyScalar(0.5);
-      c.applyMatrix4(h.node.matrixWorld).applyMatrix4(inv);
-      for (let i = 0; i < 8; i++)
-        all.expandByPoint(
-          _bs
-            .set(i & 1 ? h.max.x : h.min.x, i & 2 ? h.max.y : h.min.y, i & 4 ? h.max.z : h.min.z)
-            .applyMatrix4(h.node.matrixWorld)
-            .applyMatrix4(inv),
-        );
-      return c;
-    });
-    const sz = all.getSize(new THREE.Vector3());
-    // frac → 模型座標的方塊（沒寫的軸＝全部）
-    const boxes = D.map((R) => {
-      if (!R.frac) return null;
-      const b = new THREE.Box3(all.min.clone(), all.max.clone());
-      for (const ax of ['x', 'y', 'z'])
-        if (R.frac[ax]) {
-          b.min[ax] = all.min[ax] + sz[ax] * R.frac[ax][0];
-          b.max[ax] = all.min[ax] + sz[ax] * R.frac[ax][1];
-        }
-      return b;
-    });
-    m.hb.forEach((h, k) => {
-      // 節點：外框的節點往上找到第一個屬於某個區域的
-      for (let p = h.node; p && p !== m.group; p = p.parent)
-        if (of.has(p)) {
-          reg[k] = of.get(p);
-          return;
-        }
-      // 人形機甲：照部位（render/hit-parts.js 的 HP）
-      const pi = D.findIndex((R) => R.parts && R.parts.includes(h.part));
-      if (pi >= 0) {
-        reg[k] = pi;
-        return;
-      }
-      // 模型座標的範圍
-      const bi = boxes.findIndex((b) => b && b.containsPoint(ctr[k]));
-      if (bi >= 0) reg[k] = bi;
-    });
+    const { reg, boxes } = bodyRegions(m, D);
     return (this.body = { reg, boxes, acc: D.map(() => 0), mask: 0, shown: 0, t: 0, n: 0 });
   },
   // 這一下打在哪個區域：累積、打壞；回傳傷害（壞掉的區域是弱點）。takeDamage 在各種減傷之後呼叫（房主／單機）
@@ -251,19 +192,7 @@ Object.assign(MechEntity.prototype, {
       }
       if (um && rm) rm();
     }
-    // 焦黑：壞掉的區域還在的節點（合併改過之後也要重掛）
-    const burnt = [],
-      bx = [];
-    D.forEach((R, i) => {
-      if (!(S.mask & (1 << i))) return;
-      for (const n of R.nodes || []) {
-        const o = this.bodyNode(n);
-        if (o && o.visible) burnt.push(o);
-      }
-      if (R.parts) S.reg.forEach((q, k) => q === i && burnt.push(m.hb[k].node)); // 人形：那些區塊
-      if (S.boxes[i]) bx.push(S.boxes[i]);
-    });
-    charParts(m, burnt, bx);
+    bodyChar(m, D, S.mask, S.reg, S.boxes); // 焦黑（render/body-regions.js）
     if (fx)
       local(fx, () => {
         for (const R of fresh) {

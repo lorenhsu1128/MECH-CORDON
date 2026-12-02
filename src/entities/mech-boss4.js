@@ -364,9 +364,13 @@ Object.assign(MechEntity.prototype, {
         s.flameT = 1.6;
         this.yaw = yawTo(this.pos, pl.pos);
         this.bossSnd('breath', 1, this.muzzle('rarm'));
-      } else if (d < 10 * DS && !this.bodyOff('tail')) {
-        this.b3Shock(12); // 甩尾（尾巴壞了停用，改丟熔渣：data/boss-body.js）
-        this.bossSnd('tail', 1);
+      } else if (d < 10 * DS) {
+        // 甩尾；尾巴壞了停用（data/boss-body.js）：這一下不出手、早一點再選招
+        // （以前改丟熔渣，熔渣＋燃燒地面比甩尾痛，2026-12-02 校正時量到打壞尾巴反而更危險）
+        if (!this.bodyOff('tail')) {
+          this.b3Shock(12);
+          this.bossSnd('tail', 1);
+        } else s.atk = Math.min(s.atk, 0.8);
       } else {
         const n = p2 ? 4 : 3;
         for (let i = 0; i < n; i++) {

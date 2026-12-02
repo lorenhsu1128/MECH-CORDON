@@ -15,6 +15,10 @@ import {
   pieceConns,
 } from '../render/mech-model.js';
 import { THEMES } from '../world/world.js';
+import { BODY } from '../data/boss-body.js';
+import { bodyChar, bodyNodeOf, bodyRegions } from '../render/body-regions.js';
+import { measureBodyBoxes, measureHitBoxes } from '../render/hit-parts.js';
+import { rigRefs } from '../render/mesh-merge.js';
 import { buildAxes, buildConnMarker, buildDims, buildGrid, buildHuman, buildRuler } from './refs.js';
 import { ThrusterFx } from '../fx/thruster.js';
 import { JointEditor } from './joint-editor.js';
@@ -447,6 +451,70 @@ export class Inspector {
     const rig = main.built.rig;
     const canAnim = rig && !rig.vehicle;
     $('insAnimH').style.display = $('insAnims').style.display = canAnim ? '' : 'none';
+    this.bodyUi();
+  }
+  // 受損狀態（Boss 的身體部位破壞，docs/boss-part-break-design.md）：勾選的區域照遊戲打壞的樣子
+  // （cut 的節點拆掉、焦黑；render/body-regions.js 和遊戲共用），只看外觀、不寫任何東西
+  bodyUi() {
+    const box = $('insBody'),
+      e = this.entry,
+      D = e && e.body && BODY[e.body];
+    const built = this.main && this.main.built;
+    this.bodyPv = null;
+    const on = !!(D && built && this.mode !== 'compose');
+    $('insBodyH').style.display = box.style.display = on ? '' : 'none';
+    box.innerHTML = '';
+    if (!on) return;
+    const m = built.rig || { group: built.obj };
+    if (!m.hb && !m.merged) {
+      if (m.pieces)
+        measureHitBoxes(m); // 人形機甲：區塊的外框（parts 的區域）
+      else if (m.group) measureBodyBoxes(m, rigRefs(m, m.dmg)); // 程式模型：frac 的區域
+    }
+    const { reg, boxes } = bodyRegions(m, D);
+    const P = (this.bodyPv = { m, D, reg, boxes, mask: 0, vis: new Map() });
+    const cbs = D.map((R, i) => {
+      const lb = document.createElement('label');
+      lb.title = (R.tip || '') + (R.cut ? '（拆掉：' + R.cut.join('、') + '）' : '');
+      lb.innerHTML = `<input type="checkbox"> ${escHtml(R.name)}`;
+      const cb = lb.firstChild;
+      cb.onchange = () => {
+        P.mask = cb.checked ? P.mask | (1 << i) : P.mask & ~(1 << i);
+        this.bodyApply();
+      };
+      box.appendChild(lb);
+      return cb;
+    });
+    const all = document.createElement('button');
+    all.textContent = '全部打壞／還原';
+    all.onclick = () => {
+      const full = (1 << D.length) - 1;
+      P.mask = P.mask === full ? 0 : full;
+      cbs.forEach((cb, i) => (cb.checked = !!(P.mask & (1 << i))));
+      this.bodyApply();
+    };
+    box.appendChild(all);
+  }
+  bodyApply() {
+    const P = this.bodyPv;
+    if (!P) return;
+    const { m, D } = P;
+    const um = m.unmerge ? () => m.unmerge() : m.dmg && m.dmg.unmerge ? () => m.dmg.unmerge() : null;
+    const rm = m.remerge ? () => m.remerge() : m.dmg && m.dmg.remerge ? () => m.dmg.remerge() : null;
+    if (um && rm) um();
+    D.forEach((R, i) => {
+      const off = !!(P.mask & (1 << i));
+      for (const n of R.cut || []) {
+        const o = bodyNodeOf(m, n);
+        if (!o) continue;
+        o.traverse((q) => {
+          if (!P.vis.has(q)) P.vis.set(q, q.visible);
+          q.visible = off ? false : P.vis.get(q);
+        });
+      }
+    });
+    if (um && rm) rm();
+    bodyChar(m, D, P.mask, P.reg, P.boxes);
   }
   // 原點與三軸、連接點標記：加在模型的節點上，跟著模型旋轉與動作
   addHelpers(main, size) {

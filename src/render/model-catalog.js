@@ -1392,4 +1392,20 @@ addPlain('small', 'proj_shell', '砲彈／榴彈', '發光彈體' + PROJ_NOTE, (
   origin: '彈體中心',
 });
 
+// Boss 的身體區域（data/boss-body.js 的 BODY 的種類）：檢視窗的「受損狀態」預覽用
+{
+  const byMech = {};
+  for (const b of BOSS_DEFS) {
+    const key = b.name.split(' ')[0];
+    if (b.mech || !b.kind) byMech['mech/boss_' + key.toLowerCase()] = b.kind || key;
+    if (b.modelKind === 'boss') byMech['vehicle/boss_' + b.vehKey] = b.kind;
+  }
+  for (const D of DUO_BOSS) byMech['mech/boss_' + D.name.toLowerCase()] = 'duo';
+  for (const e of entries) {
+    const m = /^temp\/(lion|tiger|turtle|bear|gorilla|scorpion|mantis|raptor)_/.exec(e.id);
+    const k = m ? 'beast_' + m[1] : byMech[e.id];
+    if (k) e.body = k;
+  }
+}
+
 export const MODEL_CATALOG = entries;

@@ -693,6 +693,7 @@ export class MechEntity {
     if (d.type === 'none' || d.type === 'shield') return false;
     if (this.devMount) return false; // 在固定砲台上：自己的武器不能用（game/devices-guns.js）
     if (w.tierOff) return false; // Boss 改版：負責這把武器的部位被打壞了
+    if (w.bodyOff) return false; // 身體區域壞了，這把武器暫時停火（mech-boss.js 的指揮艦）
     // 傳說模組「殘影誘餌」：被騙的敵人改打殘影（mech-legend.js）
     if (targetEnt && targetEnt.lgDecoy && this.lgFooled && this.lgFooled === targetEnt.lgDecoy.id) {
       if (targetEnt.lgDecoy.t > 0) {

@@ -567,9 +567,11 @@ Object.assign(MechEntity.prototype, {
       s.buffSndT = this.t; // 強化附近友軍（新進入範圍的；最多 6 秒一次）
       this.bossSnd('buff', 0.7);
     }
-    // 身體區域：左右臂（左右舷）壞了那一側肩上的副砲停火
-    if (this.bodyFlag('armR') && this.weapons.rback) this.weapons.rback.tierOff = true;
-    if (this.bodyFlag('armL') && this.weapons.lback) this.weapons.lback.tierOff = true;
+    // 身體區域：左右臂（左右舷）壞了那一側肩上的副砲一半的時間停火（3 秒停、3 秒打；bodyOff 和外掛部位的 tierOff 分開）
+    s.armT = ((s.armT || 0) + dt) % 6;
+    const hush = s.armT < 3;
+    if (this.weapons.rback) this.weapons.rback.bodyOff = hush && this.bodyFlag('armR');
+    if (this.weapons.lback) this.weapons.lback.bodyOff = hush && this.bodyFlag('armL');
     s.dropT = (s.dropT === undefined ? 15 : s.dropT) - dt;
     if (s.dropT <= 0) {
       s.dropT = (this.phase2() ? 24 : 32) * this.bodyKn('drop'); // 身體區域：艦橋壞了運輸機來得慢

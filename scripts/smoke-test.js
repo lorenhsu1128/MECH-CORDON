@@ -4072,6 +4072,43 @@ async function testLibrary(browser, base) {
   await wait(800);
   const cols2 = await page.$eval('#grid', (g) => getComputedStyle(g).gridTemplateColumns.split(' ').length);
   check(cols2 === 1, `窄螢幕改為一行一格（${cols2}）`);
+  // 檢視窗的受損狀態（Boss 的身體部位破壞）：獅型＝拆掉尾巴末段＋焦黑；MONOLITH＝人形的四塊焦黑；還原
+  await page.setViewportSize({ width: 1400, height: 860 });
+  await page.goto(base + 'model-library.html?test#temp/lion_stand');
+  await page.waitForSelector('#inspect:not([hidden])');
+  await wait(1500);
+  const bodyPv = () =>
+    page.evaluate(() => {
+      const P = window.__inspect.bodyPv;
+      const t = P && P.m.group.getObjectByName('tail4');
+      return {
+        n: document.querySelectorAll('#insBody input').length,
+        mask: P ? P.mask : -1,
+        ov: P && P.m.chx ? P.m.chx.ov.length : 0,
+        tail: t ? t.visible : null,
+      };
+    });
+  const bodyAll = async () => {
+    await page.click('#insBody button');
+    await wait(300);
+    return bodyPv();
+  };
+  const lb0 = await bodyPv(),
+    lb1 = await bodyAll(),
+    lb2 = await bodyAll();
+  check(
+    lb0.n === 4 && lb1.mask === 15 && lb1.ov > 0 && lb1.tail === false && lb2.ov === 0 && lb2.tail === true,
+    `受損狀態：獅型 4 個區域、全部打壞（拆掉尾巴、焦黑）、還原（${JSON.stringify([lb0, lb1, lb2])}）`,
+  );
+  await page.evaluate(() => (location.hash = 'mech/boss_monolith'));
+  await wait(2500);
+  const mb0 = await bodyPv(),
+    mb1 = await bodyAll();
+  check(
+    mb0.n === 4 && mb1.mask === 15 && mb1.ov > 0,
+    `受損狀態：MONOLITH 的人形四塊全部打壞有焦黑（${JSON.stringify([mb0, mb1])}）`,
+  );
+  await page.screenshot({ path: path.join(SHOT_DIR, 'library-body.png') });
   await ctx.close();
 }
 
