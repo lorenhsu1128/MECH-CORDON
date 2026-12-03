@@ -20904,7 +20904,7 @@ async function testLegend(browser, base) {
     p.lgEv('pqb', {});
     out.zero = [g.lgZeroK(a), g.lgZeroK(far)];
     tick(2.1);
-    out.zeroEnd = g.lgZero;
+    out.zeroEnd = g.lgZeros || null;
     // 蹬牆：空中、旁邊有牆（地圖上夠高的方塊障礙物）
     const nOb = W.obstacles.length;
     g.addTempWall(at(0, -40), {
@@ -21198,7 +21198,7 @@ async function testWing(browser, base) {
     g.camp.types[0] = 'battle';
     g.campEnterSeg();
     out.wren = g.wing && g.wing.name;
-    // 沒有僚機的出擊、多人
+    // 沒有僚機的出擊；多人（2026-12-03 起也有僚機）
     g.campBegin('c1s2');
     g.camp.types[0] = 'battle';
     g.campEnterSeg();
@@ -21228,7 +21228,7 @@ async function testWing(browser, base) {
   check(r.next === 50 && r.bond2 === 0, `倒地沒救就離開：下一段 ${r.next}%、好感度 −1`);
   check(r.log, '僚機的台詞進通訊紀錄');
   check(r.wren === 'WREN', '艾瑟立克路線的僚機是 WREN');
-  check(r.none && r.mp === '', '沒有僚機的出擊、多人時沒有僚機');
+  check(r.none && !!r.mp, `沒有僚機的出擊沒有僚機；多人時同行的出擊也有僚機（${r.mp}，testMpLegend 測連線）`);
   await ctx.close();
 }
 
@@ -27921,6 +27921,185 @@ async function testMpAirFree(browser, url) {
     `空中倒地懸停（煞停後 1 秒移動 ${rv.moved.toFixed(1)} m）、${rv.R} m 內就能救援`,
   );
   await cli.screenshot({ path: path.join(SHOT_DIR, 'mp-air-free-client.png') });
+  pumping = false;
+  await pumpLoop;
+  await ctx.close();
+}
+// 多人的傳說模組、主線的僚機（2026-12-03）：客機的三選一也有傳說模組、零式加速與停滯力場同步給客機、
+// 傳說模組的提示只給持有的人；大廳的委託板委託可以雇用僚機、主線多人的僚機與它的通訊
+async function testMpLegend(browser, url) {
+  console.log('多人的傳說模組與主線的僚機');
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 680 } });
+  const host = await ctx.newPage();
+  const cli = await ctx.newPage();
+  watch(host, 'mplg:host');
+  watch(cli, 'mplg:client');
+  await host.goto(url);
+  await cli.goto(url);
+  await host.click('#btnMP');
+  await setNick(host, 'HOST');
+  await host.click('#btnMPHost');
+  await waitVisible(host, 'lobby');
+  await host.check('#mpAuto');
+  await host.dispatchEvent('#mpAuto', 'change');
+  await cli.click('#btnMP');
+  await setNick(cli, 'CLIENT');
+  await wait(1000);
+  await cli.click('#btnMPList');
+  await cli.waitForSelector('#mpRooms .part', { timeout: 15000 });
+  await cli.click('#mpRooms .part');
+  await waitVisible(cli, 'lobby', 15000);
+  await host.selectOption('#pvMode', 'story');
+  await wait(500);
+  // 委託板的委託：大廳多一列「雇用僚機」
+  const jb = await host.evaluate(() => {
+    const g = window.__game;
+    g.save.coam = 1e6;
+    const sel = document.getElementById('pvSid');
+    const o = [...sel.options].find((x) => /^jb_/.test(x.value));
+    if (!o) return '';
+    sel.value = o.value;
+    sel.dispatchEvent(new Event('change'));
+    return o.value;
+  });
+  await wait(400);
+  if (jb) await host.check('#pvHire');
+  await wait(800);
+  const hireTxt = await cli.evaluate(() => document.getElementById('lobbyMode').textContent);
+  check(
+    !!jb && /房主雇用了僚機/.test(hireTxt),
+    `大廳：委託板的委託可以雇用僚機（客機：${hireTxt.replace(/\s+/g, ' ').slice(0, 50)}）`,
+  );
+  await cli.evaluate(() => (window.__game.hostLostMs = 15000));
+  await host.evaluate(() => (window.__game.autoPickMod = true));
+  await cli.click('#btnLobbyReady');
+  await wait(500);
+  await host.click('#btnLobbyReady');
+  await wait(500);
+  await host.click('#btnLobbySortie');
+  await cli.bringToFront();
+  await host.evaluate(() => (window.requestAnimationFrame = () => 0));
+  let pumping = true;
+  const pumpLoop = (async () => {
+    while (pumping) {
+      await host.evaluate(() => window.__game.loop()).catch(() => {});
+      await wait(20);
+    }
+  })();
+  const started = (await waitVisible(host, 'hudWrap', 25000)) && (await waitVisible(cli, 'hudWrap', 25000));
+  check(started, '委託板的委託：雙方進入區段 1');
+  await wait(1000);
+  const hw = await host.evaluate(() => {
+    const g = window.__game;
+    return { hire: !!g.camp.wingHire, k: g.camp.wingK, coam: g.save.coam, type: g.campSegType() };
+  });
+  check(hw.hire && !!hw.k && hw.coam < 1e6, `房主付了雇用費、這次出擊有僚機（${hw.k}，SP ${hw.coam}）`);
+  // 主線多人的僚機：生成、客機看得到、通訊給客機
+  await cli.evaluate(() => {
+    const g = window.__game;
+    g._wc = 0;
+    const f = g.wingCommClient.bind(g);
+    g.wingCommClient = (l) => {
+      g._wc++;
+      return f(l);
+    };
+  });
+  const wid = await host.evaluate(() => {
+    const g = window.__game;
+    if (!g.wing) {
+      g.camp.wingIntro = false;
+      g.wingSpawn();
+    }
+    return g.wing ? g.wing.id : -1;
+  });
+  let seen = false;
+  for (let i = 0; i < 30 && !seen; i++) {
+    await wait(100);
+    seen = await cli.evaluate((id) => !!window.__game.allies.find((a) => a.id === id && !a.dead), wid);
+  }
+  check(wid >= 0 && seen, '主線多人的僚機：房主生成、客機看得到');
+  await host.evaluate(() => window.__game.wing.wingDown());
+  let wc = 0;
+  for (let i = 0; i < 60 && !wc; i++) {
+    await wait(100);
+    wc = await cli.evaluate(() => window.__game._wc || 0);
+  }
+  check(wc > 0, '僚機的通訊（倒地）也給客機');
+  // 客機的傳說模組：持有同一家 2 個一般模組 → 擊破獎勵的三選一有傳說模組，選了記在房主存檔
+  await host.evaluate(() => {
+    const g = window.__game;
+    g.campMpMods().CLIENT = [
+      { id: 'v_qb', lv: 1 },
+      { id: 'v_qbc', lv: 1 },
+    ];
+    g.campMpPick('veerwell', true, '擊破獎勵：含傳說模組');
+  });
+  let card = false;
+  for (let i = 0; i < 40 && !card; i++) {
+    await wait(100);
+    card = await cli.evaluate(
+      () =>
+        document.getElementById('modPick').classList.contains('on') &&
+        !!document.querySelector('#mpCards .legend button'),
+    );
+  }
+  const ti = await cli.evaluate(() => document.getElementById('mpTitle').textContent);
+  check(card && /傳說/.test(ti), `客機的三選一有傳說模組（${ti}）`);
+  if (card) await cli.click('#mpCards .legend button');
+  let got = '';
+  for (let i = 0; i < 30 && !got; i++) {
+    await wait(100);
+    got = await host.evaluate(() => {
+      const g = window.__game;
+      const m = (g.campMpMods().CLIENT || []).find((x) => /^lg_/.test(x.id));
+      return m ? m.id : '';
+    });
+  }
+  check(!!got, `客機選的傳說模組記在房主存檔（${got}）`);
+  // 零式加速：房主替客機的機體觸發 → 客機收到（子彈與敵人一樣變慢的範圍）、提示只給客機
+  await cli.evaluate(() => {
+    const g = window.__game;
+    g._msgs = [];
+    const f = g.flashMsg.bind(g);
+    g.flashMsg = (t, ...a) => {
+      g._msgs.push(String(t));
+      return f(t, ...a);
+    };
+  });
+  const hz = await host.evaluate(() => {
+    const g = window.__game;
+    const c = g.players.find((p) => !p.isPlayer);
+    c.pm.lgZero = 1;
+    c.pm.lgStasis = 1;
+    c.lgZeroCd = 0;
+    c.lgEv('pqb', {});
+    c.lgKit();
+    return { z: (g.lgZeros || []).length, f: (g.lgFields || []).length, id: c.id };
+  });
+  let cz = { z: 0, f: 0, own: false, msg: false };
+  for (let i = 0; i < 60 && !(cz.z && cz.f && cz.msg); i++) {
+    await wait(80);
+    cz = await cli.evaluate(() => {
+      const g = window.__game;
+      const Z = g.lgZeros || [];
+      return {
+        z: Z.length,
+        f: (g.lgFields || []).length,
+        own: !!Z.find((z) => z.owner === g.player),
+        msg: g._msgs.some((t) => /零式加速/.test(t)),
+      };
+    });
+  }
+  check(
+    hz.z === 1 && hz.f === 1 && cz.z === 1 && cz.own && cz.f === 1,
+    '零式加速與停滯力場同步給客機（客機的子彈也照它變慢）',
+  );
+  check(cz.msg, '傳說模組的提示給持有的客機');
+  const hm = await host.evaluate(() => /零式加速/.test(document.getElementById('msg').textContent || ''));
+  check(!hm, '房主那邊不顯示客機的傳說模組提示');
+  await wait(2500);
+  const end = await cli.evaluate(() => !window.__game.lgZeros);
+  check(end, '客機的零式加速 2 秒後結束');
   pumping = false;
   await pumpLoop;
   await ctx.close();
@@ -38784,6 +38963,7 @@ const STEPS = [
   ['testMpNemesis', (c) => testMpNemesis(c.browser, c.base + '?lan=local&test')],
   ['testMpAir', (c) => testMpAir(c.browser, c.base + '?lan=local&test')],
   ['testMpAirFree', (c) => testMpAirFree(c.browser, c.base + '?lan=local&test')],
+  ['testMpLegend', (c) => testMpLegend(c.browser, c.base + '?lan=local&test')],
   ['testDevicesMp', (c) => testDevicesMp(c.browser, c.base + '?lan=local&test')],
   ['testMpLevels', (c) => testMpLevels(c.browser, c.base + '?lan=local&test')],
   ['testServerSeed', () => testServerSeed()],

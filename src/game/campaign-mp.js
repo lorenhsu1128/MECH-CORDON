@@ -7,8 +7,9 @@ import { escHtml } from '../core/html.js';
 import { clamp } from '../core/math.js';
 import { MS } from '../core/scale.js';
 import { EXIT_REWARDS, SEG_TYPES, SORTIES } from '../data/campaign.js';
-import { MODULES, modLabel, modOffer, modsPm } from '../data/modules.js';
+import { LEGEND_MAX, MODULES, legendPickN, modLabel, modOffer, modsPm } from '../data/modules.js';
 import { START_ASM } from '../data/parts.js';
+import { wingFor } from '../data/wingmen.js';
 import { pilotPayload, sanitizePayload } from '../data/pilot.js';
 import { SPEAKERS, speakerBadge } from '../data/story.js';
 import { MechEntity } from '../entities/mech-entity.js';
@@ -35,6 +36,18 @@ Object.assign(Game.prototype, {
     if (!SORTIES[sid] || (!job && ['locked', 'hidden'].includes(this.hubSortieState(sid)))) sid = 'c1s1';
     this.campStory().sortie = null;
     this.campBegin(sid);
+    // 委託板的雇用僚機（大廳勾選，房主付 SP；board.js 的 boardTake 照單人）
+    const S = (this.net && this.net.pvpSet) || {};
+    if (job && this.camp && S.hire) {
+      const cost = this.boardHireCost();
+      if (this.save.coam >= cost) {
+        this.save.coam -= cost;
+        this.writeSave();
+        this.camp.wingHire = true;
+        this.camp.wingK = wingFor(this.campLastPick(9));
+        this.campCheckpoint();
+      } else this.flashMsg('SP 不足：這次不雇用僚機', 0xff8a50, 2.4);
+    }
     // 委託板的「帶傷出擊」：每個人都從 AP 30%、沒有修復套件開始
     if (job && this.camp && job.rule === 'lowAp') {
       const low = { hp: 0.3, kits: 0, ammo: {} };
@@ -317,11 +330,13 @@ Object.assign(Game.prototype, {
     return true;
   },
   // ---------- 房主：模組（每人各自三選一）、獎勵 ----------
-  campMpPick(faction) {
+  // legend＝固定放一個傳說模組（精英、大型兵器擊破後；2026-12-03 起客機也有）、ti＝標題
+  campMpPick(faction, legend, ti) {
     const n = this.net;
     for (const pl of n.players.filter((p) => p.online && p.slot !== n.me)) {
-      const opts = modOffer(this.campModsFor(pl), faction, Math.random);
-      if (opts.length) n.tr.send(pl.peerId, { t: 'cpick', f: faction, opts });
+      const mods = this.campModsFor(pl);
+      const opts = modOffer(mods, faction, Math.random, legendPickN(mods), !!legend); // 共鳴＝四選一
+      if (opts.length) n.tr.send(pl.peerId, { t: 'cpick', f: faction, opts, ti: ti || undefined });
     }
   },
   campOnPicked(p, d) {
@@ -329,7 +344,13 @@ Object.assign(Game.prototype, {
     const by = this.campMpMods();
     const list = (by[p.nick] || []).slice();
     const cur = list.find((m) => m.id === d.id);
-    const lv = clamp(Math.round(d.lv) || 1, 1, 3);
+    // 傳說模組：不能升級、最多 LEGEND_MAX 個
+    if (
+      MODULES[d.id].legend &&
+      (cur || list.filter((m) => MODULES[m.id] && MODULES[m.id].legend).length >= LEGEND_MAX)
+    )
+      return;
+    const lv = MODULES[d.id].legend ? 1 : clamp(Math.round(d.lv) || 1, 1, 3);
     if (cur) cur.lv = Math.max(cur.lv, lv);
     else list.push({ id: d.id, lv });
     by[p.nick] = list;
@@ -435,7 +456,11 @@ Object.assign(Game.prototype, {
       case 'cpick':
         this.campShowPick(
           (d.opts || []).filter((o) => MODULES[o.id]),
-          d.price ? '補給站的商店' : `${(EXIT_REWARDS['mod_' + d.f] || {}).name || '戰術模組'}：選一個`,
+          d.price
+            ? '補給站的商店'
+            : typeof d.ti === 'string'
+              ? d.ti.slice(0, 40)
+              : `${(EXIT_REWARDS['mod_' + d.f] || {}).name || '戰術模組'}：選一個`,
           (o) => this.net.tr.send(this.net.hostPeer, { t: 'cpicked', id: o.id, lv: o.lv }),
           d.price,
         );

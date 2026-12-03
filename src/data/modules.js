@@ -146,7 +146,7 @@ export const MODULES = {
   // ---- 傳說模組（主線擴充 B3；2026-11-10 改版，docs/gear-rarity-design.md 第 8 節）----
   // 改規則、不加數值：效果以自己這一擊的傷害或衝擊為基礎（放大裝備），任何區段（含 Boss）都能用。
   // 不能升級，一次出擊最多持有 LEGEND_MAX 個；持有某家的一般模組 LEGEND_NEED 個以上才會出現那一家的傳說；
-  // 精英、Boss、大型兵器擊破後的三選一固定有一個（modOffer 的 legend）；只有單人。
+  // 精英、Boss、大型兵器擊破後的三選一固定有一個（modOffer 的 legend）；多人時中途的區段房主與客機各自選（2026-12-03）。
   // 行為在 entities/mech-legend.js（房主／單機判定）。
   lg_buffer: {
     faction: 'sancta',

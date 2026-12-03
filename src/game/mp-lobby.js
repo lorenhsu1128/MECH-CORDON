@@ -336,7 +336,10 @@ Object.assign(Game.prototype, {
         (custom
           ? this.lvLobbyHtml(host)
           : story
-            ? `<div class="krow"><span>委託</span><span>${host ? `<select id="pvSid">${sorties.map((sid) => `<option value="${sid}">${escHtml(SORTIES[sid].name)}</option>`).join('')}</select>` : escHtml((SORTIES[S.sid] || {}).name || '')}</span></div>`
+            ? `<div class="krow"><span>委託</span><span>${host ? `<select id="pvSid">${sorties.map((sid) => `<option value="${sid}">${escHtml(SORTIES[sid].name)}</option>`).join('')}</select>` : escHtml((SORTIES[S.sid] || {}).name || '')}</span></div>` +
+              (/^jb_/.test(S.sid || '')
+                ? `<div class="krow"><span>僚機</span><span>${host ? `<label><input type="checkbox" id="pvHire"${S.hire ? ' checked' : ''}> 雇用（房主付 ${this.boardHireCost().toLocaleString()} SP）</label>` : S.hire ? '房主雇用了僚機' : '不雇用'}</span></div>`
+                : '')
             : ops
               ? `<div class="krow"><span>作戰</span><span>${escHtml(S.foSum || '')}${host ? ' <button id="pvOps">作戰設定</button>' : ''}</span></div>`
               : `<div class="krow"><span>地圖</span><span>${host ? `<select id="pvMap">${this.mapOptionsHtml(S.mode !== 'pvp')}</select>` : escHtml(this.mapName(S.map))}</span></div>` +
@@ -370,6 +373,12 @@ Object.assign(Game.prototype, {
         bind('pvMap', 'map');
         bind('pvSid', 'sid');
         if ($('pvOps')) $('pvOps').onclick = () => this.openFreeOps('lobby');
+        if ($('pvHire'))
+          $('pvHire').onchange = (e) => {
+            S.hire = !!e.target.checked;
+            n.syncLobby();
+            this.renderLobby();
+          };
         this.airOpsLobbyBind(S); // 空域的作戰設定（air-ops.js）
         if ($('pvMap')) $('pvMap').addEventListener('change', (e) => this.setMapPref(e.target.value));
         bind('pvType', 'type');

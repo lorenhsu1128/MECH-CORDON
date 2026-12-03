@@ -400,7 +400,7 @@ Object.assign(Game.prototype, {
     c.ss = { type, np }; // 這個區段執行中的狀態（不進紀錄點）
     document.getElementById('bossBar').style.display = 'none';
     this.campSpawnType(type, L, bd);
-    if (!mp || c.free) this.wingSpawn(); // 僚機（wing.js；多人只有自由出擊的作戰設定）
+    this.wingSpawn(); // 僚機（wing.js；多人也有：跟著房主）
     this.nemPlan(type); // 宿敵闖入（nemesis.js；多人時從全員的宿敵抽）
     c.ss.n0 = this.enemies.length;
     if (['battle', 'destroy', 'intel', 'breakthrough'].includes(c.ss.type || type)) this.outpostsPlan(L); // 據點與補給箱
@@ -684,8 +684,10 @@ Object.assign(Game.prototype, {
     // 傳說模組（主線擴充 B3）：精英、大型兵器擊破後的三選一固定有一個；最後一段（含 Boss）在結果畫面
     const lgSeg = ['elite', 'colossus', 'boss'].includes((c.ss && c.ss.type) || this.campSegType());
     if (lgSeg && last) c.legendEnd = true;
-    else if (lgSeg && !this.campMp())
+    else if (lgSeg) {
       setTimeout(() => this.camp && this.campQueuePick(null, '擊破獎勵：含傳說模組', true), 900);
+      if (this.campMp()) this.campMpPick(null, true, '擊破獎勵：含傳說模組'); // 客機各自選（campaign-mp.js）
+    }
     if (last) {
       this.state = 'ending';
       this.flashMsg('作戰目標達成', 0x7ee081, 2, { k: 'clear', m: '作戰目標達成', s: 'OBJECTIVE COMPLETE' });

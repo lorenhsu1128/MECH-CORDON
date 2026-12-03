@@ -22,6 +22,7 @@ const SENSITIVE = [
   'testFreeOpsMp',
   'testMpAir',
   'testMpAirFree',
+  'testMpLegend',
   'testMpBoard',
   'testMpNemesis',
   'testMpLevels',

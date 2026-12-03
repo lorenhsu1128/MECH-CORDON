@@ -167,7 +167,7 @@ export class Projectile {
   update(dt) {
     const g = this.game;
     // 傳說模組「停滯力場」「零式加速」：敵人的投射物變慢（entities/mech-legend.js；只有單人）
-    if ((g.lgFields || g.lgZero) && !this.visual) dt *= g.lgFieldK(this);
+    if (g.lgFields || g.lgZeros) dt *= g.lgFieldK(this); // 客機的子彈也照房主的 lgz／lgf 變慢（tactics.js）
     this.age = (this.age || 0) + dt;
     // 追著玩家的導彈：快打到時 QB＝甩掉追蹤，算完美 QB（mech-weak.js；只在房主／單機）
     if (this.kind === 'missile' && this.target && !this.target.dead && this.target.missileDodge)

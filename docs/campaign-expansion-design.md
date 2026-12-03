@@ -402,7 +402,7 @@ SEG_TYPES.stealth = {
 ### 第 9 期（2026-11-08）：僚機
 
 - **角色**（`data/wingmen.js`、說話者 `SPEAKERS.basalt`／`wren`）：巴索 BASALT（老練的傭兵，卡斯特隆／維爾威路線，組裝沿用 VOLKER）、芮恩 WREN（新人，艾瑟立克／聖域路線，組裝沿用 HORNET）。依這次出擊選的或存檔裡最近的抉擇（`wingFor`），還沒抉擇時是 BASALT。
-- **同行的出擊** `WING_SORTIES`：c2s2、c3s1、c4s2、c5s1、c6s2（每章一個）；簡報的敵情多一列「僚機同行」（`wingBriefHtml`）。只有單人（多人只有自由出擊的作戰設定帶得到僚機，`docs/free-sortie-design.md`）。
+- **同行的出擊** `WING_SORTIES`：c2s2、c3s1、c4s2、c5s1、c6s2（每章一個）；簡報的敵情多一列「僚機同行」（`wingBriefHtml`）。2026-12-03 起多人也有：跟著房主、照房主的指令，任何人都能救（客機的救援圈 `wingClientRing`），僚機的通訊以 `wcomm` 給全體（`wingComm`）；大廳選了委託板的委託時多一列「僚機：雇用（房主付 SP）」（`pvpSet.hire`，`campBeginMp` 扣房主的 SP，價錢 `boardHireCost`）。冒煙測試 `testMpLegend`。
 - **生成**（`game/wing.js` 的 `wingSpawn`，`campEnterSeg` 的 `campSpawnType` 之後）：友軍 AC（team ally、不會離場、`a.wing`＝角色），補給與空戰區段不出。AP 延續到下一段（`wingCapture` 記在 `camp.wingHp`），倒地沒救的下一段以 50% 回來。
 - **指令**（動作 `wing`：Z 鍵、手把十字鍵左；設定的按鍵清單也有）：集中攻擊（打玩家鎖定的目標，預設）→ 自由攻擊 → 跟著我（待在 28 m×DS 內、不追遠的敵人）→ 守在這裡（守住下指令的位置）。`entities/mech-wing.js`：`updateAI` 選好目標後 `wingTarget`、要開始移動前 `wingMove`（離錨點太遠時先回去）。
 - **倒地與救援**：AP 歸零時 `wingDown`（不擊破、`downed`、敵人不再瞄準、無敵），站在旁邊（7 m×MS）3 秒救起來（AP 40%，`wingTick`）。2026-11-10 使用者回報 Boss 戰救不起來後改成：倒地的僚機腳下有綠色的救援圈（範圍＝`REVIVE_R` 7 m×MS 的水平距離，高度容許 `REVIVE_Y` 12 m×MS，跳起來、懸浮躲攻擊不中斷），圈本身兼進度條（從 12 點方向順時針填滿，`render/ground-marks.js` 的 `buildReviveRing`／`reviveRingSet`）；被打不會中斷；離開圈時進度每秒退回 `REVIVE_DECAY` 0.2 秒（以前一離開就歸零）；救起來要的時間 `REVIVE_T` 3 → 2 秒。

@@ -1,5 +1,5 @@
 // ---------- MechEntity 擴充：傳說模組與 lg* 行為模組（data/modules.js、docs/gear-rarity-design.md 第 8 節） ----------
-// 2026-11-10 改版：傳說模組改規則、不加數值（效果以自己這一擊為基礎，放大裝備），任何區段都能用、只有單人；
+// 2026-11-10 改版：傳說模組改規則、不加數值（效果以自己這一擊為基礎，放大裝備），任何區段都能用（2026-12-03 起多人也有：提示 lgMsg、零式加速與停滯力場的 lgz／lgf 事件）；
 // 從傳說降成一般模組的 lg*（補給回收、能源導管、補給專家、增援壁壘…）以 pmv 的值（LV_MUL）當等級倍率 x。
 // 都由持有者的加成表（pmv）決定，只有主線的玩家機體會有；判定只在房主／單機，外觀用會轉送給客機的 fx。
 // 機體端的掛勾：fire 的傷害（lgShotK）、能量武器與 QB 的 EN（lgEnK、lgQbK）、受傷（lgDefense、lgBufTake）、
@@ -182,7 +182,7 @@ Object.assign(MechEntity.prototype, {
     this.lgDebt.length = 0;
     if (v > 1) {
       this.game.fx.ring(this.center(), 3, 0x7ee081);
-      if (this.isPlayer) this.game.flashMsg(`緩衝裝甲：抵銷 ${Math.round(v).toLocaleString()}`, 0x7ee081, 1);
+      this.lgMsg(`緩衝裝甲：抵銷 ${Math.round(v).toLocaleString()}`, 0x7ee081, 1);
     }
   },
   // 脈衝盾擋下的傷害（takeDamage 的 shield）：極致技能「護盾轉化」
@@ -234,7 +234,7 @@ Object.assign(MechEntity.prototype, {
     if (this.isPlayer && g.cacheCoam) g.cacheCoam(v);
     this.hp = Math.min(this.maxHp, this.hp + this.maxHp * 0.08);
     g.fx.ring(this.center(), 5, 0xffc040);
-    if (this.isPlayer) g.flashMsg(`懸賞：SP +${v.toLocaleString()}、AP 回復`, 0xffc040, 1.6);
+    this.lgMsg(`懸賞：SP +${v.toLocaleString()}、AP 回復`, 0xffc040, 1.6);
   },
   // ================= 第 2 期：卡斯特隆、維爾威 =================
   // 打到敵人（takeDamage，扣 AP 之前）：火力支援（Boss 的傷害累積層數）、火力封鎖（持續命中）
@@ -281,7 +281,7 @@ Object.assign(MechEntity.prototype, {
     const dmg = this.lgTopShot() * LG.BAR_K;
     const R = 4 * DS;
     g.fx.warnCircle(tgt.pos.clone(), R * 2.2, 1.0, 0xffb040);
-    if (this.isPlayer) g.flashMsg('火力支援：砲擊', 0xffb040, 1.4);
+    this.lgMsg('火力支援：砲擊', 0xffb040, 1.4);
     for (let i = 0; i < LG.BAR_SHOTS; i++)
       g.later(1.0 + i * 0.18, () => {
         if (this.dead) return;
@@ -387,13 +387,15 @@ Object.assign(MechEntity.prototype, {
       if (!e.dead && !e.isBoss && !e.isProp && e.pos.distanceTo(this.pos) < LG.DECOY_R && Math.random() < 0.5)
         e.lgFooled = id;
   },
-  // 零式加速：完美 QB 之後周圍的敵人與子彈變慢（Game.lgZero；只有單人）
+  // 零式加速：完美 QB 之後周圍的敵人與子彈變慢（Game.lgZeros：多人時每個持有者各一個；客機由 lgz 事件）
   lgZeroOn() {
     const g = this.game;
     this.lgZeroCd = LG.ZERO_CD;
-    g.lgZero = { owner: this, t: LG.ZERO_T };
+    g.lgZeros = (g.lgZeros || []).filter((z) => z.owner !== this);
+    g.lgZeros.push({ owner: this, t: LG.ZERO_T });
+    if (g.net && g.net.role === 'host') g.netEv({ t: 'lgz', i: this.id, d: LG.ZERO_T });
     g.fx.shockwave(this.center(), 10, 0x9fe8ff, 0.5);
-    if (this.isPlayer) g.flashMsg('零式加速', 0x9fe8ff, 1.2);
+    this.lgMsg('零式加速', 0x9fe8ff, 1.2);
   },
   // 蹬牆：空中、身邊有牆或大型物件 → 空中跳次數回滿、往牆的反方向蹬出去（jumpMove）
   lgWallKick(J) {
@@ -412,7 +414,7 @@ Object.assign(MechEntity.prototype, {
       this.vel.x = -dx * spd;
       this.vel.z = -dz * spd;
       this.game.fx.ring(p, 2.5, 0x9fe8ff);
-      if (this.isPlayer) this.game.flashMsg('蹬牆', 0x9fe8ff, 0.6);
+      this.lgMsg('蹬牆', 0x9fe8ff, 0.6);
       return true;
     }
     return false;
@@ -499,7 +501,7 @@ Object.assign(MechEntity.prototype, {
     const emp = this.empLockT > 0 || this.rxJamT > 0;
     if (emp && !(this.lgBitsDown > 0)) {
       this.lgBitsDown = LG.BITS_DOWN;
-      if (this.isPlayer) g.flashMsg('浮游砲被 EMP 打下來了（10 秒）', 0x8a97a6, 1.4);
+      this.lgMsg('浮游砲被 EMP 打下來了（10 秒）', 0x8a97a6, 1.4);
     }
     if (this.lgBitsDown > 0) this.lgBitsDown -= dt;
     this.lgBitsA += dt * 1.6;
@@ -514,6 +516,19 @@ Object.assign(MechEntity.prototype, {
       );
       m.rotation.y = a * 2;
     });
+  },
+  // 傳說模組的提示：自己的機體直接顯示；房主替客機的機體送 msg（只給那個人，mp-client.js 的 msg 看 to）
+  lgMsg(txt, col, dur) {
+    const g = this.game;
+    if (this.isPlayer) return g.flashMsg(txt, col, dur);
+    if (
+      g.net &&
+      g.net.role === 'host' &&
+      this.team === 'player' &&
+      this.slot !== undefined &&
+      !this.aiControlled
+    )
+      g.netEv({ t: 'msg', txt, c: col, d: dur, to: this.slot });
   },
   lgBitsClear() {
     if (!this.lgBits) return;
@@ -533,7 +548,7 @@ Object.assign(MechEntity.prototype, {
     const dmg = (top > 0 ? top : this.lgTopShot() * 0.5) * this.dmgMul;
     const c = this.center();
     g.fx.shockwave(c, LG.OVER_R / DS, 0x7fc8ff, 0.45);
-    if (this.isPlayer) g.flashMsg('過載脈衝', 0x7fc8ff, 1);
+    this.lgMsg('過載脈衝', 0x7fc8ff, 1);
     for (const e of g.hostilesOfEnt(this)) {
       if (e.dead || e.isProp || !e.pos || e.pos.distanceTo(this.pos) > LG.OVER_R) continue;
       e.rxJamT = Math.max(e.rxJamT || 0, RX.JAM_T * (e.isBoss ? RX.BOSS : 1));
@@ -565,8 +580,7 @@ Object.assign(MechEntity.prototype, {
   lgDevUse() {
     if (!this.lg('lgConduit')) return;
     const T = 4 * this.pmv('lgConduit');
-    if (!(this.lgConduitT > 0) && this.isPlayer)
-      this.game.flashMsg(`能源導管：EN 全滿、${Math.round(T)} 秒不耗 EN`, 0x7fc8ff, 1.6);
+    if (!(this.lgConduitT > 0)) this.lgMsg(`能源導管：EN 全滿、${Math.round(T)} 秒不耗 EN`, 0x7fc8ff, 1.6);
     this.lgConduitT = T;
     this.en = this.enMax;
   },
@@ -586,7 +600,9 @@ Object.assign(MechEntity.prototype, {
     if (!this.lg('lgStasis')) return;
     const f = { owner: this, pos: this.center(), r: LG.FIELD_R, t: LG.FIELD_T, ringT: 0 };
     (g.lgFields = g.lgFields || []).push(f);
-    if (this.isPlayer) g.flashMsg('停滯力場：敵人的子彈變慢', 0x9fe8d0, 1.4);
+    if (g.net && g.net.role === 'host')
+      g.netEv({ t: 'lgf', i: this.id, p: f.pos.toArray().map((v) => +v.toFixed(2)), r: f.r, d: f.t });
+    this.lgMsg('停滯力場：敵人的子彈變慢', 0x9fe8d0, 1.4);
   },
   // 打開補給箱（outposts.js）：補給專家
   lgCacheOpen() {
@@ -602,7 +618,7 @@ Object.assign(MechEntity.prototype, {
     this.lgShield = Math.max(this.lgShield || 0, this.maxHp * k);
     this.lgShieldT = undefined;
     this.game.fx.ring(this.center(), 5, 0xe0d070);
-    if (this.isPlayer) this.game.flashMsg(`增援壁壘：護盾 AP ${Math.round(k * 100)}%`, 0xe0d070, 1.4);
+    this.lgMsg(`增援壁壘：護盾 AP ${Math.round(k * 100)}%`, 0xe0d070, 1.4);
   },
   // 近迫防禦：擊落一發飛向自己的投射物
   lgCiwsTick() {
@@ -647,10 +663,8 @@ Object.assign(MechEntity.prototype, {
     const c = this.center();
     g.fx.pillarStrike(c.clone().setY(this.pos.y), 3 * DS, 0x7ee081);
     g.fx.ring(c, 6, 0x7ee081);
-    if (this.isPlayer) {
-      g.flashMsg('緊急空投：彈藥全滿、修復套件 +1、護盾', 0x7ee081, 1.8);
-      g.renderWeaponHud(true);
-    }
+    this.lgMsg('緊急空投：彈藥全滿、修復套件 +1、護盾', 0x7ee081, 1.8);
+    if (this.isPlayer) g.renderWeaponHud(true);
   },
   // 每格（move）：計時、緩衝裝甲的扣血、近迫防禦、緊急空投、停滯力場
   lgTick(dt) {
@@ -671,6 +685,11 @@ Object.assign(MechEntity.prototype, {
           e.takeDamage(160 * this.dmgMul, 300, this, e.center(), null, null, null, 'en');
         }
       }
+    }
+    // 客機（多人）：傳說模組的判定都在房主，這裡只畫浮游砲
+    if (g.isClient) {
+      if (this.lg('lgBits')) this.lgBitsTick(dt);
+      return;
     }
     if (this.lgConduitT > 0) this.lgConduitT -= dt;
     if (this.lgShieldT > 0) this.lgShieldT -= dt;
@@ -696,7 +715,11 @@ Object.assign(MechEntity.prototype, {
     if (this.lgFlankCd > 0) this.lgFlankCd -= dt;
     if (this.lgZeroCd > 0) this.lgZeroCd -= dt;
     if (this.lgDecoyCd > 0) this.lgDecoyCd -= dt;
-    if (g.lgZero && g.lgZero.owner === this && (g.lgZero.t -= dt) <= 0) g.lgZero = null;
+    if (g.lgZeros) {
+      for (const z of g.lgZeros) if (z.owner === this) z.t -= dt;
+      g.lgZeros = g.lgZeros.filter((z) => z.t > 0 && !z.owner.dead);
+      if (!g.lgZeros.length) g.lgZeros = null;
+    }
     if (this.lgDecoy) {
       const D = this.lgDecoy;
       D.t -= dt;

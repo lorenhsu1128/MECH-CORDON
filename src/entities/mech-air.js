@@ -587,7 +587,7 @@ Object.assign(MechEntity.prototype, {
     const g = this.game,
       S = this.airAiS,
       B = g.airBase;
-    // 飛行的循環音（自製音效；只在房主／單機播）
+    // 飛行的循環音（自製音效；客機照快照在 air.js 的 airClientTick 播）
     if (!this.dead && SFX.dist(this.center()) < 600)
       SFX.loopAt('bomber' + this.id, '@air_bomber_loop', 0.7, 1, this.center());
     const fwd = dirOf(this.yaw, this.airPit || 0, _f);

@@ -1,8 +1,8 @@
 // Game：主線的僚機（主線擴充 D1，data/wingmen.js、docs/campaign-expansion-design.md）——有僚機同行的出擊（WING_SORTIES）
 // 每個區段在玩家旁邊生成（AP 延續到下一段），Z 鍵／手把十字鍵左切換指令，倒地時站在旁邊 3 秒救起來，
 // 好感度（save.story.bond）依救援、出擊完成與丟下不管增減，影響台詞。行為在 entities/mech-wing.js。
-// 多人：只有自由出擊的作戰設定（camp.free，2026-12-03）——跟著房主、照房主的指令，任何人都能救援，
-// 客機照 campView 的 wr 畫救援圈（wingClientRing）。主線的僚機出擊、委託板的雇用照舊只有單人。
+// 多人（2026-12-03）：主線的僚機出擊、委託板的雇用（大廳勾選，房主付 SP）、自由出擊的作戰設定都有——
+// 跟著房主、照房主的指令，任何人都能救援，客機照 campView 的 wr 畫救援圈（wingClientRing），通訊給全體（wingComm）。
 import { SFX } from '../audio/audio.js';
 import { DS, MS } from '../core/scale.js';
 import { AC_ROSTER } from '../data/enemies.js';
@@ -10,13 +10,14 @@ import { WING, WINGMEN, WING_MODES, WING_SORTIES, wingAsm, wingFor } from '../da
 import { MechEntity } from '../entities/mech-entity.js';
 import { PALETTES } from '../render/materials.js';
 import { buildReviveRing, reviveRingSet } from '../render/ground-marks.js';
+import { lineExpr } from '../data/line-expr.js';
 import { Game } from './game.js';
 
 Object.assign(Game.prototype, {
   // 這次出擊的僚機（沒有＝''）
   wingKey() {
     const c = this.camp;
-    if (!c || (this.campMp() && !c.free) || (!WING_SORTIES.has(c.sid) && !c.wingHire)) return ''; // 委託板可以雇用（board.js）
+    if (!c || (!WING_SORTIES.has(c.sid) && !c.wingHire)) return ''; // 委託板可以雇用（board.js）
     if (!c.wingK)
       c.wingK = wingFor((c.choice && c.choice.key) || this.campLastPick(this.campSortie().chapter));
     return c.wingK;
@@ -69,7 +70,7 @@ Object.assign(Game.prototype, {
     const ctx = this.campCtx({ wing: k });
     if (!c.wingIntro) {
       c.wingIntro = true;
-      this.campComm('wingStart', ctx);
+      this.wingComm('wingStart', ctx);
     }
   },
   // 每格（campTick）：指令的切換、救援
@@ -123,8 +124,23 @@ Object.assign(Game.prototype, {
       )
         SFX.kit();
       this.wingBondAdd(a.wing, 1);
-      this.campComm('wingRevive', this.campCtx({ wing: a.wing }));
+      this.wingComm('wingRevive', this.campCtx({ wing: a.wing }));
     }
+  },
+  // 僚機的通訊：多人時台詞也給客機（wcomm 事件 → wingCommClient）
+  wingComm(ev, ctx) {
+    const e = this.campComm(ev, ctx);
+    if (e && this.campMp()) this.netEv({ t: 'wcomm', l: e.lines.slice(0, 6) });
+    return e;
+  },
+  wingCommClient(lines) {
+    if (!Array.isArray(lines)) return;
+    const L = lines
+      .filter((x) => Array.isArray(x) && typeof x[1] === 'string')
+      .map(([sp, t]) => [String(sp).slice(0, 20), t.slice(0, 200), '', lineExpr(t, { ev: 'live', sp })]);
+    if (!L.length) return;
+    this.commQ = (this.commQ || []).concat(L);
+    if (!this.commBusy) this.commNext();
   },
   // 多人：campView 的 wr＝[倒地的僚機 id, 救援進度 0～1]（沒倒地＝undefined）
   wingViewSer() {
@@ -172,7 +188,7 @@ Object.assign(Game.prototype, {
       m: `${a.name} 倒地`,
       s: '站在旁邊救援',
     });
-    this.campComm('wingDown', this.campCtx({ wing: a.wing }));
+    this.wingComm('wingDown', this.campCtx({ wing: a.wing }));
   },
   // 離開區段（campLeave 的 capture 之前）：記下 AP；倒地沒救＝好感度 −1
   wingCapture() {

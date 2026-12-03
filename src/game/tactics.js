@@ -66,18 +66,43 @@ Object.assign(Game.prototype, {
   // 傳說模組「停滯力場」：投射物在力場裡的時間倍率（projectile.js 的 update）
   // 「零式加速」：持有者 30 m 內的敵人投射物 ×0.35
   lgFieldK(p) {
-    const Z = this.lgZero;
-    if (Z && Z.t > 0 && this.lgHostileShot(p, Z.owner) && p.pos.distanceTo(Z.owner.pos) < 30 * this.fx.k)
-      return 0.35;
+    for (const Z of this.lgZeros || [])
+      if (Z.t > 0 && this.lgHostileShot(p, Z.owner) && p.pos.distanceTo(Z.owner.pos) < 30 * this.fx.k)
+        return 0.35;
     for (const f of this.lgFields || [])
       if (f.t > 0 && this.lgHostileShot(p, f.owner) && p.pos.distanceTo(f.pos) < f.r) return 0.3;
     return 1;
   },
   // 傳說模組「零式加速」：敵人的時間倍率（game.js 的 aiStep；持有者 30 m 內）
   lgZeroK(e) {
-    const Z = this.lgZero;
-    if (!Z || Z.t <= 0 || Z.owner.dead) return 1;
-    return e.pos.distanceTo(Z.owner.pos) < 30 * this.fx.k ? 0.35 : 1;
+    for (const Z of this.lgZeros || [])
+      if (Z.t > 0 && !Z.owner.dead && e.pos.distanceTo(Z.owner.pos) < 30 * this.fx.k) return 0.35;
+    return 1;
+  },
+  // 客機（多人）：房主的零式加速 lgz、停滯力場 lgf——客機的子彈也照它變慢；計時由這裡（clientTick）倒數
+  lgNetEv(e) {
+    const o = this.entById(+e.i);
+    if (!o) return;
+    const d = Math.max(0, Math.min(10, +e.d || 0));
+    if (e.t === 'lgz') {
+      this.lgZeros = (this.lgZeros || []).filter((z) => z.owner !== o);
+      this.lgZeros.push({ owner: o, t: d });
+    } else if (Array.isArray(e.p)) {
+      const pos = new THREE.Vector3(+e.p[0] || 0, +e.p[1] || 0, +e.p[2] || 0);
+      (this.lgFields = this.lgFields || []).push({ owner: o, pos, r: +e.r || 0, t: d, ringT: 99 });
+    }
+  },
+  lgClientTick(dt) {
+    if (this.lgZeros) {
+      for (const z of this.lgZeros) z.t -= dt;
+      this.lgZeros = this.lgZeros.filter((z) => z.t > 0);
+      if (!this.lgZeros.length) this.lgZeros = null;
+    }
+    if (this.lgFields) {
+      for (const f of this.lgFields) f.t -= dt;
+      this.lgFields = this.lgFields.filter((f) => f.t > 0);
+      if (!this.lgFields.length) this.lgFields = null;
+    }
   },
   // 改變打法的模組：擊破時（mission.js 的 onEnemyKilled，房主／單機）
   modKillFx(e, from) {

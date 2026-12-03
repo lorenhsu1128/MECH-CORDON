@@ -12,6 +12,11 @@ import { THEMES } from '../world/world.js';
 import { Game } from './game.js';
 
 Object.assign(Game.prototype, {
+  // 雇用僚機的價錢（委託板、多人大廳的委託）
+  boardHireCost() {
+    const B = this.boardEnsure();
+    return HIRE_COST[0] + HIRE_COST[1] * B.chapter;
+  },
   // 這次出擊的規則（委託板的出擊才有）
   campRule(k) {
     const c = this.camp;
@@ -120,7 +125,7 @@ Object.assign(Game.prototype, {
     const st = this.campStory();
     if (st.sortie) return this.flashMsg('還有進行中的出擊：先繼續或放棄它', 0xff8a50, 2.2);
     if (hire) {
-      const cost = HIRE_COST[0] + HIRE_COST[1] * B.chapter;
+      const cost = this.boardHireCost();
       if (this.save.coam < cost) return this.flashMsg('SP 不足', 0xff4d4d, 1.2);
       this.save.coam -= cost;
     }
