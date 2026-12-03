@@ -384,6 +384,7 @@ Object.assign(Game.prototype, {
       const dir = aimPos.clone().sub(mz).normalize();
       h.cd = H.rof;
       h.ammo--;
+      if (lk && p.rsRigFire) p.rsRigFire(lk, H.dmg * (H.n || 1), H.imp || 0); // 共鳴「改裝砲台」（mech-legend.js）
       if (H.flame) {
         h.fT = H.rof + 0.12;
         this.fx.flameCone(mz, dir, R * 0.5, H.ang * 0.5, 6);

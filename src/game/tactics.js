@@ -13,6 +13,9 @@ import {
   modLabel,
   modOffer,
   modsPm,
+  RESONANCE,
+  resoOf,
+  resoTag,
 } from '../data/modules.js';
 import { BRIEFINGS, FACTIONS } from '../data/story.js';
 import { Game } from './game.js';
@@ -165,6 +168,7 @@ Object.assign(Game.prototype, {
       st.lgResSid = null;
       this.writeSave();
     }
+    resoTag(opts, this.campMods()); // 共鳴的組合技（卡片上的金色一行）
     // 冒煙測試：直接選第一個（傳說模組會改變打法，自動選的時候略過，其他測試的結果才穩定）
     if (this.autoPickMod)
       return opts.length && this.campTakeMod(opts.find((o) => !MODULES[o.id].legend) || opts[0]);
@@ -207,7 +211,7 @@ Object.assign(Game.prototype, {
       .join('');
     // 傳說模組：金框、★、沒有等級（data/modules.js 的 legend）
     if (M.legend)
-      return `<div class="mpCard legend" style="border-color:#ffd060;--mc:#ffd060"><div class="mpTag" style="color:#ffd060">★ 傳說模組　${escHtml(tag)}</div><b>${escHtml(M.name)}</b><div class="mpTip">${escHtml(M.desc)}</div><div class="dim">改變規則、不能升級；最多持有 ${LEGEND_MAX} 個。持有兩家的傳說時共鳴：之後的三選一變成四選一</div><button data-i="${i}"${price && this.save.coam < price ? ' disabled' : ''}>${escHtml(btn)}${price ? `（${price.toLocaleString()} SP）` : ''}</button></div>`;
+      return `<div class="mpCard legend" style="border-color:#ffd060;--mc:#ffd060"><div class="mpTag" style="color:#ffd060">★ 傳說模組　${escHtml(tag)}</div><b>${escHtml(M.name)}</b><div class="mpTip">${escHtml(M.desc)}</div>${o.rs && RESONANCE[o.rs] ? `<div class="mpReso">✦ 共鳴「${escHtml(RESONANCE[o.rs].name)}」：${escHtml(RESONANCE[o.rs].desc)}</div>` : ''}<div class="dim">改變規則、不能升級；最多持有 ${LEGEND_MAX} 個。持有兩家的傳說時共鳴：之後的三選一變成四選一</div><button data-i="${i}"${price && this.save.coam < price ? ' disabled' : ''}>${escHtml(btn)}${price ? `（${price.toLocaleString()} SP）` : ''}</button></div>`;
     return `<div class="mpCard" style="border-color:${col};--mc:${col}"><div class="mpTag" style="color:${col}">${escHtml(tag)}${o.lv > 1 ? `　強化 Lv${o.lv - 1} → Lv${o.lv}` : '　新'}</div><b>${escHtml(M.name)} Lv${o.lv}</b><div class="mpTip">${escHtml(MOD_TIPS[o.id] || M.desc)}</div><div class="dim">${vals}</div>${fit ? `<div class="mpFit${fit.bad ? ' bad' : ''}">${escHtml(fit.txt)}</div>` : ''}<button data-i="${i}"${price && this.save.coam < price ? ' disabled' : ''}>${escHtml(btn)}${price ? `（${price.toLocaleString()} SP）` : ''}</button></div>`;
   },
   campTakeMod(o) {
@@ -315,7 +319,11 @@ Object.assign(Game.prototype, {
   campModsHtml() {
     const list = this.campMods();
     if (!list.length) return '<span class="dim">戰術模組：尚未取得</span>';
+    const rs = resoOf(list)
+      .map((k) => `<span class="modChip reso">✦ 共鳴「${escHtml(RESONANCE[k].name)}」</span>`)
+      .join('');
     return (
+      rs +
       '<span class="dim">戰術模組：</span>' +
       list
         .map((m) => {

@@ -7,7 +7,7 @@ import { escHtml } from '../core/html.js';
 import { clamp } from '../core/math.js';
 import { MS } from '../core/scale.js';
 import { EXIT_REWARDS, SEG_TYPES, SORTIES } from '../data/campaign.js';
-import { LEGEND_MAX, MODULES, legendPickN, modLabel, modOffer, modsPm } from '../data/modules.js';
+import { LEGEND_MAX, MODULES, legendPickN, modLabel, modOffer, modsPm, resoTag } from '../data/modules.js';
 import { START_ASM } from '../data/parts.js';
 import { wingFor } from '../data/wingmen.js';
 import { pilotPayload, sanitizePayload } from '../data/pilot.js';
@@ -337,6 +337,7 @@ Object.assign(Game.prototype, {
       const mods = this.campModsFor(pl);
       const opts = modOffer(mods, faction, Math.random, legendPickN(mods), !!legend); // 共鳴＝四選一
       this.campMpRes(pl, mods, opts); // 委託板的傳說模組預約（那位客機的）
+      resoTag(opts, mods); // 共鳴的組合技（客機的卡片照 o.rs）
       if (opts.length) n.tr.send(pl.peerId, { t: 'cpick', f: faction, opts, ti: ti || undefined });
     }
   },

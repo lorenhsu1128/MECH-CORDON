@@ -20592,6 +20592,228 @@ async function testLoot(browser, base) {
 }
 
 // 主線擴充第 8 期：傳說模組（16 種的行為、共鳴、三選一固定有一個、自動選的時候略過）
+// 傳說模組的共鳴組合技（data/modules.js 的 RESONANCE、entities/mech-legend.js 的 rs*）：12 組各自的效果、
+// 加成表的旗標、三選一的卡片、持有的模組一覽、作戰室的共鳴一覽
+async function testLegendCombo(browser, base) {
+  console.log('傳說模組的共鳴組合技：12 組的效果、卡片、共鳴一覽');
+  const { ctx, page } = await newPage(browser, 'legendcombo');
+  await page.goto(base + '?test');
+  await waitVisible(page, 'title');
+  await freezeLoop(page);
+  const r = await page.evaluate(() => {
+    const g = window.__game;
+    const out = {};
+    g.autoPickMod = true;
+    g.campBegin('c1s2');
+    // 加成表：持有兩個會共鳴的傳說＝旗標
+    g.campSetMods([
+      { id: 'lg_stasis', lv: 1 },
+      { id: 'lg_barrage', lv: 1 },
+    ]);
+    out.pm = g.campPilotPm().rsSiege || 0;
+    out.chip = /定點砲擊/.test(g.campModsHtml());
+    // 三選一的卡片：持有停滯力場、卡斯特隆的模組 2 個 → 抽到火力支援時卡片有共鳴
+    g.campSetMods([
+      { id: 'lg_stasis', lv: 1 },
+      { id: 'c_impact', lv: 1 },
+      { id: 'c_mag', lv: 1 },
+    ]);
+    g.autoPickMod = false;
+    out.card = false;
+    for (let i = 0; i < 60 && !out.card; i++) {
+      g.campOpenPick('castron', '測試', true);
+      const o = g.modOpts.find((x) => x.id === 'lg_barrage');
+      if (o)
+        out.card =
+          o.rs === 'rsSiege' && /共鳴「定點砲擊」/.test(document.getElementById('mpCards').textContent);
+      g.campClosePick();
+    }
+    g.autoPickMod = true;
+    // 共鳴一覽：12 組全部公開、持有中的那一組標示
+    g.campSetMods([
+      { id: 'lg_zero', lv: 1 },
+      { id: 'lg_stasis', lv: 1 },
+    ]);
+    g.hubResoRender();
+    out.list = document.querySelectorAll('#hubResoList .facSec.reso').length;
+    out.listOn = [...document.querySelectorAll('#hubResoList .facSec.reso.on')]
+      .map((x) => x.textContent)
+      .join('');
+    g.campSetMods([]);
+    // ---- 各組的效果（直接設加成表的旗標，在沒有敵人的區段測）----
+    g.camp.seg = 1;
+    g.camp.types[1] = 'supply';
+    g.campEnterSeg();
+    g.state = 'lg-test';
+    const p = g.player;
+    p.hp = p.maxHp = 1e6;
+    const W = g.world;
+    const at = (x, z) =>
+      new THREE.Vector3(p.pos.x + x, W.groundAt(p.pos.x + x, p.pos.z + z, 999), p.pos.z + z);
+    const foe = (x, z) => {
+      const e = g.spawnType('mt', 1, 1, at(x, z), 1);
+      e.updateAI = () => {};
+      e.hp = e.maxHp = 1e6;
+      e.pos.copy(at(x, z));
+      return e;
+    };
+    const tick = (s) => {
+      for (let t = 0; t < s; t += 1 / 60) p.lgTick(1 / 60);
+    };
+    const set = (...ks) => {
+      p.pm = { pf: {} };
+      for (const k of ks) p.pm[k] = 1;
+      p.lgBar = 0;
+      p.rsFxT = {};
+    };
+    const shot = (from, to, target) => {
+      const pr = {
+        dead: false,
+        visual: false,
+        owner: from,
+        team: from.team,
+        kind: 'missile',
+        target,
+        pos: from.center(),
+        vel: to.clone().sub(from.center()).normalize().multiplyScalar(40),
+        mesh: new THREE.Object3D(),
+      };
+      g.projectiles.push(pr);
+      return pr;
+    };
+    const a = foe(6, 0);
+    // 1 定點砲擊：展開力場 +5 層；滿層時沒有鎖定也打力場裡的敵人
+    set('lgStasis', 'lgBarrage', 'rsSiege');
+    p.lock = null;
+    g.lgFields = null;
+    p.lgKit();
+    const bar5 = p.lgBar;
+    p.lgBar = 10;
+    tick(0.05);
+    out.siege = [bar5, p.lgBar];
+    // 2 反震：一筆勾銷的量當作衝擊
+    set('lgBuffer', 'lgTransfer', 'rsRecoil');
+    a.acs = 0;
+    a.staggerT = 0;
+    p.lgDebt = [{ v: 1500, t: 4 }];
+    p.lgDebtClear();
+    out.recoil = Math.round(a.acs) > 0 || a.staggerT > 0;
+    // 3 時間牢籠：零式加速時展開停滯力場
+    set('lgZero', 'lgStasis', 'rsCage');
+    g.lgFields = null;
+    p.lgZeroCd = 0;
+    p.lgEv('pqb', {});
+    out.cage = (g.lgFields || []).some((f) => f.owner === p);
+    g.lgFields = null;
+    g.lgZeros = null;
+    // 4 誘導攔截：殘影消失時，飛向殘影的導彈一起擊落
+    set('lgDecoy', 'lgCiws', 'rsIntercept');
+    p.lgCiwsCd = 99;
+    const dp = at(-10, 0).setY(p.center().y);
+    p.lgDecoy = { id: 91, pos: dp, t: 0.01, ringT: 9 };
+    const m1 = shot(foe(-30, 0), dp, null);
+    tick(0.05);
+    out.intercept = m1.dead;
+    // 5 緊急充能：緊急空投時 EN 全滿＋過載脈衝
+    set('lgDrop', 'lgOverload', 'rsSurge');
+    const b = foe(5, 5);
+    const hb = b.hp;
+    p.en = 0;
+    p.lgDropUsed = false;
+    p.hp = p.maxHp * 0.3;
+    tick(0.05);
+    out.surge = [p.en === p.enMax, Math.round(hb - b.hp) > 0];
+    p.hp = p.maxHp;
+    // 6 浮游攔截：浮游砲各自擊落飛向自己的導彈（自己的近迫防禦在冷卻）
+    set('lgBits', 'lgCiws', 'rsBitGuard');
+    tick(0.05);
+    p.lgCiwsCd = 99;
+    p.rsBitCd = [0, 0];
+    const m2 = shot(foe(0, 25), p.center(), p);
+    tick(0.05);
+    out.bitGuard = m2.dead;
+    // 7 背刺封鎖：繞背之後打中＝直接封鎖
+    set('lgFlank', 'lgSuppress', 'rsStab');
+    const c = foe(0, -8);
+    p.qbT = 0.2;
+    p.lgArc = { tgt: c, a0: 0, d: 0.5, R: 10, t: 1 };
+    p.lgArcSteer(new THREE.Vector3(), 1 / 60);
+    p.lgDealt(c, 100);
+    out.stab = c.lgSupUntil > c.t;
+    // 8 誘餌砲擊：被騙的敵人對殘影開火＝1 層，殘影消失時砲擊
+    set('lgDecoy', 'lgBarrage', 'rsBait');
+    const d = foe(12, 12);
+    p.lgDecoy = { id: 92, pos: at(-6, 6).setY(p.center().y), t: 0.5, ringT: 9 };
+    d.lgFooled = 92;
+    const slot = Object.keys(d.weapons).find((k) => d.weapons[k] && d.weapons[k].def.type !== 'none');
+    d.fire(slot, p.center(), p);
+    const bar1 = p.lgBar;
+    p.lgDecoy.t = 0.01;
+    tick(0.05);
+    out.bait = [bar1, !!(p.rsFxT && p.rsFxT.rsBait)];
+    // 9 連鎖崩潰：衝擊傳導也傳給鏈結中的（很遠的）敵人
+    set('lgTransfer', 'lgLink', 'rsCollapse');
+    const far = foe(60, 0);
+    far.acs = 0;
+    far.lgLinkOwner = p;
+    far.lgLinkUntil = far.t + 5;
+    p.lgTransfer(a, 400);
+    out.collapse = Math.round(far.acs) > 0 || far.staggerT > 0;
+    // 10 改裝砲台：重武器開火時浮游砲也射
+    set('lgBits', 'lgSalvage', 'rsRig');
+    p.lgBitsDown = 0;
+    tick(0.05);
+    const h0 = a.hp;
+    p.rsRigFire(a, 1000, 100);
+    out.rig = Math.round(h0 - a.hp);
+    // 11 時滯反應：零式加速期間擴散範圍加倍（18 m 外的也套到）
+    set('lgZero', 'lgRxSpread', 'rsLag');
+    const e18 = foe(6, 18 * g.fx.k); // 18 m×DS：一般的擴散 12 m×DS 打不到、加倍的 24 m×DS 打得到
+    let got = 0;
+    e18.rxFire = () => got++;
+    p.lgRxFire({ color: '#ffffff' }, a);
+    const without = got;
+    g.lgZeros = [{ owner: p, t: 2 }];
+    p.lgRxFire({ color: '#ffffff' }, a);
+    out.lag = [without, got];
+    g.lgZeros = null;
+    // 12 蹬牆脈衝：蹬牆跳時半威力的過載脈衝，3 秒內不重複
+    set('lgWall', 'lgOverload', 'rsKick');
+    const hw0 = W.hitsWorld;
+    W.hitsWorld = () => true;
+    const k = foe(4, -4);
+    const hk0 = k.hp;
+    p.lgWallKick({ air: 2 });
+    const hk1 = k.hp;
+    p.lgWallKick({ air: 2 });
+    W.hitsWorld = hw0;
+    out.kick = [Math.round(hk0 - hk1) > 0, Math.round(hk1 - k.hp) === 0];
+    g.projectiles = g.projectiles.filter((x) => !x.mesh || x.kind !== 'missile' || x.dead === false);
+    return out;
+  });
+  check(r.pm === 1 && r.chip, '持有兩個會共鳴的傳說＝加成表的旗標、模組一覽有共鳴');
+  check(r.card, '三選一：會共鳴的傳說模組卡片多一行「共鳴」');
+  check(
+    r.list === 12 && /時間牢籠/.test(r.listOn),
+    `作戰室的共鳴一覽：12 組全部公開、持有中的標示（${r.list}）`,
+  );
+  check(
+    r.siege[0] === 5 && r.siege[1] === 0,
+    `定點砲擊：展開力場 +5 層、沒有鎖定也打力場裡的敵人（${r.siege}）`,
+  );
+  check(r.recoil, '反震：緩衝裝甲勾銷的量當作衝擊');
+  check(r.cage, '時間牢籠：零式加速時展開停滯力場');
+  check(r.intercept, '誘導攔截：殘影消失時飛向殘影的導彈被擊落');
+  check(r.surge[0] && r.surge[1], '緊急充能：緊急空投時 EN 全滿、過載脈衝');
+  check(r.bitGuard, '浮游攔截：浮游砲擊落飛向自己的導彈');
+  check(r.stab, '背刺封鎖：繞背之後打中直接封鎖');
+  check(r.bait[0] === 1 && r.bait[1], `誘餌砲擊：對殘影開火＝1 層、殘影消失時砲擊（${r.bait}）`);
+  check(r.collapse, '連鎖崩潰：衝擊傳導也傳給鏈結中的敵人');
+  check(r.rig > 0, `改裝砲台：浮游砲跟著重武器射（${r.rig}）`);
+  check(r.lag[0] === 0 && r.lag[1] === 1, `時滯反應：零式加速期間擴散範圍加倍（${r.lag}）`);
+  check(r.kick[0] && r.kick[1], '蹬牆脈衝：蹬牆跳時過載脈衝、3 秒內不重複');
+  await ctx.close();
+}
 async function testLegend(browser, base) {
   console.log('傳說模組：取得條件、共鳴、各傳說的規則、從傳說降成一般模組的 lg*（2026-11-10 改版）');
   const { ctx, page } = await newPage(browser, 'legend');
@@ -38906,6 +39128,7 @@ const STEPS = [
   ['testLoot', (c) => testLoot(c.browser, c.base)],
   ['testGear', (c) => testGear(c.browser, c.base)],
   ['testLegend', (c) => testLegend(c.browser, c.base)],
+  ['testLegendCombo', (c) => testLegendCombo(c.browser, c.base)],
   ['testWing', (c) => testWing(c.browser, c.base)],
   ['testNemesis', (c) => testNemesis(c.browser, c.base)],
   ['testBoard', (c) => testBoard(c.browser, c.base)],

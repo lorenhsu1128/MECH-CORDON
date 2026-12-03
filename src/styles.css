@@ -3315,6 +3315,7 @@ body.mvGame #mvPanel {
 }
 #hubLogList,
 #hubFacList,
+#hubResoList,
 #hubEchoList,
 #hubNemList,
 #rangeLogList {
@@ -4079,6 +4080,29 @@ body.touchDev #cineSkip span::after {
 }
 .facMod.held b {
   color: #ffd060;
+}
+/* 共鳴的組合技（三選一的卡片、模組一覽、作戰室的共鳴一覽） */
+.mpReso {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #ffd060;
+  border-top: 1px dashed rgba(255, 208, 96, 0.5);
+  padding-top: 6px;
+}
+.modChip.reso {
+  color: #ffd060;
+  border-color: #ffd060;
+}
+.facSec.reso {
+  border-color: #6b5a2a;
+}
+.facSec.reso.on {
+  border-color: #ffd060;
+  background: rgba(255, 208, 96, 0.06);
+}
+.facSec.reso .rsName {
+  color: #ffd060;
+  min-width: 6em;
 }
 
 #hubFacBox,

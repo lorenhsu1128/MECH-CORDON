@@ -699,6 +699,7 @@ export class MechEntity {
     // 傳說模組「殘影誘餌」：被騙的敵人改打殘影（mech-legend.js）
     if (targetEnt && targetEnt.lgDecoy && this.lgFooled && this.lgFooled === targetEnt.lgDecoy.id) {
       if (targetEnt.lgDecoy.t > 0) {
+        if (targetEnt.rsBaitShot) targetEnt.rsBaitShot(this); // 共鳴「誘餌砲擊」（mech-legend.js）
         targetPos = targetEnt.lgDecoy.pos.clone();
         targetEnt = null;
       } else this.lgFooled = 0;

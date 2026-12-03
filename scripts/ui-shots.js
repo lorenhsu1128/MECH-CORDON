@@ -284,6 +284,47 @@ const SHOTS = {
       .catch(() => {});
     await wait(1500);
   },
+  // 作戰室的委託方面板「共鳴一覽」（guide.js 的 hubResoRender）：持有停滯力場＋火力支援＝定點砲擊成立
+  'hub-reso': async (page) => {
+    await page.evaluate(() => {
+      const g = window.__game;
+      const st = g.campStory();
+      st.done = { c1s1: 1, c1s2: 1, c2s1: 1 };
+      st.mods = {
+        chapter: 1,
+        list: [
+          { id: 'lg_stasis', lv: 1 },
+          { id: 'lg_barrage', lv: 1 },
+        ],
+      };
+      g.openHub();
+    });
+    await page
+      .waitForFunction(() => window.__game.hubQ && window.__game.hubQ.length === 0, null, { timeout: 30000 })
+      .catch(() => {});
+    await wait(1200);
+    await page.evaluate(() => window.__game.hubFactions(true, 'reso'));
+    await wait(500);
+  },
+  // 三選一的傳說模組卡片：共鳴的金色一行（tactics.js 的 modCardHtml）
+  'modpick-reso': async (page) => {
+    await page.evaluate(() => {
+      const g = window.__game;
+      g.campBegin('c1s2');
+      g.campSetMods([
+        { id: 'lg_stasis', lv: 1 },
+        { id: 'c_impact', lv: 1 },
+        { id: 'c_mag', lv: 1 },
+      ]);
+      g.autoPickMod = false;
+      for (let i = 0; i < 40; i++) {
+        g.campOpenPick('castron', '擊破獎勵：含傳說模組', true);
+        if (g.modOpts.some((o) => o.rs)) break;
+        g.campClosePick();
+      }
+    });
+    await wait(800);
+  },
   // 作戰室的宿敵一覽（game/nemesis.js 的 hubNem）：三個宿敵＋退場的紀錄
   // 關卡編輯器的物件工具（吸附與「對齊旁邊物件的邊」）
   'editor-prop': async (page) => {

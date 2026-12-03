@@ -10,6 +10,7 @@ import { DS } from '../core/scale.js';
 import { weaponAttr } from '../data/attrs.js';
 import { usesAmmo } from '../data/parts.js';
 import { RX } from '../data/react.js';
+import { RESONANCE } from '../data/modules.js';
 import { MechEntity } from './mech-entity.js';
 
 const LG = {
@@ -54,6 +55,15 @@ const LG = {
   BITS_DOWN: 10,
   OVER_CD: 6, // 過載脈衝
   OVER_R: 12 * DS,
+  // 共鳴的組合技（data/modules.js 的 RESONANCE）
+  RS_SIEGE_N: 5, // 定點砲擊：展開力場時的層數
+  RS_STAB_T: 2, // 背刺封鎖：繞背之後幾秒內
+  RS_INTER_R: 30 * DS, // 誘導攔截：殘影附近、飛向殘影的投射物
+  RS_BAIT_SHOTS: 2, // 誘餌砲擊
+  RS_LAG_K: 2, // 時滯反應：擴散範圍的倍率
+  RS_KICK_CD: 3, // 蹬牆脈衝
+  RS_KICK_K: 0.5,
+  RS_IMP_MAX: 4000, // 反震的衝擊上限
 };
 
 // 駕駛員第 4 層的極致技能（data/skills.js 的 u* 鍵；只有 PvE，PvP 由 skillView 拿掉）
@@ -183,6 +193,30 @@ Object.assign(MechEntity.prototype, {
     if (v > 1) {
       this.game.fx.ring(this.center(), 3, 0x7ee081);
       this.lgMsg(`緩衝裝甲：抵銷 ${Math.round(v).toLocaleString()}`, 0x7ee081, 1);
+      if (this.lg('rsRecoil')) this.rsRecoil(v);
+    }
+  },
+  // 共鳴「反震」（緩衝裝甲＋衝擊傳導）：勾銷的量 ×150% 當作衝擊打在 15 m 內的敵人
+  rsRecoil(v) {
+    if (this.lgXfer || this.game.isClient) return;
+    const g = this.game;
+    const imp = Math.min(LG.RS_IMP_MAX, v * LG.XFER_K);
+    const list = g
+      .hostilesOfEnt(this)
+      .filter((e) => !e.dead && !e.isProp && e.pos && e.pos.distanceTo(this.pos) < LG.XFER_R);
+    if (!list.length) return;
+    const c = this.center();
+    g.fx.shockwave(c, LG.XFER_R / DS, 0xffd060, 0.45);
+    this.rsFx('rsRecoil');
+    this.lgXfer = true;
+    try {
+      for (const e of list) {
+        g.fx.bolt(c, e.center(), 0xffd060, 0.2);
+        e.iFrames = 0;
+        e.takeDamage(1, imp, this, e.center(), null, null, null, 'none');
+      }
+    } finally {
+      this.lgXfer = false;
     }
   },
   // 脈衝盾擋下的傷害（takeDamage 的 shield）：極致技能「護盾轉化」
@@ -246,6 +280,14 @@ Object.assign(MechEntity.prototype, {
         this.lgBossAcc -= LG.BAR_BOSS;
         this.lgBarAdd(1);
       }
+    }
+    // 共鳴「背刺封鎖」（繞背＋火力封鎖）：繞背之後 2 秒內打中一般敵人＝直接封鎖
+    if (this.lg('rsStab') && this.rsStabUntil > this.t && !t.isBoss) {
+      this.rsStabUntil = 0;
+      t.lgSupUntil = t.t + LG.SUP_HOLD + 1;
+      t.lgSupAcc = LG.SUP_T;
+      this.game.fx.ring(t.center(), 3, 0xffb040);
+      this.rsFx('rsStab', t.center());
     }
     if (this.lg('lgSuppress') && !t.isBoss) {
       // 兩次命中的間隔在 SUP_GAP 內＝持續命中；累積 SUP_T 秒後封鎖，持續命中一直延長
@@ -316,6 +358,16 @@ Object.assign(MechEntity.prototype, {
         )
         .sort((a, b) => a.pos.distanceTo(tgt.pos) - b.pos.distanceTo(tgt.pos));
     list = list.slice(0, LG.XFER_N);
+    // 共鳴「連鎖崩潰」（衝擊傳導＋量子鏈結）：鏈結中的敵人也傳
+    if (this.lg('rsCollapse')) {
+      const more = g.enemies.filter(
+        (e) => e !== tgt && !e.dead && e.lgLinkOwner === this && e.lgLinkUntil > e.t && !list.includes(e),
+      );
+      if (more.length) {
+        list = list.concat(more);
+        this.rsFx('rsCollapse', c);
+      }
+    }
     if (!list.length) return;
     this.lgXfer = true;
     try {
@@ -374,7 +426,10 @@ Object.assign(MechEntity.prototype, {
     const k = Math.min(1, cap / Math.max(1, Math.hypot(vx, vz)));
     target.x = vx * k;
     target.z = vz * k;
-    if (u >= 1) this.lgArc = null;
+    if (u >= 1) {
+      this.lgArc = null;
+      if (this.lg('rsStab')) this.rsStabUntil = this.t + LG.RS_STAB_T; // 共鳴「背刺封鎖」
+    }
   },
   // 殘影誘餌：QB 的起點留下殘影，附近一般敵人 50% 改打殘影
   lgDecoyMake() {
@@ -387,6 +442,57 @@ Object.assign(MechEntity.prototype, {
       if (!e.dead && !e.isBoss && !e.isProp && e.pos.distanceTo(this.pos) < LG.DECOY_R && Math.random() < 0.5)
         e.lgFooled = id;
   },
+  // 殘影消失（lgTick）：共鳴「誘導攔截」「誘餌砲擊」
+  rsDecoyEnd(D) {
+    const g = this.game;
+    if (g.isClient) return;
+    // 誘導攔截（殘影誘餌＋近迫防禦）：飛向殘影的投射物一起擊落
+    if (this.lg('rsIntercept')) {
+      let n = 0;
+      for (const p of g.projectiles) {
+        if (p.dead || p.visual || !g.lgHostileShot(p, this) || !p.vel) continue;
+        const to = D.pos.clone().sub(p.pos);
+        const d = to.length();
+        if (d > LG.RS_INTER_R) continue;
+        if (d > 4 * DS && p.vel.clone().normalize().dot(to.normalize()) < 0.7) continue;
+        g.fx.bolt(D.pos.clone(), p.pos.clone(), 0xffd060, 0.15);
+        g.fx.explosion(p.pos.clone(), 1, 0xffc060);
+        p.dead = true;
+        g.scene.remove(p.mesh);
+        if (p.netId) g.netEv({ t: 'pend', i: p.netId });
+        n++;
+      }
+      if (n) {
+        this.rsFx('rsIntercept', D.pos);
+        this.lgMsg(`誘導攔截：擊落 ${n} 發`, 0xffd060, 1.2);
+      }
+    }
+    // 誘餌砲擊（殘影誘餌＋火力支援）：殘影的位置落下 2 發砲擊
+    if (this.lg('rsBait') && D.baited) {
+      const dmg = this.lgTopShot() * LG.BAR_K;
+      const R = 4 * DS;
+      const base = D.pos.clone();
+      base.y = g.world.groundAt(base.x, base.z, base.y + 4 * DS) + 0.5;
+      g.fx.warnCircle(base.clone(), R * 2, 0.6, 0xffd060);
+      for (let i = 0; i < LG.RS_BAIT_SHOTS; i++)
+        g.later(0.6 + i * 0.2, () => {
+          if (this.dead) return;
+          const a = Math.random() * Math.PI * 2,
+            r = Math.random() * R;
+          const p = base.clone().add(new THREE.Vector3(Math.sin(a) * r, 0, Math.cos(a) * r));
+          g.explodeAt(p, dmg, 900, R, this, false);
+        });
+      this.rsFx('rsBait', D.pos);
+    }
+  },
+  // 誘餌砲擊：被騙的敵人第一次對殘影開火（mech-entity.js 的 fire）＝火力支援 1 層
+  rsBaitShot(e) {
+    const D = this.lgDecoy;
+    if (!D || !this.lg('rsBait') || e.rsBaitOf === D.id) return;
+    e.rsBaitOf = D.id;
+    D.baited = (D.baited || 0) + 1;
+    this.lgBarAdd(1);
+  },
   // 零式加速：完美 QB 之後周圍的敵人與子彈變慢（Game.lgZeros：多人時每個持有者各一個；客機由 lgz 事件）
   lgZeroOn() {
     const g = this.game;
@@ -396,6 +502,11 @@ Object.assign(MechEntity.prototype, {
     if (g.net && g.net.role === 'host') g.netEv({ t: 'lgz', i: this.id, d: LG.ZERO_T });
     g.fx.shockwave(this.center(), 10, 0x9fe8ff, 0.5);
     this.lgMsg('零式加速', 0x9fe8ff, 1.2);
+    // 共鳴「時間牢籠」（零式加速＋停滯力場）：原地展開停滯力場
+    if (this.lg('rsCage')) {
+      this.lgFieldOpen();
+      this.rsFx('rsCage');
+    }
   },
   // 蹬牆：空中、身邊有牆或大型物件 → 空中跳次數回滿、往牆的反方向蹬出去（jumpMove）
   lgWallKick(J) {
@@ -415,6 +526,12 @@ Object.assign(MechEntity.prototype, {
       this.vel.z = -dz * spd;
       this.game.fx.ring(p, 2.5, 0x9fe8ff);
       this.lgMsg('蹬牆', 0x9fe8ff, 0.6);
+      // 共鳴「蹬牆脈衝」（蹬牆＋過載脈衝）：半威力的過載脈衝，每 3 秒最多一次
+      if (this.lg('rsKick') && !this.game.isClient && !(this.rsKickT > this.t)) {
+        this.rsKickT = this.t + LG.RS_KICK_CD;
+        this.lgOverPulse(LG.RS_KICK_K);
+        this.rsFx('rsKick');
+      }
       return true;
     }
     return false;
@@ -426,8 +543,12 @@ Object.assign(MechEntity.prototype, {
     if (this.lg('lgLink')) this.lgLinkAdd(tgt);
     if (!this.lg('lgRxSpread')) return;
     const c = tgt.center();
+    // 共鳴「時滯反應」（零式加速＋反應擴散）：零式加速期間擴散的範圍加倍
+    const lag = this.lg('rsLag') && (g.lgZeros || []).some((z) => z.owner === this && z.t > 0);
+    const R = LG.RXS_R * (lag ? LG.RS_LAG_K : 1);
+    if (lag) this.rsFx('rsLag', c);
     for (const e of g.hostilesOfEnt(this)) {
-      if (e === tgt || e.dead || e.isProp || !e.pos || e.pos.distanceTo(tgt.pos) > LG.RXS_R) continue;
+      if (e === tgt || e.dead || e.isProp || !e.pos || e.pos.distanceTo(tgt.pos) > R) continue;
       g.fx.bolt(c, e.center(), parseInt(r.color.slice(1), 16), 0.25);
       e.rxFire(r, this, true);
       if (this.lg('lgLink')) this.lgLinkAdd(e);
@@ -483,6 +604,19 @@ Object.assign(MechEntity.prototype, {
       if (tgt.dead) break;
     }
   },
+  // 共鳴「改裝砲台」（戰場拾荒＋浮游砲）：撿來的重武器開火時浮游砲也跟著射（devices-guns.js 的 hwTick）
+  rsRigFire(tgt, dmg, imp) {
+    if (!this.lg('rsRig') || !tgt || tgt.dead || !tgt.center || !this.lgBits || this.lgBitsDown > 0) return;
+    const g = this.game;
+    const tc = tgt.center();
+    for (const b of this.lgBits) {
+      g.fx.beam(b.position.clone(), tc.clone(), 0xffd060, 0.08, this.team);
+      tgt.iFrames = 0;
+      tgt.takeDamage(dmg * LG.BITS_K, imp * LG.BITS_K, this, tc, null, null, null, 'en');
+      if (tgt.dead) break;
+    }
+    this.rsFx('rsRig');
+  },
   // 浮游砲的模型與位置（繞著機體轉；被 EMP 打中掉下來 10 秒）
   lgBitsTick(dt) {
     const g = this.game;
@@ -530,6 +664,16 @@ Object.assign(MechEntity.prototype, {
     )
       g.netEv({ t: 'msg', txt, c: col, d: dur, to: this.slot });
   },
+  // 共鳴的組合技觸發：金色的名稱（同一個 1 秒內不重複）＋光環
+  rsFx(k, pos) {
+    const R = RESONANCE[k];
+    if (!R) return;
+    this.rsFxT = this.rsFxT || {};
+    if (this.rsFxT[k] > this.t) return;
+    this.rsFxT[k] = this.t + 1;
+    this.game.fx.ring(pos || this.center(), 5, 0xffd060);
+    this.lgMsg(`共鳴「${R.name}」`, 0xffd060, 1.4);
+  },
   lgBitsClear() {
     if (!this.lgBits) return;
     for (const m of this.lgBits) this.game.scene.remove(m);
@@ -538,14 +682,19 @@ Object.assign(MechEntity.prototype, {
   // EN 用完（useEn）：過載脈衝
   lgEnCheck() {
     if (!this.lg('lgOverload') || this.en > this.enMax * 0.02 || this.lgOverCd > 0) return;
-    const g = this.game;
     this.lgOverCd = LG.OVER_CD;
+    this.lgOverPulse(1);
+  },
+  // 過載脈衝本體（k＝威力倍率；共鳴「緊急充能」「蹬牆脈衝」也用，不看冷卻）
+  lgOverPulse(k) {
+    const g = this.game;
+    if (g.isClient) return;
     let top = 0;
     for (const w of Object.values(this.weapons || {})) {
       const d = w && w.def;
       if (d && weaponAttr(d) === 'en') top = Math.max(top, (d.dmg || 0) * (d.pellets || 1), d.chargeDmg || 0);
     }
-    const dmg = (top > 0 ? top : this.lgTopShot() * 0.5) * this.dmgMul;
+    const dmg = (top > 0 ? top : this.lgTopShot() * 0.5) * this.dmgMul * k;
     const c = this.center();
     g.fx.shockwave(c, LG.OVER_R / DS, 0x7fc8ff, 0.45);
     this.lgMsg('過載脈衝', 0x7fc8ff, 1);
@@ -598,11 +747,39 @@ Object.assign(MechEntity.prototype, {
       }
     }
     if (!this.lg('lgStasis')) return;
+    this.lgFieldOpen();
+    this.lgMsg('停滯力場：敵人的子彈變慢', 0x9fe8d0, 1.4);
+  },
+  // 停滯力場：在原地展開（修復套件；共鳴「時間牢籠」的零式加速）
+  lgFieldOpen() {
+    const g = this.game;
     const f = { owner: this, pos: this.center(), r: LG.FIELD_R, t: LG.FIELD_T, ringT: 0 };
     (g.lgFields = g.lgFields || []).push(f);
     if (g.net && g.net.role === 'host')
       g.netEv({ t: 'lgf', i: this.id, p: f.pos.toArray().map((v) => +v.toFixed(2)), r: f.r, d: f.t });
-    this.lgMsg('停滯力場：敵人的子彈變慢', 0x9fe8d0, 1.4);
+    // 共鳴「定點砲擊」（停滯力場＋火力支援）：火力支援立刻 +5 層
+    if (this.lg('rsSiege')) {
+      this.lgBarAdd(LG.RS_SIEGE_N);
+      this.rsFx('rsSiege');
+    }
+    return f;
+  },
+  // 定點砲擊：力場裡的敵人（離力場中心最近的；沒有＝null）
+  rsSiegeTarget() {
+    let best = null,
+      bd = 1e9;
+    for (const f of this.game.lgFields || []) {
+      if (f.owner !== this || !(f.t > 0)) continue;
+      for (const e of this.game.hostilesOfEnt(this)) {
+        if (e.dead || e.isProp || !e.pos) continue;
+        const d = e.pos.distanceTo(f.pos);
+        if (d < f.r && d < bd) {
+          bd = d;
+          best = e;
+        }
+      }
+    }
+    return best;
   },
   // 打開補給箱（outposts.js）：補給專家
   lgCacheOpen() {
@@ -621,7 +798,7 @@ Object.assign(MechEntity.prototype, {
     this.lgMsg(`增援壁壘：護盾 AP ${Math.round(k * 100)}%`, 0xe0d070, 1.4);
   },
   // 近迫防禦：擊落一發飛向自己的投射物
-  lgCiwsTick() {
+  lgCiwsTick(from) {
     const g = this.game;
     const c = this.center();
     let best = null,
@@ -640,7 +817,7 @@ Object.assign(MechEntity.prototype, {
       bd = d;
     }
     if (!best) return false;
-    g.fx.bolt(c, best.pos.clone(), 0xffe080, 0.15);
+    g.fx.bolt(from || c, best.pos.clone(), from ? 0xffd060 : 0xffe080, 0.15);
     g.fx.explosion(best.pos.clone(), 1.2, 0xffc060);
     best.dead = true;
     g.scene.remove(best.mesh);
@@ -665,6 +842,12 @@ Object.assign(MechEntity.prototype, {
     g.fx.ring(c, 6, 0x7ee081);
     this.lgMsg('緊急空投：彈藥全滿、修復套件 +1、護盾', 0x7ee081, 1.8);
     if (this.isPlayer) g.renderWeaponHud(true);
+    // 共鳴「緊急充能」（緊急空投＋過載脈衝）：EN 全滿＋過載脈衝
+    if (this.lg('rsSurge')) {
+      this.en = this.enMax;
+      this.lgOverPulse(1);
+      this.rsFx('rsSurge');
+    }
   },
   // 每格（move）：計時、緩衝裝甲的扣血、近迫防禦、緊急空投、停滯力場
   lgTick(dt) {
@@ -709,6 +892,17 @@ Object.assign(MechEntity.prototype, {
       this.lgCiwsCd = (this.lgCiwsCd || 0) - dt;
       if (this.lgCiwsCd <= 0 && this.lgCiwsTick()) this.lgCiwsCd = LG.CIWS_CD;
     }
+    // 共鳴「浮游攔截」（浮游砲＋近迫防禦）：兩座浮游砲各自擊落（各自冷卻）
+    if (this.lg('rsBitGuard') && this.lgBits && !(this.lgBitsDown > 0)) {
+      const cd = (this.rsBitCd = this.rsBitCd || [0, 0]);
+      this.lgBits.forEach((b, i) => {
+        cd[i] -= dt;
+        if (cd[i] <= 0 && this.lgCiwsTick(b.position.clone())) {
+          cd[i] = LG.CIWS_CD;
+          this.rsFx('rsBitGuard', b.position.clone());
+        }
+      });
+    }
     // 計時：繞背、零式加速、殘影誘餌、過載脈衝；浮游砲
     if (this.lgOverCd > 0) this.lgOverCd -= dt;
     if (this.lg('lgBits')) this.lgBitsTick(dt);
@@ -728,11 +922,15 @@ Object.assign(MechEntity.prototype, {
         D.ringT = 0.5;
         g.fx.ring(D.pos, 3, 0x9fe8ff);
       }
-      if (D.t <= 0) this.lgDecoy = null;
+      if (D.t <= 0) {
+        this.lgDecoy = null;
+        this.rsDecoyEnd(D);
+      }
     }
     // 火力支援：滿層時對鎖定目標砲擊（沒有目標時留著）
     if (this.lgBar >= LG.BAR_N) {
-      const t = this.lock;
+      const inF = this.lg('rsSiege') ? this.rsSiegeTarget() : null; // 共鳴「定點砲擊」
+      const t = inF || this.lock;
       if (t && !t.dead && !t.isProp) this.lgBarrageFire(t);
     }
     if (
