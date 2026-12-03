@@ -38,7 +38,7 @@ Object.assign(Game.prototype, {
       drops.push(drops[0] || 'alloy');
       if (this.dropAmmoAt) this.dropAmmoAt(e);
     }
-    // 空戰（空域、主線的空戰區段）：掉落物在地面撿不到，直接入帳（空戰只有單人）
+    // 空戰（空域、主線的空戰區段）：掉落物在地面撿不到，直接入帳（多人時只入房主的帳，客機沒有：還沒做）
     if (this.airMode) {
       for (const k of drops) this.lootMat(k, 1);
       if (drops.length) {

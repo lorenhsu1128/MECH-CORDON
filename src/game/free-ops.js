@@ -416,7 +416,7 @@ Object.assign(Game.prototype, {
           fo.wing,
         ) +
         `<label class="foRow foChk"><span></span><span><input type="checkbox" data-fo="nem"${fo.nem ? ' checked' : ''}> 宿敵闖入（擊倒過你的敵人會在區段中途出現，被擊倒時也會記成宿敵）</span></label>`;
-    else h += '<div class="dim foNote">多人時沒有僚機與宿敵闖入；空戰只有單人。</div>';
+    else h += '<div class="dim foNote">多人時沒有僚機與宿敵闖入。</div>';
     h += Object.keys(HEAT)
       .map(
         (k) =>

@@ -1,4 +1,4 @@
-// Game：空域的空戰（docs/air-combat-design.md）。自由出擊選「空域」（world/themes/airspace.js，只有單人）時：
+// Game：空域的空戰（docs/air-combat-design.md）。自由出擊選「空域」（world/themes/airspace.js；2026-12-03 起多人的 PVE 合作也有）時：
 //   進場（airBegin）＝玩家機體進入飛行狀態（entities/mech-air.js）、固定追尾視角、鏡頭看得遠；
 //   鏡頭 airCamera（追尾視角的空中版：可以往上下看到底、跟著速度拉開、橫滾時鏡頭微微傾斜）、準星 airReticle；
 //   輸入 airInput（W／S＝推力、A／D＝橫移、滑鼠＝方向；手把與觸控照同一套：左搖桿＝推力與橫移、右搖桿／拖曳＝方向）；
