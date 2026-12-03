@@ -123,6 +123,23 @@ Object.assign(Game.prototype, {
   // legend＝固定放一個傳說模組（精英、大型兵器、最後一段擊破後；data/modules.js 的 modOffer）
   campOpenPick(faction, title, legend) {
     const opts = modOffer(this.campMods(), faction, Math.random, legendPickN(this.campMods()), !!legend); // 共鳴＝四選一
+    // 委託板的「傳說模組的預約」（board.js 的 boardEnd）：這一次的三選一第一張換成它（還沒持有、傳說沒滿時；出現就用掉）
+    const st = this.campStory();
+    const res = st.lgRes;
+    const sameSortie = this.camp && st.lgResSid === this.camp.sid;
+    if (res && MODULES[res] && !sameSortie && !(this.net && this.net.role === 'client')) {
+      const mine = this.campMods();
+      const nLg = mine.filter((m) => MODULES[m.id] && MODULES[m.id].legend).length;
+      if (!mine.some((m) => m.id === res) && nLg < LEGEND_MAX) {
+        const k = opts.findIndex((o) => o.id === res);
+        if (k >= 0) opts.splice(k, 1);
+        opts.unshift({ id: res, lv: 1, res: true });
+        if (opts.length > Math.max(3, legendPickN(mine))) opts.pop();
+      }
+      st.lgRes = null;
+      st.lgResSid = null;
+      this.writeSave();
+    }
     // 冒煙測試：直接選第一個（傳說模組會改變打法，自動選的時候略過，其他測試的結果才穩定）
     if (this.autoPickMod)
       return opts.length && this.campTakeMod(opts.find((o) => !MODULES[o.id].legend) || opts[0]);
@@ -144,6 +161,7 @@ Object.assign(Game.prototype, {
       this.campMods().filter((m) => MODULES[m.id] && MODULES[m.id].legend).length < LEGEND_MAX
         ? `；還沒有委託方符合傳說模組的條件（持有同一家的模組 ${LEGEND_NEED} 個），改成一個升級`
         : '');
+    if (opts[0] && opts[0].res) $('mpSub').textContent += '；★ 第一張是委託板預約的傳說模組';
     $('mpCards').innerHTML = opts.map((o, i) => this.modCardHtml(o, i, '選擇')).join('');
     $('mpDuo').innerHTML = this.guideDuoHtml(faction);
     $('mpSkip').textContent = '略過';

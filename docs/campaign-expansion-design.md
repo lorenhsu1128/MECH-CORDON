@@ -425,7 +425,10 @@ SEG_TYPES.stealth = {
 - **作戰室**：「委託方」面板（`#btnHubFac` → `#hubFacBox`）的「獨立委託」分頁（2026-11-10 使用者回報原本單獨的委託板背景透明、看不出能接獨立委託，併進委託方面板：分頁 `#hubFacTabs`＝獨立委託（預設）／委託方與戰術模組，`guide.js` 的 `hubFactions(open, tab)`／`hubFacTab`，委託板的內容 `game/board.js` 的 `hubBoardRender`，`hubBoard(open)` 只是開這個分頁；場景的設施標籤顯示「獨立委託 n」）：每個委託的規則、區段、報酬，「接受委託」與「雇用僚機並接受」（6000＋2000×章 COAM；`camp.wingHire`，`wingKey` 照最近的抉擇選角色；`wingHire`／`wingK` 進紀錄點）。有進行中的出擊時不能接。
 - **規則的掛勾**（`campRule(鍵)`）：`fire` 的 `campRuleBlocks`（禁用導彈／近戰、只能近戰）、`move` 的 QB（推進器故障）、`takeDamage` 開頭（一擊必殺：玩家打的與打玩家的 ×5）、`campTick`（限時 5 分鐘）、`campEnterSeg`（借用的機體、濃霧：換一個近 0.3／遠 0.35 倍的 Fog）、`afApply`（精英部隊：一律抽詞綴）、`segAlarm`（絕對隱密：警報＝失敗）、`segPost_extract`（大宗物資：回收物資 12 箱）、`boardAccept`（帶傷出擊：carry 的 AP 30%、修復套件 0）。
 - **完成**（`campEnd` 的 `boardEnd`）：素材、30% 一個還沒擁有的零件，這個委託從板上拿掉（下次打開補新的）。COAM 照出擊的 `reward`。
-- 和原本的設計不同：「只有空中跳」與「傳說模組的預約」沒有做；多人不能接委託板。
+- 和原本的設計不同：「只有空中跳」與「傳說模組的預約」沒有做；多人不能接委託板。（2026-12-03 補上，見下面三條。）
+- **只有空中跳**（規則 `airOnly`，戰鬥、精英）：地面通電，落地連續超過 `AIR_ONLY_T` 3 秒開始受傷（每秒最大 AP 的 8%，`game/board.js` 的 `boardRuleTick`，`campTick` 每格；房主替每位玩家算），任務資訊的提示「地面通電：n 秒內離地」。和原本的「不能落地超過 3 秒」不同：不直接判定失敗，持續扣血到離地為止。
+- **傳說模組的預約**：委託有 `LG_RES_P` 40% 帶一個傳說模組的預約當報酬（`genJob` 的 `job.lg`，委託板的卡片寫出來），完成時記在 `story.lgRes`（`lgResSid`＝這次出擊，自己結果畫面的三選一不用掉）；下一次的三選一（`tactics.js` 的 `campOpenPick`）第一張換成它（不看「持有同一家 2 個」的條件；已經持有或傳說滿了就不出），出現就用掉。委託板上方顯示已預約的模組。
+- **多人接委託**：大廳「主線合作」的委託選單多了房主委託板上的委託（`mp-lobby.js`），選了委託時出擊的資料隨大廳的 `pvpSet.job` 給客機登記（客機的 `SORTIES` 沒有房主的委託）。規則以 `campView` 的 `rule` 給客機（`campRule` 在客機讀它）：推進器故障在客機的移動預測、濃霧在客機的畫面（`campRuleFog`）也生效；借用的機體每個人都換成委託方的組裝（`campMpSpawn`）、帶傷出擊每個人都從 AP 30% 開始（`campBeginMp` 的 `carryBy`）。報酬照舊進房主的委託板與存檔。過關條件卡寫出委託的規則。`NET_VERSION` 11.61。冒煙測試 `testBoard`（空中規則、預約）、`testMpBoard`。
 - **測試**：`testBoard`（清單與按鈕、不算進整章完成、接受與雇用、12 種規則的效果、完成的報酬與換新）。
 
 ### 第 12 期（2026-11-08）：火山熔爐帶與第 7 章的出擊

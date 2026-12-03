@@ -3,6 +3,7 @@
 // 房主、單機與客機各自依手上的資料產生（客機：主線用快照的 campC.view、自訂關卡用收到的關卡），不用同步。
 import { DEEP_HZ, DEEP_NO_HZ, deepFoeK, deepName } from '../world/deep.js';
 import { escHtml } from '../core/html.js';
+import { RULES } from '../data/board.js';
 import { SEG_TYPES } from '../data/campaign.js';
 import { Game } from './game.js';
 
@@ -96,6 +97,7 @@ Object.assign(Game.prototype, {
       lose.push(down);
       // 垂直主題的深層（world/deep.js）：副標加層的名稱，有環境事件時提醒
       const Wd = this.world && this.world.deep;
+      const ruleK = this.camp ? this.campRuleKey() : (v && v.rule) || '';
       const dn = Wd ? deepName(this.world.themeKey, this.world.depth) : '';
       const H = Wd && !DEEP_NO_HZ.has(type) ? DEEP_HZ[Wd.hz] : null;
       return {
@@ -108,6 +110,8 @@ Object.assign(Game.prototype, {
             Wd && type !== 'boss'
               ? `深層的敵人：AP +${Math.round((deepFoeK(this.world).hp - 1) * 100)}%`
               : '',
+            // 委託板的規則（board.js；客機照房主帶來的 campView 的 rule）
+            ruleK && RULES[ruleK] ? `⚑ 委託規則「${RULES[ruleK].name}」：${RULES[ruleK].desc}` : '',
           ]
             .filter(Boolean)
             .join('　') || undefined,

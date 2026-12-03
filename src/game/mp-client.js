@@ -77,7 +77,10 @@ Object.assign(Game.prototype, {
     this.mpStats = {};
     this.net.spawnReg = {};
     for (const rec of d.spawns || []) this.clientSpawn({ e: rec });
-    if (d.camp) this.campClientView(d.camp);
+    if (d.camp) {
+      this.campClientView(d.camp);
+      this.campRuleFog(); // 委託板的「濃霧」（board.js）
+    }
     if (this.spectator) {
       this.player = this.players[0] || null;
       this.spectateIdx = 0;

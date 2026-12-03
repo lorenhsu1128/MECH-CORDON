@@ -21333,11 +21333,54 @@ async function testBoard(browser, base) {
     // 大宗物資
     enter('extractRich', 'extract');
     out.salv = g.pickups.filter((k) => k.kind === 'salvage' && !k.dead).length;
+    // 只有空中跳：落地超過 3 秒開始受傷、在空中不會
+    enter('airOnly', 'battle');
+    {
+      const q = g.player;
+      q.hp = q.maxHp = 10000;
+      q.iFrames = 0;
+      const tick = (sec, gr) => {
+        for (let t = 0; t < sec; t += 1 / 60) {
+          q.grounded = gr;
+          q.iFrames = 0;
+          g.boardRuleTick(1 / 60);
+        }
+      };
+      tick(2.5, true);
+      out.aoEarly = q.maxHp - q.hp;
+      out.aoHint = g.camp.hint;
+      tick(2, true);
+      out.aoLate = q.maxHp - q.hp;
+      const h1 = q.hp;
+      tick(1, false);
+      tick(2, true);
+      out.aoAir = h1 - q.hp;
+    }
+    // 傳說模組的預約：這個委託帶預約 → 完成時記下；同一次出擊的三選一不用、下一次的第一張是它
+    const jb = st.board.jobs.find((j) => 'jb_' + j.id === g.camp.sid);
     // 完成：素材、換新的委託
     g.state = 'play';
     so.rule = '';
     const a0 = (g.save.mats && g.save.mats.alloy) || 0;
+    jb.lg = 'lg_buffer';
+    out.lgId = jb.lg;
     g.boardEnd(true);
+    out.lgRes = st.lgRes;
+    g.autoPickMod = false;
+    const mods0 = g.campMods().slice();
+    g.campSetMods([]);
+    g.campOpenPick(null, '測試');
+    out.lgSame = g.modOpts && g.modOpts[0] && g.modOpts[0].id === out.lgId;
+    g.campClosePick();
+    const sid0 = g.camp.sid;
+    g.camp.sid = 'c1s1';
+    g.campOpenPick(null, '測試');
+    out.lgNext = !!(g.modOpts && g.modOpts[0] && g.modOpts[0].id === out.lgId && g.modOpts[0].res);
+    out.lgUsed = !st.lgRes;
+    g.campClosePick();
+    g.camp.sid = sid0;
+    g.campSetMods(mods0);
+    g.autoPickMod = true;
     out.mats = g.save.mats.alloy - a0;
     out.left = st.board.jobs.length;
     g.boardEnsure();
@@ -21361,6 +21404,14 @@ async function testBoard(browser, base) {
   check(r.loaner, '借用的機體：用委託方準備的組裝');
   check(r.salv === 12, `大宗物資：回收物資加倍（${r.salv} 箱）`);
   check(r.mats > 0 && r.left === 3 && r.refill === 4, `完成：素材 +${r.mats}、換新的委託`);
+  check(
+    r.aoEarly === 0 && r.aoLate > 0 && r.aoAir < r.aoLate && /地面通電/.test(r.aoHint),
+    `只有空中跳：落地 3 秒內不受傷、超過開始受傷（${r.aoLate}）、提示「${r.aoHint}」`,
+  );
+  check(
+    r.lgRes === r.lgId && !r.lgSame && r.lgNext && r.lgUsed,
+    `傳說模組的預約：完成時記下（${r.lgRes}）、同一次出擊不用、下一次第一張是它、出現就用掉`,
+  );
   await ctx.close();
 }
 
@@ -27452,6 +27503,143 @@ async function testMpBeast(browser, url) {
 }
 
 // 主線第 5 期：多人合作推主線（房主的進度、出口投票、轉場等待與整備、各自三選一、紀錄點同步、全滅失敗、房主遷移）
+// 多人接委託板的委託（board.js、mp-lobby.js）：房主的委託出現在大廳「主線合作」的委託選單、客機登記到那個出擊、
+// 規則隨 campView 給客機（客機的 campRule）、借用的機體與帶傷出擊套到每個人
+async function testMpBoard(browser, url) {
+  console.log('多人接委託板的委託：大廳的選單、客機登記、規則同步、借用的機體、帶傷出擊');
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 680 } });
+  const host = await ctx.newPage();
+  const cli = await ctx.newPage();
+  watch(host, 'mpboard:host');
+  watch(cli, 'mpboard:client');
+  await host.goto(url);
+  await cli.goto(url);
+  // 房主的委託板：第一個委託改成「借用的機體」、第二個「帶傷出擊」
+  await host.evaluate(() => {
+    const g = window.__game;
+    const B = g.boardEnsure();
+    B.jobs[0].rule = 'loaner';
+    B.jobs[0].asm = { ...g.save.asm, rarm: 'w_sg' };
+    B.jobs[0].segs = [{ theme: 'industrial', pool: ['battle'] }];
+    B.jobs[1].rule = 'lowAp';
+    B.jobs[1].segs = [{ theme: 'industrial', pool: ['battle'] }];
+    // 已經登記的出擊（SORTIES 的 jb_<id>）照改過的委託重新登記
+    const S = g.foRef().sorties;
+    for (const j of B.jobs) delete S['jb_' + j.id];
+    g.boardEnsure();
+    g.writeSave();
+  });
+  await host.click('#btnMP');
+  await setNick(host, 'HOST');
+  await host.click('#btnMPHost');
+  await waitVisible(host, 'lobby');
+  await host.check('#mpAuto');
+  await host.dispatchEvent('#mpAuto', 'change');
+  await cli.click('#btnMP');
+  await setNick(cli, 'CLIENT');
+  await wait(1000);
+  await cli.click('#btnMPList');
+  await cli.waitForSelector('#mpRooms .part', { timeout: 15000 });
+  await cli.click('#mpRooms .part');
+  await waitVisible(cli, 'lobby', 15000);
+  await host.selectOption('#pvMode', 'story');
+  await wait(500);
+  const ids = await host.evaluate(() => window.__game.boardEnsure().jobs.map((j) => 'jb_' + j.id));
+  const opts = await host.evaluate(() => [...document.querySelectorAll('#pvSid option')].map((o) => o.value));
+  check(
+    ids.every((id) => opts.includes(id)),
+    `大廳「主線合作」的委託選單有房主委託板上的委託（${ids.length} 個）`,
+  );
+  await host.selectOption('#pvSid', ids[0]);
+  await wait(800);
+  const reg = await cli.evaluate((sid) => {
+    const g = window.__game;
+    return { name: document.getElementById('lobbyMode').textContent, has: !!g.foRef().sorties[sid] };
+  }, ids[0]);
+  check(reg.has && /委託板/.test(reg.name), `客機登記房主的委託（${reg.name.slice(0, 40)}）`);
+  for (const p of [host, cli]) await p.evaluate(() => (window.__game.autoPickMod = true));
+  await cli.evaluate(() => (window.__game.hostLostMs = 15000));
+  const start = async () => {
+    await cli.click('#btnLobbyReady');
+    await wait(500);
+    await host.click('#btnLobbyReady');
+    await wait(500);
+    await host.click('#btnLobbySortie');
+  };
+  await start();
+  await cli.bringToFront();
+  await host.evaluate(() => (window.requestAnimationFrame = () => 0));
+  let pumping = true;
+  const pumpLoop = (async () => {
+    while (pumping) {
+      await host.evaluate(() => window.__game.loop()).catch(() => {});
+      await wait(20);
+    }
+  })();
+  const started = (await waitVisible(host, 'hudWrap', 25000)) && (await waitVisible(cli, 'hudWrap', 25000));
+  check(started, '委託開始：雙方進入區段 1');
+  await wait(1500);
+  const a = await cli.evaluate(() => {
+    const g = window.__game;
+    const me = g.players.find((p) => p.isPlayer);
+    return { rule: g.campRule('loaner'), rarm: me && me.asm && me.asm.rarm };
+  });
+  const ah = await host.evaluate(() => {
+    const g = window.__game;
+    return g.players.map((p) => p.asm.rarm);
+  });
+  check(a.rule, '客機：規則照房主的（campRule）');
+  check(
+    ah.length === 2 && ah.every((r) => r === 'w_sg') && a.rarm === 'w_sg',
+    `借用的機體：每個人都用委託方的組裝（${ah.join('、')}）`,
+  );
+  pumping = false;
+  await pumpLoop;
+  // 回大廳接「帶傷出擊」
+  await host.evaluate(() => {
+    const g = window.__game;
+    g.campEnd(false, true);
+  });
+  await wait(1500);
+  for (const p of [host, cli])
+    await p.evaluate(() => {
+      const g = window.__game;
+      if (g.state !== 'lobby' && g.mpBackToLobby) g.mpBackToLobby();
+    });
+  await waitVisible(host, 'lobby', 15000);
+  await waitVisible(cli, 'lobby', 15000);
+  await host.evaluate(
+    () => (window.requestAnimationFrame = window.__rafOrig || window.requestAnimationFrame),
+  );
+  const ids2 = await host.evaluate(() =>
+    window.__game.boardEnsure().jobs.map((j) => 'jb_' + j.id + ':' + j.rule),
+  );
+  const low = (ids2.find((x) => x.endsWith(':lowAp')) || '').split(':')[0];
+  await host.selectOption('#pvMode', 'story');
+  await wait(300);
+  await host.selectOption('#pvSid', low);
+  await wait(800);
+  await start();
+  await cli.bringToFront();
+  await host.evaluate(() => (window.requestAnimationFrame = () => 0));
+  pumping = true;
+  const pump2 = (async () => {
+    while (pumping) {
+      await host.evaluate(() => window.__game.loop()).catch(() => {});
+      await wait(20);
+    }
+  })();
+  const st2 = (await waitVisible(host, 'hudWrap', 25000)) && (await waitVisible(cli, 'hudWrap', 25000));
+  await wait(1500);
+  const hp = await host.evaluate(() => window.__game.players.map((p) => +(p.hp / p.maxHp).toFixed(2)));
+  check(
+    st2 && hp.length === 2 && hp.every((k) => k <= 0.31),
+    `帶傷出擊：每個人都從 AP 30% 開始（${hp.join('、')}）`,
+  );
+  pumping = false;
+  await pump2;
+  await ctx.close();
+}
 async function testMpCampaign(browser, url) {
   console.log('多人主線：出擊、出口投票、轉場整備、各自選模組、紀錄點同步、失敗、房主遷移');
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 680 } });
@@ -38012,6 +38200,7 @@ const STEPS = [
   ['testMpMapVeh', (c) => testMpMapVeh(c.browser, c.base + '?lan=local&test')],
   ['testMpCampaign', (c) => testMpCampaign(c.browser, c.base + '?lan=local&test')],
   ['testFreeOpsMp', (c) => testFreeOpsMp(c.browser, c.base + '?lan=local&test')],
+  ['testMpBoard', (c) => testMpBoard(c.browser, c.base + '?lan=local&test')],
   ['testDevicesMp', (c) => testDevicesMp(c.browser, c.base + '?lan=local&test')],
   ['testMpLevels', (c) => testMpLevels(c.browser, c.base + '?lan=local&test')],
   ['testServerSeed', () => testServerSeed()],

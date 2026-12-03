@@ -4,6 +4,7 @@
 // 規則的效果在各處以 Game.campRule(鍵) 判斷（game/board.js 的說明）。
 import { AC_ROSTER } from './enemies.js';
 import { SEG_TYPES, SORTIES } from './campaign.js';
+import { MODULES } from './modules.js';
 
 export const RULES = {
   timed: {
@@ -32,7 +33,17 @@ export const RULES = {
   noQB: { name: '推進器故障', desc: '不能 QB', types: ['battle', 'front'], segs: 1 },
   fog: { name: '濃霧', desc: '視野很短', types: ['battle', 'intel'], segs: 2 },
   extractRich: { name: '大宗物資', desc: '撤離作業，回收物資加倍', types: ['extract'], segs: 1 },
+  // 只有空中跳（2026-12-03）：地面通電，落地連續超過 AIR_ONLY_T 秒開始受傷（game/board.js 的 boardRuleTick）
+  airOnly: {
+    name: '只有空中跳',
+    desc: '地面通電：落地超過 3 秒開始受傷，靠跳躍、空中跳與懸浮撐住',
+    types: ['battle', 'elite'],
+    segs: 1,
+  },
 };
+export const AIR_ONLY_T = 3; // 只有空中跳：落地幾秒後開始受傷
+export const AIR_ONLY_DMG = 0.08; // 之後每秒受傷（最大 AP 的比例）
+export const LG_RES_P = 0.4; // 委託的報酬帶「傳說模組的預約」的機率
 export const RULE_KEYS = Object.keys(RULES);
 export const BOARD_N = 4; // 委託板上同時有幾個
 export const HIRE_COST = [6000, 2000]; // 雇用僚機：a＋b×章
@@ -74,6 +85,11 @@ export function genJob(ch, id, rng) {
     name: `${R.name}：${SEG_TYPES[t1].name}`,
   };
   if (k === 'loaner') job.asm = { ...pick(Object.values(AC_ROSTER)).asm };
+  // 報酬：傳說模組的預約（下一次出擊的第一個三選一必定出現它，tactics.js 的 campOpenPick）
+  if (rng() < LG_RES_P) {
+    const lg = Object.keys(MODULES).filter((id) => MODULES[id].legend);
+    if (lg.length) job.lg = pick(lg);
+  }
   return job;
 }
 // 委託 → 出擊（SORTIES 的不可列舉項目 jb_<id>）

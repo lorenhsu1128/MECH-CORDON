@@ -291,7 +291,25 @@ Object.assign(Game.prototype, {
       const sorties = host
         ? Object.keys(SORTIES).filter((sid) => !['locked', 'hidden'].includes(this.hubSortieState(sid)))
         : [];
+      // 委託板的委託（房主的，board.js）：SORTIES 的不可列舉項目 jb_<id>
+      if (host && story) for (const j of this.boardEnsure().jobs) sorties.push('jb_' + j.id);
       if (host && story && !sorties.includes(S.sid)) S.sid = sorties[0] || 'c1s1';
+      // 委託板的委託：出擊的資料隨大廳給客機登記（客機的 SORTIES 沒有房主的委託）
+      if (host && story) {
+        const job = /^jb_/.test(S.sid) ? { sid: S.sid, so: SORTIES[S.sid] } : null;
+        if (JSON.stringify(job) !== JSON.stringify(S.job || null)) {
+          S.job = job;
+          setTimeout(() => n.role === 'host' && n.syncLobby(), 0);
+        }
+      }
+      if (
+        !host &&
+        S.job &&
+        S.job.sid &&
+        S.job.so &&
+        !Object.prototype.hasOwnProperty.call(SORTIES, S.job.sid)
+      )
+        Object.defineProperty(SORTIES, S.job.sid, { value: S.job.so, enumerable: false, configurable: true });
       const modeName =
         {
           pve: 'PVE 合作',

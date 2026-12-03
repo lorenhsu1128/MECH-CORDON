@@ -356,13 +356,7 @@ Object.assign(Game.prototype, {
     this.net.spawnReg = {};
     this.mpStats = c.stats;
     this.world.applyLight(this);
-    // 委託板的「濃霧」：霧拉近（換新的 Fog，渲染風格的管線重新記錄基準）
-    if (this.campRule('fog') && this.scene.fog)
-      this.scene.fog = new THREE.Fog(
-        this.scene.fog.color,
-        this.scene.fog.near * 0.3,
-        this.scene.fog.far * 0.35,
-      );
+    this.campRuleFog(); // 委託板的「濃霧」
     this.sun.position.set(40, 80, 30);
     const mp = this.campMp();
     if (mp)
@@ -974,6 +968,7 @@ Object.assign(Game.prototype, {
     this.wingTick(dt); // 僚機的指令與救援（wing.js）
     if (c.raid) this.raidTick(dt); // 獅型亂入（beast-raid.js）
     this.nemTick(dt); // 宿敵闖入（nemesis.js）
+    this.boardRuleTick(dt); // 委託板的「只有空中跳」（board.js）
     w.tickZone(dt);
     // 危險條款：限時 25 分鐘
     // 委託板的「限時作戰」：5 分鐘

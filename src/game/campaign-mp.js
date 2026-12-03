@@ -31,9 +31,18 @@ Object.assign(Game.prototype, {
   },
   // 大廳出擊（房間模式「主線合作」）：房主的進度、房主選的委託
   campBeginMp(sid) {
-    if (!SORTIES[sid] || ['locked', 'hidden'].includes(this.hubSortieState(sid))) sid = 'c1s1';
+    const job = /^jb_/.test(sid) && SORTIES[sid]; // 委託板的委託（board.js）
+    if (!SORTIES[sid] || (!job && ['locked', 'hidden'].includes(this.hubSortieState(sid)))) sid = 'c1s1';
     this.campStory().sortie = null;
     this.campBegin(sid);
+    // 委託板的「帶傷出擊」：每個人都從 AP 30%、沒有修復套件開始
+    if (job && this.camp && job.rule === 'lowAp') {
+      const low = { hp: 0.3, kits: 0, ammo: {} };
+      this.camp.carry = { ...low };
+      this.camp.carryBy = {};
+      for (const p of this.net.players) this.camp.carryBy[p.slot] = { ...low };
+      this.campCheckpoint();
+    }
   },
   // ---------- 房主：玩家與模組 ----------
   // 客機的模組存在房主存檔的 story.mpMods（以暱稱對應，延續到整章結束）；房主自己的用 campMods
@@ -61,7 +70,10 @@ Object.assign(Game.prototype, {
     this.players = [];
     const online = n.players.filter((p) => p.online);
     online.forEach((pl, i) => {
-      const e = new MechEntity(this, pl.asm || START_ASM, PALETTES[PLAYER_PALS[pl.color]], {
+      // 委託板的「借用的機體」：每個人都用委託方準備的組裝
+      const so = this.campSortie();
+      const asm = this.campRule('loaner') && so.asm ? so.asm : pl.asm || START_ASM;
+      const e = new MechEntity(this, asm, PALETTES[PLAYER_PALS[pl.color]], {
         team: 'player',
         name: pl.nick,
         palKey: PLAYER_PALS[pl.color],
@@ -126,6 +138,7 @@ Object.assign(Game.prototype, {
     return {
       so: so.name,
       free: c.free ? 1 : 0, // 自由出擊（HUD 不寫「主線」）
+      rule: this.campRuleKey() || undefined, // 委託板的規則（客機的 campRule，board.js）
       seg: c.seg,
       n: so.segs.length,
       type: ss.type || this.campSegType(),

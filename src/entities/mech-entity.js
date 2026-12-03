@@ -3147,7 +3147,7 @@ export class MechEntity {
     // quick boost
     // 被鉤住、黏住、纏住時沒有方向也能 QB（原地甩動掙脫）；緩速時 QB 耗能增加
     const qbAny = wish.lengthSq() > 0.1 || (this.sts && this.stsQbEscape());
-    if (wantQB && g.camp && this.pilotEnt() && g.campRule('noQB')) wantQB = false; // 委託板的「推進器故障」
+    if (wantQB && (g.camp || g.campC) && this.pilotEnt() && g.campRule('noQB')) wantQB = false; // 委託板的「推進器故障」
     if (
       wantQB &&
       this.qbT <= 0 &&
