@@ -1,7 +1,7 @@
 // ---------- MechEntity 擴充：主線區段的目標物 ----------
 // objective：不動、不開火的目標（摧毀目標＝敵方設施；防衛目標＝友方據點），可被鎖定與攻擊
 // convoy：護送的友方車輛，沿 opts.path（世界座標的路徑點）慢慢前進，抵達終點後停下（arrived）
-// 行為只在房主／單機執行（主線目前只有單人）。
+// 行為只在房主／單機執行（多人時客機照快照顯示）。
 import { MechEntity } from './mech-entity.js';
 
 Object.assign(MechEntity.prototype, {
