@@ -300,7 +300,7 @@
   `mHover` 升空懸停（離地 7 m、腳收起）、`mDive` 俯衝斬（升空、舉鐮、往前 18 m 俯衝劈下）、`mHit` 小受擊、
   `mStagger` 前胸往前栽、雙鐮攤在地上、`mDeath` 最後一次威嚇後光熄滅、往側面倒下蜷起。
 - 模型庫：`temp/mantis_anim_*`（idle、walk、run、turn、threat、slash、cross、grab、wave、hover、dive、hit、stagger、death）。
-- （建動作時還沒有的斬擊波、推進翼的光、落地的衝擊、腳貼地形，接成敵人時做了。**還沒做**：捕捉 `mGrab` 打中時被抓的一方沒有自己的動作，只是一般的受傷。）
+- （建動作時還沒有的斬擊波、推進翼的光、落地的衝擊、腳貼地形，接成敵人時做了。捕捉 `mGrab` 打中時被抓的一方的動作在 2026-12-03 做了，見「螳螂的捕捉」一節。）
 
 ### 猛禽型的動作（2026-11-19；`render/beast-anim-raptor.js` 的 `animateRaptor`）
 
