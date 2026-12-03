@@ -107,7 +107,7 @@ SEG_TYPES.stealth = {
   - 擊破時的 `airKilled` 也要給主線的報酬。
   - 轉場（`THEME_MODE`／`TRANSITIONS`）要加空域：從運輸機彈射。
 - **多人**：空域目前只有單人。多人時這種區段改抽 pool 裡的其他類型（`mp: false`）。空戰支援多人（空戰導彈、被咬尾等都要同步）工程量很大，先不做。
-- **多人的空戰區段**（2026-12-03 補上；自由出擊的空域照舊只有單人）：`campTypeOk` 不再排除 air。房主進場時（`seg-air.js` 的 `segSpawn_air`）其他玩家在房主兩側排開、一起 `airInit`＋內建的空戰導彈。客機：開局的地圖是 `airspace` 就 `airClientBegin`（空域模式、鏡頭可視距離、雲、自己的機體進入飛行，移動預測照飛行模型），輸入多 `ai`＝[推力, 橫移, 機首方向 x, y, z]（`airInput` 算的）、急轉彎併進跳躍鍵、空戰導彈是 `b` 的 256；房主 `hostAirInput` 套到那台、`hostAirTick` 替它發射空戰導彈（照單人的按住規則）與脫離戰鬥回復、雷達站上空的補給。快照多 `aq`＝在空中的俯仰與橫滾（`airOrient` 記的 `airOx`、`airRoll`，客機的遠端實體 `airApplyQ`）與玩家的空戰導彈剩餘數 `am`。客機每格 `airClientTick`：導彈的裝填顯示、追著自己的導彈的警報（`airMslWarn`，房主的 `airPlayerTick` 也改用它；客機的投射物照 proj 事件的目標）、飛掠聲。沒有同步的：被咬尾的提示與攻擊名額的顯示（只算房主自己）、多目標鎖定（MS-4／MS-8 的 `airMlTick`）只在房主自己。`NET_VERSION` 11.63。冒煙測試 `testMpAir`。
+- **多人的空戰區段**（2026-12-03 補上；同一天自由出擊的空域也有了，見 `docs/air-combat-design.md` 的「多人」）：`campTypeOk` 不再排除 air。房主進場時（`seg-air.js` 的 `segSpawn_air`）其他玩家在房主兩側排開、一起 `airInit`＋內建的空戰導彈。客機：開局的地圖是 `airspace` 就 `airClientBegin`（空域模式、鏡頭可視距離、雲、自己的機體進入飛行，移動預測照飛行模型），輸入多 `ai`＝[推力, 橫移, 機首方向 x, y, z]（`airInput` 算的）、急轉彎併進跳躍鍵、空戰導彈是 `b` 的 256；房主 `hostAirInput` 套到那台、`hostAirTick` 替它發射空戰導彈（照單人的按住規則）與脫離戰鬥回復、雷達站上空的補給。快照多 `aq`＝在空中的俯仰與橫滾（`airOrient` 記的 `airOx`、`airRoll`，客機的遠端實體 `airApplyQ`）與玩家的空戰導彈剩餘數 `am`。客機每格 `airClientTick`：導彈的裝填顯示、追著自己的導彈的警報（`airMslWarn`，房主的 `airPlayerTick` 也改用它；客機的投射物照 proj 事件的目標）、飛掠聲。當時沒有同步的被咬尾提示、攻擊名額的顯示、多目標鎖定與空中救援，同一天補上（`docs/air-combat-design.md` 的「多人」，`NET_VERSION` 11.64）。`NET_VERSION` 11.63。冒煙測試 `testMpAir`。
 
 ### A6 大規模戰場 `front`
 

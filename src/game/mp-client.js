@@ -81,7 +81,8 @@ Object.assign(Game.prototype, {
       this.campClientView(d.camp);
       this.campRuleFog(); // 委託板的「濃霧」（board.js）
     }
-    if (d.theme === 'airspace') this.airClientBegin(d.seed); // 主線的空戰區段（air.js）
+    if (d.theme === 'airspace') this.airClientBegin(d.seed); // 主線的空戰區段、自由出擊的空域（air.js）
+    this.airOpsClient(d.ao); // 空域的作戰設定（air-ops.js）
     if (this.spectator) {
       this.player = this.players[0] || null;
       this.spectateIdx = 0;
@@ -298,6 +299,7 @@ Object.assign(Game.prototype, {
     this.clientAlive = m.alive;
     this.clientWaves = m.waves;
     this.clientBoss = m.boss;
+    if (m.ao) this.airOpsClientSnap(m.ao); // 空域的分數、連擊、時間（air-ops.js）
     this.destructNet = m.dm; // 地圖物件的破壞設定（房主的）
     if (m.pc) this.hostPace = m.pc; // 遊戲節奏（房主的，任務中改了也跟著換）
     if (m.camp && this.campC) this.campClientView(m.camp);
@@ -754,6 +756,7 @@ Object.assign(Game.prototype, {
               +p.airAim.z.toFixed(3),
             ]
           : undefined,
+      ml: this.airMlIds(p), // 空域：MS-4／MS-8 鎖滿的目標（air.js）
       cs1: this.cs1Pressed ? 1 : 0,
       cs2: this.cs2Pressed ? 1 : 0,
       csIds: cs,

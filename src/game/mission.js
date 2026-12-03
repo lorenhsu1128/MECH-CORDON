@@ -294,7 +294,7 @@ Object.assign(Game.prototype, {
   variantName(theme, k) {
     return (VARIANTS[theme] && VARIANTS[theme][k] && VARIANTS[theme][k].name) || '';
   },
-  // air：列出空域（只有自由出擊的單人；THEMES.airspace 不可列舉，見 world.js）
+  // air：列出空域（自由出擊：單人與多人的 PVE 合作；THEMES.airspace 不可列舉，見 world.js）
   mapOptionsHtml(air) {
     return (
       '<option value="">隨機</option>' +
@@ -318,14 +318,16 @@ Object.assign(Game.prototype, {
     if (mp0 && this.net.pvpSet && this.net.pvpSet.mode === 'level') return this.lvBeginMp();
     // 多人的任務（房主的作戰設定，free-ops.js）
     if (mp0 && this.net.pvpSet && this.net.pvpSet.mode === 'ops') return this.foBegin();
-    // 空域（空戰，game/air.js）：只有單人；Boss 關只排空中要塞
-    const air0 = !mp0 && !this.paceLab && this.mapPref() === 'airspace';
+    // 空域（空戰，game/air.js）：單人與多人的 PVE 合作（2026-12-03；PVP 不排）；Boss 關只排空中要塞
     const pvp0 = !!(mp0 && this.net.pvpSet && this.net.pvpSet.mode === 'pvp');
+    const air0 =
+      !this.paceLab && !pvp0 && (mp0 ? (this.net.pvpSet || {}).map : this.mapPref()) === 'airspace';
     const boss = isBossLevel(L) && !pvp0 && !this.paceLab;
     const bd0 = boss ? (air0 ? this.airBossDef() : mp0 ? bossForLevel(L) : this.freeBoss(L)) : null; // 單人：主線打過的機獸進輪替（game/beasts.js）
     this.clearMission();
     // 地圖：單人用車庫選的，多人用房主在大廳選的；沒選（隨機）或不認得時隨機
-    const want = this.paceLab ? this.paceLab.cfg.theme : mp0 ? (this.net.pvpSet || {}).map : this.mapPref();
+    let want = this.paceLab ? this.paceLab.cfg.theme : mp0 ? (this.net.pvpSet || {}).map : this.mapPref();
+    if (want === 'airspace' && !air0) want = ''; // PVP 不在空域
     // 有些 Boss 不能在某些地圖（例：會鑽地、衝撞的 Boss 不排在有虛空的地圖）：主題的 bossBan
     // 武裝列車只排在允許鐵路的地圖
     const fits = (k) =>
@@ -416,14 +418,17 @@ Object.assign(Game.prototype, {
       (this.world.featureNames.length ? '・' + this.world.featureNames.join('／') : '');
     this.isBossLevel = boss;
     this.enemyPointsTotal = 0;
-    const air = !mp && !!T.air;
+    const air = !!T.air;
     this.airOps = null;
     if (air && !this.paceLab) this.airOpsBegin(L); // 空域的作戰設定：任務、難度、僚機、分數（game/air-ops.js）
     const ad = this.airOps ? this.airOps.D : { hp: 1, dmg: 1 };
     const sc = enemyScale(L, np),
       scaleHp = sc.hp * ad.hp,
       scaleDmg = sc.dmg * ad.dmg;
-    if (air) this.airBegin(); // 空域：玩家進入飛行狀態（game/air.js）
+    if (air) {
+      this.airBegin(); // 空域：玩家進入飛行狀態（game/air.js）
+      if (mp) this.airTeamForm(); // 多人：其他玩家在房主兩側排開
+    }
     if (boss) this.spawnBossDef(bd0, scaleHp, scaleDmg, freeTier(bossIndexForLevel(L)));
     else if (air) this.airSpawn(L, scaleHp, scaleDmg);
     else if (this.paceLab)
@@ -451,6 +456,9 @@ Object.assign(Game.prototype, {
         theme,
         variant: this.world.variantKey,
         wopt: this.world.netOpt(), // 大地圖、邊緣進場、Boss 關的開闊地圖（客機以同樣的參數生成）
+        ao: this.airOps
+          ? { mis: this.airOps.mis, diff: this.airOps.diff, wing: this.airOps.wing }
+          : undefined, // 空域的作戰設定（air-ops.js）
         feat: this.world.features.map((f) => ({
           k: f.k,
           kind: f.kind,

@@ -134,6 +134,11 @@ Object.assign(MechEntity.prototype, {
           ? lerp(AIR.CRUISE, AIR.HOVER, clamp((-thr - 0.3) / 0.6, 0, 1))
           : AIR.CRUISE) * sk;
     if (thr > 0.3 && !useEn(AIR.EN_BOOST)) vT = AIR.CRUISE * sk;
+    if (this.downed) {
+      // 多人：倒地＝很快煞停、懸停在原地等救援（不然會一直往前飛走）
+      vT = AIR.HOVER * sk;
+      this.airV = Math.max(vT, this.airV - AIR.DOWN_BRAKE * dt);
+    }
     let abTo = null;
     if (wantAB && !down && this.en > 5 && useEn(AIR.EN_AB)) {
       if (

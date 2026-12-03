@@ -676,7 +676,10 @@ export class Game {
     this.missionT += dt;
     this.time += dt;
     if (!this.player.dead && !this.player.downed) this.updatePlayer(dt);
-    else this.player.move(dt, new THREE.Vector3(), false, false, false, null);
+    else {
+      this.player.move(dt, new THREE.Vector3(), false, false, false, null);
+      if (this.airMode && !this.pvp) this.airWorldTick(dt); // 空域：自己倒地時雷達站、攻擊名額照跑（air.js）
+    }
     if (this.pvp) this.pvpTick(dt);
     if (this.net && this.net.role === 'host') {
       this.hostTick(dt);

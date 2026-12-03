@@ -658,20 +658,21 @@ Object.assign(Game.prototype, {
           );
         }
         if (q.downed && !q.dead) {
+          const rr = this.reviveR(q); // 空中倒地的圈比較大（mp-host.js）
           const pts = [];
           for (let i = 0; i <= 40; i++) {
             const a2 = (i / 40) * Math.PI * 2;
             pts.push(
               this.proj(
                 new THREE.Vector3(
-                  q.pos.x + Math.cos(a2) * 5 * MS,
+                  q.pos.x + Math.cos(a2) * rr,
                   q.pos.y + 0.1 * MS,
-                  q.pos.z + Math.sin(a2) * 5 * MS,
+                  q.pos.z + Math.sin(a2) * rr,
                 ),
               ),
             );
           }
-          const inR = !p.dead && !p.downed && q.pos.distanceTo(p.pos) < 5 * MS;
+          const inR = !p.dead && !p.downed && q.pos.distanceTo(p.pos) < rr;
           c.strokeStyle = inR ? '#7ee081' : 'rgba(126,224,129,.45)';
           c.lineWidth = inR ? 3 : 2;
           c.setLineDash([8, 6]);

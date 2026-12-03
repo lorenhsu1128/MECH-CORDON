@@ -27732,6 +27732,183 @@ async function testMpAir(browser, url) {
   await pumpLoop;
   await ctx.close();
 }
+// 多人的自由出擊空域（mission.js、air.js、air-ops.js）：大廳選空域與作戰設定 → 雙方飛行、客機的作戰設定與分數；
+// 客機看得到敵機的攻擊名額（快照的 aw）、被咬尾的提示、MS-4 的多目標鎖定送到房主；空中倒地懸停、放寬的救援距離
+async function testMpAirFree(browser, url) {
+  console.log('多人的自由出擊空域：大廳的作戰設定、攻擊名額、被咬尾、多目標鎖定、空中救援');
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 680 } });
+  const host = await ctx.newPage();
+  const cli = await ctx.newPage();
+  watch(host, 'mpairf:host');
+  watch(cli, 'mpairf:client');
+  await host.goto(url);
+  await cli.goto(url);
+  await host.click('#btnMP');
+  await setNick(host, 'HOST');
+  await host.click('#btnMPHost');
+  await waitVisible(host, 'lobby');
+  await host.check('#mpAuto');
+  await host.dispatchEvent('#mpAuto', 'change');
+  await cli.click('#btnMP');
+  await setNick(cli, 'CLIENT');
+  await wait(1000);
+  await cli.click('#btnMPList');
+  await cli.waitForSelector('#mpRooms .part', { timeout: 15000 });
+  await cli.click('#mpRooms .part');
+  await waitVisible(cli, 'lobby', 15000);
+  await host.selectOption('#pvMode', 'pve');
+  await wait(300);
+  await host.selectOption('#pvMap', 'airspace');
+  await wait(500);
+  await host.selectOption('#pvAirMis', 'score');
+  await wait(800);
+  const lob = await cli.evaluate(() => document.getElementById('lobbyMode').textContent);
+  check(
+    /限時計分/.test(lob),
+    `大廳：地圖選空域時有空戰的作戰設定，客機看得到（${lob.replace(/\s+/g, ' ').slice(0, 60)}）`,
+  );
+  await cli.evaluate(() => (window.__game.hostLostMs = 15000));
+  await cli.click('#btnLobbyReady');
+  await wait(500);
+  await host.click('#btnLobbyReady');
+  await wait(500);
+  await host.click('#btnLobbySortie');
+  await cli.bringToFront();
+  await host.evaluate(() => (window.requestAnimationFrame = () => 0));
+  let pumping = true;
+  const pumpLoop = (async () => {
+    while (pumping) {
+      await host.evaluate(() => window.__game.loop()).catch(() => {});
+      await wait(20);
+    }
+  })();
+  const started = (await waitVisible(host, 'hudWrap', 25000)) && (await waitVisible(cli, 'hudWrap', 25000));
+  check(started, '自由出擊：雙方進入空域');
+  let ok = false;
+  for (let i = 0; i < 100 && !ok; i++) {
+    await wait(100);
+    ok = await cli.evaluate(() => {
+      const g = window.__game;
+      return !!(g.airMode && g.player && g.player.air && g.airOps && g.airOps.mis === 'score');
+    });
+  }
+  const h0 = await host.evaluate(() => {
+    const g = window.__game;
+    const c = g.players.find((p) => !p.isPlayer);
+    return { air: g.airMode && g.player.air, cAir: !!(c && c.air), mis: g.airOps && g.airOps.mis };
+  });
+  check(ok && h0.air && h0.cAir && h0.mis === 'score', '雙方都在飛、客機收到房主的作戰設定（限時計分）');
+  await wait(1500);
+  const t1 = await cli.evaluate(() => window.__game.airOps.t);
+  check(t1 > 0.5, `客機的計分時間跟著房主（${t1.toFixed(1)} 秒）`);
+  // 叫醒全部敵機：拿到攻擊名額的（aw 的 8）客機也看得到
+  await host.evaluate(() => {
+    const g = window.__game;
+    for (const e of g.enemies) if (!e.dead && e.airIdle) e.airIdle = null;
+  });
+  let aw = 0;
+  for (let i = 0; i < 40 && !aw; i++) {
+    await wait(100);
+    aw = await cli.evaluate(() => window.__game.enemies.filter((e) => !e.dead && e.aw & 8).length);
+  }
+  check(aw > 0, `客機：敵機的攻擊名額標示（${aw} 台拿到名額）`);
+  // 被咬尾：一台拿到名額的敵機放到客機背後 200 m、機首對著客機
+  const place = () =>
+    host.evaluate(() => {
+      const g = window.__game;
+      const c = g.players.find((p) => !p.isPlayer);
+      const e = g.enemies.find(
+        (x) =>
+          !x.dead &&
+          x.air &&
+          !x.isBoss &&
+          x.airTok !== undefined &&
+          x.airRole !== 'bomber' &&
+          x.airRole !== 'kami',
+      );
+      if (!c || !e) return false;
+      const f = c.airDirNow();
+      e.pos.copy(c.center()).addScaledVector(f, -200);
+      const d = c.center().sub(e.pos).normalize();
+      e.yaw = Math.atan2(-d.x, -d.z);
+      e.airPit = Math.atan2(d.y, Math.hypot(d.x, d.z));
+      e.vel.copy(d).multiplyScalar(80);
+      e.airTok = true;
+      e.airTokT = 0;
+      e.aw = 11;
+      g.tailTestE = e.id;
+      return true;
+    });
+  let tail = 0;
+  for (let i = 0; i < 30 && !tail; i++) {
+    await place();
+    await wait(100);
+    tail = await cli.evaluate(() => (window.__game.airTail || []).length);
+  }
+  check(tail > 0, '客機：被咬尾的提示（敵機在背後、機首對著自己）');
+  // MS-4 的多目標鎖定：兩台敵機放到客機正前方 350 m，客機自己鎖、送到房主
+  let ml = { cli: 0, host: 0 };
+  for (let i = 0; i < 30 && !(ml.cli && ml.host); i++) {
+    await host.evaluate(() => {
+      const g = window.__game;
+      const c = g.players.find((p) => !p.isPlayer);
+      const list = g.enemies.filter((x) => !x.dead && x.air && !x.isBoss).slice(0, 2);
+      const f = c.airDirNow();
+      list.forEach((e, k) => {
+        e.pos
+          .copy(c.center())
+          .addScaledVector(f, 350)
+          .add(new THREE.Vector3(k * 30, 0, 0));
+        e.vel.copy(f).multiplyScalar(c.vel.length());
+        e.noLock = false;
+      });
+    });
+    await wait(120);
+    const cl = await cli.evaluate(() => {
+      const p = window.__game.player;
+      return (p.airML || []).filter((x) => x.t >= 0.35).length;
+    });
+    const hs = await host.evaluate(() => {
+      const g = window.__game;
+      const c = g.players.find((p) => !p.isPlayer);
+      const w = c.weapons.rback;
+      return w ? (c.airMlTargets(w.def) || []).length : -1;
+    });
+    ml = { cli: cl, host: hs };
+  }
+  check(ml.cli > 0 && ml.host > 0, `客機的 MS-4 多目標鎖定送到房主（客機 ${ml.cli}、房主 ${ml.host} 台）`);
+  // 空中倒地：懸停在原地、救援的距離放寬
+  await host.evaluate(() => {
+    const g = window.__game;
+    const c = g.players.find((p) => !p.isPlayer);
+    c.enterDowned();
+  });
+  await wait(1200); // 煞停
+  const p0 = await host.evaluate(() => {
+    const c = window.__game.players.find((p) => !p.isPlayer);
+    return c.pos.toArray();
+  });
+  await wait(1000);
+  const rv = await host.evaluate((p0) => {
+    const g = window.__game;
+    const c = g.players.find((p) => !p.isPlayer);
+    const moved = c.pos.distanceTo(new THREE.Vector3(...p0));
+    const R = g.reviveR(c);
+    // 房主飛到 45 m 外（地面的救援距離是 15 m）
+    const h = g.player;
+    h.pos.copy(c.pos).add(new THREE.Vector3(45, 0, 0));
+    const ok = g.tryRevive(h, 0);
+    return { moved, R, ok, down: c.downed };
+  }, p0);
+  check(
+    rv.moved < 12 && rv.R >= 50 && rv.ok && !rv.down,
+    `空中倒地懸停（煞停後 1 秒移動 ${rv.moved.toFixed(1)} m）、${rv.R} m 內就能救援`,
+  );
+  await cli.screenshot({ path: path.join(SHOT_DIR, 'mp-air-free-client.png') });
+  pumping = false;
+  await pumpLoop;
+  await ctx.close();
+}
 // 多人時的宿敵（game/nemesis.js）：客機被敵對 AC 擊倒 → 宿敵記在客機自己的存檔；客機的宿敵（準備訊息帶給房主）闖入、
 // 被擊破 → 客機的存檔記下被擊破、拿到獎金；台詞給全體
 async function testMpNemesis(browser, url) {
@@ -38546,6 +38723,7 @@ const STEPS = [
   ['testMpBoard', (c) => testMpBoard(c.browser, c.base + '?lan=local&test')],
   ['testMpNemesis', (c) => testMpNemesis(c.browser, c.base + '?lan=local&test')],
   ['testMpAir', (c) => testMpAir(c.browser, c.base + '?lan=local&test')],
+  ['testMpAirFree', (c) => testMpAirFree(c.browser, c.base + '?lan=local&test')],
   ['testDevicesMp', (c) => testDevicesMp(c.browser, c.base + '?lan=local&test')],
   ['testMpLevels', (c) => testMpLevels(c.browser, c.base + '?lan=local&test')],
   ['testServerSeed', () => testServerSeed()],

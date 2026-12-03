@@ -1,6 +1,6 @@
 // ============================================================
 //  Game 擴充：空域的作戰設定（2026-12-03，docs/air-combat-design.md 的 E／F；資料 data/air-ops.js）
-//  只在自由出擊的空域（單人；主線的空戰區段 this.camp 不套用）：
+//  只在自由出擊的空域（主線的空戰區段 this.camp 不套用；多人的 PVE 合作照房主的設定，大廳選）：
 //   F 難度（敵機的 AP／火力、同時開火的名額、脫離戰鬥回復）、E 任務種類（防衛雷達站／攔截轟炸機／限時計分）、
 //   E 僚機（0～2 台友軍的空戰機甲）、E 分數（擊墜依種類給分、4 秒內的連擊倍率、結束時的獎勵、評價與最高分）。
 //  機甲庫選了「空域」地圖時多一列設定（airOpsUi）。
@@ -258,7 +258,84 @@ Object.assign(Game.prototype, {
     }
     c.restore();
   },
-  // 機甲庫：選了「空域」時多一列（任務、難度、僚機、最高分）；單人才有
+  // ---------- 多人（2026-12-03）----------
+  // 房主的快照：分數、連擊、時間（mp-host.js 的 mis.ao）
+  airOpsSnap() {
+    if (!this.airOpsOn()) return undefined;
+    const A = this.airOps;
+    return [A.score, A.combo, +Math.max(0, A.comboT).toFixed(1), +A.t.toFixed(1)];
+  },
+  // 客機：開局訊息的 ao＝{ mis, diff, wing }（沒有＝不是空域的作戰）
+  airOpsClient(ao) {
+    if (!ao || !AIR_MIS[ao.mis] || !AIR_DIFF[ao.diff]) {
+      this.airOps = null;
+      return;
+    }
+    this.airOps = {
+      mis: ao.mis,
+      diff: ao.diff,
+      wing: Math.max(0, Math.min(AIR_WING_MAX, +ao.wing || 0)),
+      D: AIR_DIFF[ao.diff],
+      score: 0,
+      combo: 0,
+      comboT: 0,
+      par: 0,
+      t: 0,
+      done: false,
+      client: true,
+    };
+  },
+  airOpsClientSnap(a) {
+    const A = this.airOps;
+    if (!A || !Array.isArray(a)) return;
+    A.score = +a[0] || 0;
+    A.combo = +a[1] || 0;
+    A.comboT = +a[2] || 0;
+    A.t = +a[3] || 0;
+  },
+  // 大廳（PVE 合作、地圖選了空域）：房主選任務、難度、僚機（存在房主自己的設定），客機看摘要
+  airOpsLobbyHtml(host, S) {
+    if (S.mode === 'pvp' || S.map !== 'airspace') return '';
+    const C = this.airOpsCfg();
+    if (!host) return `<div class="krow"><span>空戰</span><span>${escHtml(S.airSum || '')}</span></div>`;
+    const opt = (o, v) =>
+      Object.keys(o)
+        .map((k) => `<option value="${k}"${k === v ? ' selected' : ''}>${escHtml(o[k].name)}</option>`)
+        .join('');
+    return (
+      `<div class="krow"><span>空戰</span><span><select id="pvAirMis" title="${escHtml(AIR_MIS[C.mis].desc)}">${opt(AIR_MIS, C.mis)}</select>` +
+      `<select id="pvAirDiff">${opt(AIR_DIFF, C.diff)}</select>` +
+      `<select id="pvAirWing">${[0, 1, 2].map((n) => `<option value="${n}"${n === C.wing ? ' selected' : ''}>${n ? `僚機 ${n}` : '沒有僚機'}</option>`).join('')}</select></span></div>`
+    );
+  },
+  airOpsLobbySum() {
+    const C = this.airOpsCfg();
+    return `${AIR_MIS[C.mis].name}・${AIR_DIFF[C.diff].name}${C.wing ? `・僚機 ${C.wing}` : ''}`;
+  },
+  airOpsLobbyBind(S) {
+    const n = this.net;
+    if (S.mode === 'pvp' && S.map === 'airspace') S.map = ''; // PVP 不在空域
+    // 摘要跟著房主的設定（客機的大廳顯示）
+    const sum = S.map === 'airspace' && S.mode !== 'pvp' ? this.airOpsLobbySum() : '';
+    if (S.airSum !== sum) {
+      S.airSum = sum;
+      setTimeout(() => n && n.role === 'host' && n.syncLobby(), 0);
+    }
+    const C = this.airOpsCfg();
+    const bind = (id, k, num) => {
+      const s = document.getElementById(id);
+      if (!s) return;
+      s.onchange = () => {
+        C[k] = num ? +s.value : s.value;
+        this.airOpsSave();
+        this.renderLobby();
+      };
+    };
+    bind('pvAirMis', 'mis');
+    bind('pvAirDiff', 'diff');
+    bind('pvAirWing', 'wing', true);
+  },
+  // 機甲庫：選了「空域」時多一列（任務、難度、僚機、最高分）；單人才有（多人在大廳選）
   airOpsUi() {
     const map = document.getElementById('gMap');
     if (!map) return;

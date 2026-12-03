@@ -33,7 +33,7 @@ export const FO_TYPES = [
 ];
 export const FO_CHAIN_TYPES = [...FO_TYPES.filter((t) => t !== 'boss'), 'supply', 'boss'];
 export const FO_ROAD = ['escort', 'chase']; // 要有公路
-export const FO_SOLO = ['air']; // 只有單人
+export const FO_SOLO = []; // 只有單人的類型（空戰 2026-12-03 起多人也有）
 export const WEATHER_NAMES = {
   none: '晴朗（無）',
   rain: '降雨',

@@ -57,7 +57,32 @@ Object.assign(Game.prototype, {
     this.airMlT = 0;
     this.airSupAcc = 0;
   },
-  // ---------- 多人（2026-12-03，主線的空戰區段）----------
+  // ---------- 多人（2026-12-03：主線的空戰區段、自由出擊的空域）----------
+  // 房主：其他玩家在房主兩側排開、一起進入飛行（airBegin 之後；seg-air.js、startMission）
+  airTeamForm() {
+    const h = this.player;
+    let k = 0;
+    for (const p of this.players || []) {
+      if (p === h || p.dead) continue;
+      k++;
+      const side = k % 2 ? 1 : -1,
+        row = Math.ceil(k / 2);
+      p.yaw = h.yaw;
+      p.pos.set(
+        h.pos.x + Math.cos(h.yaw) * side * 40 * row,
+        h.pos.y,
+        h.pos.z - Math.sin(h.yaw) * side * 40 * row,
+      );
+      p.airInit(h.pos.y);
+      p.aamInit(AIR.AAM_N);
+      p.mesh.position.copy(p.pos);
+    }
+  },
+  // 客機：MS-4／MS-8 鎖滿的目標 id（buildLocalInput 的 ml，房主 hostAirInput 照它齊射）
+  airMlIds(p) {
+    if (!p || !p.air || !p.airML) return undefined;
+    return p.airML.filter((x) => x.t >= AIR.ML_LOCK && !x.e.dead).map((x) => x.e.id);
+  },
   // 房主：客機的飛行輸入（buildLocalInput 的 ai＝[推力, 橫移, 機首方向 x, y, z]）
   hostAirInput(e, inp) {
     const a = Array.isArray(inp.ai) ? inp.ai : null;
@@ -66,13 +91,22 @@ Object.assign(Game.prototype, {
     const d = new THREE.Vector3(+a[2] || 0, +a[3] || 0, +a[4] || 0);
     if (d.lengthSq() > 1e-4) e.airAim = d.normalize();
     e.fpFace = true;
+    // MS-4／MS-8 的多目標鎖定：客機自己鎖（airMlTick），送來鎖滿的 id；房主只檢查距離與陣營
+    if (Array.isArray(inp.ml)) {
+      const ec = e.center();
+      e.airML = inp.ml
+        .slice(0, AIR.ML_MAX)
+        .map((id) => this.entById(+id))
+        .filter((t) => t && !t.dead && t.team !== e.team && t.center().distanceTo(ec) < AIR.ML_R * 1.3)
+        .map((t) => ({ e: t, t: AIR.ML_LOCK }));
+    } else e.airML = null;
   },
   // 房主：客機的空戰導彈（按住＝鎖定中就繼續發射，照 airPlayerTick）與補給（不播房主的 HUD 與音效）
   hostAirTick(e, held, dt) {
     if (e.aam) {
       e.aamTick(dt);
       const ok = e.aamCan(e.lock);
-      if (held && (!e._aamHeld || ok)) e.aamLaunch(e.lock);
+      if (held && !e.downed && (!e._aamHeld || ok)) e.aamLaunch(e.lock);
       e._aamHeld = held;
     }
     const hurt = e.airHurtT === undefined ? -99 : e.airHurtT;
@@ -99,17 +133,26 @@ Object.assign(Game.prototype, {
     this.airCloudsInit(seed || 1);
     this.airStickG = false;
     this.airTail = [];
+    this.airTailT = 0;
+    this.airMlT = 0;
     const p = this.player;
     if (p && !p.air) {
       p.airInit(Math.max(p.pos.y, START_ALT * 0.5));
       p.aamInit(AIR.AAM_N);
     }
   },
-  // 客機每格（clientTick）：空戰導彈的裝填顯示、追著自己的導彈的警報、飛掠聲
+  // 客機每格（clientTick）：空戰導彈的裝填顯示、追著自己的導彈的警報、飛掠聲、被咬尾、MS-4／MS-8 的多目標鎖定
   airClientTick(p, dt) {
     if (p.aam) p.aamTick(dt);
     this.airMslWarn(p, dt);
     this.airFlybyTick(p);
+    if (p.downed) {
+      this.airTail = [];
+      p.airML = null;
+      return;
+    }
+    this.airTailTick(p, dt);
+    this.airMlTick(p, dt);
   },
   // 離開空域（clearMission）
   airEnd() {
@@ -540,17 +583,7 @@ Object.assign(Game.prototype, {
   },
   // ---------- 內建的空戰導彈、導彈警報（updatePlayer 每格） ----------
   airPlayerTick(p, dt) {
-    // 友軍雷達站被摧毀＝任務失敗
-    if (this.airBase && this.airBase.dead && this.state === 'play') {
-      this.state = 'ending';
-      this.flashMsg('友軍雷達站被摧毀', 0xff4d4d, 2.4, { k: 'warn', m: '任務失敗', s: '友軍雷達站被摧毀' });
-      SFX.aiPlay('air_radar_lost', 1, 1, 0.02, 1, null, 'ui');
-      if (this.camp) return this.campDead(true); // 主線的空戰區段（seg-air.js）
-      setTimeout(() => this.state === 'ending' && this.endMission(false, false), 1800);
-      return;
-    }
-    this.airOpsTick(dt); // 空域的作戰設定：連擊、任務的勝負（air-ops.js）
-    this.airDirTick(dt);
+    if (this.airWorldTick(dt)) return;
     this.airTailTick(p, dt);
     this.airFlybyTick(p);
     this.airMlTick(p, dt);
@@ -571,6 +604,25 @@ Object.assign(Game.prototype, {
       SFX.tone(1760, 1760, 0.07, 0.16, 'square', 'ui'); // 鎖定音
     this.aamLockWas = ok;
     this.airMslWarn(p, dt);
+  },
+  // 房主／單機每格的戰場部分（airPlayerTick；多人時房主自己倒地也由主迴圈呼叫）：雷達站、作戰設定、攻擊名額。
+  // 回傳 true＝任務失敗了
+  airWorldTick(dt) {
+    // 友軍雷達站被摧毀＝任務失敗
+    if (this.airBase && this.airBase.dead && this.state === 'play') {
+      this.state = 'ending';
+      this.flashMsg('友軍雷達站被摧毀', 0xff4d4d, 2.4, { k: 'warn', m: '任務失敗', s: '友軍雷達站被摧毀' });
+      SFX.aiPlay('air_radar_lost', 1, 1, 0.02, 1, null, 'ui');
+      if (this.camp) {
+        this.campDead(true); // 主線的空戰區段（seg-air.js）
+        return true;
+      }
+      setTimeout(() => this.state === 'ending' && this.endMission(false, false), 1800);
+      return true;
+    }
+    this.airOpsTick(dt); // 空域的作戰設定：連擊、任務的勝負（air-ops.js）
+    this.airDirTick(dt);
+    return false;
   },
   // 追著自己的導彈：警報（越近嗶得越快）；客機的投射物記著目標的 id（tg）
   airMslWarn(p, dt) {
@@ -648,15 +700,20 @@ Object.assign(Game.prototype, {
     for (const e of this.enemies) if (e.airRest > 0) e.airRest -= dt;
     if ((D.t -= dt) > 0) return;
     D.t = 0.3;
-    const p = this.player,
-      pc = p.center();
+    // 多人：照離最近的（還在飛的）玩家
+    const pcs = (this.players && this.players.length ? this.players : [this.player])
+      .filter((q) => q && !q.dead && !q.downed)
+      .map((q) => q.center());
+    if (!pcs.length) pcs.push(this.player.center());
     const pool = [],
       wake = new Set();
     let idleNear = null,
       idleD = 1e9;
     for (const e of this.enemies) {
       if (e.dead || e.airTok === undefined) continue;
-      const dd = e.center().distanceTo(pc);
+      const ec = e.center();
+      let dd = 1e9;
+      for (const c of pcs) dd = Math.min(dd, ec.distanceTo(c));
       if (e.airIdle) {
         e.aw = 1;
         if (dd < AIR.WAKE_R || e.hp < e.maxHp) wake.add(e.airIdle.grp);
@@ -722,16 +779,21 @@ Object.assign(Game.prototype, {
     } else this.flashAlert('敵機編隊開始交戰');
     SFX.aiPlay('air_wake', 1, 1, 0.02, 1, null, 'ui'); // 敵機編隊開始交戰（自製音效）
   },
-  // 被咬尾（B3）：拿到名額的敵機在背後、機首對著自己、在射程附近
+  // 被咬尾（B3）：拿到名額的敵機在背後、機首對著自己、在射程附近。
+  // 客機（多人）：名額照快照的 aw（8＝拿到名額，air.js 的 airDirTick），機首照速度的方向
   airTailTick(p, dt) {
     const T = [];
     const f = p.airDirNow(),
       pc = p.center();
+    const cli = !!this.isClient;
     for (const e of this.enemies) {
-      if (e.dead || !e.air || e.airIdle || !e.airTok || e.airRole === 'bomber' || e.airRole === 'kami')
-        continue;
+      if (e.dead) continue;
+      if (cli) {
+        if (!(e.aw & 8) || !(e.air || e.airQ)) continue;
+      } else if (!e.air || e.airIdle || !e.airTok || e.airRole === 'bomber' || e.airRole === 'kami') continue;
       const to = pc.clone().sub(e.center());
-      if (to.length() > 650 || e.airDirNow().angleTo(to) > 0.4) continue;
+      const nose = cli && e.vel && e.vel.lengthSq() > 100 ? e.vel.clone().normalize() : e.airDirNow();
+      if (to.length() > 650 || nose.angleTo(to) > 0.4) continue;
       if (f.dot(to.normalize().negate()) >= AIR.TAIL_DOT) continue;
       T.push(e);
     }

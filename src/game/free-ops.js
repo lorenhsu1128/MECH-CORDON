@@ -506,7 +506,7 @@ Object.assign(Game.prototype, {
       }
       if (fo.theme && fo.landmark && fo.landmark !== 'none' && LANDMARKS[fo.theme][fo.landmark])
         line('地標', LANDMARKS[fo.theme][fo.landmark].name);
-      if (FO_SOLO.includes(fo.type)) line('注意', '空戰只有單人（地圖換成空域）');
+      if (FO_SOLO.includes(fo.type)) line('注意', '這種區段只有單人');
     }
     line('等級', `Lv ${fo.level}（不推進自由出擊的等級）`);
     const hk = 1 + Object.keys(fo.heat).reduce((a, k) => a + (HEAT[k] ? HEAT[k].k : 0), 0);

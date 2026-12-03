@@ -73,6 +73,9 @@ export const AIR = {
   WHIZ_R: 14,
   // C1 玩家飛行中不會被打出失衡；C2 沒被打中 REGEN_DELAY 秒後 AP 每秒回復 REGEN_RATE，回到 REGEN_CAP 為止
   REGEN_DELAY: 6,
+  // 多人：空中倒地的機體懸停在原地，救援的距離放寬到 REVIVE_R（m，地面是 5×MS）
+  REVIVE_R: 60,
+  DOWN_BRAKE: 90, // 空中倒地時每秒減速（m/s）
   REGEN_RATE: 0.04,
   REGEN_CAP: 0.7,
   // C3 MS-4／MS-8 在空域：機首前方 ML_CONE、ML_R 內依序鎖定最多 ML_MAX 台（每 ML_STEP 秒一台、ML_LOCK 秒鎖滿），一次齊射分給鎖定的目標

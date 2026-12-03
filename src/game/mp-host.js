@@ -2,6 +2,7 @@
 import { SFX } from '../audio/audio.js';
 import { clamp } from '../core/math.js';
 import { MS } from '../core/scale.js';
+import { AIR } from '../data/air.js';
 import { CONSUMABLES, START_ASM } from '../data/parts.js';
 import { MechEntity } from '../entities/mech-entity.js';
 import { serEnt } from '../net/snapshot.js';
@@ -240,6 +241,7 @@ Object.assign(Game.prototype, {
                 ]
               : 0,
           earned: this.missionEarned || 0,
+          ao: this.airOpsSnap(), // 空域的分數、連擊、時間（air-ops.js）
           seed: this.worldSeed,
           theme: this.worldTheme,
           variant: this.world.variantKey,
@@ -310,10 +312,14 @@ Object.assign(Game.prototype, {
     this.player = saveP;
   },
   // ----- 救援 -----
+  // 救援的距離：地面 5×MS；空中倒地（懸停）的放寬到 AIR.REVIVE_R
+  reviveR(q) {
+    return q && q.air && this.airMode ? AIR.REVIVE_R : 5 * MS;
+  },
   tryRevive(rescuer, dt) {
     if (rescuer.dead || rescuer.downed) return false;
     const t = this.players.find(
-      (p) => p !== rescuer && p.downed && !p.dead && p.pos.distanceTo(rescuer.pos) < 5 * MS,
+      (p) => p !== rescuer && p.downed && !p.dead && p.pos.distanceTo(rescuer.pos) < this.reviveR(p),
     );
     if (!t) return false;
     {
