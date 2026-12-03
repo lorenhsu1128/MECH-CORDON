@@ -1562,7 +1562,7 @@
 |---|---|---|---|---|---|---|
 | `boss_common_slam` | 新招式的踏擊、砸地落點（所有 Boss 共用；個別 Boss 有 `<前綴>_slam` 時用它） | blastTeam 沒有聲音 | entities/mech-boss-moves.js（bmvAct） | 1.2 | 3 | A giant war machine slamming into the ground: massive concrete-shattering impact, deep boom and scattering debris |
 | `boss_common_shock` | 新招式的地面衝擊波擴散（共用） | 沒有聲音 | entities/mech-boss-moves.js（bmvAct） | 1.5 | 3 | A ground shockwave from a giant machine spreading outward: deep rumbling thud rolling across the ground |
-| `boss_common_ring` | 新招式的能量環擴散（共用） | `laserBig`（共用） | entities/mech-boss-moves.js（bmvAct） | 1.5 | 3 | An expanding energy ring released by a giant machine: rising sci-fi pulse hum sweeping outward |
+| `boss_common_ring` | 新招式的能量環擴散（共用） | `laserBig`（共用） | entities/mech-boss-moves.js（bmvAct） | 1.5 | 3 | A powerful sci-fi energy shockwave bursting outward from a giant machine, deep resonant electric boom followed by a sweeping whoosh |
 
 ### 11-23 之後新增、沒有素材的事件
 
@@ -1623,7 +1623,7 @@
 
 | 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
 |---|---|---|---|---|---|---|
-| `boss_duo_mv_cross_wind` | 新招式「交叉突擊」的蓄力（後縮前撲、地面預警，0.5 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A pair of agile twin assault mechs pulling back as thrusters spool up with a rising whine, ominous wind-up before an attack |
+| `boss_duo_mv_cross_wind` | 新招式「交叉突擊」的蓄力（後縮前撲、地面預警，0.5 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | Sci-fi jet thrusters rapidly powering up with a rising high-pitched whine and building energy hum, tense wind-up just before a fast dash |
 | `boss_duo_mv_cross_go` | 新招式「交叉突擊」的出手（衝刺＋撞擊） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.1 | 2 | A pair of agile twin assault mechs bursts forward with an explosive thruster roar into a heavy body strike |
 | `boss_duo_mv_hopshot_wind` | 新招式「跳射」的蓄力（後仰、地面預警，0.35 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A pair of agile twin assault mechs rearing up with a deep hydraulic groan, ominous wind-up before an attack |
 | `boss_duo_mv_hopshot_go` | 新招式「跳射」的出手（側移＋volley） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.4 | 2 | A pair of agile twin assault mechs slides sideways on a fast thruster whoosh into a rapid volley of gunfire |
@@ -1632,7 +1632,7 @@
 
 | 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
 |---|---|---|---|---|---|---|
-| `boss_mirage_mv_ghostthrust_wind` | 新招式「殘影突刺」的蓄力（後縮前撲、地面預警，0.5 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A cloaking stealth electronic warfare mech pulling back as thrusters spool up with a rising whine, ominous wind-up before an attack |
+| `boss_mirage_mv_ghostthrust_wind` | 新招式「殘影突刺」的蓄力（後縮前撲、地面預警，0.5 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A glitchy electronic cloaking shimmer with a rising sci-fi thruster whine and building energy hum, tense wind-up just before a lunge |
 | `boss_mirage_mv_ghostthrust_go` | 新招式「殘影突刺」的出手（衝刺＋撞擊） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.1 | 2 | A cloaking stealth electronic warfare mech bursts forward with an explosive thruster roar into a heavy body strike |
 | `boss_mirage_mv_flashcage_wind` | 新招式「閃光牢籠」的蓄力（後仰、地面預警，0.5 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A cloaking stealth electronic warfare mech rearing up with a deep hydraulic groan, ominous wind-up before an attack |
 | `boss_mirage_mv_flashcage_go` | 新招式「閃光牢籠」的出手（後躍＋cage） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.4 | 2 | A cloaking stealth electronic warfare mech kicks backward with a sharp thruster blast into a crackling energy cage snapping shut |

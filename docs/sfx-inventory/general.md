@@ -106,7 +106,7 @@ AI 產生時建議每把武器做「近距離（含 body 的厚度）」「遠�
 | `gun_rifle_near` | RF-31 突擊步槍（w_rifle）近距離＋自機厚度；也是 `bullet` 種類的預設（敵人、固定砲台） | near `rifleN1-4`、body `bRifle`、low `~thA` | recipes.js:13；mech-entity.js:883 | 0.6 | 8 | Single shot of a giant mech-sized assault rifle, loud punchy crack with heavy low-end body, realistic |
 | `gun_rifle_far` | 步槍遠距離 | `rifleF1/2` | recipes.js:15 | 1.2 | 4 | Distant large caliber rifle shot echoing across terrain, thin crack with rolling tail |
 | `gun_rifle_mech` | 步槍的槍機聲（自機才有） | `clink1/2` | recipes.js:17 | 0.2 | 3 | Heavy rifle bolt cycling, short mechanical clack of a giant gun |
-| `gun_pistol_near` | HG-22 手槍 | near `pistolN1/2`、body `bPistol`、low `~thA` | recipes.js:21 | 0.5 | 6 | A single loud handgun gunshot fired close up, sharp powerful bang with a short metallic snap and quick fading echo, realistic |
+| `gun_pistol_near` | HG-22 手槍 | near `pistolN1/2`、body `bPistol`、low `~thA` | recipes.js:21 | 0.5 | 6 | A single pistol gunshot, one sharp loud crack of a handgun fired at close range with a brief metallic click and short room echo, realistic |
 | `gun_pistol_far` | 手槍遠距離 | `pistolF1` | recipes.js:23 | 1.0 | 3 | Distant heavy handgun shot, small crack with echo |
 | `gun_mg_near` | MG-18 手持格林機槍（每一發，連射；音高隨連射升高 `mgHeat`） | near `smgN1-3`、body `bChain`、low `~thD` | recipes.js:30；audio.js:889 | 0.15 | 6 | Single round of a rapid-fire mech gatling gun, short tight burst transient, heavy and mechanical |
 | `gun_mg_far` | 格林機槍遠距離 | `smgF1` | recipes.js:32 | 0.6 | 3 | Distant rapid machine gun burst, crackling rattle echoing |
@@ -123,7 +123,7 @@ AI 產生時建議每把武器做「近距離（含 body 的厚度）」「遠�
 | `gun_bz_far` | 火箭筒遠距離 | `hvyF1/2` | recipes.js:73 | 1.5 | 3 | Distant heavy cannon shot, deep boom rolling across terrain |
 | `gun_bz_mech` | 火箭筒裝填的機械聲 | `iron1/3` | recipes.js:75 | 0.3 | 2 | A single heavy metal clunk of a large shell sliding into a launcher breech, solid mechanical latch click, short and dry |
 | `gun_gl_near` | GL-12 手持榴彈槍（`grenade` 預設，也用於敵人的迫擊砲） | near `cannon3`／`boomLow`、body `bang1`、low `~thB` | recipes.js:80；mech-entity.js:979 | 0.8 | 4 | Grenade launcher firing, hollow deep thoomp with metallic tube ring |
-| `gun_gl_far` | 榴彈槍遠距離 | `hvyF2` | recipes.js:82 | 1.2 | 3 | Distant grenade launcher thump |
+| `gun_gl_far` | 榴彈槍遠距離 | `hvyF2` | recipes.js:82 | 1.2 | 3 | A grenade launcher fired far away in the distance, a deep muffled hollow thump followed by a soft rolling echo across open terrain, realistic |
 | `gun_glh_near` | GL-90 肩上榴彈砲 | near `cannon2`／`boomLow`、body `bang2`、low `~thC` | recipes.js:88 | 1.2 | 3 | Shoulder howitzer firing, huge deep artillery boom with long tail, realistic |
 | `gun_glh_far` | 榴彈砲遠距離 | `hvyF1` | recipes.js:90 | 1.8 | 3 | Distant artillery cannon firing, low rumble |
 | `gun_lr_near` | LR-40 雷射步槍（`laser` 預設） | near `lzA1-3`、body `~zapA`、mech `eHi3`、low `~thA` | recipes.js:96；mech-entity.js:1264 | 0.6 | 4 | Laser rifle shot, anime sci-fi beam zap with bright crackle |
@@ -133,7 +133,7 @@ AI 產生時建議每把武器做「近距離（含 body 的厚度）」「遠�
 | `gun_lc_charged_near` | 蓄滿的雷射（`laserCharged`） | near `beam1/3`、body `laserCharged`、mech `eLow3`、low `~thC` | recipes.js:114；mech-entity.js:1264 | 1.8 | 3 | Fully charged mega laser blast, anime sci-fi thunderous beam release with sub-bass |
 | `gun_lc_charged_far` | 蓄滿雷射遠距離 | `sciBoom` | recipes.js:116 | 2.0 | 3 | Distant giant sci-fi energy cannon boom |
 | `gun_ms_launch` | MS-4 導彈莢艙發射（每發輪流；`missile` 預設） | near `rocket`、body `missile`、mech `mHit5/2`、low `~thA` | recipes.js:124；mech-entity.js:1074 | 0.8 | 4 | Missile launching from a pod, hatch clunk then ignition hiss and rocket whoosh |
-| `gun_ms_far` | 導彈發射遠距離 | `rocket` | recipes.js:126 | 1.0 | 3 | Distant missile launch whoosh |
+| `gun_ms_far` | 導彈發射遠距離 | `rocket` | recipes.js:126 | 1.0 | 3 | A missile launched far away in the distance, a muffled rocket ignition boom followed by a fading roaring whoosh and echo, realistic |
 | `gun_ms8_launch` | MS-8 重導彈發射 | near `rocket`、body `cannon3`、mech `mHvy2`、low `~thB` | recipes.js:135 | 1.2 | 3 | Heavy missile launch, deep ignition roar and thunderous rocket lift-off |
 | `gun_ms8_far` | 重導彈遠距離 | `rocket` | recipes.js:137 | 1.4 | 3 | Distant heavy rocket launch rumble |
 | `gun_pm_launch` | PM-6 電漿導彈發射 | near `eMid1/2`、body `rocket`、mech `phUp`、low `~thA` | recipes.js:146 | 1.0 | 3 | Plasma missile launch, anime sci-fi energy hum with ignition burst |
@@ -650,7 +650,7 @@ AI 產生時建議每把武器做「近距離（含 body 的厚度）」「遠�
 | `gun_lcb_near` | LCB-60 背雷射砲（以前借用 LC-055） | 每一發各播一個素材／借用別的武器／沒有聲音 | audio/audio.js | 1.2 | 3 | A huge shoulder-mounted laser cannon firing: deep charged energy discharge, heavy anime sci-fi beam blast with bass impact |
 | `gun_lcb_far` | LCB-60 背雷射砲（遠距離） | 每一發各播一個素材／借用別的武器／沒有聲音 | audio/audio.js | 1.5 | 2 | A distant heavy laser cannon blast, deep energy boom echoing |
 | `gun_lr_charged_near` | LR-40 雷射步槍的蓄力射擊（以前播成一般的雷射） | 每一發各播一個素材／借用別的武器／沒有聲音 | audio/audio.js | 1.2 | 3 | A charged laser rifle releasing a powerful shot: bright sci-fi energy burst with a sharp crack and humming afterglow |
-| `gun_lr_charged_far` | LR-40 蓄力射擊（遠距離） | 每一發各播一個素材／借用別的武器／沒有聲音 | audio/audio.js | 1.5 | 2 | A distant charged laser shot, bright energy crack echoing |
+| `gun_lr_charged_far` | LR-40 蓄力射擊（遠距離） | 每一發各播一個素材／借用別的武器／沒有聲音 | audio/audio.js | 1.5 | 2 | A powerful charged laser cannon blast heard from far away, a deep sci-fi energy discharge with a crackling zap and long rolling echo |
 | `gun_hwcannon_near` | 撿來的重武器「巨型加農砲」（以前借用火箭筒） | 每一發各播一個素材／借用別的武器／沒有聲音 | audio/audio.js | 1.5 | 3 | A giant salvaged artillery cannon firing at close range: enormous concussive boom, heavy metal recoil clank and debris rattle |
 | `gun_hwcannon_far` | 巨型加農砲（遠距離） | 每一發各播一個素材／借用別的武器／沒有聲音 | audio/audio.js | 2.0 | 2 | A distant giant cannon shot, deep thunderous boom rolling across the battlefield |
 | `gun_hwpod_launch` | 撿來的重武器「導彈莢艙」（以前借用 MS-4） | 每一發各播一個素材／借用別的武器／沒有聲音 | audio/audio.js | 1.2 | 3 | A salvaged heavy missile pod firing a rocket: loud ignition whoosh and hissing rocket motor launch |

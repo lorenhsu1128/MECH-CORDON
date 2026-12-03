@@ -1,0 +1,6 @@
+gun_pistol_near
+gun_gl_far
+gun_ms_far
+gun_lr_charged_far
+boss_duo_mv_cross_wind
+boss_mirage_mv_ghostthrust_wind

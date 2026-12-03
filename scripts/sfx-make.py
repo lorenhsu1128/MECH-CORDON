@@ -275,10 +275,12 @@ def cmd_score():
             # 總分：CLAP 為主；削波、幾乎沒聲音、太短扣分（循環音不看起音）
             tot = s
             tot -= 0.5 * q['clip'] * 100
-            if q['active'] < min(0.15, it['secs'] * 0.3):
+            # 有聲音的長度：乾脆的單發槍聲本來就短（手槍 0.1 秒），門檻照要求長度的 15%（2026-12-03：以前 30% 把好的手槍聲都扣掉）
+            if q['active'] < min(0.15, it['secs'] * 0.15):
                 tot -= 0.3
             if q['len'] < it['secs'] * 0.4 and not it['loop']:
                 tot -= 0.1
+            tot -= shape_penalty(it['key'], y, sr, q)
             res.append(dict(f=os.path.basename(f), clap=round(s, 4), tot=round(tot, 4), **{a: round(b, 4) for a, b in q.items()}))
         res.sort(key=lambda r: -r['tot'])
         scores[it['key']] = res
@@ -286,6 +288,34 @@ def cmd_score():
         status(f"第 {ph} 期評分 {k + 1}／{len(its)}（{it['key']}：最高 {res[0]['clap']:.3f}）")
     save_json(SCORES, scores)
     save_json(PICKS, picks)
+
+
+def shape_penalty(key, y, sr, q):
+    """依鍵的種類檢查波形的形狀（2026-12-03 槍聲改良的聽檢找到的：CLAP 分不出來）：
+    - 單發的槍聲（gun_*，循環、收尾、遠方的戰鬥聲除外）：開頭 30 ms 沒聲音＝聽起來慢半拍（遠距離版最常見）
+    - 收尾 _tail：後段沒有比前段小＝是一整段連射，不是收尾
+    - 蓄力 _wind：前 35% 就到最響、而且突然變大＝已經是爆炸或撞擊，不是預兆"""
+    import numpy as np
+
+    if y.ndim > 1:
+        y = y.mean(1)
+    n = max(1, int(sr * 0.02))
+    m = len(y) // n
+    if m < 6:
+        return 0.0
+    r = np.sqrt((y[: m * n].reshape(m, n) ** 2).mean(1) + 1e-12)
+    dbr = 20 * np.log10(r)
+    p = 0.0
+    if key.startswith('gun_') and not any(s in key for s in ('_loop', '_tail', 'gun_distant')):
+        if q['attack'] < 0.2:
+            p += 0.2
+    if '_tail' in key:
+        if dbr[-m // 3 :].mean() > dbr[: m // 3].mean() - 6:
+            p += 0.2
+    if key.endswith('_wind'):
+        if int(np.argmax(r)) < m * 0.35 and float(np.max(np.diff(dbr))) > 18:
+            p += 0.2
+    return p
 
 
 def save_json(path, obj):

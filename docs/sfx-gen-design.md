@@ -238,5 +238,8 @@
   - 兩個續跑腳本各自啟動一份產生，吃掉兩倍的記憶體。`gen` 改成同時只跑一份（`tools/sfxgen/gen.lock`）。
   - **模型固定用原本那一版**（2026-12-03 使用者定案，音效、語音、配樂都一樣）：MOSS 在 Hugging Face 出了新版之後，`from_pretrained` 自動開始下載新的文字編碼器（紀錄出現 `Fetching 17 files`、`blobs/*.incomplete`），換了模型新素材的音色會和已有的不一致。`sfx_lib.py`、`sfx-gen.py`（語音是 `voice-gen.py`、`voice-lora.py`、`voice-audition.py`）在模型下載過時自動設 `HF_HUB_OFFLINE=1`；MOSS 固定 11 月版 `e35df4d82fbe87fcd5d14e5d100e349c0c3c076d`。已經被改到新版時：把 `tools/sfxgen/hf/hub/models--OpenMOSS-Team--MOSS-SoundEffect-v2.0/refs/main` 寫回這個雜湊、刪掉新的快照與 `.incomplete`。要刻意更新模型時設 `HF_HUB_OFFLINE=0`。
   - 分數檔直接覆寫被中斷時會留下殘缺的 JSON，改成先寫暫存檔再改名。
+  - **評分看波形的形狀**（2026-12-04 槍聲改良那一批，192 個鍵）：CLAP 分不出「開頭慢半拍」「收尾沒衰減」「蓄力已經像爆炸」，聽檢挑到的都是這類。`sfx-make.py` 的 `shape_penalty` 依鍵的種類扣 0.2：單發的槍聲（`gun_*`，循環、收尾、遠方的戰鬥聲除外）開頭 30 ms 的峰值不到全段的 2 成；`_tail` 後三分之一沒有比前三分之一小 6 dB；`_wind` 前 35% 就到最響而且一格突增 18 dB 以上。「有聲音的長度」的門檻從要求長度的 30% 改成 15%，原本會把乾脆的手槍聲（0.1 秒）都扣掉。
+  - 提示詞太短（「Distant grenade launcher thump」）或寫畫面（「機甲往後縮、推進器暖機」）時，模型常產生 0.1 秒的喀嚓聲或空白，多做候選也沒用，要改寫成「聽起來像什麼」：聲音的種類＋遠近＋起音與尾音＋殘響。
+  - Claude Code 在記憶體不足而且對話閒置時，會停掉它自己的背景殼層。載入模型時記憶體會短暫衝高，所以背景跑的產生兩次在剛載入完就被停掉。長的產生工作改用脫離的程序跑：PowerShell `Start-Process` 執行 Git 的 `bash.exe`＋腳本，`-WindowStyle Hidden`。被停掉的只有殼層，它底下的 Python 會繼續跑完。
   - 用 `git worktree` 做比較時，在工作資料夾裡建了 `node_modules` 的連結。`git worktree remove --force` 會順著連結刪掉專案真正的套件，事後要 `npm install`。**不要在工作資料夾裡建 node_modules 的連結**；要比較改動前的版本就另外 `npm install`。
 - **測試**：用顯示卡算繪跑音效、手把選單、格納庫、Boss（刁鑽度與專屬內容）、機獸、專屬敵人、空域、過場，464 項全部通過。舊素材拿掉之後，音效的兩組測試改成接受 AI 音效的鍵、等 AI 音效包載入。CPU 算繪時，格納庫、Boss、機獸的截圖會逾時（改動前的版本也一樣，不是這次造成的）。
