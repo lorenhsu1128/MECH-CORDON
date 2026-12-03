@@ -70,7 +70,9 @@ function serSpecial(e) {
   }
   if (e.body && e.body.mask) o.bd = e.body.mask; // 身體部位破壞（mech-body.js）
   // 空域（多人的空戰區段）：機體的俯仰與橫滾（mech-air.js 的 airOrient）、空戰導彈的剩餘數
-  if (e.air) o.aq = [+(e.airOx || 0).toFixed(2), +(e.airRoll || 0).toFixed(2)];
+  // 第 3 個＝1：轟炸機（客機播它的飛行循環音，air.js 的 airClientTick）
+  if (e.air)
+    o.aq = [+(e.airOx || 0).toFixed(2), +(e.airRoll || 0).toFixed(2), e.airRole === 'bomber' ? 1 : 0];
   if (e.aam && e.team === 'player') o.am = e.aam.n;
   if (e.body) {
     const bf = e.bodySer();

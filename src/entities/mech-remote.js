@@ -47,6 +47,7 @@ Object.assign(MechEntity.prototype, {
     }
     if (this.evK || this.dgShield) this.evBody(dt); // 閃避：甩尾、傾斜、橫滾、殘影、防禦的護盾
     if (this.airQ) this.airApplyQ(this.airQ); // 空域：在空中的姿勢（快照的 aq，mech-air.js）
+    if (this.pm && this.lg('lgBits')) this.lgBitsTick(dt); // 別人的傳說模組「浮游砲」（mech-legend.js）
     if (this.model.vehicle) {
       const rel =
         ((((this.aimYaw - this.yaw + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI;

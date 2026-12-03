@@ -8,11 +8,14 @@ import { WING } from '../data/wingmen.js';
 import { MechEntity } from './mech-entity.js';
 
 Object.assign(MechEntity.prototype, {
-  // 錨點：守住＝下指令的位置，其他＝玩家
+  // 錨點：守住＝下指令的位置，其他＝玩家（多人＝房主；房主倒地或被擊破時跟著還站著的玩家）
   wingAnchor() {
     const g = this.game;
     if (g.wingMode === 'hold' && g.wingHold) return g.wingHold;
-    return g.player && !g.player.dead ? g.player.pos : null;
+    const P = g.player;
+    if (P && !P.dead && !P.downed) return P.pos;
+    const q = (g.players || []).find((x) => x && !x.dead && !x.downed);
+    return q ? q.pos : P && !P.dead ? P.pos : null;
   },
   wingTarget(pl) {
     const g = this.game,

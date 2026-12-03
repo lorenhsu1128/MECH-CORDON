@@ -3,7 +3,7 @@ import { SFX } from '../audio/audio.js';
 import { escHtml } from '../core/html.js';
 import { CHOICES, EXIT_REWARDS, SORTIES } from '../data/campaign.js';
 import { ACES } from '../data/foes.js';
-import { MODULES, MOD_TIPS, modFit, modsSumText } from '../data/modules.js';
+import { MOD_TIPS, modFit, modsSumText, MODULES, RESONANCE, resoOf } from '../data/modules.js';
 import { asmParts } from '../data/parts.js';
 import { BRIEFINGS, FACTIONS, SPEAKERS } from '../data/story.js';
 import { Game } from './game.js';
@@ -184,6 +184,7 @@ Object.assign(Game.prototype, {
     SFX.ui(null, 'ui_panel_open');
     this.hubBoardRender();
     this.hubFacRender();
+    this.hubResoRender(); // 共鳴一覽
     this.hubFacTab(tab || this.hubFacT || 'board');
   },
   hubFacTab(t) {
@@ -192,6 +193,24 @@ Object.assign(Game.prototype, {
       b.classList.toggle('on', b.dataset.ft === t);
     document.getElementById('hubBoardList').style.display = t === 'board' ? '' : 'none';
     document.getElementById('hubFacList').style.display = t === 'fac' ? '' : 'none';
+    document.getElementById('hubResoList').style.display = t === 'reso' ? '' : 'none';
+  },
+  // 共鳴一覽（全部公開）：兩家委託方的組合、兩個傳說模組、效果；持有中的金色
+  hubResoRender() {
+    const held = new Set(this.campMods().map((m) => m.id));
+    const on = new Set(resoOf(this.campMods()));
+    const chip = (id) => {
+      const M = MODULES[id],
+        F = FACTIONS[M.faction];
+      return `<b style="color:${F.color}">${escHtml(M.name)}</b>${held.has(id) ? '<span class="modChip">持有</span>' : ''}`;
+    };
+    let h =
+      '<p class="dim">同時持有這兩個傳說模組時成立（傳說模組最多持有 2 個，所以一次出擊最多一組）。持有兩家的傳說模組時，之後的三選一照舊變成四選一。</p>';
+    for (const k in RESONANCE) {
+      const R = RESONANCE[k];
+      h += `<div class="facSec reso${on.has(k) ? ' on' : ''}"><div class="facHead"><b class="rsName">✦ ${escHtml(R.name)}</b>${chip(R.a)}<span class="dim">＋</span>${chip(R.b)}${on.has(k) ? '<span class="modChip reso">成立中</span>' : ''}</div><div class="dim">${escHtml(R.desc)}</div></div>`;
+    }
+    document.getElementById('hubResoList').innerHTML = h;
   },
   hubFacRender() {
     const st = this.campStory();

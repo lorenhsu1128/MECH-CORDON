@@ -940,7 +940,7 @@ Object.assign(Game.prototype, {
     this.foeScavenge(e);
     if (!this.isClient) this.tallyKill(e); // 結果畫面的戰果（loot.js）
     if (!this.isClient) this.afKilled(e); // 詞綴：分裂、殉爆（game/affix.js）
-    if (!this.isClient) this.lootKilled(e); // 素材與零件的掉落（game/loot.js）
+    if (!this.isClient) this.lootKilled(e, from); // 素材與零件的掉落（game/loot.js）
     if (!this.isClient && e.nemId) this.nemKilled(e); // 宿敵（nemesis.js）
     if (!this.isClient) this.barkAllyDown(e); // 敵兵的喊話（game/voice.js）
     if (!this.isClient) this.tierPartDown(e); // Boss 改版的 J：部位破壞（boss-tier.js）

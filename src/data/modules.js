@@ -146,7 +146,7 @@ export const MODULES = {
   // ---- 傳說模組（主線擴充 B3；2026-11-10 改版，docs/gear-rarity-design.md 第 8 節）----
   // 改規則、不加數值：效果以自己這一擊的傷害或衝擊為基礎（放大裝備），任何區段（含 Boss）都能用。
   // 不能升級，一次出擊最多持有 LEGEND_MAX 個；持有某家的一般模組 LEGEND_NEED 個以上才會出現那一家的傳說；
-  // 精英、Boss、大型兵器擊破後的三選一固定有一個（modOffer 的 legend）；只有單人。
+  // 精英、Boss、大型兵器擊破後的三選一固定有一個（modOffer 的 legend）；多人時中途的區段房主與客機各自選（2026-12-03）。
   // 行為在 entities/mech-legend.js（房主／單機判定）。
   lg_buffer: {
     faction: 'sancta',
@@ -329,7 +329,107 @@ export function modsPm(list) {
     const fx = modFx(m.id, m.lv);
     for (const k in fx) pm[k] = (pm[k] || 0) + fx[k];
   }
+  for (const k of resoOf(list)) pm[k] = 1; // 共鳴的組合技（RESONANCE：鍵就是加成表的旗標）
   return pm;
+}
+// ---------- 共鳴的組合技（2026-12-03，docs/gear-rarity-design.md 第 8 節的「共鳴的組合技」）----------
+// 同時持有兩家委託方的這兩個傳說模組時才有：一個模組的觸發也觸發另一個模組的效果（改規則、不加數值）。
+// 鍵＝加成表的旗標（modsPm 加上去），行為在 entities/mech-legend.js（判定在房主／單機）。
+export const RESONANCE = {
+  rsSiege: {
+    a: 'lg_stasis',
+    b: 'lg_barrage',
+    name: '定點砲擊',
+    desc: '展開停滯力場時火力支援立刻 +5 層；滿層的砲擊優先落在力場裡的敵人（沒有鎖定也會打）',
+  },
+  rsRecoil: {
+    a: 'lg_buffer',
+    b: 'lg_transfer',
+    name: '反震',
+    desc: '緩衝裝甲一筆勾銷時，勾銷的量 ×150% 當作衝擊，打在 15 m 內的敵人身上',
+  },
+  rsCage: {
+    a: 'lg_zero',
+    b: 'lg_stasis',
+    name: '時間牢籠',
+    desc: '零式加速觸發時，在原地展開停滯力場（不用修復套件）',
+  },
+  rsIntercept: {
+    a: 'lg_decoy',
+    b: 'lg_ciws',
+    name: '誘導攔截',
+    desc: '殘影消失時，飛向殘影的導彈、榴彈與子彈一起被擊落',
+  },
+  rsSurge: {
+    a: 'lg_drop',
+    b: 'lg_overload',
+    name: '緊急充能',
+    desc: '緊急空投時 EN 全滿，並放出一次過載脈衝（不看冷卻）',
+  },
+  rsBitGuard: {
+    a: 'lg_bits',
+    b: 'lg_ciws',
+    name: '浮游攔截',
+    desc: '兩座浮游砲也各自擊落飛向你的投射物（各自 3 秒冷卻；被 EMP 打下來時不行）',
+  },
+  rsStab: {
+    a: 'lg_flank',
+    b: 'lg_suppress',
+    name: '背刺封鎖',
+    desc: '繞背之後 2 秒內打中一般敵人，直接封鎖它的招式（不用持續命中 1.5 秒）',
+  },
+  rsBait: {
+    a: 'lg_decoy',
+    b: 'lg_barrage',
+    name: '誘餌砲擊',
+    desc: '每台被騙去打殘影的敵人＝火力支援 1 層；殘影消失時對殘影的位置落下 2 發砲擊',
+  },
+  rsCollapse: {
+    a: 'lg_transfer',
+    b: 'lg_link',
+    name: '連鎖崩潰',
+    desc: '打出失衡時，傳導的衝擊也傳給所有鏈結中的敵人',
+  },
+  rsRig: {
+    a: 'lg_salvage',
+    b: 'lg_bits',
+    name: '改裝砲台',
+    desc: '撿來的重武器開火時，浮游砲也跟著射（那一發的 25%，不限能量武器）',
+  },
+  rsLag: {
+    a: 'lg_zero',
+    b: 'lg_rxspread',
+    name: '時滯反應',
+    desc: '零式加速期間觸發的屬性反應，擴散的範圍加倍（24 m）',
+  },
+  rsKick: {
+    a: 'lg_wall',
+    b: 'lg_overload',
+    name: '蹬牆脈衝',
+    desc: '蹬牆跳時放出半威力的過載脈衝（不耗 EN、每 3 秒最多一次）',
+  },
+};
+// 持有的模組裡成立的共鳴（鍵的陣列）
+export function resoOf(list) {
+  const has = new Set((list || []).map((m) => m.id));
+  return Object.keys(RESONANCE).filter((k) => has.has(RESONANCE[k].a) && has.has(RESONANCE[k].b));
+}
+// 這個傳說模組和持有的哪一個會共鳴（三選一的卡片；沒有＝''）
+export function resoWith(id, list) {
+  const has = new Set((list || []).map((m) => m.id));
+  for (const k in RESONANCE) {
+    const R = RESONANCE[k];
+    if ((R.a === id && has.has(R.b)) || (R.b === id && has.has(R.a))) return k;
+  }
+  return '';
+}
+// 三選一的選項標上共鳴（o.rs；多人時房主替客機標好送過去）
+export function resoTag(opts, list) {
+  for (const o of opts || []) {
+    const k = MODULES[o.id] && MODULES[o.id].legend ? resoWith(o.id, list) : '';
+    if (k) o.rs = k;
+  }
+  return opts;
 }
 // 共鳴：持有兩家委託方的傳說模組時，三選一變成四選一
 export function legendPickN(list, n = 3) {

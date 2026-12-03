@@ -7,8 +7,9 @@ import { escHtml } from '../core/html.js';
 import { clamp } from '../core/math.js';
 import { MS } from '../core/scale.js';
 import { EXIT_REWARDS, SEG_TYPES, SORTIES } from '../data/campaign.js';
-import { MODULES, modLabel, modOffer, modsPm } from '../data/modules.js';
+import { LEGEND_MAX, MODULES, legendPickN, modLabel, modOffer, modsPm, resoTag } from '../data/modules.js';
 import { START_ASM } from '../data/parts.js';
+import { wingFor } from '../data/wingmen.js';
 import { pilotPayload, sanitizePayload } from '../data/pilot.js';
 import { SPEAKERS, speakerBadge } from '../data/story.js';
 import { MechEntity } from '../entities/mech-entity.js';
@@ -35,6 +36,18 @@ Object.assign(Game.prototype, {
     if (!SORTIES[sid] || (!job && ['locked', 'hidden'].includes(this.hubSortieState(sid)))) sid = 'c1s1';
     this.campStory().sortie = null;
     this.campBegin(sid);
+    // 委託板的雇用僚機（大廳勾選，房主付 SP；board.js 的 boardTake 照單人）
+    const S = (this.net && this.net.pvpSet) || {};
+    if (job && this.camp && S.hire) {
+      const cost = this.boardHireCost();
+      if (this.save.coam >= cost) {
+        this.save.coam -= cost;
+        this.writeSave();
+        this.camp.wingHire = true;
+        this.camp.wingK = wingFor(this.campLastPick(9));
+        this.campCheckpoint();
+      } else this.flashMsg('SP 不足：這次不雇用僚機', 0xff8a50, 2.4);
+    }
     // 委託板的「帶傷出擊」：每個人都從 AP 30%、沒有修復套件開始
     if (job && this.camp && job.rule === 'lowAp') {
       const low = { hp: 0.3, kits: 0, ammo: {} };
@@ -48,7 +61,7 @@ Object.assign(Game.prototype, {
   // 客機的模組存在房主存檔的 story.mpMods（以暱稱對應，延續到整章結束）；房主自己的用 campMods
   campMpMods() {
     const st = this.campStory();
-    const ch = this.campSortie().chapter;
+    const ch = this.camp ? this.campSortie().chapter : this.campEndCh; // 結果畫面：campEnd 記下的章
     if (!st.mpMods || st.mpMods.chapter !== ch) st.mpMods = { chapter: ch, by: {} };
     return st.mpMods.by;
   },
@@ -151,6 +164,7 @@ Object.assign(Game.prototype, {
       pad,
       intel,
       sv,
+      wr: this.wingViewSer(), // 倒地的僚機與救援進度（wing.js；不進 vk）
       vk: JSON.stringify([ex.map((e) => e.slice(0, 3)), pad, intel, sv]),
     };
   },
@@ -316,19 +330,49 @@ Object.assign(Game.prototype, {
     return true;
   },
   // ---------- 房主：模組（每人各自三選一）、獎勵 ----------
-  campMpPick(faction) {
+  // legend＝固定放一個傳說模組（精英、大型兵器擊破後；2026-12-03 起客機也有）、ti＝標題
+  campMpPick(faction, legend, ti) {
     const n = this.net;
     for (const pl of n.players.filter((p) => p.online && p.slot !== n.me)) {
-      const opts = modOffer(this.campModsFor(pl), faction, Math.random);
-      if (opts.length) n.tr.send(pl.peerId, { t: 'cpick', f: faction, opts });
+      const mods = this.campModsFor(pl);
+      const opts = modOffer(mods, faction, Math.random, legendPickN(mods), !!legend); // 共鳴＝四選一
+      this.campMpRes(pl, mods, opts); // 委託板的傳說模組預約（那位客機的）
+      resoTag(opts, mods); // 共鳴的組合技（客機的卡片照 o.rs）
+      if (opts.length) n.tr.send(pl.peerId, { t: 'cpick', f: faction, opts, ti: ti || undefined });
     }
   },
+  // 客機的「傳說模組的預約」（board.js 的 boardEnd 記在房主存檔的 story.mpLgRes[暱稱]）：照單人的 campOpenPick——
+  // 這一次的三選一第一張換成它（還沒持有、傳說沒滿時；出現就用掉；接到預約的那一次出擊自己的不用掉）
+  campMpRes(pl, mods, opts) {
+    const st = this.campStory();
+    const R = st.mpLgRes && st.mpLgRes[pl.nick];
+    if (!R) return;
+    const sid = this.camp ? this.camp.sid : this.campEndSid;
+    if (!MODULES[R.id] || R.sid === sid) return;
+    const nLg = mods.filter((m) => MODULES[m.id] && MODULES[m.id].legend).length;
+    if (!mods.some((m) => m.id === R.id) && nLg < LEGEND_MAX) {
+      const k = opts.findIndex((o) => o.id === R.id);
+      if (k >= 0) opts.splice(k, 1);
+      opts.unshift({ id: R.id, lv: 1, res: true });
+      if (opts.length > Math.max(3, legendPickN(mods))) opts.pop();
+    }
+    delete st.mpLgRes[pl.nick];
+    this.writeSave();
+  },
   campOnPicked(p, d) {
-    if (!this.campMp() || !d || !MODULES[d.id]) return;
+    // 結果畫面（campEnd 之後 camp 已經清掉）：照 campEnd 記下的章
+    const endOk = !this.camp && this.campEndCh && this.net && this.net.role === 'host';
+    if (!(this.campMp() || endOk) || !d || !MODULES[d.id]) return;
     const by = this.campMpMods();
     const list = (by[p.nick] || []).slice();
     const cur = list.find((m) => m.id === d.id);
-    const lv = clamp(Math.round(d.lv) || 1, 1, 3);
+    // 傳說模組：不能升級、最多 LEGEND_MAX 個
+    if (
+      MODULES[d.id].legend &&
+      (cur || list.filter((m) => MODULES[m.id] && MODULES[m.id].legend).length >= LEGEND_MAX)
+    )
+      return;
+    const lv = MODULES[d.id].legend ? 1 : clamp(Math.round(d.lv) || 1, 1, 3);
     if (cur) cur.lv = Math.max(cur.lv, lv);
     else list.push({ id: d.id, lv });
     by[p.nick] = list;
@@ -431,10 +475,27 @@ Object.assign(Game.prototype, {
       case 'nemdown':
         this.nemDown(+d.id, false);
         return true;
+      case 'jrew': {
+        // 委託板的委託報酬（board.js 的 boardEnd）：素材入帳、預約的傳說模組（記在房主那邊）
+        const m = d.m && typeof d.m === 'object' ? d.m : {};
+        for (const k in m) this.lootMat(k, Math.max(0, Math.min(99, Math.round(+m[k] || 0))));
+        if (d.lg && MODULES[d.lg])
+          this.flashMsg(`委託報酬：預約了傳說模組「${MODULES[d.lg].name}」`, 0xffd060, 3.2);
+        return true;
+      }
       case 'cpick':
+        // 已經有一個開著（結果畫面一次送好幾個）：排隊，關掉時接著開（tactics.js 的 campClosePick）
+        if (document.getElementById('modPick').classList.contains('on')) {
+          (this.cpickQ = this.cpickQ || []).push(d);
+          return true;
+        }
         this.campShowPick(
           (d.opts || []).filter((o) => MODULES[o.id]),
-          d.price ? '補給站的商店' : `${(EXIT_REWARDS['mod_' + d.f] || {}).name || '戰術模組'}：選一個`,
+          d.price
+            ? '補給站的商店'
+            : typeof d.ti === 'string'
+              ? d.ti.slice(0, 40)
+              : `${(EXIT_REWARDS['mod_' + d.f] || {}).name || '戰術模組'}：選一個`,
           (o) => this.net.tr.send(this.net.hostPeer, { t: 'cpicked', id: o.id, lv: o.lv }),
           d.price,
         );
@@ -482,6 +543,7 @@ Object.assign(Game.prototype, {
     const C = this.campC;
     if (!C || !v) return;
     C.view = v;
+    this.wingClientRing(v.wr); // 倒地的僚機的救援圈（wing.js）
     if (C.vk === v.vk) return;
     C.vk = v.vk;
     this.campClearClientVis();

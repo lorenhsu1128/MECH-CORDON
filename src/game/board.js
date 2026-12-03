@@ -12,6 +12,11 @@ import { THEMES } from '../world/world.js';
 import { Game } from './game.js';
 
 Object.assign(Game.prototype, {
+  // 雇用僚機的價錢（委託板、多人大廳的委託）
+  boardHireCost() {
+    const B = this.boardEnsure();
+    return HIRE_COST[0] + HIRE_COST[1] * B.chapter;
+  },
   // 這次出擊的規則（委託板的出擊才有）
   campRule(k) {
     const c = this.camp;
@@ -120,7 +125,7 @@ Object.assign(Game.prototype, {
     const st = this.campStory();
     if (st.sortie) return this.flashMsg('還有進行中的出擊：先繼續或放棄它', 0xff8a50, 2.2);
     if (hire) {
-      const cost = HIRE_COST[0] + HIRE_COST[1] * B.chapter;
+      const cost = this.boardHireCost();
       if (this.save.coam < cost) return this.flashMsg('SP 不足', 0xff4d4d, 1.2);
       this.save.coam -= cost;
     }
@@ -153,6 +158,14 @@ Object.assign(Game.prototype, {
       st.lgRes = job.lg;
       st.lgResSid = c.sid; // 這次出擊自己的三選一（結果畫面的）不用掉
       this.flashMsg(`委託報酬：預約了傳說模組「${MODULES[job.lg].name}」`, 0xffd060, 3.2);
+    }
+    // 多人：客機也拿到素材；傳說模組的預約記在房主存檔（story.mpLgRes[暱稱]，campaign-mp.js 的 campMpRes）
+    if (this.campMp()) {
+      const n = this.net;
+      for (const pl of n.players.filter((p) => p.online && p.slot !== n.me)) {
+        if (job.lg && MODULES[job.lg]) (st.mpLgRes = st.mpLgRes || {})[pl.nick] = { id: job.lg, sid: c.sid };
+        n.tr.send(pl.peerId, { t: 'jrew', m: { ...job.mats }, lg: job.lg && MODULES[job.lg] ? job.lg : '' });
+      }
     }
     B.jobs = B.jobs.filter((j) => j !== job);
     this.writeSave();

@@ -280,6 +280,11 @@ Object.assign(Game.prototype, {
       }
       case 'gear':
         return this.gearNetEvent(e); // 零件品級的掉落：每位玩家各自得到（gear-loot.js）
+      case 'amat': {
+        // 空戰的素材（loot.js 的 lootKilled）：擊墜的是自己
+        if (e.slot === this.net.me && Array.isArray(e.m)) this.lootAirGot(e.m.slice(0, 12).map(String));
+        return true;
+      }
       case 'pkGot': {
         if (e.slot === this.net.me && e.k.startsWith('mat_')) {
           this.lootMat(e.k.slice(4), 1); // 素材（loot.js）

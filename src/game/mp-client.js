@@ -446,7 +446,15 @@ Object.assign(Game.prototype, {
         }
         break;
       case 'msg':
+        if (e.to !== undefined && e.to !== this.net.me) break; // 只給某個人的（傳說模組的提示，mech-legend.js 的 lgMsg）
         this.flashMsg(e.txt, e.c, e.d || 1.6, e.o);
+        break;
+      case 'lgz':
+      case 'lgf':
+        this.lgNetEv(e); // 傳說模組的零式加速、停滯力場（tactics.js）
+        break;
+      case 'wcomm':
+        this.wingCommClient(e.l); // 僚機的通訊（wing.js）
         break;
       case 'alert':
         this.flashAlert(e.txt);
@@ -522,6 +530,7 @@ Object.assign(Game.prototype, {
   },
   clientTick(dt) {
     const n = this.net;
+    if (this.lgZeros || this.lgFields) this.lgClientTick(dt); // 傳說模組的零式加速、停滯力場（tactics.js）
     if (this.spectator) {
       const alive = this.fp ? this.spectateList() : this.players.filter((x) => !x.dead);
       if (alive.length && this.specMode !== 'boss') {

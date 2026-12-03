@@ -240,7 +240,8 @@
 - **被咬尾**：客機自己算（`airClientTick` → `airTailTick`）：名額看快照的 `aw & 8`、機首看敵機的速度方向（客機沒有 `airPit`），提示、聲音與 ECHO 照單人。
 - **MS-4／MS-8 的多目標鎖定**：客機自己鎖（`airMlTick`，HUD 與鎖定音），輸入多 `ml`＝鎖滿的目標 id（`airMlIds`）；房主 `hostAirInput` 檢查陣營與距離（`ML_R`×1.3）後設那台的 `airML`，齊射照原本的 `airMlTargets`。
 - **空中倒地**：倒地的機體以 `AIR.DOWN_BRAKE`（每秒 90 m/s）煞停、懸停在原地（`airMove`，以前照巡航速度一直往前飛），救援的距離放寬到 `AIR.REVIVE_R` 60 m（`mp-host.js` 的 `reviveR`，HUD 的救援圈跟著）；倒地時不能發射空戰導彈、不回復。房主自己倒地時雷達站、作戰設定、攻擊名額照跑（主迴圈呼叫 `airWorldTick`，以前在 `updatePlayer` 裡、房主倒地就停了）。
-- `NET_VERSION` 11.64。冒煙測試 `testMpAirFree`（大廳的設定、雙方飛行、客機的計分時間、攻擊名額、被咬尾、多目標鎖定、空中救援）。
+- **素材**：空中擊墜的素材給擊墜的玩家（`loot.js` 的 `lootAirWho`、客機的 `amat` 事件），以前多人時只入房主的帳。
+- `NET_VERSION` 11.64（素材與僚機的同步是 11.65）。冒煙測試 `testMpAirFree`（大廳的設定、雙方飛行、客機的計分時間、攻擊名額、被咬尾、多目標鎖定、空中救援）。
 
 ## 分期
 

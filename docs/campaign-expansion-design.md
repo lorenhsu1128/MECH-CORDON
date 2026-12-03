@@ -156,7 +156,7 @@ SEG_TYPES.stealth = {
 | 聖域     | 不死鳥     | 每段一次，AP 歸零時以 30% 復活並放出衝擊波        |
 | 聖域     | 堡壘       | 站著不動 1 秒後減傷 40%，並且 ACS 不累積          |
 
-- **組合技**：同時持有兩家的傳說模組時出現「共鳴」（例如殘影＋分裂彈頭＝殘影也會發射導彈）。初版 4 個，之後再加。
+- **組合技**：同時持有兩家的傳說模組時出現「共鳴」（例如殘影＋分裂彈頭＝殘影也會發射導彈）。初版 4 個，之後再加。——第二版（2026-11-10）改成四選一；2026-12-03 另外做了 12 組專屬的共鳴組合技，見 `docs/gear-rarity-design.md` 第 8 節的「共鳴的組合技」。
 - **實作**：模組的 `fx` 加旗標，行為寫在對應的地方（`fire`、`takeDamage`、`move` 的 QB），只在房主／單機判定；外觀用會轉送的 fx。
 - 白話說明、適用性（`MOD_TIPS`、`modFit`）一併補上。
 
@@ -364,7 +364,7 @@ SEG_TYPES.stealth = {
 - **套用**（`data/pilot.js`）：`pilotPayload` 的 pve 帶裝備中零件的調校 `tn`（`tuneOfAsm`），`sanitizePayload` 整理、`computePilotMods` 放進 `pm.tn`；`applyPilotStats` 把機體零件的調校加進同一套增量，`pilotWeaponDef` 加上武器的。PvP 不套用（只有 pve 帶）。多人時客機的調校由房主照 payload 套用。
 - **掉落**（`game/loot.js`，房主／單機，`onEnemyKilled`）：一般敵人 12% 掉合金（帶詞綴 ×2.5），帶詞綴與敵對 AC 有機會掉電子零件，精英、宿敵、Boss、大型兵器掉能量核心，Boss 與大型兵器掉傳說殘片；掉落物 `mat_<種類>`（撿到的人入帳，客機由 `pkGot` 事件）。具名 AC、宿敵、Boss、大型兵器有 35% 掉它裝備的零件（每位玩家各自得到，`lootPart` 事件；已擁有的換成電子零件 ×2）。撤離區段的回收物資另外給合金與電子零件。結果畫面列出這次拿到的（`lootRows`）。
   2026-11-09：精英區段的具名 AC 以 `isElite`（`campSpawnType` 設定）掉能量核心（之前沒有地方設定這個旗標，永遠不掉）；
-  一般任務增援的敵對 AC 不算精英。空戰（`airMode`：空域、主線的空戰區段）的素材不放在地面，直接入帳並在畫面上跳出名稱。
+  一般任務增援的敵對 AC 不算精英。空戰（`airMode`：空域、主線的空戰區段）的素材不放在地面，直接入帳並在畫面上跳出名稱；多人時給擊墜的玩家（不是玩家打下的給最近的玩家，`lootAirWho`），客機由 `amat` 事件入帳（`lootAirGot`，2026-12-03）。
   **傳說殘片的用途＝調校的限界突破**：每個零件可以突破 2 次（傳說殘片 ×1＋15000 C、×2＋30000 C），每次合計上限 +1（5 → 7），
   項目的級數上限 3 不變；記在調校表的 `_x`（`data/tune.js` 的 `TUNE_BREAK`／`tuneCap`／`tuneLevels`，`sanitizeTune` 照它決定上限，
   所以多人的房主校正也一致），重置調校不退突破。
@@ -402,7 +402,7 @@ SEG_TYPES.stealth = {
 ### 第 9 期（2026-11-08）：僚機
 
 - **角色**（`data/wingmen.js`、說話者 `SPEAKERS.basalt`／`wren`）：巴索 BASALT（老練的傭兵，卡斯特隆／維爾威路線，組裝沿用 VOLKER）、芮恩 WREN（新人，艾瑟立克／聖域路線，組裝沿用 HORNET）。依這次出擊選的或存檔裡最近的抉擇（`wingFor`），還沒抉擇時是 BASALT。
-- **同行的出擊** `WING_SORTIES`：c2s2、c3s1、c4s2、c5s1、c6s2（每章一個）；簡報的敵情多一列「僚機同行」（`wingBriefHtml`）。只有單人。
+- **同行的出擊** `WING_SORTIES`：c2s2、c3s1、c4s2、c5s1、c6s2（每章一個）；簡報的敵情多一列「僚機同行」（`wingBriefHtml`）。2026-12-03 起多人也有：跟著房主、照房主的指令，任何人都能救（客機的救援圈 `wingClientRing`），僚機的通訊以 `wcomm` 給全體（`wingComm`）；大廳選了委託板的委託時多一列「僚機：雇用（房主付 SP）」（`pvpSet.hire`，`campBeginMp` 扣房主的 SP，價錢 `boardHireCost`）。冒煙測試 `testMpLegend`。
 - **生成**（`game/wing.js` 的 `wingSpawn`，`campEnterSeg` 的 `campSpawnType` 之後）：友軍 AC（team ally、不會離場、`a.wing`＝角色），補給與空戰區段不出。AP 延續到下一段（`wingCapture` 記在 `camp.wingHp`），倒地沒救的下一段以 50% 回來。
 - **指令**（動作 `wing`：Z 鍵、手把十字鍵左；設定的按鍵清單也有）：集中攻擊（打玩家鎖定的目標，預設）→ 自由攻擊 → 跟著我（待在 28 m×DS 內、不追遠的敵人）→ 守在這裡（守住下指令的位置）。`entities/mech-wing.js`：`updateAI` 選好目標後 `wingTarget`、要開始移動前 `wingMove`（離錨點太遠時先回去）。
 - **倒地與救援**：AP 歸零時 `wingDown`（不擊破、`downed`、敵人不再瞄準、無敵），站在旁邊（7 m×MS）3 秒救起來（AP 40%，`wingTick`）。2026-11-10 使用者回報 Boss 戰救不起來後改成：倒地的僚機腳下有綠色的救援圈（範圍＝`REVIVE_R` 7 m×MS 的水平距離，高度容許 `REVIVE_Y` 12 m×MS，跳起來、懸浮躲攻擊不中斷），圈本身兼進度條（從 12 點方向順時針填滿，`render/ground-marks.js` 的 `buildReviveRing`／`reviveRingSet`）；被打不會中斷；離開圈時進度每秒退回 `REVIVE_DECAY` 0.2 秒（以前一離開就歸零）；救起來要的時間 `REVIVE_T` 3 → 2 秒。

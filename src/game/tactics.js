@@ -13,6 +13,9 @@ import {
   modLabel,
   modOffer,
   modsPm,
+  RESONANCE,
+  resoOf,
+  resoTag,
 } from '../data/modules.js';
 import { BRIEFINGS, FACTIONS } from '../data/story.js';
 import { Game } from './game.js';
@@ -66,18 +69,43 @@ Object.assign(Game.prototype, {
   // 傳說模組「停滯力場」：投射物在力場裡的時間倍率（projectile.js 的 update）
   // 「零式加速」：持有者 30 m 內的敵人投射物 ×0.35
   lgFieldK(p) {
-    const Z = this.lgZero;
-    if (Z && Z.t > 0 && this.lgHostileShot(p, Z.owner) && p.pos.distanceTo(Z.owner.pos) < 30 * this.fx.k)
-      return 0.35;
+    for (const Z of this.lgZeros || [])
+      if (Z.t > 0 && this.lgHostileShot(p, Z.owner) && p.pos.distanceTo(Z.owner.pos) < 30 * this.fx.k)
+        return 0.35;
     for (const f of this.lgFields || [])
       if (f.t > 0 && this.lgHostileShot(p, f.owner) && p.pos.distanceTo(f.pos) < f.r) return 0.3;
     return 1;
   },
   // 傳說模組「零式加速」：敵人的時間倍率（game.js 的 aiStep；持有者 30 m 內）
   lgZeroK(e) {
-    const Z = this.lgZero;
-    if (!Z || Z.t <= 0 || Z.owner.dead) return 1;
-    return e.pos.distanceTo(Z.owner.pos) < 30 * this.fx.k ? 0.35 : 1;
+    for (const Z of this.lgZeros || [])
+      if (Z.t > 0 && !Z.owner.dead && e.pos.distanceTo(Z.owner.pos) < 30 * this.fx.k) return 0.35;
+    return 1;
+  },
+  // 客機（多人）：房主的零式加速 lgz、停滯力場 lgf——客機的子彈也照它變慢；計時由這裡（clientTick）倒數
+  lgNetEv(e) {
+    const o = this.entById(+e.i);
+    if (!o) return;
+    const d = Math.max(0, Math.min(10, +e.d || 0));
+    if (e.t === 'lgz') {
+      this.lgZeros = (this.lgZeros || []).filter((z) => z.owner !== o);
+      this.lgZeros.push({ owner: o, t: d });
+    } else if (Array.isArray(e.p)) {
+      const pos = new THREE.Vector3(+e.p[0] || 0, +e.p[1] || 0, +e.p[2] || 0);
+      (this.lgFields = this.lgFields || []).push({ owner: o, pos, r: +e.r || 0, t: d, ringT: 99 });
+    }
+  },
+  lgClientTick(dt) {
+    if (this.lgZeros) {
+      for (const z of this.lgZeros) z.t -= dt;
+      this.lgZeros = this.lgZeros.filter((z) => z.t > 0);
+      if (!this.lgZeros.length) this.lgZeros = null;
+    }
+    if (this.lgFields) {
+      for (const f of this.lgFields) f.t -= dt;
+      this.lgFields = this.lgFields.filter((f) => f.t > 0);
+      if (!this.lgFields.length) this.lgFields = null;
+    }
   },
   // 改變打法的模組：擊破時（mission.js 的 onEnemyKilled，房主／單機）
   modKillFx(e, from) {
@@ -140,6 +168,7 @@ Object.assign(Game.prototype, {
       st.lgResSid = null;
       this.writeSave();
     }
+    resoTag(opts, this.campMods()); // 共鳴的組合技（卡片上的金色一行）
     // 冒煙測試：直接選第一個（傳說模組會改變打法，自動選的時候略過，其他測試的結果才穩定）
     if (this.autoPickMod)
       return opts.length && this.campTakeMod(opts.find((o) => !MODULES[o.id].legend) || opts[0]);
@@ -182,7 +211,7 @@ Object.assign(Game.prototype, {
       .join('');
     // 傳說模組：金框、★、沒有等級（data/modules.js 的 legend）
     if (M.legend)
-      return `<div class="mpCard legend" style="border-color:#ffd060;--mc:#ffd060"><div class="mpTag" style="color:#ffd060">★ 傳說模組　${escHtml(tag)}</div><b>${escHtml(M.name)}</b><div class="mpTip">${escHtml(M.desc)}</div><div class="dim">改變規則、不能升級；最多持有 ${LEGEND_MAX} 個。持有兩家的傳說時共鳴：之後的三選一變成四選一</div><button data-i="${i}"${price && this.save.coam < price ? ' disabled' : ''}>${escHtml(btn)}${price ? `（${price.toLocaleString()} SP）` : ''}</button></div>`;
+      return `<div class="mpCard legend" style="border-color:#ffd060;--mc:#ffd060"><div class="mpTag" style="color:#ffd060">★ 傳說模組　${escHtml(tag)}</div><b>${escHtml(M.name)}</b><div class="mpTip">${escHtml(M.desc)}</div>${o.rs && RESONANCE[o.rs] ? `<div class="mpReso">✦ 共鳴「${escHtml(RESONANCE[o.rs].name)}」：${escHtml(RESONANCE[o.rs].desc)}</div>` : ''}<div class="dim">改變規則、不能升級；最多持有 ${LEGEND_MAX} 個。持有兩家的傳說時共鳴：之後的三選一變成四選一</div><button data-i="${i}"${price && this.save.coam < price ? ' disabled' : ''}>${escHtml(btn)}${price ? `（${price.toLocaleString()} SP）` : ''}</button></div>`;
     return `<div class="mpCard" style="border-color:${col};--mc:${col}"><div class="mpTag" style="color:${col}">${escHtml(tag)}${o.lv > 1 ? `　強化 Lv${o.lv - 1} → Lv${o.lv}` : '　新'}</div><b>${escHtml(M.name)} Lv${o.lv}</b><div class="mpTip">${escHtml(MOD_TIPS[o.id] || M.desc)}</div><div class="dim">${vals}</div>${fit ? `<div class="mpFit${fit.bad ? ' bad' : ''}">${escHtml(fit.txt)}</div>` : ''}<button data-i="${i}"${price && this.save.coam < price ? ' disabled' : ''}>${escHtml(btn)}${price ? `（${price.toLocaleString()} SP）` : ''}</button></div>`;
   },
   campTakeMod(o) {
@@ -213,6 +242,11 @@ Object.assign(Game.prototype, {
             : this.campOpenPick(q.f, q.title, q.legend),
         300,
       );
+    }
+    // 客機：房主送來、排隊中的三選一（campaign-mp.js 的 cpick）
+    if (this.cpickQ && this.cpickQ.length && this.net && this.net.role === 'client') {
+      const d = this.cpickQ.shift();
+      setTimeout(() => this.campClientMsg(d), 300);
     }
     this.campChoicePendShow(); // 排隊的抉擇說明卡（guide.js）
     this.fpRelock(); // 追尾／第一人稱：選完直接回到瞄準（first-person.js）
@@ -261,6 +295,7 @@ Object.assign(Game.prototype, {
     $('mpSub').textContent = price
       ? `用 SP 購買（持有 ${this.save.coam.toLocaleString()} SP）`
       : '選一個（從下一個區段開始生效，延續到這一章結束）';
+    if (!price && opts[0] && opts[0].res) $('mpSub').textContent += '；★ 第一張是委託板預約的傳說模組';
     $('mpCards').innerHTML = opts
       .map((o, i) => this.modCardHtml(o, i, price ? '購買' : '選擇', price))
       .join('');
@@ -284,7 +319,11 @@ Object.assign(Game.prototype, {
   campModsHtml() {
     const list = this.campMods();
     if (!list.length) return '<span class="dim">戰術模組：尚未取得</span>';
+    const rs = resoOf(list)
+      .map((k) => `<span class="modChip reso">✦ 共鳴「${escHtml(RESONANCE[k].name)}」</span>`)
+      .join('');
     return (
+      rs +
       '<span class="dim">戰術模組：</span>' +
       list
         .map((m) => {

@@ -144,6 +144,10 @@ Object.assign(Game.prototype, {
   // 客機每格（clientTick）：空戰導彈的裝填顯示、追著自己的導彈的警報、飛掠聲、被咬尾、MS-4／MS-8 的多目標鎖定
   airClientTick(p, dt) {
     if (p.aam) p.aamTick(dt);
+    // 轟炸機的飛行循環音（房主在 airBomberAI 播；客機照快照的 aq[2]）
+    for (const e of this.enemies)
+      if (!e.dead && e.airQ && e.airQ[2] === 1 && SFX.dist(e.center()) < 600)
+        SFX.loopAt('bomber' + e.id, '@air_bomber_loop', 0.7, 1, e.center());
     this.airMslWarn(p, dt);
     this.airFlybyTick(p);
     if (p.downed) {
