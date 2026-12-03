@@ -897,7 +897,7 @@ export const BEAST_DEFS = [
         kb: 6,
         high: 10,
         open: 1.6,
-        carry: { t: 4, dmg: 350, im: 1400, toss: 26 },
+        carry: { t: 4, dmg: 350, im: 1400, toss: 18 }, // toss＝甩出去的水平速度（舊尺度 m/s，約飛 23 m）
         grip: { bite: [0.49, 0.79], dmg: 260, im: 500, rel: 0.6 },
         sel: { d1: 5, a1: 0.35, w: 2 },
       },

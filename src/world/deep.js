@@ -91,6 +91,12 @@ export const DEEP_HZ = {
     dps: 140,
   },
 };
+// 深層的一般敵人每層加強（Boss 不加：強度另外校正過；第 3 層以後不再加，game/campaign.js 的 campEnterSeg）
+export const DEEP_FOE = { hp: 0.06, dmg: 0.04 };
+export function deepFoeK(w) {
+  const n = w && w.deep ? Math.min(w.depth, DEEP_MAX) : 0;
+  return { hp: 1 + DEEP_FOE.hp * n, dmg: 1 + DEEP_FOE.dmg * n };
+}
 // 不發生環境事件的區段類型
 export const DEEP_NO_HZ = new Set(['boss', 'supply', 'air', 'colossus']);
 export const DEEP_MAX = 3; // 第 3 層以後效果不再加

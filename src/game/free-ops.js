@@ -32,6 +32,10 @@ import { LANDMARKS, landmarkKeys } from '../world/landmarks.js';
 import { VARIANTS, variantKeys } from '../world/variants.js';
 import { THEMES, corridorSpec } from '../world/world.js';
 import { HEAT } from './constants.js';
+
+// 選得到深度的主題（下降型；舊宇宙港是先接力再下降）、沒選變體時深層用的變體
+const DEEP_MODES = ['down', 'mixed'];
+const DEEP_VAR = { spaceport: 'hangar' };
 import { Game } from './game.js';
 
 const opt = (v, name, cur) =>
@@ -327,7 +331,7 @@ Object.assign(Game.prototype, {
           s.zone,
         ),
       );
-    if (th && ['down'].includes(THEME_MODE[th]))
+    if (th && DEEP_MODES.includes(THEME_MODE[th]))
       rows.push(
         this.foSel(
           '深度',
@@ -543,6 +547,9 @@ Object.assign(Game.prototype, {
     if (!s.variant) {
       const ks = variantKeys(th).filter((k) => !VARIANTS[th][k].border && fitsTheme(th, k, type, bd));
       v = ks.length && Math.random() < 0.5 ? pick(ks) : '';
+      // 先接力再下降的主題（舊宇宙港）：選了深度＝地下的那一段（主線的下降段用地下機庫）
+      const D = DEEP_VAR[th];
+      if (D && s.depth > 0 && VARIANTS[th][D] && fitsTheme(th, D, type, bd)) v = D;
     }
     const border = !!(v && VARIANTS[th][v].border);
     // 地標：Boss 區段沒有
@@ -562,7 +569,7 @@ Object.assign(Game.prototype, {
       weather: WEATHER_NAMES[s.weather] ? s.weather : null,
       zone: ZONE_NAMES[s.zone] ? s.zone : pick(Object.keys(ZONE_NAMES)),
       zoneAxis: Math.random() < 0.5 ? 0 : 1,
-      depth: THEME_MODE[th] === 'down' ? s.depth || 0 : 0,
+      depth: DEEP_MODES.includes(THEME_MODE[th]) ? s.depth || 0 : 0,
       col: COL_NAMES[s.col] ? s.col : '',
     };
     if (boss != null) {

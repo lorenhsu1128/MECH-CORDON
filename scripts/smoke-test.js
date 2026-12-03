@@ -30248,6 +30248,22 @@ async function testHitReact(browser, base) {
         .map((d) => d.id),
     ),
   );
+  // 只量關節角度的段落：推進時不算繪畫面（每格完整算繪佔了大部分的時間），量完恢復
+  const fast = (on) =>
+    page.evaluate((on) => {
+      const g = window.__game;
+      if (on && !g.__rm) {
+        g.__rm = g.renderMain;
+        g.__hd = g.drawHud;
+        g.renderMain = () => {};
+        g.drawHud = () => {};
+      } else if (!on && g.__rm) {
+        g.renderMain = g.__rm;
+        g.drawHud = g.__hd;
+        g.__rm = g.__hd = null;
+      }
+    }, on);
+  await fast(true);
   const r = await page.evaluate(
     ([SPLASH, WS]) => {
       const g = window.__game;
@@ -30419,6 +30435,7 @@ async function testHitReact(browser, base) {
   check(r.client === 'emp', `客機收到 hr 事件（${r.client}）`);
   check(r.cleared, '動作結束後清掉');
   // 第 3 期：四足、戰車腳的機甲、地面載具、直升機、無人機：整台的受擊動作
+  await fast(true);
   const br = await page.evaluate(() => {
     const g = window.__game,
       pl = g.player,
@@ -30515,12 +30532,14 @@ async function testHitReact(browser, base) {
     }
     return out;
   });
+  await fast(false);
   for (const [type, v] of Object.entries(br))
     check(
       v.maxA > 0.04 && v.minD > 0.02 && v.back < 0.02,
       `${type}（${v.cls}）：整台有受擊動作（最大 ${v.maxA}）、不同武器不同（最接近 ${v.minD}）、結束後回到原姿勢（差 ${v.back}）`,
     );
   // 第 4 期：專屬敵人（49 種模型）各自的受擊動作：整台（身體類別＋特有動作）與零件，結束後偏移歸零
+  await fast(true);
   const fr = await page.evaluate(() => {
     const g = window.__game,
       pl = g.player,
@@ -30593,6 +30612,7 @@ async function testHitReact(browser, base) {
     }
     return out;
   });
+  await fast(false);
   check(
     !fr.noTable.length && !fr.bad.length && fr.ok === fr.n && fr.n >= 49,
     `專屬敵人 ${fr.ok}／${fr.n} 種：整台與零件各自的受擊動作、結束後歸零${fr.noTable.length ? '；沒有表 ' + fr.noTable.join(' ') : ''}${fr.bad.length ? '；' + fr.bad.join('、') : ''}`,
@@ -30650,6 +30670,7 @@ async function testHitReact(browser, base) {
   );
   check(xr.cl[0] === 0.9 && xr.cl[1] === 1.5, `客機收到幅度與放大（${xr.cl}）`);
   // 第 2 期：近戰每一招自己的受擊變化（盾擊每把武器共用，只算一次）
+  await fast(true);
   const mr = await page.evaluate(() => {
     const g = window.__game,
       tg = window.__hrTg,
@@ -30696,6 +30717,7 @@ async function testHitReact(browser, base) {
     }
     return out;
   });
+  await fast(false);
   check(
     Object.values(mr.len).every(([a, b]) => a === b) && !mr.miss.length,
     `近戰每一招都有受擊變化（${Object.entries(mr.len)
@@ -37143,7 +37165,8 @@ async function testMantisGrab(browser, base) {
       pl.hp = pl.maxHp;
       const hp0 = pl.hp;
       b.beastClip('mGrab');
-      const o = { held: 0, up: 0, gw: 0, bites: 0, toss: false, esc: false };
+      const o = { held: 0, up: 0, gw: 0, bites: 0, toss: false, esc: false, far: 0 };
+      let rel = null;
       let last = hp0,
         held0 = false;
       for (let i = 0; i < 200; i++) {
@@ -37163,8 +37186,14 @@ async function testMantisGrab(browser, base) {
           }
           held0 = true;
         } else if (held0 && !o.toss && pl.hp < last - 1) o.toss = true;
+        // 甩出去之後到落地的水平距離
+        if (held0 && !(pl.sts && pl.sts.carry)) {
+          if (!rel) rel = pl.pos.clone();
+          else if (!pl.grounded || o.far === 0)
+            o.far = Math.max(o.far, Math.hypot(pl.pos.x - rel.x, pl.pos.z - rel.z));
+        }
         last = pl.hp;
-        if (!b.aiState.clip && held0) break;
+        if (!b.aiState.clip && held0 && pl.grounded) break;
       }
       o.dmg = Math.round(hp0 - pl.hp);
       return o;
@@ -37173,6 +37202,7 @@ async function testMantisGrab(browser, base) {
   check(a.held > 20 && a.up > 2, `抓住：夾在鐮刃之間離地（${a.held} 格、離地 ${a.up.toFixed(1)} m）`);
   check(a.gw > 0.8, `被抓的一方掙扎的動作（權重 ${a.gw.toFixed(2)}）`);
   check(a.bites >= 2 && a.toss, `啃兩口之後甩出去（啃 ${a.bites} 次、甩出去 ${a.toss}、合計 ${a.dmg}）`);
+  check(a.far > 10, `甩出去的水平距離（${a.far.toFixed(1)} m）`);
   const b = await run(true);
   check(b.esc, 'QB 兩次掙脫');
   await ctx.close();
@@ -37293,6 +37323,9 @@ async function testDeepLayers(browser, base) {
         roof: w.theme.roof ? +w.theme.roof.y.toFixed(2) : 0,
         on: !!g.deepHzOn(),
         goal: g.goalSpec(),
+        sh: g.scaleHp,
+        sd: g.scaleDmg,
+        v: w.variantKey,
         crys: w.obstacles.filter((o) => o.group && o.group.userData && o.group.userData.kind === 'crystal')
           .length,
       };
@@ -37326,11 +37359,12 @@ async function testDeepLayers(browser, base) {
     window.__pump(0.5);
     const auto = (g.deepN || 0) > n0;
     const other = go('grid086', 'rust', 1);
+    const sp = go('spaceport', '', 1);
     const sup = go('desert', 'tunnels', 2, 'supply');
     g.clearMission();
     g.campClearExits();
     g.camp = null;
-    return { d0, d2, d2b, ev, auto, other, sup };
+    return { d0, d2, d2b, ev, auto, other, sup, sp };
   });
   check(
     !r.d0.deep && r.d2.deep === 'rock',
@@ -37353,6 +37387,15 @@ async function testDeepLayers(browser, base) {
     `過關條件卡：層的名稱與環境事件的提示（${r.d2.goal && r.d2.goal.sub}／${r.d2.goal && r.d2.goal.opt}）`,
   );
   check(r.other.deep === 'steam' && r.other.on, `Lattice-9 的深層是蒸氣噴發（${r.other.deep}）`);
+  check(
+    Math.abs(r.d2.sh / r.d0.sh - 1.12) < 0.005 && Math.abs(r.d2.sd / r.d0.sd - 1.08) < 0.005,
+    `深層的一般敵人加強（AP ×${(r.d2.sh / r.d0.sh).toFixed(3)}、火力 ×${(r.d2.sd / r.d0.sd).toFixed(3)}）`,
+  );
+  check(/AP \+12%/.test(r.d2.goal.opt || ''), `過關條件卡寫出深層的敵人加強（${r.d2.goal.opt}）`);
+  check(
+    r.sp.deep === 'fuel' && r.sp.v === 'hangar',
+    `自由出擊：舊宇宙港選了深度＝地下機庫的深層（${r.sp.deep}、${r.sp.v}）`,
+  );
   check(r.sup.deep === 'rock' && !r.sup.on, '補給區段有深層的地圖、沒有環境事件');
   await ctx.close();
 }

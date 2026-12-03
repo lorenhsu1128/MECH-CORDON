@@ -11,7 +11,7 @@ import { clamp, rnd } from '../core/math.js';
 import { DS, MS } from '../core/scale.js';
 import { STATUS_DEFS, STATUS_KINDS, STATUS_MAX, STATUS_QB_N } from '../data/status.js';
 import { mergeGeos } from '../render/geometry.js';
-import { MechEntity } from './mech-entity.js';
+import { FLUNG_T, MechEntity } from './mech-entity.js';
 
 const isClient = (g) => !!(g.net && g.net.role === 'client');
 const _cp = new THREE.Vector3(),
@@ -282,6 +282,7 @@ Object.assign(MechEntity.prototype, {
       if (_cq.lengthSq() < 1e-4) _cq.set(-Math.sin(src.yaw), 0, -Math.cos(src.yaw));
       _cq.normalize().multiplyScalar(s.o.toss * DS);
       this.vel.set(_cq.x, 9 * DS, _cq.z);
+      this.flungT = FLUNG_T; // 落地前空中控制很弱（mech-entity.js 的 move）
     } else {
       this.vel.y = Math.min(this.vel.y, -(s.o.slam || 30) * DS);
       if (src) this.vel.addScaledVector(src.vel, 0.4);

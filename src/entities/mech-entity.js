@@ -116,6 +116,7 @@ import { AIR } from '../data/air.js';
 let MECH_ID = 0;
 
 // 射擊動作的武器槽位：[武器槽, 動作的鍵, 肩上武器]
+export const FLUNG_T = 1.6; // 被甩出去之後空中控制變弱的最長秒數（落地就結束）
 const ANIM_SLOTS = [
   ['rarm', 'r', false],
   ['larm', 'l', false],
@@ -3264,6 +3265,12 @@ export class MechEntity {
     if (g.zones && g.zones.length) g.zonePull(this, target); // 吸引區域（game/hazards2.js）
     if (g.devs && g.devs.length) g.devPush(this, target); // 地圖裝置的水流、減壓（game/devices-traps.js）
     let acc = this.qbT > 0 ? 60 : this.grounded || this.jumpT > 0 || this.vel.y > 0 ? 18 : 13;
+    // 被甩出去（螳螂的捕捉，mech-status.js 的 statusDrop）：落地前空中控制很弱，照甩出去的速度飛
+    if (this.flungT > 0) {
+      this.flungT -= dt;
+      if (this.grounded && this.flungT < FLUNG_T - 0.15) this.flungT = 0;
+      else acc = Math.min(acc, 1.2);
+    }
     if (g.bfs && g.bfs.length) acc = g.bfMove(this, target, acc); // Boss 改版的場地：流沙、冰面、坑洞（game/boss-field.js）
     if (!this.melee.active) {
       this.vel.x = lerp(this.vel.x, target.x, Math.min(1, acc * dt));

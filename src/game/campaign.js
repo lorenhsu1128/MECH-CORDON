@@ -1,6 +1,7 @@
 // Game：主線任務模式（設計見 docs/campaign-design.md）
 // 出擊狀態集中在 this.camp（之後多人由房主持有）：區段鏈、地圖上的出口、轉場、轉場整備、紀錄點、狀態延續（第 1 期）；
 // 區段類型、主題變體／地標／時間與天候／深度／作戰區域形狀的排程、跨主題入口（第 2 期）
+import { deepFoeK } from '../world/deep.js';
 import { SFX } from '../audio/audio.js';
 import { escHtml } from '../core/html.js';
 import { clamp, pick, rnd } from '../core/math.js';
@@ -393,8 +394,9 @@ Object.assign(Game.prototype, {
     this.isBossLevel = !!bd;
     this.enemyPointsTotal = 0;
     const sc = enemyScale(L, np),
-      scaleHp = sc.hp * (c.heat && c.heat.shield ? 1.35 : 1),
-      scaleDmg = sc.dmg;
+      dk = bd ? { hp: 1, dmg: 1 } : deepFoeK(this.world), // 垂直主題的深層：一般敵人每層加強（world/deep.js）
+      scaleHp = sc.hp * (c.heat && c.heat.shield ? 1.35 : 1) * dk.hp,
+      scaleDmg = sc.dmg * dk.dmg;
     this.scaleHp = scaleHp;
     this.scaleDmg = scaleDmg;
     c.cleared = false;
