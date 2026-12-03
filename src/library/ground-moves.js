@@ -717,6 +717,43 @@ const BOSS = [
     },
   },
   {
+    id: 'bs_mvHop',
+    name: 'Boss 的新招式：跳躍踏擊（跳過去、落地砸下＋衝擊波）',
+    who: '每隻有刁鑽度的 Boss（data/boss-moves.js：MONOLITH、TETRARCH、ARCHON、ANVIL、多足要塞、猩猩型…）',
+    src: 'entities/mech-boss-moves.js 的 bmvStart／bmvAct（落點預警從蓄力就畫、slam R 8 × MS、shock R 20）',
+    srcAt: [0, -36],
+    run: (S) => {
+      const p = tp(S);
+      S.warnCircle(p, 8 * MS, 1.5, 0xff3020);
+      S.at(1.5, () => (S.boom(p, 8 * MS), S.shock(p, 20, 26, 0.35)));
+    },
+  },
+  {
+    id: 'bs_mvDash',
+    name: 'Boss 的新招式：衝刺（路線預警、撞到＋沿路燃燒地面）',
+    who: '衝角、爐口衝撞、熔岩衝撞、旋殼滑行、撲咬突進…（data/boss-moves.js）',
+    src: 'entities/mech-boss-moves.js 的 bmvStart（warnPath，寬＝身體＋2 × MS）與 bmvTrail（每 10 公尺一個燃燒地面）',
+    srcAt: [0, -40],
+    run: (S) => {
+      const a = S.src.pos.clone(),
+        b = tp(S).add(V(0, 0, -10 * DS));
+      S.warnPath(a, b, 8 * MS, 1.1, 0xff3020);
+      for (let k = 1; k <= 3; k++) S.at(0.9 + k * 0.15, () => S.pool(a.clone().lerp(b, k / 4), 4, 6));
+    },
+  },
+  {
+    id: 'bs_mvRing',
+    name: 'Boss 的新招式：震吼、核心脈動（能量環＋地雷）',
+    who: '獸王震吼、導引脈衝、核心脈動、旋風、旋轉布雷…（data/boss-moves.js）',
+    src: 'entities/mech-boss-moves.js 的 bmvAct（ring＝pulseRing、mines＝b3Mines）',
+    srcAt: [0, -30],
+    run: (S) => {
+      S.pulse(S.src.center(), 26, 24);
+      for (let i = 0; i < 4; i++)
+        S.mine(tp(S).add(V((i - 1.5) * 6 * DS, 0, 4 * DS)), false, 6, i === 0 ? 4 : -1);
+    },
+  },
+  {
     id: 'bs_beastSlam',
     name: '機獸：跳躍重擊（中距離）',
     who: '機獸（獅、虎、熊、猩猩、螳螂）',

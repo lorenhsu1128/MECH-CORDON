@@ -32,6 +32,7 @@ import './entities/mech-boss-tier.js'; // Boss 改版：刁鑽度、失衡遞增
 import './entities/mech-boss-aggro.js'; // Boss 的目標選擇：玩家優先、友軍約一成（docs/boss-pressure-design.md）
 import './entities/mech-boss-press.js'; // Boss 的壓力：完美 QB 的時間窗、耐打配裝的倍率（docs/boss-pressure-design.md）
 import './entities/mech-boss-rhythm.js'; // Boss 的攻勢節奏：壓迫、換位、喘息（docs/boss-pressure-design.md）
+import './entities/mech-boss-moves.js'; // Boss 的新招式與機動（docs/boss-moves-design.md）
 import './game/map-extras.js';
 import './game/destruct.js';
 import './game/shockwave.js';

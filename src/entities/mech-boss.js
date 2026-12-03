@@ -61,7 +61,8 @@ Object.assign(MechEntity.prototype, {
     this.yaw = par.yaw;
   },
   // 不用 move() 的實體（部位、鑽地蟲）每格要做的事：計時器、ACS 回復、模型位置與閃光
-  bossTick(dt) {
+  // ex＝動作層多帶的狀態（新招式的人形 Boss：推進、跳躍，mech-boss-moves.js）
+  bossTick(dt, ex = null) {
     this.t += dt;
     if (this.stagGuardT > 0) this.stagGuardT -= dt;
     for (const k in this.weapons) {
@@ -94,7 +95,7 @@ Object.assign(MechEntity.prototype, {
     this.mesh.position.copy(this.pos);
     this.mesh.rotation.order = 'YXZ';
     this.mesh.rotation.y = this.yaw;
-    animateMech(this.model, dt, { t: this.t, leanX: 0, leanZ: 0, hr: this.hrState(), react: null });
+    animateMech(this.model, dt, { t: this.t, leanX: 0, leanZ: 0, hr: this.hrState(), react: null, ...ex });
     this.specialFx(dt);
     this.hrFoeApply();
     this.dmgApply(dt);

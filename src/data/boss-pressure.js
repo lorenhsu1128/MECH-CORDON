@@ -12,9 +12,11 @@ export const PRESS_DMG = {
   beast_tiger: 1.5,
   beast_bear: 1.2,
   // 拉回（改版之後太重）
-  artillery: 0.45,
+  // 2026-12-03 新招式與機動之後再拉回（docs/boss-moves-design.md）
+  artillery: 0.33,
   worm: 0.75,
-  heli: 0.75,
+  heli: 0.55,
+  beast_raptor: 0.7,
   beast_gorilla: 0.6,
   beast_mantis: 0.75,
 };

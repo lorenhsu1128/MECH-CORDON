@@ -398,7 +398,8 @@ Object.assign(MechEntity.prototype, {
   },
   // ----- 招式的零件 -----
   b3Dm() {
-    return this.dmgMul * (this.tierHalfK ? this.tierHalfK() : 1); // 只打斷一次的大招：減半
+    // 只打斷一次的大招：減半；bmvScale＝新招式拿掉每隻的火力校正（mech-boss-moves.js 的 bmvWith）
+    return this.dmgMul * (this.tierHalfK ? this.tierHalfK() : 1) * (this.bmvScale || 1);
   },
   // 迫擊砲雨：目標附近 R 公尺內 n 發（gap 秒間隔），每發有落點預警
   b3Rain(pl, n, R, gap) {

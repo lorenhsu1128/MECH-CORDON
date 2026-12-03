@@ -1271,6 +1271,7 @@ async function testBeast(browser, key) {
     for (const e of [...g.enemies]) e.dead || (e.depart ? e.depart() : e.die && e.die());
     g.waves = [];
     g.wavePend = null;
+    g.bmvOff = true; // 新招式與機動（mech-boss-moves.js）不插進來：這裡測每一招近戰與武器（新招式在 testBossMoves）
     // 地圖是隨機的：拿掉障礙物、整平地形，路線與光束才不會被擋（繞路與躍過障礙物另外用 scripts/beast-play.js 看）
     g.world.obstacles = [];
     for (const q of g.world.props || []) q.dead = true;
@@ -21819,6 +21820,170 @@ async function testJumpCam(browser, base) {
 // 結構損傷、不看防禦的大招、讀 QB、雜兵燃料的限制、依戰力的 Boss 詞綴、HUD 的三種畫面大小
 // Boss 的壓力（docs/boss-pressure-design.md）：目標選擇（友軍約一成）、完美 QB 的時間窗、耐打配裝的倍率、
 // Boss 打的衝擊不打折、攻勢節奏（壓迫 → 換位 → 喘息）、機獸的預警時間與出手的重新排時、跳躍重擊、繞圈的反制
+// Boss 的新招式與機動（docs/boss-moves-design.md）：每隻 Boss（36 隻，分 3 組）的每一招都放一次——
+// 開始、整台的動作（算繪時套上、算完還原）、位移、放完；機動的倍率；第一組另外看壓迫中自己會放招
+const BMV_GROUPS = [
+  'MONOLITH mirror flagship TETRARCH funnel duo phantom ARCHON trinity hunter sovereign interceptor',
+  'railgun worm heli furnace artillery rampart spider orbital train fortress ibis anvil',
+  'salamander gantry deckgun reactor beast_lion beast_tiger beast_bear beast_turtle beast_gorilla beast_scorpion beast_mantis beast_raptor',
+];
+async function testBossMoves(browser, base, gi) {
+  const keys = BMV_GROUPS[gi].split(' ');
+  console.log(`Boss 的新招式（第 ${gi + 1} 組：${keys.length} 隻）`);
+  const { ctx, page } = await newPage(browser, 'bossmoves' + gi);
+  await seededRandom(page);
+  await page.goto(base + '?test');
+  await waitVisible(page, 'title');
+  await freezeLoop(page);
+  const rows = [];
+  for (const key of keys) {
+    const r = await page.evaluate(
+      ({ key, natural }) => {
+        const g = window.__game;
+        const out = { key, moves: [], err: null };
+        try {
+          g.simSeen = () => ({ bossT: { [key]: 6 } });
+          g.save.level = 24;
+          g.simStart('boss', key);
+          g.state = 'bm-test';
+          const pl = g.player;
+          pl.die = function () {
+            this.hp = this.maxHp;
+          };
+          const b = g.bosses.find((e) => e.isBoss && !e.dead);
+          if (!b) return { ...out, err: '沒有 Boss' };
+          out.on = b.bmvOn();
+          const list = b.bmvOn() ? window.__bmvList(key) : [];
+          out.n = list.length;
+          const DS = window.__DS;
+          for (const mv of list) {
+            // 玩家放在這一招的距離中間（10～30 m）、Boss 的正前方
+            const dd = Math.max(10, Math.min(30, (mv.d[0] + mv.d[1]) / 2)) * DS;
+            const fx = -Math.sin(b.yaw),
+              fz = -Math.cos(b.yaw);
+            pl.pos.set(b.pos.x + fx * (dd + b.radius), b.pos.y, b.pos.z + fz * (dd + b.radius));
+            pl.pos.y = g.world.groundAt(pl.pos.x, pl.pos.z, b.pos.y + 20);
+            pl.vel.set(0, 0, 0);
+            pl.hp = pl.maxHp;
+            b.staggerT = 0;
+            b.acs = 0;
+            b.stagGuardT = 99; // 不會失衡（招式不被打斷）
+            b.aiState.mvCd = 99; // 不自己放
+            if (b.bmv) b.bmvEnd(true);
+            const p0 = b.pos.clone();
+            const perp = new THREE.Vector3(-fz, 0, fx);
+            b.bmvStart(mv, pl, perp);
+            const R = { id: mv.id, started: b.bmvLastId === mv.id, posed: !!b.bmvP && g.bmvPosed.has(b) };
+            let maxD = 0,
+              poseOk = null,
+              hpMin = pl.hp;
+            const T = mv.w + mv.a + mv.r;
+            const t = window.__pump(T + 1.2, () => {
+              maxD = Math.max(maxD, Math.hypot(b.pos.x - p0.x, b.pos.z - p0.z));
+              hpMin = Math.min(hpMin, pl.hp);
+              pl.hp = Math.max(pl.hp, pl.maxHp * 0.5);
+              // 出手後一點：套上整台的動作再還原，要回到原本的值
+              if (poseOk === null && b.bmv && b.bmv.t > mv.w + 0.03) {
+                const m = b.mesh;
+                const r0 = [
+                  m.rotation.x,
+                  m.rotation.y,
+                  m.rotation.z,
+                  m.position.x,
+                  m.position.y,
+                  m.position.z,
+                ];
+                b.bmvPose(true);
+                const r1 = [
+                  m.rotation.x,
+                  m.rotation.y,
+                  m.rotation.z,
+                  m.position.x,
+                  m.position.y,
+                  m.position.z,
+                ];
+                b.bmvPose(false);
+                const r2 = [
+                  m.rotation.x,
+                  m.rotation.y,
+                  m.rotation.z,
+                  m.position.x,
+                  m.position.y,
+                  m.position.z,
+                ];
+                const moved = r1.some((v, i) => Math.abs(v - r0[i]) > 1e-4);
+                const back = r2.every((v, i) => Math.abs(v - r0[i]) < 1e-6);
+                poseOk = moved && back;
+              }
+              return !b.bmv;
+            });
+            R.done = t >= 0 && !b.bmv;
+            // 放完之後再推進 3 秒：飛行中的砲彈、擴散中的衝擊波
+            window.__pump(3, () => {
+              hpMin = Math.min(hpMin, pl.hp);
+              pl.hp = Math.max(pl.hp, pl.maxHp * 0.5);
+              b.stagGuardT = 99;
+              return false;
+            });
+            R.mot = (mv.mot && mv.mot.k) || 'none';
+            R.moved = +(maxD / DS).toFixed(1);
+            R.poseOk = poseOk;
+            R.dmg = Math.round(pl.maxHp - hpMin);
+            out.moves.push(R);
+          }
+          out.agile = !!b.agile;
+          if (natural && b.bmvOn()) {
+            // 壓迫中自己會放招：玩家站在第一招的距離，推進 14 秒
+            const mv = list[0];
+            const dd = Math.max(10, Math.min(30, (mv.d[0] + mv.d[1]) / 2)) * DS;
+            pl.pos.set(b.pos.x + dd + b.radius, b.pos.y, b.pos.z);
+            pl.pos.y = g.world.groundAt(pl.pos.x, pl.pos.z, b.pos.y + 20);
+            b.aiState.mvCd = 1;
+            const n0 = b.bmvN || 0;
+            let press = 0;
+            window.__pump(14, () => {
+              pl.hp = Math.max(pl.hp, pl.maxHp * 0.5);
+              b.stagGuardT = 99;
+              if (b.prIs('press')) press++;
+              return false;
+            });
+            out.natural = (b.bmvN || 0) - n0;
+            out.press = press;
+            out.agN = b.agN || 0;
+          }
+        } catch (e) {
+          out.err = String((e && e.stack) || e).slice(0, 400);
+        }
+        return out;
+      },
+      { key, natural: key === keys[0] },
+    );
+    rows.push(r);
+  }
+  for (const r of rows) {
+    const bad = r.err || !r.on || r.n !== 2;
+    check(
+      !bad && r.agile,
+      `${r.key}：兩招都有（${r.n || 0}）、Boss 的機動 ${r.agile ? '✓' : '✗'} ${r.err || ''}`,
+    );
+    for (const m of r.moves || []) {
+      const needMove = m.mot !== 'none';
+      check(
+        m.started && m.posed && m.poseOk && m.done && (!needMove || m.moved > 1.5),
+        `${r.key}「${m.id}」：開始、整台的動作（套上再還原 ${m.poseOk}）、${needMove ? `位移 ${m.moved} m、` : ''}放完（傷害 ${m.dmg}）`,
+      );
+    }
+    if (r.natural !== undefined)
+      check(
+        r.natural >= 1,
+        `${r.key}：壓迫中自己會放招（14 秒 ${r.natural} 招、壓迫 ${r.press} 格、側閃 ${r.agN} 次）`,
+      );
+  }
+  const all = rows.flatMap((r) => r.moves || []);
+  const hit = all.filter((m) => m.dmg > 0).length;
+  check(hit >= all.length * 0.6, `招式打得到站著的玩家：${hit}／${all.length}`);
+  await ctx.close();
+}
 async function testBossPressure(browser, base) {
   console.log('Boss 的壓力：目標選擇、完美 QB、耐打配裝、攻勢節奏、機獸的出手');
   const { ctx, page } = await newPage(browser, 'bosspress');
@@ -37257,6 +37422,9 @@ const STEPS = [
   ['testBossTier', (c) => testBossTier(c.browser, c.base)],
   ['testBossHard', (c) => testBossHard(c.browser, c.base)],
   ['testBossPressure', (c) => testBossPressure(c.browser, c.base)], // Boss 的壓力（docs/boss-pressure-design.md）
+  ['testBossMoves:1', (c) => testBossMoves(c.browser, c.base, 0), { family: 'testBossMoves' }], // Boss 的新招式（docs/boss-moves-design.md）
+  ['testBossMoves:2', (c) => testBossMoves(c.browser, c.base, 1), { family: 'testBossMoves' }],
+  ['testBossMoves:3', (c) => testBossMoves(c.browser, c.base, 2), { family: 'testBossMoves' }],
   ['testBossZone', (c) => testBossZone(c.browser, c.base)],
   ['testVoidMaps', (c) => testVoidMaps(c.browser, c.base)],
   ['testJumpCam', (c) => testJumpCam(c.browser, c.base)],

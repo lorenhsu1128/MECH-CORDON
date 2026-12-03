@@ -355,8 +355,13 @@ Object.assign(Game.prototype, {
     const mv = this.mapv;
     const cmp =
       lab && lab.cmp ? lab.cmpArg() : mv && mv.cmp ? { P: this.styleThemed(mv.cmp), split: mv.split } : null;
-    if (this.post.enabled && this.post.ok) this.stylePipe.render(P, t, cmp);
-    else this.stylePipe.renderPlain(P, t);
+    this.bmvPoseAll(true); // Boss 新招式的整台動作：只在算繪時（game/bosses.js）
+    try {
+      if (this.post.enabled && this.post.ok) this.stylePipe.render(P, t, cmp);
+      else this.stylePipe.renderPlain(P, t);
+    } finally {
+      this.bmvPoseAll(false);
+    }
     this.waterAfter();
   },
   // 著色器預熱（docs/perf-threejs-upgrade.md）：three.js 要等網格第一次畫到才編譯它的著色器（一個 0.1～0.4 秒、畫面停住），

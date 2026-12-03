@@ -390,6 +390,12 @@ Object.assign(Game.prototype, {
           if (tgt && tgt.evadeGo) tgt.evadeGo(e.k, e.f, e.s);
         }
         break;
+      case 'bmv': // Boss 新招式的整台動作（mech-boss-moves.js 的 bmvStart；k＝null 是中斷）
+        {
+          const tgt = this.entById(e.i);
+          if (tgt && tgt.bmvPoseGo) tgt.bmvPoseGo(e.k, e.w, e.a, e.r, e.s, e.m);
+        }
+        break;
       case 'rx': // 受擊反應（房主的 MechEntity.reactSet）
         {
           const tgt = this.entById(e.i);

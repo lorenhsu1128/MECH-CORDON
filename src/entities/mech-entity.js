@@ -4046,6 +4046,8 @@ export class MechEntity {
       this.supOrbit(wish, d, dir, perp);
       handled = true;
     }
+    // Boss 的新招式（mech-boss-moves.js）：進行中這一格由招式移動與顯示，Boss 原本的 AI 不跑
+    if (this.isBoss && !handled && this.bmvOn() && this.bmvTick(dt, d, dir, perp, pl)) return;
     const sm = handled ? null : this.aiSpecialMove(sdt, d, dir, perp, wish, pl);
     if (handled) {
       /* 找射線／壓制的外圈 */
@@ -4233,6 +4235,12 @@ export class MechEntity {
           .normalize();
       }
       if (this.ai === 'ac' && d > 40 * K && Math.random() < dt * 0.5) ab = true;
+    }
+    // Boss 的機動：壓迫與換位時的側閃、換位時推進繞到側面（mech-boss-moves.js）
+    if (this.isBoss && this.agile) {
+      const ag = this.bmvAgile(dt, d, dir, perp, wish, pl);
+      if (ag && ag.qb) qb = true;
+      if (ag && ag.ab) ab = true;
     }
     const lgH = this.ledgeAI(dt, pl, wish); // 下層平台：跳回上層（虛空地圖）
     if (lgH !== null) hover = lgH;

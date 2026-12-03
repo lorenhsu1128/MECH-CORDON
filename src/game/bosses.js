@@ -262,4 +262,10 @@ Object.assign(Game.prototype, {
     this.waveAt = null;
     this.flashAlert(`第 ${ph} 型態 — 敵方增援空降`);
   },
+  // Boss 新招式的整台動作（entities/mech-boss-moves.js）：算繪前套上（on）、算完還原，不影響判定
+  bmvPoseAll(on) {
+    const S = this.bmvPosed;
+    if (!S || !S.size) return;
+    for (const e of S) if (!e.bmvPose(on) && on) S.delete(e);
+  },
 });

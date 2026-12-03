@@ -820,7 +820,10 @@ Object.assign(MechEntity.prototype, {
       }
       if (FL && s.air && d < this.radius + (pl.radius || 0) + 18) head = tyaw + s.orb * 2.3;
       const err = wrap(head - this.yaw);
-      goalSpd = (d > 30 * DS ? B.run : d > 12 * DS || s.go > 0 ? B.trot : B.walk) * this.bodyK('spd'); // 後腿壞了變慢
+      goalSpd =
+        (d > 30 * DS ? B.run : d > 12 * DS || s.go > 0 ? B.trot : B.walk) *
+        this.bodyK('spd') *
+        this.agK('spd'); // 後腿壞了變慢；機動的倍率（mech-boss-moves.js）
       // 壓迫中離得遠：爆發起步衝過去（比平常的奔跑快）；喘息：慢慢走
       if (pr && s.go > 0 && d > 14 * DS) goalSpd = Math.max(goalSpd, B.run * DASH_K * this.bodyK('spd'));
       if (pr && this.prIs('rest')) goalSpd = Math.min(goalSpd, B.walk * 0.6);
@@ -840,7 +843,7 @@ Object.assign(MechEntity.prototype, {
         }
       } else s.pT = 0;
       if (s.gun && s.gun.G.hold) goalSpd = 0; // 磁軌砲這類：停下來架砲（邊跑邊放的話鎖住方向之後砲口會跑掉）
-      turn = clamp(err * 4, -1, 1) * B.turn * (1 + 1.6 * (1 - Math.min(1, s.spd / B.run)));
+      turn = clamp(err * 4, -1, 1) * B.turn * this.agK('turn') * (1 + 1.6 * (1 - Math.min(1, s.spd / B.run)));
       if (s.go > 0) {
         s.go -= dt;
         // 出手的距離是實際的公尺（機獸的模型不乘建模倍率）
