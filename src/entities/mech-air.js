@@ -9,7 +9,7 @@
 //   敵人的空戰 AI（airAI，updateAI 選好目標後呼叫）：同一套飛行模型，追擊（前置量）、迎面太近時拉開、繞到背後用急轉彎、
 //     低空拉起、導彈快打到時翻滾閃避；手持武器在機首前方才開火，敵對 AC 另外帶空戰導彈；自殺無人機直接撞上來
 //   地面的防空（airSamTick）：防空砲另外定期發射空戰導彈
-// 只在單機（空域只有單人）；數值是公尺與秒（已經是新尺度的公尺，不再乘 DS）。
+// 判定只在房主／單機（多人時客機的飛行輸入由房主套用，game/air.js 的 hostAirInput）；數值是公尺與秒（已經是新尺度的公尺，不再乘 DS）。
 import { SFX } from '../audio/audio.js';
 import { clamp, lerp, rnd } from '../core/math.js';
 import { AIR } from '../data/air.js';
@@ -587,7 +587,7 @@ Object.assign(MechEntity.prototype, {
     const g = this.game,
       S = this.airAiS,
       B = g.airBase;
-    // 飛行的循環音（自製音效；空域只有單人）
+    // 飛行的循環音（自製音效；只在房主／單機播）
     if (!this.dead && SFX.dist(this.center()) < 600)
       SFX.loopAt('bomber' + this.id, '@air_bomber_loop', 0.7, 1, this.center());
     const fwd = dirOf(this.yaw, this.airPit || 0, _f);
