@@ -133,6 +133,17 @@ const SHOTS = {
     await SHOTS.garage(page);
     await page.evaluate(() => document.querySelector('#gTabs [data-tab="set"]')?.click());
   },
+  // 機體設定分頁選了空域：「空戰」設定列（任務、難度、僚機、最高分，game/air-ops.js）
+  'garage-air': async (page) => {
+    await SHOTS.garage(page);
+    await page.evaluate(() => {
+      document.querySelector('#gTabs [data-tab="set"]')?.click();
+      const sel = document.getElementById('gMapSel');
+      sel.value = 'airspace';
+      sel.dispatchEvent(new Event('change'));
+    });
+    await wait(300);
+  },
   // 零件品級（docs/gear-rarity-design.md 第 11 節）：背包頁、小卡片的裝備清單、重骰視窗
   'garage-inv': async (page) => {
     await gearSeed(page);

@@ -192,9 +192,9 @@ Object.assign(Game.prototype, {
   airSpawn(L, scaleHp, scaleDmg) {
     this.scaleHp = scaleHp;
     this.scaleDmg = scaleDmg;
-    this.airBasePlan();
+    if (!(this.airOpsOn() && this.airOps.mis === 'score')) this.airBasePlan(); // 限時計分沒有雷達站（air-ops.js）
     this.airFlakPlan(L);
-    const comp = this.airComp(L);
+    const comp = this.airOpsOn() ? this.airOpsComp(L, this.airComp(L)) : this.airComp(L);
     const aces = comp.filter((t) => t === 'ac'),
       body = comp.filter((t) => t !== 'ac');
     const n = clamp(Math.round(body.length / 4), 2, 4);
@@ -423,6 +423,7 @@ Object.assign(Game.prototype, {
     else S.kills++;
     if (e.airRole === 'ace') S.aces++;
     if (e.airDome) e.airDome.visible = false;
+    this.airOpsKill(e, from); // 空域的分數（air-ops.js）
     // 補給（C4）：玩家擊墜一台補空戰導彈
     const P = this.player;
     if (from === P && P && P.aam) P.aam.n = Math.min(AIR.AAM_N, P.aam.n + AIR.KILL_AAM);
@@ -456,9 +457,10 @@ Object.assign(Game.prototype, {
     }
   },
   // 結果畫面的列（endMission）
-  airResultRows() {
+  airResultRows(win) {
     const S = this.airStats;
     if (!S) return [];
+    const ops = this.airOpsRows(win); // 空域的作戰設定：分數、評價、最高分（air-ops.js）
     const rows = [['擊墜數', `${S.kills}（敵對機甲 ${S.aces}）`]];
     if (S.ground) rows.push(['地面目標', String(S.ground)]);
     if (S.chain) rows.push(['殘骸連鎖', `${S.chain} 次`]);
@@ -467,7 +469,7 @@ Object.assign(Game.prototype, {
         '友軍雷達站',
         this.airBase.dead ? '被摧毀' : `AP ${Math.round((this.airBase.hp / this.airBase.maxHp) * 100)}%`,
       ]);
-    return rows;
+    return ops.concat(rows);
   },
   // 過關條件（goals.js）
   airGoal(down) {
@@ -475,12 +477,12 @@ Object.assign(Game.prototype, {
     const lose = [down];
     if (this.airBase) lose.push('友軍雷達站被摧毀');
     const n = (this.bosses || []).filter((b) => !b.dead && b.ai !== 'part').map((b) => b.name);
-    return {
+    return this.airOpsGoal({
       sub: this.levelName,
       win: [this.isBossLevel ? `擊破 ${n.join('、') || '空中要塞'}` : '擊墜所有敵機（增援從遠方飛來）'],
       lose,
       opt: this.airBase ? '轟炸機會飛向友軍雷達站，優先擊落' : '',
-    };
+    });
   },
   // ---------- 內建的空戰導彈、導彈警報（updatePlayer 每格） ----------
   airPlayerTick(p, dt) {
@@ -493,6 +495,7 @@ Object.assign(Game.prototype, {
       setTimeout(() => this.state === 'ending' && this.endMission(false, false), 1800);
       return;
     }
+    this.airOpsTick(dt); // 空域的作戰設定：連擊、任務的勝負（air-ops.js）
     this.airDirTick(dt);
     this.airTailTick(p, dt);
     this.airFlybyTick(p);
@@ -617,7 +620,7 @@ Object.assign(Game.prototype, {
     } else D.stall = 0;
     if (wake.size) this.airWake(wake);
     for (const ace of [true, false]) {
-      const cap = ace ? AIR.TOK_ACE : AIR.TOK_N;
+      const cap = ace ? AIR.TOK_ACE : this.airTokN(); // 難度（air-ops.js）
       const list = pool.filter(([e]) => (e.airRole === 'ace') === ace);
       let n = 0;
       for (const [e] of list) {
@@ -755,7 +758,7 @@ Object.assign(Game.prototype, {
     const hurt = p.airHurtT === undefined ? -99 : p.airHurtT;
     this.airRegen = false;
     if (p.hp > 0 && p.t - hurt > AIR.REGEN_DELAY && p.hp < p.maxHp * AIR.REGEN_CAP) {
-      p.hp = Math.min(p.maxHp * AIR.REGEN_CAP, p.hp + p.maxHp * AIR.REGEN_RATE * dt);
+      p.hp = Math.min(p.maxHp * AIR.REGEN_CAP, p.hp + p.maxHp * AIR.REGEN_RATE * this.airRegenK() * dt); // 難度
       this.airRegen = true;
     }
     const B = this.airBase;
@@ -1061,6 +1064,7 @@ Object.assign(Game.prototype, {
     };
     box(xl, String(kmh), 'SPEED km/h');
     box(xr, String(alt), 'ALT m');
+    this.drawAirOps(c, W, H, S); // 分數、連擊、限時（air-ops.js）
     // 推力的狀態
     const st =
       p.abT > 0 ? 'ASSAULT' : p.airG ? 'HIGH-G' : p.airV < 20 ? 'HOVER' : p.boost ? 'BOOST' : 'CRUISE';

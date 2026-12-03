@@ -10235,6 +10235,114 @@ async function testCamOcclusion(browser, base) {
 // 作戰區域邊界：玩家超出 ±lim 時警告並推回（最遠到 limOut），電腦機體停在 ±lim
 // 空域的空戰（docs/air-combat-design.md 第 1 期）：自由出擊選「空域」、飛行（巡航、推進、懸停、轉向、急轉彎）、
 // 機動（側滾翻、前滾翻、後空翻）、撞地受傷彈開、空中的敵人、飛行 HUD；電腦／平板（觸控）／手機截圖
+// 空域的作戰設定（game/air-ops.js、data/air-ops.js）：難度（敵機的倍率、開火名額）、僚機、分數與連擊、
+// 攔截轟炸機（轟炸機全滅＝護航撤退、成功）、限時計分（沒有雷達站、增援不斷、時間到成功）、結果畫面的分數與最高分、機甲庫的設定列
+async function testAirOps(browser, base) {
+  console.log('空域的作戰設定：難度、僚機、分數、攔截轟炸機、限時計分');
+  const { ctx, page } = await newPage(browser, 'airops');
+  await page.goto(base + '?test');
+  check(await waitVisible(page, 'title'), '標題畫面顯示');
+  const go = async (cfg) => {
+    await thawLoop(page);
+    await page.evaluate((cfg) => {
+      localStorage.setItem('mech_cordon_map', 'airspace');
+      localStorage.setItem('mech_cordon_air_ops', JSON.stringify({ ...cfg, best: {} }));
+      const g = window.__game;
+      g.airOpsC = null;
+      if (g.state !== 'title') {
+        g.clearMission();
+        g.state = 'title';
+      }
+      g.save.level = 5; // 不是 Boss 關
+      g.startMission();
+    }, cfg);
+    await page.waitForFunction(() => window.__game.state === 'play' && window.__game.airMode, null, {
+      timeout: 60000,
+    });
+    await freezeLoop(page);
+  };
+  // 困難＋僚機 2：倍率、名額、僚機；擊墜的分數與連擊
+  await go({ mis: 'defend', diff: 'hard', wing: 2 });
+  const a = await page.evaluate(() => {
+    const g = window.__game;
+    const A = g.airOps;
+    const wings = g.allies.filter((x) => x.airWing && x.air);
+    const foes = g.enemies.filter((e) => !e.dead && e.air && !e.isBoss).slice(0, 2);
+    const s0 = A.score;
+    foes.forEach((e) => e.takeDamage(1e9, 0, g.player, e.center(), new THREE.Vector3(0, 0, 1)));
+    return {
+      diff: A.diff,
+      tok: g.airTokN(),
+      hpK: g.scaleHp,
+      wings: wings.length,
+      kill: A.score - s0,
+      combo: A.combo,
+      par: A.par,
+      goal: g.goalSpec().sub,
+    };
+  });
+  check(a.diff === 'hard' && a.tok === 3, `難度「困難」：同時開火 ${a.tok} 台`);
+  check(a.wings === 2, `僚機 ${a.wings} 台（空戰機甲、友軍）`);
+  check(a.kill > 0 && a.combo >= 2 && a.par > 0, `擊墜的分數 +${a.kill}、連擊 ${a.combo}（含殘骸連鎖）`);
+  check(/防衛雷達站（困難）/.test(a.goal), `過關條件卡寫出任務與難度（${a.goal}）`);
+  // 攔截轟炸機：轟炸機都擊落 → 護航撤退、任務成功；結果畫面的分數與最高分
+  await go({ mis: 'intercept', diff: 'normal', wing: 0 });
+  const b = await page.evaluate(() => {
+    const g = window.__game;
+    const nb =
+      g.enemies.filter((e) => !e.dead && e.airRole === 'bomber').length +
+      g.waves.flat().filter((t) => t === 'bomber').length;
+    g.waves = g.waves.map((w) => w.filter((t) => t !== 'bomber'));
+    g.wavePend = null;
+    for (const e of g.enemies)
+      if (!e.dead && e.airRole === 'bomber')
+        e.takeDamage(1e9, 0, g.player, e.center(), new THREE.Vector3(0, 0, 1));
+    g.airOps.t = 10;
+    window.__pump(6, () => g.state !== 'play');
+    return { nb, done: g.airOps.done, st: g.state };
+  });
+  check(b.nb >= 4 && b.done, `攔截轟炸機：轟炸機 ${b.nb} 台，全部擊落後護航撤退、任務成功（${b.st}）`);
+  await thawLoop(page);
+  await page.waitForFunction(() => window.__game.state === 'result', null, { timeout: 20000 });
+  const br = await page.evaluate(() => ({
+    rows: document.getElementById('rRows')
+      ? document.getElementById('rRows').textContent
+      : document.body.textContent,
+    best: JSON.parse(localStorage.getItem('mech_cordon_air_ops')).best,
+  }));
+  check(/分數/.test(br.rows) && /評價/.test(br.rows), '結果畫面：分數與評價');
+  check(br.best['intercept:normal'] > 0, `最高分記下（${br.best['intercept:normal']}）`);
+  // 限時計分：沒有雷達站、增援用完會再來、時間到成功
+  await go({ mis: 'score', diff: 'easy', wing: 0 });
+  const c = await page.evaluate(() => {
+    const g = window.__game;
+    const base = !!g.airBase;
+    g.waves = [];
+    g.wavePend = null;
+    window.__pump(0.2);
+    const refill = g.waves.length > 0 || !!g.wavePend;
+    g.airOps.t = 299.5;
+    window.__pump(2, () => g.state !== 'play');
+    return { base, refill, st: g.state };
+  });
+  check(!c.base && c.refill && c.st === 'ending', `限時計分：沒有雷達站、增援不斷、時間到結束（${c.st}）`);
+  await thawLoop(page);
+  await page.waitForFunction(() => window.__game.state === 'result', null, { timeout: 20000 });
+  // 機甲庫的設定列
+  const gu = await page.evaluate(() => {
+    const g = window.__game;
+    g.openGarage();
+    const sel = document.getElementById('gMapSel');
+    sel.value = 'airspace';
+    sel.dispatchEvent(new Event('change'));
+    const row = !!document.getElementById('gAirOps');
+    sel.value = 'industrial';
+    sel.dispatchEvent(new Event('change'));
+    return { row, gone: !document.getElementById('gAirOps') };
+  });
+  check(gu.row && gu.gone, '機甲庫：選了空域才有「空戰」設定列');
+  await ctx.close();
+}
 async function testAir(browser, base) {
   console.log('空域：飛行、機動、撞地、空中的敵人、HUD');
   const { ctx, page } = await newPage(browser, 'air');
@@ -38171,6 +38279,7 @@ const STEPS = [
   ['testSegAir', (c) => testSegAir(c.browser, c.base)],
   ['testFreeOps', (c) => testFreeOps(c.browser, c.base)],
   ['testDeepLayers', (c) => testDeepLayers(c.browser, c.base)],
+  ['testAirOps', (c) => testAirOps(c.browser, c.base)],
   ['testMoveMarks', (c) => testMoveMarks(c.browser, c.base)],
   ['testMantisGrab', (c) => testMantisGrab(c.browser, c.base)],
   ['testPartReact', (c) => testPartReact(c.browser, c.base)],

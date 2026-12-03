@@ -303,5 +303,7 @@ Object.assign(Game.prototype, {
       this.setVariantPref(vs.value);
       sync();
     };
+    sel.addEventListener('change', () => this.airOpsUi());
+    this.airOpsUi(); // 空域的作戰設定（air-ops.js）
   },
 });

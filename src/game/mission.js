@@ -416,10 +416,13 @@ Object.assign(Game.prototype, {
       (this.world.featureNames.length ? '・' + this.world.featureNames.join('／') : '');
     this.isBossLevel = boss;
     this.enemyPointsTotal = 0;
-    const sc = enemyScale(L, np),
-      scaleHp = sc.hp,
-      scaleDmg = sc.dmg;
     const air = !mp && !!T.air;
+    this.airOps = null;
+    if (air && !this.paceLab) this.airOpsBegin(L); // 空域的作戰設定：任務、難度、僚機、分數（game/air-ops.js）
+    const ad = this.airOps ? this.airOps.D : { hp: 1, dmg: 1 };
+    const sc = enemyScale(L, np),
+      scaleHp = sc.hp * ad.hp,
+      scaleDmg = sc.dmg * ad.dmg;
     if (air) this.airBegin(); // 空域：玩家進入飛行狀態（game/air.js）
     if (boss) this.spawnBossDef(bd0, scaleHp, scaleDmg, freeTier(bossIndexForLevel(L)));
     else if (air) this.airSpawn(L, scaleHp, scaleDmg);
@@ -429,6 +432,7 @@ Object.assign(Game.prototype, {
     this.scaleHp = scaleHp;
     this.scaleDmg = scaleDmg;
     if (boss && air) this.airBossSetup(); // 空中要塞移到空中、島上的防空砲
+    if (air && this.airOps) this.airOpsWing(); // 空域的僚機（game/air-ops.js）
     if (!boss && !air && !this.paceLab) this.outpostsPlan(L); // 據點與補給箱
     this.devPlan(); // 地圖互動裝置（devices.js）
     this.hkReset(); // 人員擊殺數（crowd.js）
@@ -907,7 +911,10 @@ Object.assign(Game.prototype, {
     e.yaw = e.aimYaw = Math.atan2(-(0 - sp.x), -(0 - sp.z));
     e.mesh.position.copy(e.pos);
     this.enemies.push(e);
-    if (this.airMode) this.airAdopt(e, o); // 空域：飛行的敵人進入飛行狀態（game/air.js）
+    if (this.airMode) {
+      this.airAdopt(e, o); // 空域：飛行的敵人進入飛行狀態（game/air.js）
+      this.airOpsSpawned(e); // 空域的分數：出現過的敵機的基本分（game/air-ops.js）
+    }
     this.fx.ring(e.pos.clone(), 4, 0xff4040);
     return e;
   },
@@ -1170,7 +1177,7 @@ Object.assign(Game.prototype, {
       ['戰區', this.levelName],
       ['任務時間', this.missionT.toFixed(1) + ' s'],
       ['受損 AP', Math.round(p.dmgTaken)],
-      ...this.airResultRows(), // 空域：擊墜數、殘骸連鎖、友軍雷達站（game/air.js）
+      ...this.airResultRows(success && !aborted), // 空域：作戰設定的分數、擊墜數、殘骸連鎖、友軍雷達站（game/air.js）
       // 擊破、破壞、取得的各項在下方的「戰果」（loot.js 的 spoilsHtml）
       // Boss 改版：擊破速度的評價（S 擊破獎金 ×1.5、A ×1.2）
       ...(this.bossRank && success ? [['Boss 擊破評價', this.tierRankTxt(this.bossRank)]] : []),
