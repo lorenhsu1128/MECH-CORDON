@@ -159,6 +159,14 @@ Object.assign(Game.prototype, {
       st.lgResSid = c.sid; // 這次出擊自己的三選一（結果畫面的）不用掉
       this.flashMsg(`委託報酬：預約了傳說模組「${MODULES[job.lg].name}」`, 0xffd060, 3.2);
     }
+    // 多人：客機也拿到素材；傳說模組的預約記在房主存檔（story.mpLgRes[暱稱]，campaign-mp.js 的 campMpRes）
+    if (this.campMp()) {
+      const n = this.net;
+      for (const pl of n.players.filter((p) => p.online && p.slot !== n.me)) {
+        if (job.lg && MODULES[job.lg]) (st.mpLgRes = st.mpLgRes || {})[pl.nick] = { id: job.lg, sid: c.sid };
+        n.tr.send(pl.peerId, { t: 'jrew', m: { ...job.mats }, lg: job.lg && MODULES[job.lg] ? job.lg : '' });
+      }
+    }
     B.jobs = B.jobs.filter((j) => j !== job);
     this.writeSave();
   },

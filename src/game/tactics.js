@@ -239,6 +239,11 @@ Object.assign(Game.prototype, {
         300,
       );
     }
+    // 客機：房主送來、排隊中的三選一（campaign-mp.js 的 cpick）
+    if (this.cpickQ && this.cpickQ.length && this.net && this.net.role === 'client') {
+      const d = this.cpickQ.shift();
+      setTimeout(() => this.campClientMsg(d), 300);
+    }
     this.campChoicePendShow(); // 排隊的抉擇說明卡（guide.js）
     this.fpRelock(); // 追尾／第一人稱：選完直接回到瞄準（first-person.js）
   },
@@ -286,6 +291,7 @@ Object.assign(Game.prototype, {
     $('mpSub').textContent = price
       ? `用 SP 購買（持有 ${this.save.coam.toLocaleString()} SP）`
       : '選一個（從下一個區段開始生效，延續到這一章結束）';
+    if (!price && opts[0] && opts[0].res) $('mpSub').textContent += '；★ 第一張是委託板預約的傳說模組';
     $('mpCards').innerHTML = opts
       .map((o, i) => this.modCardHtml(o, i, price ? '購買' : '選擇', price))
       .join('');

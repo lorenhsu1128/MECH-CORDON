@@ -1603,6 +1603,10 @@ Object.assign(Game.prototype, {
     this.missionT = c.time;
     this.isBossLevel = true; // 經驗基準以決戰計
     const mp = this.campMp();
+    // 多人：結果畫面時 camp 已經清掉，客機的三選一（campMpPick／campOnPicked）照這兩個找章與出擊
+    this.campEndCh = so.chapter;
+    this.campEndSid = c.sid;
+    let chDone = false;
     const xpAll = this.pilotEndXpPve(success, aborted);
     for (const k in xpAll) {
       xpAll[k].x += c.xpBonus;
@@ -1644,6 +1648,7 @@ Object.assign(Game.prototype, {
       // 整章都完成時戰術模組清空（重打不影響）
       if (!c.replay && this.campChapterCheck(so.chapter)) {
         c.endPick = null; // 整章完成：模組重置，不再選
+        chDone = true;
         if (!mp && !so.final) this.storyOutro = so.chapter; // 結果畫面之後播章末（game/story.js）
         this.flashMsg('章節完成：戰術模組重置', 0xffd060, 3);
       }
@@ -1723,8 +1728,15 @@ Object.assign(Game.prototype, {
       this.campOpenPick(c.endPick);
       if (sPick) this.modPickQ = [sPick];
     } else if (sPick) this.campOpenPick(sPick, 'Boss 擊破評價 S 的獎勵');
-    // 最後一段擊破（含 Boss）：傳說模組（單人；整章完成時模組會清空，所以只在還沒完成整章時）
-    if (success && c.legendEnd && !mp && !c.replay) this.campQueuePick(null, '擊破獎勵：含傳說模組', true);
+    // 最後一段擊破（含 Boss）：傳說模組（整章完成時模組會清空，所以只在還沒完成整章時；多人 2026-12-03 起也有）
+    const lgEnd = success && c.legendEnd && !c.replay && !chDone;
+    if (lgEnd) this.campQueuePick(null, '擊破獎勵：含傳說模組', true);
+    // 多人：客機也各自選（最後一段的模組獎勵、Boss 擊破評價 S、傳說模組；客機那邊排隊一個一個開）
+    if (mp && !aborted && success) {
+      if (c.endPick) this.campMpPick(c.endPick);
+      if (sPick) this.campMpPick(sPick, false, 'Boss 擊破評價 S 的獎勵');
+      if (lgEnd) this.campMpPick(null, true, '擊破獎勵：含傳說模組');
+    }
   },
 
   // ---------- HUD ----------

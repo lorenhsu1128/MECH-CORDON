@@ -61,7 +61,7 @@ Object.assign(Game.prototype, {
   // 客機的模組存在房主存檔的 story.mpMods（以暱稱對應，延續到整章結束）；房主自己的用 campMods
   campMpMods() {
     const st = this.campStory();
-    const ch = this.campSortie().chapter;
+    const ch = this.camp ? this.campSortie().chapter : this.campEndCh; // 結果畫面：campEnd 記下的章
     if (!st.mpMods || st.mpMods.chapter !== ch) st.mpMods = { chapter: ch, by: {} };
     return st.mpMods.by;
   },
@@ -336,11 +336,32 @@ Object.assign(Game.prototype, {
     for (const pl of n.players.filter((p) => p.online && p.slot !== n.me)) {
       const mods = this.campModsFor(pl);
       const opts = modOffer(mods, faction, Math.random, legendPickN(mods), !!legend); // 共鳴＝四選一
+      this.campMpRes(pl, mods, opts); // 委託板的傳說模組預約（那位客機的）
       if (opts.length) n.tr.send(pl.peerId, { t: 'cpick', f: faction, opts, ti: ti || undefined });
     }
   },
+  // 客機的「傳說模組的預約」（board.js 的 boardEnd 記在房主存檔的 story.mpLgRes[暱稱]）：照單人的 campOpenPick——
+  // 這一次的三選一第一張換成它（還沒持有、傳說沒滿時；出現就用掉；接到預約的那一次出擊自己的不用掉）
+  campMpRes(pl, mods, opts) {
+    const st = this.campStory();
+    const R = st.mpLgRes && st.mpLgRes[pl.nick];
+    if (!R) return;
+    const sid = this.camp ? this.camp.sid : this.campEndSid;
+    if (!MODULES[R.id] || R.sid === sid) return;
+    const nLg = mods.filter((m) => MODULES[m.id] && MODULES[m.id].legend).length;
+    if (!mods.some((m) => m.id === R.id) && nLg < LEGEND_MAX) {
+      const k = opts.findIndex((o) => o.id === R.id);
+      if (k >= 0) opts.splice(k, 1);
+      opts.unshift({ id: R.id, lv: 1, res: true });
+      if (opts.length > Math.max(3, legendPickN(mods))) opts.pop();
+    }
+    delete st.mpLgRes[pl.nick];
+    this.writeSave();
+  },
   campOnPicked(p, d) {
-    if (!this.campMp() || !d || !MODULES[d.id]) return;
+    // 結果畫面（campEnd 之後 camp 已經清掉）：照 campEnd 記下的章
+    const endOk = !this.camp && this.campEndCh && this.net && this.net.role === 'host';
+    if (!(this.campMp() || endOk) || !d || !MODULES[d.id]) return;
     const by = this.campMpMods();
     const list = (by[p.nick] || []).slice();
     const cur = list.find((m) => m.id === d.id);
@@ -453,7 +474,20 @@ Object.assign(Game.prototype, {
       case 'nemdown':
         this.nemDown(+d.id, false);
         return true;
+      case 'jrew': {
+        // 委託板的委託報酬（board.js 的 boardEnd）：素材入帳、預約的傳說模組（記在房主那邊）
+        const m = d.m && typeof d.m === 'object' ? d.m : {};
+        for (const k in m) this.lootMat(k, Math.max(0, Math.min(99, Math.round(+m[k] || 0))));
+        if (d.lg && MODULES[d.lg])
+          this.flashMsg(`委託報酬：預約了傳說模組「${MODULES[d.lg].name}」`, 0xffd060, 3.2);
+        return true;
+      }
       case 'cpick':
+        // 已經有一個開著（結果畫面一次送好幾個）：排隊，關掉時接著開（tactics.js 的 campClosePick）
+        if (document.getElementById('modPick').classList.contains('on')) {
+          (this.cpickQ = this.cpickQ || []).push(d);
+          return true;
+        }
         this.campShowPick(
           (d.opts || []).filter((o) => MODULES[o.id]),
           d.price

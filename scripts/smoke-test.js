@@ -27988,6 +27988,14 @@ async function testMpLegend(browser, url) {
   })();
   const started = (await waitVisible(host, 'hudWrap', 25000)) && (await waitVisible(cli, 'hudWrap', 25000));
   check(started, '委託板的委託：雙方進入區段 1');
+  // 委託是隨機的（帶傷出擊、精英…）：測試期間雙方無敵，不然被打倒時房主離開戰鬥、快照的事件停住
+  await host.evaluate(() => {
+    const g = window.__game;
+    for (const p of g.players) {
+      p.iFrames = 1e9;
+      p.hp = p.maxHp;
+    }
+  });
   await wait(1000);
   const hw = await host.evaluate(() => {
     const g = window.__game;
@@ -28100,6 +28108,81 @@ async function testMpLegend(browser, url) {
   await wait(2500);
   const end = await cli.evaluate(() => !window.__game.lgZeros);
   check(end, '客機的零式加速 2 秒後結束');
+  // 客機的傳說模組預約：房主存檔記著那位客機的預約 → 下一次三選一的第一張
+  await host.evaluate(() => {
+    const g = window.__game;
+    g.campStory().mpLgRes = { CLIENT: { id: 'lg_zero', sid: 'c1s1' } };
+    g.campMpPick('castron');
+  });
+  let rs = { on: false, first: '', sub: '' };
+  for (let i = 0; i < 40 && !rs.on; i++) {
+    await wait(100);
+    rs = await cli.evaluate(() => ({
+      on: document.getElementById('modPick').classList.contains('on'),
+      first: (document.querySelector('#mpCards .mpCard b') || {}).textContent || '',
+      sub: document.getElementById('mpSub').textContent,
+    }));
+  }
+  check(
+    rs.on && /零式加速/.test(rs.first) && /預約/.test(rs.sub),
+    `客機的三選一第一張是預約的傳說模組（${rs.first}）`,
+  );
+  if (rs.on) await cli.click('#mpCards button[data-i="0"]');
+  let rz = false;
+  for (let i = 0; i < 30 && !rz; i++) {
+    await wait(100);
+    rz = await host.evaluate(() => {
+      const g = window.__game;
+      return (g.campMpMods().CLIENT || []).some((m) => m.id === 'lg_zero') && !g.campStory().mpLgRes.CLIENT;
+    });
+  }
+  check(rz, '預約的傳說模組記進客機的模組、預約用掉');
+  // 出擊完成：客機也有最後一段的模組獎勵與傳說模組的三選一（排隊一個一個開）、委託報酬的素材
+  await cli.evaluate(() => {
+    const g = window.__game;
+    g._jrew = 0;
+    const f = g.campClientMsg.bind(g);
+    g.campClientMsg = (d) => {
+      if (d && d.t === 'jrew') g._jrew++;
+      return f(d);
+    };
+  });
+  const before = await host.evaluate(() => (window.__game.campMpMods().CLIENT || []).length);
+  await host.evaluate(() => {
+    const g = window.__game;
+    g.camp.legendEnd = true;
+    g.camp.endPick = 'castron';
+    g.campEnd(true, false);
+  });
+  const titles = [];
+  for (let k = 0; k < 2; k++) {
+    let t = '';
+    for (let i = 0; i < 50 && !t; i++) {
+      await wait(100);
+      t = await cli.evaluate(() =>
+        document.getElementById('modPick').classList.contains('on')
+          ? document.getElementById('mpTitle').textContent
+          : '',
+      );
+      if (titles.length && t === titles[titles.length - 1]) t = '';
+    }
+    if (!t) break;
+    titles.push(t);
+    await cli.click('#mpCards button[data-i="0"]');
+    await wait(500);
+  }
+  check(
+    titles.length === 2 && /傳說/.test(titles[1]),
+    `客機的結果畫面：兩個三選一依序開（${titles.join('／')}）`,
+  );
+  let after = before;
+  for (let i = 0; i < 30 && after < before + 1; i++) {
+    await wait(100);
+    after = await host.evaluate(() => (window.__game.campMpMods().CLIENT || []).length);
+  }
+  const jr = await cli.evaluate(() => window.__game._jrew);
+  check(after > before, `結果畫面選的模組記進房主存檔（${before} → ${after} 個）`);
+  check(jr > 0, '委託板的委託報酬給客機');
   pumping = false;
   await pumpLoop;
   await ctx.close();
