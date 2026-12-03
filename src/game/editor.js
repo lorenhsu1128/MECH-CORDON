@@ -22,6 +22,9 @@ import { LevelStore } from '../level/store.js';
 import { World } from '../world/world.js';
 import { Game } from './game.js';
 
+const EDGE_SNAP = 2; // 對齊旁邊物件的邊：差多少公尺以內就對齊
+const EDGE_NEAR = 12; // 另一個軸上相距多少公尺以內才算「旁邊」
+
 const $ = (id) => document.getElementById(id);
 // 復原紀錄存的欄位（目前這一段的內容）
 const SNAP = [
@@ -130,6 +133,7 @@ Object.assign(Game.prototype, {
       markKind: 'spawnpt',
       grp: (L.groups[0] || {}).id || '',
       snap: 1,
+      edge: true, // 對齊旁邊物件的邊（edEdgeSnap）
       dirty: !!o.fresh,
       ptrs: new Map(),
       hg: null,
@@ -549,6 +553,7 @@ Object.assign(Game.prototype, {
       ed.drag = { ref, ox: q[0] - gp.x, oz: q[1] - gp.z, moved: false };
     } else if (ref.t === 'path') return;
     else ed.drag = { ref, ox: o.x - gp.x, oz: o.z - gp.z, moved: false };
+    if (ref.t === 'prop') ed.drag.boxes = this.edPropBoxes(); // 對齊旁邊物件的邊：拖曳開始時量一次外框
   },
   edDragMove(e) {
     const ed = this.ed,
@@ -562,8 +567,15 @@ Object.assign(Game.prototype, {
       d.moved = true;
     }
     const sn = (v) => (ed.snap ? Math.round(v / ed.snap) * ed.snap : v);
-    const x = sn(gp.x + d.ox),
+    let x = sn(gp.x + d.ox),
       z = sn(gp.z + d.oz);
+    if (ref.t === 'prop') {
+      // 對齊旁邊物件的邊（優先於格線吸附）
+      const q = this.edEdgeSnap(ref.i, gp.x + d.ox, gp.z + d.oz, d.boxes);
+      if (q.ax) x = q.x;
+      if (q.az) z = q.z;
+      this.edGuide(q);
+    }
     const o = this.edRefObj(ref);
     if (ref.t === 'pathpt') {
       o.pts[ref.j][0] = +x.toFixed(2);
@@ -583,10 +595,106 @@ Object.assign(Game.prototype, {
     const ed = this.ed,
       d = ed.drag;
     ed.drag = null;
+    this.edGuide(null);
     if (!d.moved) return;
     if (d.ref.t === 'prop') this.edSyncProps();
     this.edChanged();
     this.edRenderInspector();
+  },
+  // ---------- 對齊旁邊物件的邊（2026-12-03，docs/level-editor-design.md）----------
+  // 擺放的物件（world.lvProps）的世界外框
+  // 擺放的物件（world.lvProps）的世界外框（俯視的 x、z）與量的時候群組的位置
+  edPropBoxes() {
+    return (this.world.lvProps || []).map((r) => {
+      if (!r || !r.group) return null;
+      const b = new THREE.Box3().setFromObject(r.group);
+      return {
+        lo: [b.min.x, b.min.z],
+        hi: [b.max.x, b.max.z],
+        px: r.group.position.x,
+        pz: r.group.position.z,
+      };
+    });
+  },
+  // 第 i 個物件中心放在 (x, z) 時：它外框的左右邊與中心離附近物件（另一個軸的距離 EDGE_NEAR 以內）的邊或中心
+  // 不到 EDGE_SNAP 就對齊（貼齊＝邊碰邊、齊平＝同一側的邊、中心對中心），每個軸取最近的一個。
+  // 回傳 { x, z, ax, az（有沒有對齊）, gx, gz（參考線：[位置, 另一軸的起點, 終點]）}
+  edEdgeSnap(i, x, z, boxes) {
+    const ed = this.ed,
+      L = this.world.lvProps || [];
+    const out = { x, z, ax: false, az: false, gx: null, gz: null };
+    const me = boxes && boxes[i];
+    if (!ed.edge || !me || !L[i]) return out;
+    // 自己的外框相對群組原點的位置（量的時候的位置；拖曳中群組會跟著移動）
+    const mn = [me.lo[0] - me.px, me.lo[1] - me.pz],
+      mx = [me.hi[0] - me.px, me.hi[1] - me.pz];
+    const pos = [x, z];
+    const best = [null, null];
+    boxes.forEach((B, j) => {
+      if (j === i || !B) return;
+      for (const k of [0, 1]) {
+        const o = 1 - k; // 另一個軸
+        const lo = B.lo,
+          hi = B.hi;
+        // 另一個軸上要靠近（重疊或相距 EDGE_NEAR 以內）才算「旁邊」
+        const a0 = pos[o] + mn[o],
+          a1 = pos[o] + mx[o];
+        if (a0 > hi[o] + EDGE_NEAR || a1 < lo[o] - EDGE_NEAR) continue;
+        const mine = [pos[k] + mn[k], pos[k] + (mn[k] + mx[k]) / 2, pos[k] + mx[k]];
+        const theirs = [lo[k], (lo[k] + hi[k]) / 2, hi[k]];
+        for (const m of mine)
+          for (const t of theirs) {
+            const dd = t - m;
+            if (Math.abs(dd) < EDGE_SNAP && (!best[k] || Math.abs(dd) < Math.abs(best[k].d)))
+              best[k] = { d: dd, at: t, o0: Math.min(a0, lo[o]), o1: Math.max(a1, hi[o]) };
+          }
+      }
+    });
+    if (best[0]) {
+      out.x = x + best[0].d;
+      out.ax = true;
+      out.gx = [best[0].at, best[0].o0, best[0].o1];
+    }
+    if (best[1]) {
+      out.z = z + best[1].d;
+      out.az = true;
+      out.gz = [best[1].at, best[1].o0, best[1].o1];
+    }
+    return out;
+  },
+  // 對齊的參考線（黃色，畫在最上層）；q＝null 收起
+  edGuide(q) {
+    const ed = this.ed;
+    if (!ed.guide) {
+      ed.guide = new THREE.Group();
+      ed.guide.userData.helper = true;
+      this.scene.add(ed.guide);
+    }
+    const G = ed.guide;
+    for (const c of G.children.slice()) {
+      G.remove(c);
+      c.geometry.dispose();
+    }
+    if (!q) return;
+    const mat =
+      ed.guideMat ||
+      (ed.guideMat = new THREE.LineBasicMaterial({ color: 0xffe14a, depthTest: false, transparent: true }));
+    const w = this.world;
+    const line = (pts) => {
+      const l = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), mat);
+      l.renderOrder = 999;
+      G.add(l);
+    };
+    const pad = 4 * DS;
+    const y = (x, z) => w.groundAt(x, z, 999) + 0.6 * DS;
+    if (q.gx) {
+      const [x, a, b] = q.gx;
+      line([new THREE.Vector3(x, y(x, a - pad), a - pad), new THREE.Vector3(x, y(x, b + pad), b + pad)]);
+    }
+    if (q.gz) {
+      const [z, a, b] = q.gz;
+      line([new THREE.Vector3(a - pad, y(a - pad, z), z), new THREE.Vector3(b + pad, y(b + pad, z), z)]);
+    }
   },
   // ---------- 擺放 ----------
   edPlaceProp(gp) {
@@ -612,8 +720,16 @@ Object.assign(Game.prototype, {
     };
     cur.props.push(p);
     this.edSyncProps();
+    // 對齊旁邊物件的邊：放下之後量自己的外框，離旁邊的物件很近就貼齊
+    const i = cur.props.length - 1,
+      q = this.edEdgeSnap(i, p.x, p.z, this.edPropBoxes());
+    if (q.ax || q.az) {
+      p.x = +q.x.toFixed(2);
+      p.z = +q.z.toFixed(2);
+      this.edSyncProps();
+    }
     this.edChanged();
-    this.edSelect({ t: 'prop', i: cur.props.length - 1 });
+    this.edSelect({ t: 'prop', i });
   },
   edPlaceUnit(gp) {
     const ed = this.ed,

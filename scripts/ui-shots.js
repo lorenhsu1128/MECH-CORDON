@@ -274,6 +274,22 @@ const SHOTS = {
     await wait(1500);
   },
   // 作戰室的宿敵一覽（game/nemesis.js 的 hubNem）：三個宿敵＋退場的紀錄
+  // 關卡編輯器的物件工具（吸附與「對齊旁邊物件的邊」）
+  'editor-prop': async (page) => {
+    await page.click('#btnLevels');
+    await page.click('#btnLvNew');
+    await page.waitForFunction(() => window.__game.state === 'editor' && window.__game.ed.pick, null, {
+      timeout: 60000,
+    });
+    await page.selectOption('#epBase', 'blank');
+    await page.waitForTimeout(800);
+    await page.waitForFunction(() => !window.__game.ed.pick.busy, null, { timeout: 60000 });
+    await page.click('#epGo');
+    await page.waitForFunction(() => window.__game.state === 'editor' && !window.__game.ed.pick, null, {
+      timeout: 60000,
+    });
+    await page.click('[data-tool="prop"]');
+  },
   'hub-nem': async (page) => {
     await page.evaluate(() => {
       const g = window.__game;

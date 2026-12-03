@@ -358,6 +358,7 @@ Object.assign(Game.prototype, {
         '吸附',
         `<select id="edSnap">${[0, 0.5, 1, 2.5, 5].map((v) => opt(v, v ? v + ' m' : '不吸附', ed.snap)).join('')}</select>`,
       );
+      h += `<div class="row"><label title="拖曳或放下物件時，邊或中心離旁邊物件的邊不到 2 m 就貼齊或齊平（黃色的參考線）"><input type="checkbox" id="edEdge"${ed.edge ? ' checked' : ''}> 對齊旁邊物件的邊</label></div>`;
       h += `<select id="edPropCat">${opt('*', '全部', ed.propCat)}${cats.map((c) => opt(c, c + (T && c === T.name ? '（這個主題）' : ''), ed.propCat)).join('')}</select>`;
       h += `<input id="edPropQ" placeholder="搜尋物件" value="${escHtml(q)}">`;
       const list = all.filter(
@@ -424,6 +425,8 @@ Object.assign(Game.prototype, {
     el.innerHTML = h;
     const snap = $('edSnap');
     if (snap) snap.onchange = (e) => (ed.snap = +e.target.value);
+    const edge = $('edEdge');
+    if (edge) edge.onchange = (e) => (ed.edge = !!e.target.checked);
     const pc = $('edPropCat');
     if (pc)
       pc.onchange = (e) => {

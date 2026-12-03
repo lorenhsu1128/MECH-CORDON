@@ -27907,6 +27907,54 @@ async function testLevels(browser, base) {
     `坡道（高 ${p2.ramp} m）、貨櫃疊在方塊頂面（底 ${p2.stack} m）`,
   );
   check(p2.undo === '2/2' && p2.redo === '3/3', `復原／重做（${p2.undo} → ${p2.redo}）`);
+  // 對齊旁邊物件的邊：在方塊旁邊留 1.3 m 的縫、錯開 0.8 m 放一塊 → 貼齊（邊碰邊、中心對齊）；關掉時照放的位置
+  const ea = await page.evaluate(() => {
+    const g = window.__game,
+      w = g.world,
+      ed = g.ed;
+    const bx = (i) => new THREE.Box3().setFromObject(w.lvProps[i].group);
+    // 空地上另外放一塊當基準（旁邊沒有別的物件）
+    const b0 = ed.L.props[0];
+    ed.snap = 0;
+    ed.place = 'ed/block';
+    g.edPlaceProp({ x: b0.x - 150, y: 0, z: b0.z, terrain: true });
+    const A = bx(w.lvProps.length - 1);
+    const W = A.max.x - A.min.x,
+      cz = (A.min.z + A.max.z) / 2;
+    const run = (on) => {
+      ed.edge = on;
+      ed.snap = 0;
+      ed.place = 'ed/block';
+      g.edPlaceProp({ x: A.max.x + W / 2 + 1.3, y: 0, z: cz + 0.8, terrain: true });
+      const n = w.lvProps.length - 1,
+        B = bx(n);
+      const r = { gap: +(B.min.x - A.max.x).toFixed(2), dz: +((B.min.z + B.max.z) / 2 - cz).toFixed(2) };
+      g.edUndo(false);
+      return r;
+    };
+    const on = run(true),
+      off = run(false);
+    ed.edge = true;
+    ed.snap = 1;
+    // 拖曳：參考線
+    ed.place = 'ed/block';
+    g.edPlaceProp({ x: A.max.x + W / 2 + 6, y: 0, z: cz + 9, terrain: true });
+    const i = w.lvProps.length - 1;
+    const boxes = g.edPropBoxes();
+    const q = g.edEdgeSnap(i, A.max.x + W / 2 + 1.2, cz + 0.6, boxes);
+    g.edGuide(q);
+    const lines = ed.guide.children.length;
+    g.edGuide(null);
+    g.edUndo(false);
+    g.edUndo(false); // 基準的那一塊
+    return { on, off, ax: q.ax, az: q.az, lines, n: ed.L.props.length };
+  });
+  check(
+    Math.abs(ea.on.gap) < 0.05 && Math.abs(ea.on.dz) < 0.05,
+    `對齊旁邊物件的邊：貼齊（縫 ${ea.on.gap} m、中心差 ${ea.on.dz} m）`,
+  );
+  check(Math.abs(ea.off.gap - 1.3) < 0.05, `關掉對齊時照放的位置（縫 ${ea.off.gap} m）`);
+  check(ea.ax && ea.az && ea.lines === 2 && ea.n === 3, `拖曳時的參考線（${ea.lines} 條）`);
   // 地形筆刷：抬高 → 高度變了、寫回關卡；復原
   const t1 = await page.evaluate(() => {
     const g = window.__game,
