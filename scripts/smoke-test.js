@@ -1313,6 +1313,12 @@ async function testBeast(browser, key) {
       b.staggerT = 0;
       b.acs = 0;
       Object.assign(S, { clip: null, gun: null, leap: null, go: 0, bCd: 99, rCd: 99, spd: 0, pT: 0, blk: 0 });
+      // 刁鑽度的大招（mech-boss-tier.js 的 tierTick）也不讓牠自己放：大招期間的攻擊照大招算、同一次合計最多 2 發的量，
+      // 測到一半剛好放了大招時，後面幾招近戰只扣 0.000001（看起來像沒打中）
+      const ts = b.tierState();
+      ts.cdI = 1e9;
+      ts.ch = null;
+      b.bigT = 0;
       setAir(false);
     };
     // 會飛的：指定在空中或地面（不讓牠自己起降）
@@ -1368,7 +1374,21 @@ async function testBeast(browser, key) {
       p.pos.set(c.x, 0, c.z);
       heal();
       const hp0 = p.hp;
+      // 失敗時查原因：被打的那一刻的無敵時間、QB 的時間、傷害
+      const hitLog = [];
+      const ptd = p.takeDamage;
+      p.takeDamage = function (dmg, im, from) {
+        const h0 = this.hp,
+          if0 = this.iFrames || 0,
+          qb = this.qbStartT === undefined ? '無' : (this.t - this.qbStartT).toFixed(2);
+        ptd.apply(this, arguments);
+        if (hitLog.length < 4)
+          hitLog.push(
+            `${(from && (from.name || from.ai)) || '無'} ${Math.round(dmg)}→${Math.round(h0 - this.hp)}（無敵 ${if0.toFixed(2)}、QB 後 ${qb} 秒、大招中 ${!!(from && from.bigT > from.t)}、t ${S.clipT.toFixed(2)}）`,
+          );
+      };
       window.__pump(1.5, () => S.clip !== k || S.clipT >= M.t + 0.25);
+      delete p.takeDamage;
       // 抓投：抓住之後被帶上天、時間到丟下來（mech-status.js 的 carry；螳螂的捕捉：夾在鐮刃之間、甩出去）
       let cr = null;
       if (M.carry) {
@@ -1390,7 +1410,7 @@ async function testBeast(browser, key) {
         warned,
         ci: B.clips.indexOf(k),
         // 失敗時印出來查原因
-        dbg: `片段 ${S.clip || '無'} ${(S.clipT || 0).toFixed(2)} 秒、已出手 ${!!S.hitDone}、玩家離判定中心 ${Math.hypot(p.pos.x - c.x, p.pos.z - c.z).toFixed(1)} m、離地 ${p.pos.y.toFixed(1)}、無敵 ${(p.iFrames || 0).toFixed(2)}、機獸失衡 ${(b.staggerT || 0).toFixed(2)}、已命中 ${S.hitSet ? S.hitSet.size : 0} 個、機獸離玩家 ${dist().toFixed(1)} m、玩家血量 ${Math.round(p.hp)}／${Math.round(hp0)}`,
+        dbg: `片段 ${S.clip || '無'} ${(S.clipT || 0).toFixed(2)} 秒、已出手 ${!!S.hitDone}、玩家離判定中心 ${Math.hypot(p.pos.x - c.x, p.pos.z - c.z).toFixed(1)} m、離地 ${p.pos.y.toFixed(1)}、無敵 ${(p.iFrames || 0).toFixed(2)}、機獸失衡 ${(b.staggerT || 0).toFixed(2)}、已命中 ${S.hitSet ? S.hitSet.size : 0} 個、機獸離玩家 ${dist().toFixed(1)} m、玩家血量 ${Math.round(p.hp)}／${Math.round(hp0)}、被打 ${hitLog.join('；') || '無'}`,
       });
       window.__pump(2.6); // 等片段播完
     }
@@ -1410,6 +1430,9 @@ async function testBeast(browser, key) {
         st = false;
       setAir(!!G.air);
       b.beastGunStart(G, p);
+      // beastGunStart 會把冷卻設回武器自己的（4～6 秒；攻勢節奏的壓迫中 ×1.3 倒數）：量的期間機獸不能自己再開一把
+      S.rCd = 99;
+      S.bCd = 99;
       const T =
         G.type === 'rail'
           ? G.track + G.warn + 0.5
@@ -3722,8 +3745,8 @@ async function mapMechanics(page, key) {
             }
       return null;
     });
-    // headless 的幀率低（遊戲時間比真實時間慢）：等到被拉回（扣 AP）為止，最多 10 秒
-    for (let t = 0; t < 50 && r0; t++) {
+    // headless 的幀率低（遊戲時間比真實時間慢；平行跑的時候更慢）：等到被拉回（扣 AP）為止，最多 30 秒
+    for (let t = 0; t < 150 && r0; t++) {
       await wait(200);
       // 被拉回＝扣 AP 而且站回實地（敵機的子彈也會扣 AP，所以兩個都要看）
       const st = await page.evaluate(() => {
@@ -8656,7 +8679,32 @@ async function testTraps(browser, base) {
             return o;
           };
           eFar = mk(2.2, WV.R * MS * 0.8, 0);
-          eAir = mk(4.2, WV.R * MS * 0.45, ((WV.h === 'all' ? 2 : WV.h) + 1.5) * MS);
+          // 空中的那台：挑上方沒有障礙物的方向（放在比它高的物件裡面時，判定的地面是物件頂端＝算貼地，結果跟著地圖變）
+          let aAng = 4.2;
+          for (let q = 0; q < 24; q++) {
+            const ang = 4.2 + q * 0.27,
+              rr = WV.R * MS * 0.45;
+            const x = c.x + Math.cos(ang) * rr,
+              z = c.z + Math.sin(ang) * rr;
+            if (g.world.theme.void || g.world.groundAt(x, z, 999) - g.world.terrainHeight(x, z) < 0.3) {
+              aAng = ang;
+              break;
+            }
+          }
+          eAir = mk(aAng, WV.R * MS * 0.45, ((WV.h === 'all' ? 2 : WV.h) + 1.5) * MS);
+          // 失敗時印出是誰打的（陷阱的波、區域、其他攻擊）
+          const td = eAir.takeDamage;
+          eAir.dmgLog = [];
+          eAir.takeDamage = function (dmg, im, from, at, dir, melee, wid, attr) {
+            const h0 = this.hp;
+            td.apply(this, arguments);
+            if (this.hp < h0 && this.dmgLog.length < 6) {
+              const gy = g.world.groundAt(this.pos.x, this.pos.z, this.pos.y + 1);
+              this.dmgLog.push(
+                `${Math.round(h0 - this.hp)}/${attr || '-'}/${(from && (from.name || from.ai)) || '無'}/離地${(this.pos.y - gy).toFixed(1)}/地形${(this.pos.y - g.world.terrainHeight(this.pos.x, this.pos.z)).toFixed(1)}`,
+              );
+            }
+          };
         }
         const p = g.player;
         p.maxHp = p.hp = 100000;
@@ -8696,6 +8744,7 @@ async function testTraps(browser, base) {
         }
         // 被波打到＝明顯的傷害（流彈、附近的載具爆炸只會擦到一點）
         const airHurt = eAir ? (eAir.maxHp - eAir.hp) / eAir.maxHp > 0.02 : null;
+        const airLog = eAir ? eAir.dmgLog.join('；') : '';
         const shotAt = { x: d.pos.x, z: d.pos.z };
         window.__pump(14, () => d.st !== 3 || e.dead);
         return {
@@ -8708,7 +8757,7 @@ async function testTraps(browser, base) {
           hurt: Math.round(((hp0 - p.hp) / hp0) * 100),
           lockable,
           shotAt,
-          wave: WV ? { ground: WV.h !== 'all', tNear, tFar, airHurt } : null,
+          wave: WV ? { ground: WV.h !== 'all', tNear, tFar, airHurt, airLog } : null,
         };
       },
       [kind, 77 + ti],
@@ -8731,7 +8780,8 @@ async function testTraps(browser, base) {
       );
       check(
         W.airHurt === !W.ground,
-        `${theme}：${W.ground ? '地面型的波，空中的機體躲得掉' : '爆風型的波，空中的機體也會受傷'}（空中受傷 ${W.airHurt}）`,
+        `${theme}：${W.ground ? '地面型的波，空中的機體躲得掉' : '爆風型的波，空中的機體也會受傷'}（空中受傷 ${W.airHurt}）` +
+          (W.airHurt === !W.ground ? '' : ' — ' + W.airLog),
       );
     }
     if (kind === 'crane' || kind === 'mine' || kind === 'scrap')
@@ -11535,6 +11585,10 @@ async function testBoundary(browser, base) {
     const dt = 1 / 60;
     if (w.torus) {
       // 無邊界的地圖（docs/torus-map-design.md）：沒有邊界線與警告、不推回，電腦機體也走得過去
+      // 接縫兩側也有地圖物件（2026-12-01 起整格都放）：擋在走的路線上時會卡住（結果跟著地圖的種子變），先拿掉
+      w.obstacles = [];
+      w.obsAt = () => [];
+      w.ramps = [];
       const x0 = w.fx + w.lim - 8;
       pl.pos.set(x0, w.groundAt(x0, w.fz, 99) + 0.1, w.fz);
       pl.vel.set(0, 0, 0);

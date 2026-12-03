@@ -363,7 +363,11 @@ if ( stTn() > 0.5 ) {
 	stCol += stSpec * stC.z * mix( vec3( 1.0 ), stAlb, 0.3 );
 	float stFr = 1.0 - saturate( dot( normal, stV ) );
 	float stRim = smoothstep( 1.0 - stC.w - 0.03, 1.0 - stC.w + 0.03, stFr );
+	// 邊緣光是物體的輪廓光：地形（ST_SMOOTH＝地形的材質）不打——遠處的平地被斜看時整片都算「邊緣」，
+	// 會變成一大片白（2026-12-03：gundam 在 Lattice-9 的平地上半個畫面過曝）
+	#ifndef ST_SMOOTH
 	stCol += stRim * stD.rgb * stD.w * stKey * 0.5;
+	#endif
 	if ( stMk > 0.0 && stN.y > 0.0 ) {
 		vec3 stR = inverseTransformDirection( reflect( - stV, normal ), viewMatrix );
 		float y = stR.y;
