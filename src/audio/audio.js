@@ -19,9 +19,13 @@ const FAR_D = 90; // 之外只用 far，中間交叉淡化
 const SND_V = 343; // 音速（遠的爆炸晚一點聽到）
 // 槍聲改良（2026-12-03，docs/audio-design.md 的「槍聲改良」）
 const SHOT_MERGE_T = 0.04; // 同一台、同一種配方、不同槽位在這之內的第二聲合併（第一聲 +2 dB）
+// 開火循環的響度（整條的均方）＝單發的目標（GUN_LOUD，最響的 0.1 秒）＋這個：近距離和第一發差不多大聲、遠距離同單發的遠距離層（−5）再小一點
+const AF_NEAR_DB = -1,
+  AF_FAR_DB = -6;
 const DIST_D0 = 110; // 遠方的戰鬥聲從這裡（× dk）開始淡入，到 DIST_D1 淡出（遠距離層在 140 播不到）
 const DIST_D1 = 380;
 const _punch = new WeakMap(); // 素材的「最響的 0.1 秒」（dB，punchDb）
+const _rms = new WeakMap(); // 整個素材的均方（dB，rmsDb）
 
 // 多人：這些高階的呼叫整個轉送給客機（客機依自己的距離決定播哪幾層）；數字＝位置參數的索引
 const NET_FNS = {
@@ -759,6 +763,18 @@ export const SFX = {
     _punch.set(b, v);
     return v;
   },
+  // 整個素材的均方（dB）：循環音的響度補正
+  rmsDb(b) {
+    if (!b) return -20;
+    let v = _rms.get(b);
+    if (v !== undefined) return v;
+    const d = b.getChannelData(0);
+    let s = 0;
+    for (let i = 0; i < d.length; i++) s += d[i] * d[i];
+    v = 10 * Math.log10(Math.max(1e-10, s / Math.max(1, d.length)));
+    _rms.set(b, v);
+    return v;
+  },
   pickPlay(list, vol, rate, pos, detune = 0.06, minGap = 0.03) {
     const k = this.pickKey(list) || list[0];
     this.play(k, vol, rate, detune, minGap, pos);
@@ -890,16 +906,18 @@ export const SFX = {
   },
   // 有位置的循環音（敵人的推進器，第 3 期）：每格呼叫，沒有再呼叫的由 loopsAtTick 淡出
   loopsAt: {},
-  loopAt(name, key, target, rate, pos) {
+  // norm＝響度的目標（dB，整條循環的均方 rmsDb；開火循環用，素材對齊 −23 LUFS、變化之間也不一樣大聲）
+  loopAt(name, key, target, rate, pos, norm) {
     if (!this.ctx || !this.on || !this.lpos) return;
-    key = this.loopKey(key);
-    if (!key) return;
-    const b = this.buf[key];
-    if (!b) return;
     let L = this.loopsAt[name];
     const t = this.ctx.currentTime;
     if (!L) {
       if (target <= 0.01) return;
+      // 建立時才挑素材：自製音效的變化隨機挑一個（loopKey 一律是第一個）
+      const V = typeof key === 'string' && key[0] === '@' ? this.aiVar(key.slice(1)) : null;
+      key = V && V.length ? V[Math.floor(arnd() * V.length)] : this.loopKey(key);
+      const b = key && this.buf[key];
+      if (!b) return;
       const c = this.ctx,
         s = c.createBufferSource(),
         g = c.createGain(),
@@ -920,11 +938,12 @@ export const SFX = {
       pn.connect(lp);
       lp.connect(this.sfx);
       s.start(t, arnd() * b.duration);
-      L = this.loopsAt[name] = { s, g, pn, lp, v: 0 };
+      const nk = norm === undefined ? 1 : clamp(Math.pow(10, (norm - this.rmsDb(b)) / 20), 0.15, 4);
+      L = this.loopsAt[name] = { s, g, pn, lp, v: 0, nk };
     }
     L.seen = t;
     L.v = lerp(L.v, target, 0.2);
-    L.g.gain.setTargetAtTime(L.v, t, 0.06);
+    L.g.gain.setTargetAtTime(L.v * L.nk, t, 0.06);
     L.s.playbackRate.setTargetAtTime(rate, t, 0.1);
     if (L.pn.positionX) {
       L.pn.positionX.setTargetAtTime(pos.x, t, 0.03);
@@ -1199,7 +1218,7 @@ export const SFX = {
         ) || ok;
     if (!ok) this.layer(R.fb, vk * (own ? 1 : 0.9), rk, P, o, 0, 0.06, gap);
     this.shotLast[sk] = { t, slot, v: nv || this.lastV };
-    if (loopOn) this.af[sk] = { t, t0: t, iv: R.iv || 0.05, P, own, src, rk, u, vk, d, pan, th, R };
+    if (loopOn) this.af[sk] = { t, t0: t, iv: R.iv || 0.05, P, own, src, rk, u, vk, d, pan, th, R, nl };
     // near 換成 AI 音效之後不再疊舊的 body 層（AI 的近距離已經含厚度）
     const aiNear = R.near && this.pickKey([R.near[0][0]]) && this.pickAi;
     if (own) {
@@ -1224,12 +1243,16 @@ export const SFX = {
       }
       if (t - A.t < hold) {
         if (t - A.t0 < 0.02) continue; // 第一發剛播（起音），循環下一格才接上
-        const rate = clamp((R.iv || 0.05) / Math.max(0.01, A.iv), 0.75, 1.25) * A.rk;
+        // 速度：只在射得比全速慢時（GT-70 剛開火的轉速、畫面更新率很低）放慢，全速＝1；
+        // 武器的射速被畫面的格數量化（MG-18 的 0.04 秒在 60 fps 是每 3 格＝0.05 秒），所以不往上加快，否則音高跟著更新率變
+        const rate = clamp((R.iv || 0.05) / Math.max(0.01, A.iv), 0.85, 1) * A.rk;
         const g0 = A.own ? 1.1 : A.th > 1 ? 1.25 : 0.85;
         const vn = g0 * (1 - A.u) * 0.9,
           vf = g0 * (0.35 + 0.65 * A.u) * 0.7;
-        this.loopAt('afN' + sk, L.near, vn, rate, pos);
-        if (A.u > 0 && this.aiVar(L.far.slice(1)).length) this.loopAt('afF' + sk, L.far, vf, rate, pos);
+        const nn = A.nl !== undefined ? A.nl + AF_NEAR_DB : undefined,
+          nf = A.nl !== undefined ? A.nl + AF_FAR_DB : undefined;
+        this.loopAt('afN' + sk, L.near, vn, rate, pos, nn);
+        if (A.u > 0 && this.aiVar(L.far.slice(1)).length) this.loopAt('afF' + sk, L.far, vf, rate, pos, nf);
         continue;
       }
       // 停火：收尾（近／遠照距離），循環由 loopsAtTick 淡出
@@ -1243,7 +1266,7 @@ export const SFX = {
         pan: A.pan,
       };
       const P = A.own ? null : A.P;
-      const tl = GUN_LOUD[Object.keys(GUN).find((k) => GUN[k] === R)];
+      const tl = A.nl;
       if (A.u < 1)
         this.layer(
           [[L.tail], 0.7, 1],

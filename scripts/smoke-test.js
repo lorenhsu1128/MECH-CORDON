@@ -20972,16 +20972,14 @@ async function testGunAudio(browser, base) {
   );
   check(r.tube === 1, `多連導彈的發射管：每管一聲（${r.tube}）`);
   check(r.pan > 0.05, `自機的槍聲：槍口在右側＝偏右（${r.pan}）`);
-  // 開火循環（第 3 期）：素材在另一台產生，這裡暫時拿現成的素材當循環與收尾，驗證流程——
-  // 連射時同一台一條循環（第一發照常是起音）、停火之後播收尾、循環淡出
+  // 開火循環（第 3 期，素材 gunboss-1203）：連射時同一台一條循環（第一發照常是起音）、停火之後播收尾、循環淡出；
+  // 循環的響度補正到 GUN_LOUD−1、播放速度不超過 1、變化隨機挑
   const af = await page.evaluate(async () => {
     const S = window.__sfx;
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-    S.buf.gun_mg_loop_0 = S.buf.gun_mg_spin_0 || S.buf.gun_mg_near_0;
-    S.buf.gun_mg_tail_0 = S.buf.gun_mg_near_0;
-    delete S.aiV.gun_mg_loop;
-    delete S.aiV.gun_mg_tail;
     const tails = [];
+    let norm = null,
+      rate = 0;
     const op = S.play.bind(S);
     S.play = (k, ...a) => {
       if (/^gun_mg_tail_/.test(k)) tails.push(k);
@@ -20995,6 +20993,11 @@ async function testGunAudio(browser, base) {
       S.shot('bullet', 'w_mg', P, A, 'larm'); // 雙持：同一條循環
       S.loopsAtTick();
       loops = Math.max(loops, Object.keys(S.loopsAt).filter((k) => /^afN9300\|/.test(k)).length);
+      const L = S.loopsAt['afN9300|gatling'];
+      if (L) {
+        norm = S.rmsDb(L.s.buffer) + 20 * Math.log10(L.nk);
+        rate = Math.max(rate, L.s.playbackRate.value);
+      }
       await wait(45);
     }
     const during = !!S.af['9300|gatling'];
@@ -21003,14 +21006,35 @@ async function testGunAudio(browser, base) {
       await wait(40);
     }
     S.play = op;
-    delete S.buf.gun_mg_loop_0;
-    delete S.buf.gun_mg_tail_0;
-    delete S.aiV.gun_mg_loop;
-    delete S.aiV.gun_mg_tail;
-    return { loops, during, tails: tails.length, after: !!S.af['9300|gatling'] };
+    // 變化隨機挑：建 24 條循環看用到幾個不同的素材
+    const bufs = new Set();
+    for (let i = 0; i < 24; i++) {
+      S.loopAt('afTest' + i, '@gun_mg_loop', 0.5, 1, P, -20);
+      bufs.add(S.loopsAt['afTest' + i].s.buffer);
+    }
+    for (let i = 0; i < 24; i++) {
+      S.loopsAt['afTest' + i].s.stop();
+      delete S.loopsAt['afTest' + i];
+    }
+    return {
+      loops,
+      during,
+      tails: tails.length,
+      after: !!S.af['9300|gatling'],
+      norm: norm === null ? null : +norm.toFixed(1),
+      rate: +rate.toFixed(3),
+      vars: bufs.size,
+      nVar: S.aiVar('gun_mg_loop').length,
+    };
   });
   check(af.during && af.loops === 1, `連射：同一台（雙持）只有一條開火循環（${af.loops}）`);
   check(af.tails === 1 && !af.after, `停火：播一次收尾、循環結束（收尾 ${af.tails}）`);
+  check(
+    af.norm !== null && Math.abs(af.norm - -20) < 0.6,
+    `開火循環的響度補正到 GUN_LOUD−1（MG-18 −20 dB：${af.norm}）`,
+  );
+  check(af.rate > 0 && af.rate <= 1.11, `開火循環的播放速度不超過 1×熱度（${af.rate}）`);
+  check(af.nVar < 2 || af.vars >= 2, `開火循環的變化隨機挑（${af.vars}／${af.nVar}）`);
   // Boss 新招式：蓄力與出手播這一招自己的音效鍵（素材在另一台產生；沒有素材時照舊共用的）
   await freezeLoop(page);
   const b = await page.evaluate(() => {
