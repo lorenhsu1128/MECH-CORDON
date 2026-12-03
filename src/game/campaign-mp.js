@@ -423,6 +423,14 @@ Object.assign(Game.prototype, {
         this.ptBadges(document.getElementById('cfComm'), 44);
         return true;
       }
+      // 宿敵（nemesis.js）：被擊倒時房主算好的紀錄記進自己的存檔、自己的宿敵被擊破
+      case 'nemrec':
+        if (d.r && typeof d.r === 'object' && (d.r.up || (d.r.asm && typeof d.r.asm === 'object')))
+          this.nemApply(d.r);
+        return true;
+      case 'nemdown':
+        this.nemDown(+d.id, false);
+        return true;
       case 'cpick':
         this.campShowPick(
           (d.opts || []).filter((o) => MODULES[o.id]),

@@ -1,6 +1,9 @@
 // Game：宿敵（主線擴充 D2，data/nemesis.js、docs/campaign-expansion-design.md）——擊倒玩家的敵對 AC、精英、帶詞綴的敵人
 // 記進 save.story.nemesis；之後的一般區段有機率闖進來（升級、對玩家常用的武器屬性加抗性），擊破給獎金與零件（loot.js），
-// 被擊破 2 次退場。只有單人。台詞用 commSay（說話者 enemy、名字換成宿敵的）。
+// 被擊破 2 次退場。台詞用 commSay（說話者 enemy、名字換成宿敵的）。
+// 多人（2026-12-03）：宿敵記在被擊倒的那個人自己的存檔（房主算、客機的以 nemrec 事件給他記）；客機的清單附在準備訊息
+// （net.js 的 ready 的 nem），闖入時從全員的宿敵抽一個（nemOwner＝主人的 slot）；擊破的獎金、被擊破次數與退場算在主人
+// （客機的以 nemdown 事件）；台詞以 nemsay 事件給全體。
 import { SFX } from '../audio/audio.js';
 import { pick, rnd } from '../core/math.js';
 import { ATTRS, ATTR_KEYS, weaponAttr } from '../data/attrs.js';
@@ -150,29 +153,42 @@ Object.assign(Game.prototype, {
   },
   nemOn() {
     const c = this.camp;
-    return !!c && !this.campMp() && (!c.replay || !!(c.free && c.free.nem)); // 自由出擊：作戰設定開了才有
+    return !!c && (!c.replay || !!(c.free && c.free.nem)); // 自由出擊：作戰設定開了才有
+  },
+  // 台詞：自己的通訊框，多人時房主另外以 nemsay 給全體
+  nemSay(lines, n, extra) {
+    const txt = fill(pick(lines), extra ? { ...n, ...extra } : n);
+    this.commSay('enemy', txt, '宿敵 ' + n.name);
+    if (this.net && this.net.role === 'host') this.netEv({ t: 'nemsay', x: txt, n: n.name });
   },
   // 玩家被擊倒（onPlayerDead，主線單人）：擊倒的敵人變成宿敵，或已經是宿敵的升級
   nemRecord() {
-    if (!this.nemOn()) return;
-    const k = this.player && this.player.lastHitEnt;
-    if (!k || k.team !== 'enemy' || k.isBoss || k.ai === 'part' || k.ai === 'colossus') return;
-    const list = this.nemList();
+    if (!this.nemOn() || !this.player) return;
+    const r = this.nemRecOf(this.player);
+    if (r) this.nemApply(r);
+  },
+  // 多人（房主，玩家倒地 enterDowned）：被擊倒的人自己的宿敵——房主的直接記、客機的送 nemrec 給他記
+  nemRecordMp(victim) {
+    if (!this.nemOn() || !victim || !this.campMp()) return;
+    const r = this.nemRecOf(victim);
+    if (!r) return;
+    if (victim.slot === this.net.me) return this.nemApply(r);
+    const pl = this.net.players.find((p) => p.slot === victim.slot && p.online);
+    if (pl) this.net.tr.send(pl.peerId, { t: 'nemrec', r });
+  },
+  // 擊倒 victim 的敵人 → 宿敵的紀錄（升級：{ up: id }；新的：宿敵的資料），不夠格＝null
+  nemRecOf(victim) {
+    const k = victim.lastHitEnt;
+    if (!k || k.team !== 'enemy' || k.isBoss || k.ai === 'part' || k.ai === 'colossus') return null;
     const place = THEMES[this.worldTheme] ? THEMES[this.worldTheme].name : '';
-    let n = k.nemId ? list.find((x) => x.id === k.nemId) : null;
-    if (n) {
-      n.wins++;
-      n.lv = Math.min(NEM.LV_MAX, n.lv + 1);
-      n.place = place;
-      n.seen = false; // 作戰室的宿敵一覽：圖示列的紅點
-      SFX.aiPlay('nemesis_levelup', 0.9, 1, 0.02, 1, null, 'ui'); // 宿敵升級（自製音效）
-      this.commSay('enemy', fill(pick(NEM_LINES.win), n), '宿敵 ' + n.name);
-      this.writeSave();
-      return;
+    // 已經是宿敵：只有主人被它擊倒才升級（別人的宿敵不另外記一份）
+    if (k.nemId) {
+      const own = k.nemOwner === undefined || k.nemOwner === victim.slot || !(this.net && this.net.role);
+      return own ? { up: k.nemId, place } : null;
     }
     const big = k.ai === 'ac' || k.ace || (this.camp.ss && this.camp.ss.elite === k);
-    if (!big && !k.af) return;
-    const w = this.player.weapons && (this.player.weapons.rarm || this.player.weapons.larm);
+    if (!big && !k.af) return null;
+    const w = victim.weapons && (victim.weapons.rarm || victim.weapons.larm);
     const hate = w && w.def && w.def.type !== 'none' ? weaponAttr(w.def) : 'kin';
     let name, asm, ai, pal, wantDist;
     const title = () => {
@@ -195,18 +211,35 @@ Object.assign(Game.prototype, {
       pal = r.pal;
       wantDist = r.wantDist || 25;
     }
-    n = {
+    return { name, asm, ai, pal, wantDist, hate, place };
+  },
+  // 記進自己的存檔（單人、房主自己、客機收到 nemrec）
+  nemApply(r) {
+    const list = this.nemList();
+    if (r.up) {
+      const n = list.find((x) => x.id === r.up);
+      if (!n) return;
+      n.wins++;
+      n.lv = Math.min(NEM.LV_MAX, n.lv + 1);
+      n.place = r.place;
+      n.seen = false; // 作戰室的宿敵一覽：圖示列的紅點
+      SFX.aiPlay('nemesis_levelup', 0.9, 1, 0.02, 1, null, 'ui'); // 宿敵升級（自製音效）
+      this.commSay('enemy', fill(pick(NEM_LINES.win), n), '宿敵 ' + n.name);
+      this.writeSave();
+      return;
+    }
+    const n = {
       id: Date.now() % 1e9,
-      name,
-      asm,
-      ai,
-      pal,
-      wantDist,
+      name: String(r.name || '').slice(0, 40),
+      asm: { ...r.asm },
+      ai: r.ai || 'ac',
+      pal: r.pal || 'enemy',
+      wantDist: r.wantDist || 25,
       lv: 1,
       wins: 1,
       losses: 0,
-      hate,
-      place,
+      hate: r.hate || 'kin',
+      place: r.place || '',
       seen: false,
     };
     list.push(n);
@@ -220,27 +253,39 @@ Object.assign(Game.prototype, {
     this.commSay('enemy', fill(pick(NEM_LINES.born), n), '宿敵 ' + n.name);
     this.writeSave();
   },
+  // 可以闖入的宿敵：自己的＋多人時客機的（準備訊息帶來的 nem，net.js）；{ n, owner（主人的 slot）}
+  nemPool() {
+    const me = this.net && this.net.role ? this.net.me : 0;
+    const out = this.nemList().map((n) => ({ n, owner: me }));
+    if (this.campMp())
+      for (const p of this.net.players)
+        if (p.online && p.slot !== me && Array.isArray(p.nem))
+          for (const n of p.nem) if (n && n.id && n.asm) out.push({ n, owner: p.slot });
+    return out;
+  },
   // 區段開始（campEnterSeg）：這一段會不會有宿敵闖進來
   nemPlan(type) {
     const c = this.camp;
     if (!this.nemOn() || c.nemDone || ['supply', 'air', 'boss', 'colossus'].includes(type)) return;
-    const list = this.nemList();
-    if (!list.length) return;
+    const pool = this.nemPool();
+    if (!pool.length) return;
     if (!(this.nemForce || Math.random() < NEM.CHANCE)) return;
-    c.nemPend = { t: this.nemForce ? 0.1 : rnd(NEM.DELAY[0], NEM.DELAY[1]), id: pick(list).id };
+    const q = pick(pool);
+    c.nemPend = { t: this.nemForce ? 0.1 : rnd(NEM.DELAY[0], NEM.DELAY[1]), id: q.n.id, owner: q.owner };
   },
   // 每格（campTick）
   nemTick(dt) {
     const c = this.camp;
     if (!c || !c.nemPend || this.state !== 'play') return;
     if ((c.nemPend.t -= dt) > 0) return;
-    const n = this.nemList().find((x) => x.id === c.nemPend.id);
+    const P = c.nemPend;
+    const q = this.nemPool().find((x) => x.n.id === P.id && x.owner === P.owner);
     c.nemPend = null;
-    if (!n) return;
+    if (!q) return;
     c.nemDone = true;
-    this.nemSpawn(n);
+    this.nemSpawn(q.n, q.owner);
   },
-  nemSpawn(n) {
+  nemSpawn(n, owner) {
     const res = [0, 0, 0];
     const i = ATTR_KEYS.indexOf(n.hate);
     if (i >= 0) res[i] = Math.min(NEM.RES_MAX, NEM.RES_K * n.lv);
@@ -263,33 +308,54 @@ Object.assign(Game.prototype, {
     });
     e.nemesis = true;
     e.nemId = n.id;
+    e.nemOwner = owner === undefined ? (this.net && this.net.role ? this.net.me : 0) : owner;
     if (!SFX.aiPlay('nemesis_intrude', 1, 1, 0.02, 1, p.pos)) SFX.play('alarm', 0.7, 0.9, 0, 0.3, p.pos);
     this.flashMsg(`宿敵 ${n.name} 闖入`, 0xff4d4d, 2.8, { k: 'ace', m: n.name, s: `宿敵 Lv${n.lv}・闖入` });
-    this.commSay('enemy', fill(pick(NEM_LINES.back), { ...n, n: n.wins }), '宿敵 ' + n.name);
+    this.nemSay(NEM_LINES.back, n, { n: n.wins });
     return e;
   },
-  // 擊破（onEnemyKilled，房主／單機）
+  // 擊破（onEnemyKilled，房主／單機）：主人是客機時送 nemdown 給他算
   nemKilled(e) {
     if (!e.nemId || !this.camp) return;
+    const me = this.net && this.net.role ? this.net.me : 0;
+    if (this.campMp() && e.nemOwner !== undefined && e.nemOwner !== me) {
+      const pl = this.net.players.find((p) => p.slot === e.nemOwner && p.online);
+      const q = this.nemPool().find((x) => x.n.id === e.nemId && x.owner === e.nemOwner);
+      if (pl) this.net.tr.send(pl.peerId, { t: 'nemdown', id: e.nemId });
+      if (q) {
+        const left = q.n.losses + 1 >= NEM.RETIRE;
+        this.flashMsg(`宿敵 ${q.n.name} 擊破`, 0xffd060, 2.6, { k: 'good', m: '宿敵擊破', s: q.n.name });
+        this.nemSay(left ? NEM_LINES.retire : NEM_LINES.down, q.n);
+        // 房主手上那份客機的清單（下一段的闖入用）也跟著改
+        q.n.losses++;
+        if (left && pl) pl.nem = pl.nem.filter((x) => x !== q.n);
+      }
+      return;
+    }
+    this.nemDown(e.nemId, true);
+  },
+  // 自己的宿敵被擊破（單人、房主自己的、客機收到 nemdown）：獎金、被擊破次數、退場
+  nemDown(id, say) {
     const list = this.nemList();
-    const n = list.find((x) => x.id === e.nemId);
+    const n = list.find((x) => x.id === id);
     if (!n) return;
     n.losses++;
     const v = Math.round((NEM.BOUNTY[0] + NEM.BOUNTY[1] * n.lv) / 100) * 100;
     this.save.coam += v;
     this.missionEarned = (this.missionEarned || 0) + v;
     this.bountyPops.push({ txt: '+' + v.toLocaleString() + ' SP', life: 2.2, y: 0 });
-    SFX.aiPlay('nemesis_down', 1, 1, 0.02, 1, null, 'ui'); // 宿敵擊破（自製音效；只有單人）
+    SFX.aiPlay('nemesis_down', 1, 1, 0.02, 1, null, 'ui'); // 宿敵擊破（自製音效）
     this.flashMsg(`宿敵 ${n.name} 擊破 — +${v.toLocaleString()} SP`, 0xffd060, 2.6, {
       k: 'good',
       m: '宿敵擊破',
       s: n.name,
     });
-    if (n.losses >= NEM.RETIRE) {
+    const retire = n.losses >= NEM.RETIRE;
+    if (retire) {
       list.splice(list.indexOf(n), 1);
       this.nemGoneAdd(n);
-      this.commSay('enemy', fill(pick(NEM_LINES.retire), n), '宿敵 ' + n.name);
-    } else this.commSay('enemy', fill(pick(NEM_LINES.down), n), '宿敵 ' + n.name);
+    }
+    if (say) this.nemSay(retire ? NEM_LINES.retire : NEM_LINES.down, n);
     this.writeSave();
   },
 });

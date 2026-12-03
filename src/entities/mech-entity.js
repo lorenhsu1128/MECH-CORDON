@@ -2742,6 +2742,7 @@ export class MechEntity {
     if (this.hp <= 0 && g.tut && g.tutSaveEnt(this)) return; // 近戰訓練：自己不會被擊破、假人照練習的設定
     if (this.hp <= 0) {
       if (mp && this.team === 'player' && !this.downed && !g.pvp) {
+        if (g.campMp && g.campMp()) g.nemRecordMp(this); // 宿敵：被擊倒的人自己的（nemesis.js）
         this.enterDowned();
         return;
       }

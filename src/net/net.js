@@ -1,4 +1,5 @@
 // ---------- 多人主控 ----------
+import { nemSanitize } from '../data/nemesis.js';
 import { SFX } from '../audio/audio.js';
 import { pilotPayload, sanitizePayload } from '../data/pilot.js';
 import {
@@ -426,6 +427,7 @@ export class Net {
         p.ready = !!d.v;
         p.asm = d.asm || p.asm;
         p.pilot = sanitizePayload(d.pilot) || p.pilot; // 駕駛員等級與配點（兩種模式）
+        p.nem = nemSanitize(d.nem); // 宿敵（主線合作的闖入，game/nemesis.js）
         this.syncLobby();
         this.g.renderLobby();
         break;
@@ -788,7 +790,13 @@ export class Net {
       me.pilot = sanitizePayload(pilotPayload(this.g.save));
       this.syncLobby();
     } else
-      this.tr.send(this.hostPeer, { t: 'ready', v, asm: this.g.save.asm, pilot: pilotPayload(this.g.save) });
+      this.tr.send(this.hostPeer, {
+        t: 'ready',
+        v,
+        asm: this.g.save.asm,
+        pilot: pilotPayload(this.g.save),
+        nem: nemSanitize((this.g.save.story && this.g.save.story.nemesis) || []),
+      });
   }
   sendInput(d) {
     if (this.role === 'client' && this.tr) this.tr.send(this.hostPeer, d);

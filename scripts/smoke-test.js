@@ -27503,6 +27503,119 @@ async function testMpBeast(browser, url) {
 }
 
 // 主線第 5 期：多人合作推主線（房主的進度、出口投票、轉場等待與整備、各自三選一、紀錄點同步、全滅失敗、房主遷移）
+// 多人時的宿敵（game/nemesis.js）：客機被敵對 AC 擊倒 → 宿敵記在客機自己的存檔；客機的宿敵（準備訊息帶給房主）闖入、
+// 被擊破 → 客機的存檔記下被擊破、拿到獎金；台詞給全體
+async function testMpNemesis(browser, url) {
+  console.log('多人時的宿敵：記在被擊倒的人的存檔、客機的宿敵闖入與擊破');
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 680 } });
+  const host = await ctx.newPage();
+  const cli = await ctx.newPage();
+  watch(host, 'mpnem:host');
+  watch(cli, 'mpnem:client');
+  await host.goto(url);
+  await cli.goto(url);
+  await host.click('#btnMP');
+  await setNick(host, 'HOST');
+  await host.click('#btnMPHost');
+  await waitVisible(host, 'lobby');
+  await host.check('#mpAuto');
+  await host.dispatchEvent('#mpAuto', 'change');
+  await cli.click('#btnMP');
+  await setNick(cli, 'CLIENT');
+  await wait(1000);
+  await cli.click('#btnMPList');
+  await cli.waitForSelector('#mpRooms .part', { timeout: 15000 });
+  await cli.click('#mpRooms .part');
+  await waitVisible(cli, 'lobby', 15000);
+  await host.selectOption('#pvMode', 'story');
+  await wait(500);
+  for (const p of [host, cli]) await p.evaluate(() => (window.__game.autoPickMod = true));
+  await cli.evaluate(() => (window.__game.hostLostMs = 15000));
+  await cli.click('#btnLobbyReady');
+  await wait(500);
+  await host.click('#btnLobbyReady');
+  await wait(500);
+  await host.click('#btnLobbySortie');
+  await cli.bringToFront();
+  await host.evaluate(() => (window.requestAnimationFrame = () => 0));
+  let pumping = true;
+  const pumpLoop = (async () => {
+    while (pumping) {
+      await host.evaluate(() => window.__game.loop()).catch(() => {});
+      await wait(20);
+    }
+  })();
+  const started = (await waitVisible(host, 'hudWrap', 25000)) && (await waitVisible(cli, 'hudWrap', 25000));
+  check(started, '主線合作：雙方進入區段 1');
+  await wait(1000);
+  // 客機被敵對 AC 擊倒
+  const k = await host.evaluate(() => {
+    const g = window.__game;
+    const c = g.players.find((p) => !p.isPlayer);
+    const e = g.spawnEnemy({
+      name: '敵對 AC「TESTER」',
+      asm: { ...g.save.asm },
+      pal: 'enemy',
+      scale: 1,
+      ai: 'ac',
+      ace: true,
+      hpMul: 1,
+      dmgMul: 1,
+    });
+    e.updateAI = () => {};
+    c.iFrames = 0;
+    c.takeDamage(c.hp + 10, 0, e, c.center(), new THREE.Vector3(0, 0, 1), null, null, 'none');
+    return { downed: !!c.downed, eid: e.id };
+  });
+  let rec = null;
+  for (let i = 0; i < 60 && !rec; i++) {
+    await wait(100);
+    rec = await cli.evaluate(() => {
+      const st = window.__game.save.story || {};
+      return st.nemesis && st.nemesis.length ? st.nemesis[0] : null;
+    });
+  }
+  const hostN = await host.evaluate(() => (window.__game.save.story.nemesis || []).length);
+  check(
+    k.downed && rec && rec.name === 'TESTER' && hostN === 0,
+    `客機被擊倒：宿敵「${rec && rec.name}」記在客機的存檔（房主 ${hostN} 個）`,
+  );
+  // 客機的宿敵（房主手上的清單，準備訊息帶來的）闖入、擊破
+  const coam0 = await cli.evaluate(() => window.__game.save.coam);
+  const sp = await host.evaluate((rec) => {
+    const g = window.__game;
+    const pl = g.net.players.find((p) => p.slot !== g.net.me);
+    pl.nem = [rec];
+    const e = g.nemSpawn(rec, pl.slot);
+    e.updateAI = () => {};
+    const own = e.nemOwner === pl.slot;
+    e.takeDamage(1e9, 0, g.player, e.center(), new THREE.Vector3(0, 0, 1));
+    return { own, losses: pl.nem.length ? pl.nem[0].losses : -1 };
+  }, rec);
+  let after = null;
+  for (let i = 0; i < 60; i++) {
+    await wait(100);
+    after = await cli.evaluate(() => {
+      const g = window.__game;
+      const n = (g.save.story.nemesis || [])[0];
+      return {
+        losses: n ? n.losses : -1,
+        coam: g.save.coam,
+        comm: (g.commQ || []).length + (g.commBusy ? 1 : 0),
+      };
+    });
+    if (after.losses === 1) break;
+  }
+  check(sp.own && sp.losses === 1, '客機的宿敵闖入（主人＝客機）、房主手上的清單記下被擊破');
+  check(
+    after.losses === 1 && after.coam > coam0,
+    `宿敵被擊破：客機的存檔記下（被擊破 ${after.losses} 次）、獎金 +${after.coam - coam0}`,
+  );
+  check(after.comm > 0, '宿敵的台詞給客機（nemsay）');
+  pumping = false;
+  await pumpLoop;
+  await ctx.close();
+}
 // 多人接委託板的委託（board.js、mp-lobby.js）：房主的委託出現在大廳「主線合作」的委託選單、客機登記到那個出擊、
 // 規則隨 campView 給客機（客機的 campRule）、借用的機體與帶傷出擊套到每個人
 async function testMpBoard(browser, url) {
@@ -38201,6 +38314,7 @@ const STEPS = [
   ['testMpCampaign', (c) => testMpCampaign(c.browser, c.base + '?lan=local&test')],
   ['testFreeOpsMp', (c) => testFreeOpsMp(c.browser, c.base + '?lan=local&test')],
   ['testMpBoard', (c) => testMpBoard(c.browser, c.base + '?lan=local&test')],
+  ['testMpNemesis', (c) => testMpNemesis(c.browser, c.base + '?lan=local&test')],
   ['testDevicesMp', (c) => testDevicesMp(c.browser, c.base + '?lan=local&test')],
   ['testMpLevels', (c) => testMpLevels(c.browser, c.base + '?lan=local&test')],
   ['testServerSeed', () => testServerSeed()],

@@ -401,7 +401,7 @@ Object.assign(Game.prototype, {
     document.getElementById('bossBar').style.display = 'none';
     this.campSpawnType(type, L, bd);
     if (!mp) this.wingSpawn(); // 僚機（wing.js）
-    if (!mp) this.nemPlan(type); // 宿敵闖入（nemesis.js）
+    this.nemPlan(type); // 宿敵闖入（nemesis.js；多人時從全員的宿敵抽）
     c.ss.n0 = this.enemies.length;
     if (['battle', 'destroy', 'intel', 'breakthrough'].includes(c.ss.type || type)) this.outpostsPlan(L); // 據點與補給箱
     if (c.ss.type !== 'supply') this.devPlan(); // 地圖互動裝置（devices.js）

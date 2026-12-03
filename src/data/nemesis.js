@@ -14,6 +14,25 @@ export const NEM = {
   BOUNTY: [8000, 4000], // 擊破的獎金：a＋b×等級
   RETIRE: 2, // 被玩家擊破幾次退場
 };
+// 多人：客機的準備訊息帶的宿敵清單（net.js 的 ready 的 nem）——只留闖入要用的欄位、檢查型別與數量
+export function nemSanitize(list) {
+  if (!Array.isArray(list)) return [];
+  return list
+    .slice(0, NEM.MAX)
+    .filter((n) => n && typeof n === 'object' && n.id && n.asm && typeof n.asm === 'object')
+    .map((n) => ({
+      id: +n.id || 0,
+      name: String(n.name || '').slice(0, 40),
+      asm: { ...n.asm },
+      ai: typeof n.ai === 'string' ? n.ai.slice(0, 16) : 'ac',
+      pal: typeof n.pal === 'string' ? n.pal.slice(0, 16) : 'enemy',
+      wantDist: Math.max(5, Math.min(80, +n.wantDist || 25)),
+      lv: Math.max(1, Math.min(NEM.LV_MAX, Math.round(+n.lv || 1))),
+      wins: Math.max(0, Math.round(+n.wins || 0)),
+      losses: Math.max(0, Math.round(+n.losses || 0)),
+      hate: ['kin', 'exp', 'en'].includes(n.hate) ? n.hate : 'kin',
+    }));
+}
 // 雜兵升格成宿敵時的稱號（依擊倒玩家的方式）
 export const NEM_TITLES = ['灰燼', '斷刃', '鐵鏽', '無聲', '餓狼', '殘響', '黑潮', '碎骨', '夜鴉', '寒鋼'];
 export const NEM_CALLS = ['ASH', 'EDGE', 'SCRAP', 'MUTE', 'WOLF', 'ECHO', 'TIDE', 'BONE', 'CROW', 'STEEL'];
