@@ -425,7 +425,7 @@ Object.assign(Game.prototype, {
         }
         this.fx.muzzle(mz, dir, H.color, 2.4);
         if (!SFX.aiPlay(h.k + '_shot', 0.9, 1, 0.05, 0.03, mz))
-          SFX.shot(SHOT_KIND[H.kind] || 'shell', undefined, mz, p.isPlayer ? p : null);
+          SFX.shot(SHOT_KIND[H.kind] || 'shell', h.k, mz, p.isPlayer ? p : null); // 武器 id：巨型加農砲、導彈莢艙有自己的配方（recipes.js）
       }
       if (h.ammo <= 0) {
         p.hw = null;

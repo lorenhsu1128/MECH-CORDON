@@ -337,7 +337,8 @@ Object.assign(Game.prototype, {
     if (!o.quiet) {
       this.fx.beam(src.center(), p.clone().setY(p.y + 0.2 * MS), 0xff4030, 0.05);
       this.fx.dust(p.clone(), 1.2, 5);
-      if (!m.ml || !SFX.aiPlay('e_minelayer_drop', 0.8, 1, 0.05, 0.05, p))
+      // 布雷無人機自己的；其他（Boss 的布雷）用共用的 boss_common_mine_drop（第二批素材）；都沒有時 ui2
+      if (!SFX.aiPlay(m.ml ? 'e_minelayer_drop' : 'boss_common_mine_drop', 0.8, 1, 0.05, 0.05, p))
         SFX.play('ui2', 0.5, 1.6, 0.05, 0.05, p);
     }
     this.netEv({
@@ -437,7 +438,7 @@ Object.assign(Game.prototype, {
           if (!t || t.dead || t.isProp || !t.pos || t.center().distanceTo(m.p) > AIR_TRIG + t.radius * 0.5)
             continue;
           m.trig = 0.15;
-          if (!m.ml || !SFX.aiPlay('e_minelayer_mine_trig', 1, 1, 0, 0, m.p))
+          if (!SFX.aiPlay(m.ml ? 'e_minelayer_mine_trig' : 'boss_common_mine_trig', 1, 1, 0, 0, m.p))
             SFX.play('ui2', 0.9, 2.2, 0, 0, m.p);
           break;
         }
@@ -445,7 +446,7 @@ Object.assign(Game.prototype, {
         if (Math.hypot(t.pos.x - m.p.x, t.pos.z - m.p.z) > MINE_TRIG + t.radius * 0.4) continue;
         if (t.pos.y - w.groundAt(t.pos.x, t.pos.z, t.pos.y) > MINE_ALT) continue;
         m.trig = 0.3;
-        if (!m.ml || !SFX.aiPlay('e_minelayer_mine_trig', 1, 1, 0, 0, m.p))
+        if (!SFX.aiPlay(m.ml ? 'e_minelayer_mine_trig' : 'boss_common_mine_trig', 1, 1, 0, 0, m.p))
           SFX.play('ui2', 0.9, 2.2, 0, 0, m.p);
         break;
       }

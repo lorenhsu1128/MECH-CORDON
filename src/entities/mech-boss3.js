@@ -533,7 +533,9 @@ Object.assign(MechEntity.prototype, {
         attr: o.attr, // 機獸的刺彈是實彈（沒給＝能量）
       });
       // o.snd＝這隻的專屬音效的事件名稱（機獸的鬃甲、刺彈、斬擊波…）
-      if (!(o.snd && this.bossSnd(o.snd, 0.9, from, 0.05))) SFX.play('laserBig', 0.8, 0.9, 0.05, 0.05, from);
+      // 光束：呼叫端指定的 o.snd → 這隻 Boss 自己的 beam（第二批素材，docs/sfx-handoff-2026-12-03.md）→ 共用的 laserBig
+      if (!(o.snd && this.bossSnd(o.snd, 0.9, from, 0.05)) && !this.bossSnd('beam', 0.9, from, 0.05))
+        SFX.play('laserBig', 0.8, 0.9, 0.05, 0.05, from);
     });
   },
   // 十字雷射：穿過目標的兩道互相垂直的光束

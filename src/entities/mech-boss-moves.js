@@ -284,7 +284,9 @@ Object.assign(MechEntity.prototype, {
       const h = (this.model && this.model.height) || 3 * MS;
       g.popDamage(c.clone().setY(this.pos.y + h + 1.5 * MS), mv.name, false, false, false, 0, this.id);
     }
-    SFX.play('charge', 0.55, 0.8 + Math.random() * 0.15, 0.04, 0.25, c);
+    // 蓄力的聲音：這隻 Boss 這一招自己的（<前綴>_mv_<招式>_wind，docs/sfx-handoff-2026-12-03.md），沒有素材時照舊共用的
+    if (!this.bossSnd(this.bmvSndEv(mv) + '_wind', 0.95, c, 0.2))
+      SFX.play('charge', 0.55, 0.8 + Math.random() * 0.15, 0.04, 0.25, c);
     this.bmvN = (this.bmvN || 0) + 1; // 測試用
     this.bmvLastId = mv.id;
   },
@@ -298,8 +300,11 @@ Object.assign(MechEntity.prototype, {
       this.bmvEnd(true); // 失衡、擊破：中斷
       return false;
     }
+    const ta0 = M.t - mv.w;
     M.t += dt;
     const ta = M.t - mv.w;
+    // 出手的聲音（蓄力結束的那一格）：這一招自己的 _go（沒有素材時不出聲，攻擊本身照舊有聲音）
+    if (ta0 < 0 && ta >= 0) this.bossSnd(this.bmvSndEv(mv) + '_go', 1, this.center(), 0.2);
     const pl = M.tgt && !M.tgt.dead ? M.tgt : null;
     // 攻擊
     mv.at.forEach((e, i) => {
@@ -435,10 +440,28 @@ Object.assign(MechEntity.prototype, {
     if (T.k === 'mine') g.layMine(this, p, { dmg: 320 * dm, im: 600 * dm, R: 4 * MS, life: 10, quiet: true });
     else g.addPool(this, p, 4, 6, 110 * dm);
   },
+  // 音效的事件名稱：mv_<招式 id 小寫>（boss-moves.js 的 id）
+  bmvSndEv(mv) {
+    return 'mv_' + String(mv.id).toLowerCase();
+  },
+  // 踏擊、衝擊波、能量環的落點：這隻 Boss 自己的（<前綴>_slam 等）→ 共用的 boss_common_<種類>；回傳有沒有播。
+  // 沒有素材時：踏擊（原本沒聲音）播小爆炸；衝擊波（擴散時本來就有爆炸聲）、能量環（pulseRing 的 laserBig）照舊
+  bmvCue(type, pt) {
+    const p = pt.clone();
+    if (this.bossSnd(type, 1, p, 0.15)) return true;
+    if (SFX.aiPlay('boss_common_' + type, 1, 1, 0.04, 0.15, p, null, 0, { pr: 2, send: 0.5 })) return true;
+    if (type === 'slam') SFX.explode(false, p);
+    return false;
+  },
   // 攻擊（出手後 at 的時間點）
   bmvAct(type, P, M, i, pl) {
     const g = this.game,
       dm = this.bmvDm();
+    // 落點的聲音（能量環播了新素材時，pulseRing 不再播共用的 laserBig）
+    const cued =
+      type === 'slam' || type === 'shock' || type === 'ring'
+        ? this.bmvCue(type, M.pts[i] || this.pos.clone())
+        : false;
     if (type === 'slam') {
       const pt = M.pts[i] || this.pos.clone();
       g.blastTeam(pt.clone().setY(pt.y + 1 * MS), P.dmg * dm, P.im * dm, P.R * MS, this.team, this);
@@ -460,7 +483,7 @@ Object.assign(MechEntity.prototype, {
       return;
     }
     if (type === 'ring') {
-      g.pulseRing(this, { R: P.R, sp: 24, band: 1.8, dmg: 340 * dm, im: 800 * dm });
+      g.pulseRing(this, { R: P.R, sp: 24, band: 1.8, dmg: 340 * dm, im: 800 * dm, mute: cued });
       return;
     }
     if (!pl) return;

@@ -388,4 +388,23 @@
 - **第 3 期（素材＋程式）**：MG-18／GT-70 的開火循環（近／遠）與收尾（近／遠）：第一發照常是起音，之後同一台同一種配方一條循環，循環的播放速度照實際射速，停火（照射速自動判斷）播收尾；遠方的戰鬥聲（輕／重兩種，110～380 m×DS 之間淡入淡出）。
 - **Boss**：36 隻的新招式（`BMOVES`）每招蓄力 `_wind` 與出手 `_go`，踏擊、衝擊波、能量環的落點共用 `boss_common_slam`／`shock`／`ring`；11-23 之後新增、沒有素材的 5 個事件。另外以實際打每隻 Boss 60 秒的量測找其他缺口（第二批）。
 - 清單：`docs/sfx-inventory/general.md` 第 8 節、`bosses.md` 第十節；鍵清單 `docs/sfx-keys/gunboss-1203.txt`（192 個）；腳本 `scripts/sfx-run-keys.sh`。
+- 第二批（36 隻 Boss 各打 60 秒的實測：程式早就呼叫、一直沒有素材的 14 個；每隻自己的光束 `_beam`、能量環 `_ring`；地雷）：`bosses.md` 第十一節、`docs/sfx-keys/boss2-1203.txt`（42 個）。
+
+實作（程式，素材在另一台產生；沒有素材時照舊播現在的聲音）：
+
+- `audio/audio.js` 的 `shot(kind, id, pos, src, slot)`：
+  - **合併**：`shotLast[實體 id|配方]` 記上一聲，不同槽位在 `SHOT_MERGE_T`（0.04 秒）內的第二聲不播、第一聲的音量 ×1.26。
+  - **熱度**：`shotHeat` 每台各自（配方的 `heat`）。
+  - **配方的名稱**：`gunName`，蓄力照 `GUN_CHARGED`。
+  - **響度補正**：自製音效的層以 `GUN_LOUD` 的目標補正（`layer` 的 `norm`、`punchDb`＝素材前 0.4 秒內最響的 0.1 秒，結果記在 WeakMap），遠距離層＝目標 −5 dB。
+  - **自機的左右**：槍口在機體的哪一側 → `o.pan`（±0.3，`voiceStart` 的 StereoPanner）。
+- **開火循環**（`af`／`afTick`，`loopsAtTick` 每格呼叫）：配方有 `loop` 而且循環的素材已經有時，一段連射的第一發照常是起音，之後同一台同一種配方一條循環（近／遠兩條，照距離交叉），播放速度＝配方的 `iv`÷實際的射擊間隔（0.75～1.25）×熱度；最後一發之後 `iv×2.2`（0.12～0.35 秒）沒有新的一發＝停火，播收尾（近／遠）。
+- **遠方的戰鬥聲**：配方的 `dist`（light／heavy），110～380 m×DS 之間淡入淡出（`play` 的 `o.far` 放寬距離上限）。
+- **素材的後備鏈**：`'@a>@b'`（`pickChain`）：新素材有了才用，沒有時用原本的。
+- **發射管**：`mslTube`（`NET_FNS`，客機也聽得到）：多連導彈的第 2 發起每管一聲。
+- **轉管聲**：`game/feedback.js` 的 `audioWeaponTick`，自機的手持與肩上各一條（雙持合一），加上最近兩台敵方加特林。
+- **Boss 新招式**：`entities/mech-boss-moves.js`。蓄力 `bossSnd('mv_<id>_wind')`（沒有素材時照舊 `charge`）、出手（蓄力結束那一格）`mv_<id>_go`、落點 `bmvCue`（自己的 `slam`／`shock`／`ring` → `boss_common_*`；能量環播了就讓 `pulseRing` 不播 `laserBig`：`o.mute`）。
+- **光束、能量環、地雷的後備**：`b3Beam` 先試 `<前綴>_beam`、`pulseRing` 先試 `<前綴>_ring`、布雷與觸發先試 `boss_common_mine_drop`／`mine_trig`。
+- `NET_VERSION` 11.68（`shot` 多一個參數、`mslTube` 轉送）。
+- **冒煙測試 `testGunAudio`**：合併、連射照常、熱度、蓄力的配方、響度的輕重與遠近、發射管、自機的左右、開火循環（暫時拿現成素材驗證流程）、Boss 新招式的音效鍵。
 

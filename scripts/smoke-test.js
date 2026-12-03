@@ -20868,6 +20868,184 @@ async function testLegendCombo(browser, base) {
   check(r.kick[0] && r.kick[1], '蹬牆脈衝：蹬牆跳時過載脈衝、3 秒內不重複');
   await ctx.close();
 }
+// 槍聲改良（2026-12-03，docs/audio-design.md 的「槍聲改良」；audio/audio.js 的 shot、recipes.js）：同一台的相同武器合併、
+// 同一把的連射照常、熱度每台各自、蓄力的配方、響度的補正（輕重順序、遠距離不比近距離大聲）、齊射的發射管、自機的左右、
+// Boss 新招式的蓄力與出手的音效鍵
+async function testGunAudio(browser, base) {
+  console.log('槍聲改良：合併、熱度、蓄力、響度、齊射、左右、Boss 招式的音效');
+  const { ctx, page } = await newPage(browser, 'gunaudio');
+  await page.goto(base + '?test');
+  await waitVisible(page, 'title');
+  await page.mouse.click(5, 5); // 音效系統在第一次點擊時建立
+  const ready = await page
+    .waitForFunction(() => window.__sfx && window.__sfx.aiVar('gun_rifle_near').length > 0, null, {
+      timeout: 60000,
+    })
+    .then(() => true)
+    .catch(() => false);
+  check(ready, '自製音效的共用包載入');
+  const r = await page.evaluate(() => {
+    const S = window.__sfx;
+    S.setListener(new THREE.Vector3(0, 0, 0)); // 標題畫面還沒有聽者的位置
+    const out = {};
+    const calls = [];
+    const op = S.play.bind(S);
+    S.play = (k, vol, rate, det, gap, pos, bus, delay, o) => {
+      calls.push({ k, vol, o });
+      return op(k, vol, rate, det, gap, pos, bus, delay, o);
+    };
+    const near = (re) => calls.filter((c) => re.test(c.k)).length;
+    const P = S.lpos ? S.lpos.clone().add(new THREE.Vector3(30, 0, 0)) : new THREE.Vector3(30, 0, 0);
+    const A = { id: 9001, isPlayer: false, pos: P.clone(), yaw: 0, radius: 3 },
+      B = { id: 9002, isPlayer: false, pos: P.clone(), yaw: 0, radius: 3 };
+    // 1. 同一台、不同槽位、同一個時間＝一聲
+    calls.length = 0;
+    S.shot('bullet', 'w_rifle', P, A, 'rarm');
+    S.shot('bullet', 'w_rifle', P, A, 'larm');
+    out.merge = near(/^gun_rifle_near_\d+$/);
+    // 同一把的連射（同一個槽位）照常每發一聲
+    calls.length = 0;
+    S.shot('bullet', 'w_rifle', P, B, 'rarm');
+    S.shot('bullet', 'w_rifle', P, B, 'rarm');
+    out.same = near(/^gun_rifle_near_\d+$/);
+    // 2. 熱度每台各自
+    for (let i = 0; i < 8; i++) S.shot('bullet', 'w_mg', P, A, 'rarm');
+    S.shot('bullet', 'w_mg', P, B, 'rarm');
+    out.heat = [(S.shotHeat['9001|gatling'] || {}).h, (S.shotHeat['9002|gatling'] || {}).h];
+    // 3. 蓄力的配方
+    out.charged = [
+      S.gunName('laserCharged', 'w_lr'),
+      S.gunName('laserCharged', 'w_lc'),
+      S.gunName('laser', 'w_lc'),
+      S.gunName('laser', 'bw_lc'),
+    ];
+    // 4. 響度：補正後的「最響的 0.1 秒」（自機、近距離）：火箭筒比手槍大聲；遠距離層不比近距離大聲
+    const eff = (kind, id, far) => {
+      calls.length = 0;
+      const src = { id: 9100 + Math.random(), isPlayer: !far, pos: P.clone(), yaw: 0, radius: 3 };
+      S.shot(kind, id, far ? S.lpos.clone().add(new THREE.Vector3(400, 0, 0)) : P, src, 'rarm');
+      const c = calls.find(
+        (x) =>
+          /^gun_[a-z0-9_]+_(near|far|launch)_\d+$/.test(x.k) &&
+          (far ? /_far_/.test(x.k) : !/_far_/.test(x.k)),
+      );
+      return c ? +(20 * Math.log10(c.vol) + S.punchDb(S.buf[c.k])).toFixed(1) : null;
+    };
+    out.loud = {
+      pistol: eff('bullet', 'w_hg'),
+      rifle: eff('bullet', 'w_rifle'),
+      bz: eff('shell', 'w_bz'),
+      bzFar: eff('shell', 'w_bz', true),
+      bzNear: eff('shell', 'w_bz'),
+    };
+    // 5. 齊射的發射管：一聲
+    calls.length = 0;
+    S.mslTube(P, A);
+    out.tube = calls.filter((c) => /^gun_(msl_tube|ms_launch)_\d+$/.test(c.k)).length;
+    // 6. 自機的左右：槍口在機體右側＝往右
+    calls.length = 0;
+    const me = { id: 9200, isPlayer: true, pos: new THREE.Vector3(0, 0, 0), yaw: 0, radius: 3 };
+    S.shot('bullet', 'w_rifle', new THREE.Vector3(-3, 2, 0), me, 'rarm'); // yaw 0：右＝(−1, 0, 0)
+    const c0 = calls.find((x) => /^gun_rifle_near_\d+$/.test(x.k));
+    out.pan = c0 && c0.o ? c0.o.pan : null;
+    S.play = op;
+    return out;
+  });
+  check(r.merge === 1, `同一台的相同武器（左右手）同時開火只播一聲（${r.merge}）`);
+  check(r.same === 2, `同一把的連射照常每發一聲（${r.same}）`);
+  check(r.heat[0] === 7 && r.heat[1] === 0, `機槍的熱度每台各自（${r.heat}）`);
+  check(
+    r.charged[0] === 'laserRifleCharged' &&
+      r.charged[1] === 'laserCharged' &&
+      r.charged[2] === 'laserCannon' &&
+      r.charged[3] === 'laserCannonBack',
+    `蓄力射擊用蓄力的配方、LCB-60 有自己的配方（${r.charged}）`,
+  );
+  const L = r.loud;
+  check(
+    L.bz > L.rifle && L.rifle > L.pistol,
+    `響度的輕重：手槍 ${L.pistol} < 步槍 ${L.rifle} < 火箭筒 ${L.bz}（dB）`,
+  );
+  check(
+    L.bzFar !== null && L.bzFar < L.bzNear,
+    `遠距離層不比近距離層大聲（火箭筒 近 ${L.bzNear}／遠 ${L.bzFar}）`,
+  );
+  check(r.tube === 1, `多連導彈的發射管：每管一聲（${r.tube}）`);
+  check(r.pan > 0.05, `自機的槍聲：槍口在右側＝偏右（${r.pan}）`);
+  // 開火循環（第 3 期）：素材在另一台產生，這裡暫時拿現成的素材當循環與收尾，驗證流程——
+  // 連射時同一台一條循環（第一發照常是起音）、停火之後播收尾、循環淡出
+  const af = await page.evaluate(async () => {
+    const S = window.__sfx;
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    S.buf.gun_mg_loop_0 = S.buf.gun_mg_spin_0 || S.buf.gun_mg_near_0;
+    S.buf.gun_mg_tail_0 = S.buf.gun_mg_near_0;
+    delete S.aiV.gun_mg_loop;
+    delete S.aiV.gun_mg_tail;
+    const tails = [];
+    const op = S.play.bind(S);
+    S.play = (k, ...a) => {
+      if (/^gun_mg_tail_/.test(k)) tails.push(k);
+      return op(k, ...a);
+    };
+    const P = new THREE.Vector3(20, 0, 0);
+    const A = { id: 9300, isPlayer: false, pos: P.clone(), yaw: 0, radius: 3 };
+    let loops = 0;
+    for (let i = 0; i < 12; i++) {
+      S.shot('bullet', 'w_mg', P, A, 'rarm');
+      S.shot('bullet', 'w_mg', P, A, 'larm'); // 雙持：同一條循環
+      S.loopsAtTick();
+      loops = Math.max(loops, Object.keys(S.loopsAt).filter((k) => /^afN9300\|/.test(k)).length);
+      await wait(45);
+    }
+    const during = !!S.af['9300|gatling'];
+    for (let i = 0; i < 12; i++) {
+      S.loopsAtTick();
+      await wait(40);
+    }
+    S.play = op;
+    delete S.buf.gun_mg_loop_0;
+    delete S.buf.gun_mg_tail_0;
+    delete S.aiV.gun_mg_loop;
+    delete S.aiV.gun_mg_tail;
+    return { loops, during, tails: tails.length, after: !!S.af['9300|gatling'] };
+  });
+  check(af.during && af.loops === 1, `連射：同一台（雙持）只有一條開火循環（${af.loops}）`);
+  check(af.tails === 1 && !af.after, `停火：播一次收尾、循環結束（收尾 ${af.tails}）`);
+  // Boss 新招式：蓄力與出手播這一招自己的音效鍵（素材在另一台產生；沒有素材時照舊共用的）
+  await freezeLoop(page);
+  const b = await page.evaluate(() => {
+    const g = window.__game;
+    g.simSeen = () => ({ bossT: { MONOLITH: 6 } });
+    g.save.level = 24;
+    g.simStart('boss', 'MONOLITH');
+    g.simEnd = () => {};
+    const pl = g.player;
+    pl.hp = pl.maxHp = 1e9;
+    const boss = g.bosses.find((e) => e.isBoss && !e.dead);
+    const evs = [];
+    const ob = boss.bossSnd.bind(boss);
+    boss.bossSnd = (ev, ...a) => {
+      evs.push(ev);
+      return ob(ev, ...a);
+    };
+    const mv = window.__bmvList('MONOLITH')[0];
+    boss.stagGuardT = 99;
+    boss.aiState.mvCd = 99;
+    const fx = -Math.sin(boss.yaw),
+      fz = -Math.cos(boss.yaw);
+    pl.pos.set(boss.pos.x + fx * 60, boss.pos.y, boss.pos.z + fz * 60);
+    boss.bmvStart(mv, pl, new THREE.Vector3(-fz, 0, fx));
+    window.__pump(mv.w + mv.a + 0.6);
+    return { id: mv.id, evs: evs.filter((e) => /^mv_|^slam$|^shock$/.test(e)) };
+  });
+  await thawLoop(page);
+  const id = String(b.id).toLowerCase();
+  check(
+    b.evs.includes(`mv_${id}_wind`) && b.evs.includes(`mv_${id}_go`),
+    `Boss 新招式的蓄力與出手的音效鍵（${b.evs.join('、')}）`,
+  );
+  await ctx.close();
+}
 async function testLegend(browser, base) {
   console.log('傳說模組：取得條件、共鳴、各傳說的規則、從傳說降成一般模組的 lg*（2026-11-10 改版）');
   const { ctx, page } = await newPage(browser, 'legend');
@@ -39197,6 +39375,7 @@ const STEPS = [
   ['testGear', (c) => testGear(c.browser, c.base)],
   ['testLegend', (c) => testLegend(c.browser, c.base)],
   ['testLegendCombo', (c) => testLegendCombo(c.browser, c.base)],
+  ['testGunAudio', (c) => testGunAudio(c.browser, c.base)],
   ['testWing', (c) => testWing(c.browser, c.base)],
   ['testNemesis', (c) => testNemesis(c.browser, c.base)],
   ['testBoard', (c) => testBoard(c.browser, c.base)],
