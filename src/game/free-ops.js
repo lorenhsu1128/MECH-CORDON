@@ -406,17 +406,19 @@ Object.assign(Game.prototype, {
       ],
       fo.affix,
     );
-    // 僚機與宿敵只有單人（wing.js、nemesis.js）
-    if (!this.foMp())
+    // 僚機與宿敵（wing.js、nemesis.js）：多人也有（2026-12-03）——僚機跟著房主、照房主的指令，
+    // 宿敵從全員的宿敵抽、擊倒誰就記在誰的存檔
+    h +=
+      this.foSel(
+        '僚機',
+        'wing',
+        [['', '不帶'], ...Object.keys(WINGMEN).map((k) => [k, WINGMEN[k].name])],
+        fo.wing,
+      ) +
+      `<label class="foRow foChk"><span></span><span><input type="checkbox" data-fo="nem"${fo.nem ? ' checked' : ''}> 宿敵闖入（擊倒過你的敵人會在區段中途出現，被擊倒時也會記成宿敵）</span></label>`;
+    if (this.foMp())
       h +=
-        this.foSel(
-          '僚機',
-          'wing',
-          [['', '不帶'], ...Object.keys(WINGMEN).map((k) => [k, WINGMEN[k].name])],
-          fo.wing,
-        ) +
-        `<label class="foRow foChk"><span></span><span><input type="checkbox" data-fo="nem"${fo.nem ? ' checked' : ''}> 宿敵闖入（擊倒過你的敵人會在區段中途出現，被擊倒時也會記成宿敵）</span></label>`;
-    else h += '<div class="dim foNote">多人時沒有僚機與宿敵闖入。</div>';
+        '<div class="dim foNote">多人：僚機跟著房主、照房主的指令（Z 鍵），倒地時誰都能救；宿敵從全員的宿敵裡抽，擊倒誰就記在誰的存檔。</div>';
     h += Object.keys(HEAT)
       .map(
         (k) =>

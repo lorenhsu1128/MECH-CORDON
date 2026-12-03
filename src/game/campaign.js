@@ -400,7 +400,7 @@ Object.assign(Game.prototype, {
     c.ss = { type, np }; // 這個區段執行中的狀態（不進紀錄點）
     document.getElementById('bossBar').style.display = 'none';
     this.campSpawnType(type, L, bd);
-    if (!mp) this.wingSpawn(); // 僚機（wing.js）
+    if (!mp || c.free) this.wingSpawn(); // 僚機（wing.js；多人只有自由出擊的作戰設定）
     this.nemPlan(type); // 宿敵闖入（nemesis.js；多人時從全員的宿敵抽）
     c.ss.n0 = this.enemies.length;
     if (['battle', 'destroy', 'intel', 'breakthrough'].includes(c.ss.type || type)) this.outpostsPlan(L); // 據點與補給箱

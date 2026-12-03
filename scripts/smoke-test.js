@@ -27877,6 +27877,22 @@ async function testMpAirFree(browser, url) {
     ml = { cli: cl, host: hs };
   }
   check(ml.cli > 0 && ml.host > 0, `客機的 MS-4 多目標鎖定送到房主（客機 ${ml.cli}、房主 ${ml.host} 台）`);
+  // 空戰的素材：給擊墜的玩家（客機由 amat 事件入帳）
+  const m0 = await cli.evaluate(() => (window.__game.save.mats || {}).alloy || 0);
+  await host.evaluate(() => {
+    const g = window.__game;
+    const c = g.players.find((p) => !p.isPlayer);
+    const e = g.enemies.find((x) => !x.dead && x.air && !x.isBoss);
+    e.ace = true; // 敵對 AC 一定掉合金
+    g.lootKilled(e, c);
+    e.ace = false;
+  });
+  let m1 = m0;
+  for (let i = 0; i < 30 && m1 <= m0; i++) {
+    await wait(100);
+    m1 = await cli.evaluate(() => (window.__game.save.mats || {}).alloy || 0);
+  }
+  check(m1 > m0, `空戰的素材入帳到擊墜的客機（合金 ${m0} → ${m1}）`);
   // 空中倒地：懸停在原地、救援的距離放寬
   await host.evaluate(() => {
     const g = window.__game;
@@ -38190,6 +38206,14 @@ async function testFreeOpsMp(browser, url) {
     document.querySelector('#foModes button[data-mode="seg"]').click();
     out.air = !!document.querySelector('#foBody select[data-fo="type"] option[value="air"]');
     out.wing = !!document.querySelector('#foBody select[data-fo="wing"]');
+    // 多人也有僚機與宿敵闖入（2026-12-03）：帶 BASALT、開宿敵
+    const ws = document.querySelector('#foBody select[data-fo="wing"]');
+    if (ws) {
+      ws.value = 'basalt';
+      ws.onchange();
+    }
+    const nm = document.querySelector('#foBody input[data-fo="nem"]');
+    if (nm && !nm.checked) nm.click();
     const sel = document.querySelector('#foBody select[data-fo="type"]');
     sel.value = 'destroy';
     sel.onchange();
@@ -38203,7 +38227,7 @@ async function testFreeOpsMp(browser, url) {
     return out;
   });
   check(ui.state === 'freeops' && !/level/.test(ui.modes), `房主從大廳開作戰設定（模式 ${ui.modes}）`);
-  check(!ui.air && !ui.wing, '多人時沒有空戰、僚機');
+  check(ui.air && ui.wing, '多人也有空戰、僚機與宿敵闖入的設定');
   check(ui.back === '返回大廳' && ui.go === 'none' && ui.after === 'lobby', '作戰設定的按鈕回大廳');
   await wait(800);
   const sum = (await cli.textContent('#lobbyMode')) || '';
@@ -38251,6 +38275,42 @@ async function testFreeOpsMp(browser, url) {
   });
   check(/自由出擊/.test(c.top) && !/主線｜/.test(c.top), `客機的 HUD：${c.top.slice(0, 40)}`);
   check(c.ck && c.free && c.fr, '客機收到紀錄點與臨時出擊的定義（房主遷移時接手用）');
+  // 僚機：房主那邊生成、客機看得到；宿敵闖入開著
+  const w0 = await host.evaluate(() => {
+    const g = window.__game;
+    return { wing: g.wing ? g.wing.id : -1, name: g.wing && g.wing.name, nem: g.nemOn() };
+  });
+  let wc = false;
+  for (let i = 0; i < 30 && !wc; i++) {
+    await wait(100);
+    wc = await cli.evaluate((id) => !!window.__game.allies.find((a) => a.id === id && !a.dead), w0.wing);
+  }
+  check(w0.wing >= 0 && wc && w0.nem, `多人的僚機 ${w0.name}（客機看得到）、宿敵闖入開著`);
+  // 僚機倒地：客機看到救援圈，客機站在旁邊就救起來
+  await host.evaluate(() => window.__game.wing.wingDown());
+  let ring = false;
+  for (let i = 0; i < 30 && !ring; i++) {
+    await wait(100);
+    ring = await cli.evaluate(() => !!(window.__game.wingRing && window.__game.wingRing.parent));
+  }
+  check(ring, '客機：倒地的僚機的救援圈');
+  let rev = false;
+  for (let i = 0; i < 80 && !rev; i++) {
+    rev = await host.evaluate(() => {
+      const g = window.__game;
+      const c = g.players.find((p) => !p.isPlayer);
+      const a = g.wing;
+      // 房主離遠一點、僚機搬到客機旁邊
+      g.player.pos.set(c.pos.x + 200, g.player.pos.y, c.pos.z + 200);
+      a.pos.set(c.pos.x + 3, c.pos.y, c.pos.z);
+      return !a.wingDowned;
+    });
+    await wait(60);
+  }
+  check(rev, '多人：客機站在旁邊救起僚機');
+  await wait(400);
+  const ring2 = await cli.evaluate(() => !!(window.__game.wingRing && window.__game.wingRing.parent));
+  check(!ring2, '救起來之後客機的救援圈消失');
   // 完成：雙方結果畫面、客機回大廳
   await host.evaluate(() => window.__game.campEnd(true, false));
   const res = await (async () => {

@@ -1,6 +1,8 @@
 // Game：主線的僚機（主線擴充 D1，data/wingmen.js、docs/campaign-expansion-design.md）——有僚機同行的出擊（WING_SORTIES）
 // 每個區段在玩家旁邊生成（AP 延續到下一段），Z 鍵／手把十字鍵左切換指令，倒地時站在旁邊 3 秒救起來，
-// 好感度（save.story.bond）依救援、出擊完成與丟下不管增減，影響台詞。只有單人。行為在 entities/mech-wing.js。
+// 好感度（save.story.bond）依救援、出擊完成與丟下不管增減，影響台詞。行為在 entities/mech-wing.js。
+// 多人：只有自由出擊的作戰設定（camp.free，2026-12-03）——跟著房主、照房主的指令，任何人都能救援，
+// 客機照 campView 的 wr 畫救援圈（wingClientRing）。主線的僚機出擊、委託板的雇用照舊只有單人。
 import { SFX } from '../audio/audio.js';
 import { DS, MS } from '../core/scale.js';
 import { AC_ROSTER } from '../data/enemies.js';
@@ -14,7 +16,7 @@ Object.assign(Game.prototype, {
   // 這次出擊的僚機（沒有＝''）
   wingKey() {
     const c = this.camp;
-    if (!c || this.campMp() || (!WING_SORTIES.has(c.sid) && !c.wingHire)) return ''; // 委託板可以雇用（board.js）
+    if (!c || (this.campMp() && !c.free) || (!WING_SORTIES.has(c.sid) && !c.wingHire)) return ''; // 委託板可以雇用（board.js）
     if (!c.wingK)
       c.wingK = wingFor((c.choice && c.choice.key) || this.campLastPick(this.campSortie().chapter));
     return c.wingK;
@@ -90,10 +92,15 @@ Object.assign(Game.prototype, {
     if (!a.wingDowned) return this.wingRingDrop();
     // 救援：站在綠色圈裡（水平距離；高度放寬）累積 REVIVE_T 秒；被打不會中斷，離開圈時進度慢慢退回
     const R = WING.REVIVE_R * MS;
-    const near =
-      !p.dead &&
-      Math.hypot(p.pos.x - a.pos.x, p.pos.z - a.pos.z) < R &&
-      Math.abs(p.pos.y - a.pos.y) < WING.REVIVE_Y * MS;
+    // 多人：任何一個還站著的玩家都算
+    const near = (this.campMp() ? this.players || [] : [p]).some(
+      (q) =>
+        q &&
+        !q.dead &&
+        !q.downed &&
+        Math.hypot(q.pos.x - a.pos.x, q.pos.z - a.pos.z) < R &&
+        Math.abs(q.pos.y - a.pos.y) < WING.REVIVE_Y * MS,
+    );
     c.wingRev = near ? (c.wingRev || 0) + dt : Math.max(0, (c.wingRev || 0) - dt * WING.REVIVE_DECAY);
     if (near) c.hint = `救援 ${a.name}… ${Math.min(100, Math.round((c.wingRev / WING.REVIVE_T) * 100))}%`;
     if (near) SFX.loopAt('wingRev', '@wing_revive_loop', 0.6, 1, a.center()); // 救援中（自製音效的循環）
@@ -119,6 +126,33 @@ Object.assign(Game.prototype, {
       this.campComm('wingRevive', this.campCtx({ wing: a.wing }));
     }
   },
+  // 多人：campView 的 wr＝[倒地的僚機 id, 救援進度 0～1]（沒倒地＝undefined）
+  wingViewSer() {
+    const a = this.wing,
+      c = this.camp;
+    if (!a || a.dead || !a.wingDowned || !c) return undefined;
+    return [a.id, +Math.min(1, (c.wingRev || 0) / WING.REVIVE_T).toFixed(2)];
+  },
+  // 客機：照房主的 wr 畫救援圈（campClientView 每次快照）
+  wingClientRing(wr) {
+    const a = Array.isArray(wr) ? this.entById(+wr[0]) : null;
+    if (!a || a.dead) return this.wingRingDrop();
+    const R = WING.REVIVE_R * MS,
+      p = this.player;
+    if (this.wingRing && this.wingRing.parent !== this.scene) this.wingRing = null;
+    if (!this.wingRing) {
+      this.wingRing = buildReviveRing(R);
+      this.scene.add(this.wingRing);
+    }
+    this.wingRing.position.set(a.pos.x, a.pos.y, a.pos.z);
+    const near =
+      !!p &&
+      !p.dead &&
+      !p.downed &&
+      Math.hypot(p.pos.x - a.pos.x, p.pos.z - a.pos.z) < R &&
+      Math.abs(p.pos.y - a.pos.y) < WING.REVIVE_Y * MS;
+    reviveRingSet(this.wingRing, +wr[1] || 0, near, this.time || 0);
+  },
   // 拿掉地上的救援圈
   wingRingDrop() {
     const g = this.wingRing;
@@ -132,6 +166,7 @@ Object.assign(Game.prototype, {
   },
   // 僚機倒地（entities/mech-wing.js）
   wingOnDown(a) {
+    if (this.campMp()) this.netEv({ t: 'msg', txt: `${a.name} 倒地 — 靠近救援`, c: 0xff8a50 }); // 多人：給全體
     this.flashMsg(`${a.name} 倒地 — 靠近救援`, 0xff8a50, 2.2, {
       k: 'warn',
       m: `${a.name} 倒地`,

@@ -151,6 +151,7 @@ Object.assign(Game.prototype, {
       pad,
       intel,
       sv,
+      wr: this.wingViewSer(), // 倒地的僚機與救援進度（wing.js；不進 vk）
       vk: JSON.stringify([ex.map((e) => e.slice(0, 3)), pad, intel, sv]),
     };
   },
@@ -482,6 +483,7 @@ Object.assign(Game.prototype, {
     const C = this.campC;
     if (!C || !v) return;
     C.view = v;
+    this.wingClientRing(v.wr); // 倒地的僚機的救援圈（wing.js）
     if (C.vk === v.vk) return;
     C.vk = v.vk;
     this.campClearClientVis();

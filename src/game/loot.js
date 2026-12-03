@@ -22,7 +22,7 @@ Object.assign(Game.prototype, {
     return !(this.pvp || this.lv || this.tut || this.lab || this.range || this.sim || this.cine || this.mapv);
   },
   // 擊破（onEnemyKilled，房主／單機）
-  lootKilled(e) {
+  lootKilled(e, from) {
     if (this.isClient || !this.lootOn() || !this.world) return;
     if (['objective', 'convoy', 'holo'].includes(e.ai) || e.decoy || e.team !== 'enemy') return;
     const big = e.isBoss || e.ai === 'colossus';
@@ -38,16 +38,15 @@ Object.assign(Game.prototype, {
       drops.push(drops[0] || 'alloy');
       if (this.dropAmmoAt) this.dropAmmoAt(e);
     }
-    // 空戰（空域、主線的空戰區段）：掉落物在地面撿不到，直接入帳（多人時只入房主的帳，客機沒有：還沒做）
+    // 空戰（空域、主線的空戰區段）：掉落物在地面撿不到，直接入帳——多人時給擊墜的玩家
+    // （僚機、殘骸連鎖等不是玩家打下的：最近的玩家），客機的由 amat 事件入帳（2026-12-03）
     if (this.airMode) {
-      for (const k of drops) this.lootMat(k, 1);
-      if (drops.length) {
-        const n = {};
-        for (const k of drops) n[k] = (n[k] || 0) + 1;
-        const txt = Object.keys(n)
-          .map((k) => `${MATS[k].name}${n[k] > 1 ? ' ×' + n[k] : ''}`)
-          .join('、');
-        if (this.bountyPops) this.bountyPops.push({ txt: '+' + txt, life: 2.2, y: 0 });
+      if (!drops.length) {
+        // 沒有素材
+      } else {
+        const who = this.lootAirWho(e, from);
+        if (!who || who.isPlayer) this.lootAirGot(drops);
+        else if (this.net && this.net.role === 'host') this.netEv({ t: 'amat', slot: who.slot, m: drops });
       }
     } else {
       const c = e.center();
@@ -60,6 +59,35 @@ Object.assign(Game.prototype, {
     }
     // 零件品級的掉落：敵人身上的那一件、Boss 的掉落表、一般敵人低機率（gear-loot.js）
     this.gearKilled(e, ace, big);
+  },
+  // 空戰的素材給誰：擊墜的玩家；不是玩家打下的給最近的（還活著的）玩家
+  lootAirWho(e, from) {
+    const P = (this.players || []).filter((p) => p && !p.dead);
+    if (from && from.team === 'player' && P.includes(from)) return from;
+    let best = null,
+      bd = 1e18;
+    const c = e.center();
+    for (const p of P) {
+      const d = p.pos.distanceToSquared(c);
+      if (d < bd) {
+        bd = d;
+        best = p;
+      }
+    }
+    return best || this.player;
+  },
+  // 空戰的素材入帳＋畫面上的「+素材」（房主自己、客機收到 amat）
+  lootAirGot(drops) {
+    const n = {};
+    for (const k of drops) {
+      if (!MATS[k]) continue;
+      this.lootMat(k, 1);
+      n[k] = (n[k] || 0) + 1;
+    }
+    const txt = Object.keys(n)
+      .map((k) => `${MATS[k].name}${n[k] > 1 ? ' ×' + n[k] : ''}`)
+      .join('、');
+    if (txt && this.bountyPops) this.bountyPops.push({ txt: '+' + txt, life: 2.2, y: 0 });
   },
   // 得到素材（撿到的是自己的機體時）
   lootMat(k, n = 1) {
