@@ -236,6 +236,7 @@
 - **坑**：
   - 長的循環音要求的長度（秒數×1.5＋2）超過 30 秒的潛在空間會出錯，產生的長度一律限制在 29.5 秒。
   - 兩個續跑腳本各自啟動一份產生，吃掉兩倍的記憶體。`gen` 改成同時只跑一份（`tools/sfxgen/gen.lock`）。
+  - **模型固定用原本那一版**（2026-12-03 使用者定案，音效、語音、配樂都一樣）：MOSS 在 Hugging Face 出了新版之後，`from_pretrained` 自動開始下載新的文字編碼器（紀錄出現 `Fetching 17 files`、`blobs/*.incomplete`），換了模型新素材的音色會和已有的不一致。`sfx_lib.py`、`sfx-gen.py`（語音是 `voice-gen.py`、`voice-lora.py`、`voice-audition.py`）在模型下載過時自動設 `HF_HUB_OFFLINE=1`；MOSS 固定 11 月版 `e35df4d82fbe87fcd5d14e5d100e349c0c3c076d`。已經被改到新版時：把 `tools/sfxgen/hf/hub/models--OpenMOSS-Team--MOSS-SoundEffect-v2.0/refs/main` 寫回這個雜湊、刪掉新的快照與 `.incomplete`。要刻意更新模型時設 `HF_HUB_OFFLINE=0`。
   - 分數檔直接覆寫被中斷時會留下殘缺的 JSON，改成先寫暫存檔再改名。
   - 用 `git worktree` 做比較時，在工作資料夾裡建了 `node_modules` 的連結。`git worktree remove --force` 會順著連結刪掉專案真正的套件，事後要 `npm install`。**不要在工作資料夾裡建 node_modules 的連結**；要比較改動前的版本就另外 `npm install`。
 - **測試**：用顯示卡算繪跑音效、手把選單、格納庫、Boss（刁鑽度與專屬內容）、機獸、專屬敵人、空域、過場，464 項全部通過。舊素材拿掉之後，音效的兩組測試改成接受 AI 音效的鍵、等 AI 音效包載入。CPU 算繪時，格納庫、Boss、機獸的截圖會逾時（改動前的版本也一樣，不是這次造成的）。

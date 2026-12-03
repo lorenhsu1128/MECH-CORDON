@@ -16,6 +16,7 @@
 - **每個聲音訓練一個 LoRA**（VoxCPM 2.0.3 的 LoRA 微調，r 32、LM 與 DiT）：訓練資料＝用新的參考音克隆角色自己的台詞（中文、日文各約 50 句，情緒盡量分散；台詞少的補通用句），每句 3 次，**只留唸對（轉寫相似度 ≥ 0.8）而且聲紋最像參考音的那一次**，再去掉聲紋最不像的 15%。訓練文字包含語氣指示，所以 LoRA 學到「生氣時也還是這個人」。
 - **產生全部台詞**：`voice-gen.py --v3` 載入該角色的 LoRA；挑 take 時唸對與聲紋一起算。
 - LoRA、訓練資料、VoxCPM 的原始碼在 gitignore 的 `tools/voxcpm/`（每台電腦要重做時跑 `voice-lora.py`；產生的 mp3 照舊進 git）。
+- **模型固定用原本那一版**（2026-12-03 使用者定案）：`voice-gen.py`、`voice-lora.py`、`voice-audition.py` 在 VoxCPM2 已經下載過時自動設 `HF_HUB_OFFLINE=1`，不讓 Hugging Face 換成新版（聲音會變）；要刻意更新時設 `HF_HUB_OFFLINE=0`（docs/sfx-gen-design.md 第 8 節的「坑」）。
 
 ## 選角（參考的角色類型）
 

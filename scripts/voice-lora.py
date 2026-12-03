@@ -27,8 +27,14 @@ import sys
 import time
 import zlib
 
-import numpy as np
-import soundfile as sf
+# 素材一律用原本那一版的模型（2026-12-03 使用者定案）：VoxCPM2 下載過就離線，不讓 Hugging Face 自動換成新版
+# （要更新模型時另外設 HF_HUB_OFFLINE=0）
+_HF = os.environ.get('HF_HOME') or os.path.join(os.path.expanduser('~'), '.cache', 'huggingface')
+if os.path.isdir(os.path.join(_HF, 'hub', 'models--openbmb--VoxCPM2')):
+    os.environ.setdefault('HF_HUB_OFFLINE', '1')
+
+import numpy as np  # noqa: E402
+import soundfile as sf  # noqa: E402
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 spec = importlib.util.spec_from_file_location('vg', os.path.join(ROOT, 'scripts', 'voice-gen.py'))

@@ -9,6 +9,10 @@ os.environ.setdefault('TORCHDYNAMO_DISABLE', '1')  # Windows 沒有 Triton
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 TOOLS = os.path.join(ROOT, 'tools', 'sfxgen')
 os.environ.setdefault('HF_HOME', os.path.join(TOOLS, 'hf'))
+# 素材一律用原本那一版的模型（2026-12-03 使用者定案）：MOSS 下載過就離線，不讓 Hugging Face 自動換成新版
+# （要更新模型時另外設 HF_HUB_OFFLINE=0）
+if os.path.isdir(os.path.join(os.environ['HF_HOME'], 'hub', 'models--OpenMOSS-Team--MOSS-SoundEffect-v2.0')):
+    os.environ.setdefault('HF_HUB_OFFLINE', '1')
 
 import numpy as np  # noqa: E402
 import soundfile as sf  # noqa: E402
