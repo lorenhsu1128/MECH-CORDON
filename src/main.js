@@ -39,6 +39,7 @@ import './game/shockwave.js';
 import './game/support.js';
 import './game/bosses.js';
 import './game/bosses2.js';
+import './game/deep.js'; // 垂直主題深層的環境事件
 import './game/bosses4.js'; // 主線擴充的新 Boss（第 7、8 章）
 import './game/beasts.js'; // 機獸（每章最後的大 Boss）
 import './game/beast-raid.js'; // 獅型亂入（機獸出擊的隨機隱藏任務）

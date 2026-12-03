@@ -1369,13 +1369,17 @@ async function testBeast(browser, key) {
       heal();
       const hp0 = p.hp;
       window.__pump(1.5, () => S.clip !== k || S.clipT >= M.t + 0.25);
-      // 抓投：抓住之後被帶上天、時間到丟下來（mech-status.js 的 carry）
+      // 抓投：抓住之後被帶上天、時間到丟下來（mech-status.js 的 carry；螳螂的捕捉：夾在鐮刃之間、甩出去）
       let cr = null;
       if (M.carry) {
         const y0 = p.pos.y,
           held = !!(p.sts && p.sts.carry);
-        window.__pump(M.carry.t * 0.7);
-        const up = p.pos.y - y0;
+        // 抓著的期間最高離地多少（螳螂的捕捉在片段結束前就甩出去，猛禽帶上天）
+        let up = 0;
+        window.__pump(M.carry.t * 0.7, () => {
+          up = Math.max(up, p.pos.y - y0);
+          return false;
+        });
         window.__pump(M.carry.t + 1.5, () => !(p.sts && p.sts.carry) && p.grounded);
         cr = { held, up: +up.toFixed(1), off: !(p.sts && p.sts.carry) };
       }
@@ -1675,7 +1679,7 @@ async function testBeast(browser, key) {
     if (m.cr)
       check(
         m.cr.held && m.cr.up > 2 && m.cr.off,
-        `抓投「${m.k}」：抓住（${m.cr.held}）、帶上天 ${m.cr.up} m、時間到放開（${m.cr.off}）`,
+        `抓投「${m.k}」：抓住（${m.cr.held}）、離地最高 ${m.cr.up} m、時間到放開（${m.cr.off}）`,
       );
   for (const q of r.guns) {
     const how = q.dmg > 0 ? `傷害 ${q.dmg}` : `投射物 ${q.proj} 個`;
@@ -27412,6 +27416,10 @@ async function testMpBeast(browser, url) {
       if (S && S.clip === 'rSnatch' && !S.carried && S.clipT > 1.0) {
         const sp = S.spot || b.beastSpot(b.beastInfo().melee.rSnatch);
         c.pos.set(sp.x, c.pos.y, sp.z);
+        // 房主自己的機體移開：猛禽一次只抓一台，先抓到房主的話就不會抓客機
+        const h = g.player;
+        h.pos.set(sp.x + 90 * window.__DS, h.pos.y, sp.z);
+        h.pos.y = g.world.groundAt(h.pos.x, h.pos.z, h.pos.y + 20);
       }
       g.loop();
       const D = (window.__snDbg = window.__snDbg || { clip: 0, carried: 0, st: 0, maxT: 0 });
@@ -27419,7 +27427,7 @@ async function testMpBeast(browser, url) {
         D.clip++;
         D.maxT = Math.max(D.maxT, S.clipT);
       }
-      if (S && S.carried) D.carried = S.carried === c.id ? 'client' : S.carried;
+      if (S && S.carried) D.carried = S.carried - 1 === c.id ? 'client' : S.carried - 1;
       if (S && D.clip && S.clip !== 'rSnatch' && !D.next)
         D.next = `${S.clip || '無'}／失衡 ${(b.staggerT || 0).toFixed(1)}／空中 ${S.air}`;
       if (c.sts && c.sts.carry) D.st++;
@@ -37012,6 +37020,342 @@ async function testFreeOps(browser, base) {
 
 // 多人的「任務」房間模式（自由出擊的作戰設定，docs/free-sortie-design.md 第 5 期）：大廳同步摘要、出擊、客機的 HUD、
 // 紀錄點帶臨時出擊的定義、完成回大廳
+// 移動的地面痕跡（entities/mech-trails.js）：戰車腳開動時兩條履帶的車痕與揚塵、裝甲車（載具）也有、
+// 四足腳 QB 時的推進氣流帶
+async function testMoveMarks(browser, base) {
+  console.log('移動的地面痕跡：戰車腳、裝甲車、四足腳');
+  const { ctx, page } = await newPage(browser, 'movemarks');
+  await page.goto(base + '?test');
+  check(await waitVisible(page, 'title'), '標題畫面顯示');
+  const sortie = async (legs) => {
+    await thawLoop(page);
+    await page.evaluate((legs) => {
+      const g = window.__game;
+      g.save.level = 1;
+      g.save.asm.legs = legs;
+      if (g.state === 'play') g.clearMission();
+      g.startMission();
+    }, legs);
+    await page.waitForFunction(() => {
+      const g = window.__game;
+      return g.state === 'play' && g.player && g.warmWorld === g.world && !g.warmBusy;
+    });
+    await freezeLoop(page);
+    await page.evaluate(() => {
+      const g = window.__game;
+      for (const e of g.enemies) e.updateAI = () => {};
+      g.waves = [];
+      g.wavePend = null;
+    });
+  };
+  const keysOf = (pre) =>
+    page.evaluate((pre) => {
+      const g = window.__game;
+      return [...g.fx.ribbons.map.keys()].filter((k) => k.startsWith(pre)).length;
+    }, pre);
+  // 戰車腳：往前開 2 秒
+  await sortie('l_tk');
+  await page.keyboard.down('KeyW');
+  for (let i = 0; i < 8; i++) await page.evaluate(() => window.__pump(0.25));
+  await page.keyboard.up('KeyW');
+  const tk = await page.evaluate(() => {
+    const g = window.__game,
+      p = g.player;
+    return {
+      v: Math.hypot(p.vel.x, p.vel.z),
+      c: !!p.model.tkC,
+      n: [...g.fx.ribbons.map.keys()].filter((k) => k.startsWith(p.id + 't')).length,
+      id: p.id,
+    };
+  });
+  check(tk.c && tk.n >= 2, `戰車腳：開動時兩條履帶各一條車痕（${tk.n} 條、速度 ${tk.v.toFixed(1)}）`);
+  // 裝甲車（載具）：把一台敵方的裝甲車搬到玩家前面、讓它往前開
+  const veh = await page.evaluate(() => {
+    const g = window.__game;
+    const e = g.spawnType('tank', 1, 1, g.player.pos.clone().add(new THREE.Vector3(0, 0, -40)), 1);
+    const t = e || g.enemies.find((x) => x.model && x.model.vehicle && x.model.type === 'tank');
+    if (!t) return { none: true };
+    t.updateAI = function (dt) {
+      this.move(
+        dt,
+        new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw)),
+        false,
+        false,
+        false,
+        null,
+      );
+    };
+    window.__pump(2);
+    return {
+      n: [...g.fx.ribbons.map.keys()].filter((k) => k.startsWith(t.id + 't')).length,
+      c: !!t.model.tkC,
+    };
+  });
+  check(veh.none || (veh.c && veh.n >= 2), `裝甲車：履帶的車痕（${JSON.stringify(veh)}）`);
+  // 四足腳：QB
+  await sortie('l_qd');
+  const qd = await page.evaluate(() => {
+    const g = window.__game,
+      p = g.player;
+    return p.id;
+  });
+  await page.keyboard.down('KeyW');
+  await page.evaluate(() => window.__pump(0.3));
+  await page.keyboard.down('ShiftLeft');
+  for (let i = 0; i < 3; i++) await page.evaluate(() => window.__pump(0.15));
+  await page.keyboard.up('ShiftLeft');
+  await page.keyboard.up('KeyW');
+  const qn = await keysOf(qd + 'm');
+  check(qn >= 2, `四足腳：QB 時腳下的痕跡（${qn} 條）`);
+  await ctx.close();
+}
+// 螳螂型機獸的捕捉（mech-beast.js 的 beastGrip）：抓住 → 夾在鐮刃之間（離地）、被抓的一方掙扎（動作的權重）→
+// 啃兩口 → 甩出去；QB 兩次掙脫
+async function testMantisGrab(browser, base) {
+  console.log('螳螂型機獸的捕捉：抓住、掙扎、啃咬、甩出去、掙脫');
+  const { ctx, page } = await newPage(browser, 'mantisgrab');
+  await page.goto(base + '?test');
+  check(await waitVisible(page, 'title'), '標題畫面顯示');
+  await freezeLoop(page);
+  const run = (esc) =>
+    page.evaluate((esc) => {
+      const g = window.__game;
+      g.simSeen = () => ({ bossT: { beast_mantis: 6 } });
+      g.save.level = 24;
+      if (g.state !== 'title') {
+        g.clearMission();
+        g.state = 'title';
+      }
+      g.simStart('boss', 'beast_mantis');
+      g.state = 'bm-test';
+      g.bmvOff = true;
+      const pl = g.player;
+      pl.die = function () {
+        this.hp = this.maxHp;
+      };
+      const b = g.bosses.find((e) => e.isBoss && !e.dead);
+      window.__pump(0.5);
+      b.aiState.clip = null;
+      const M = b.beastInfo().melee.mGrab;
+      const sp = b.beastSpot(M);
+      pl.pos.set(sp.x, g.world.groundAt(sp.x, sp.z, b.pos.y + 10), sp.z);
+      pl.vel.set(0, 0, 0);
+      pl.hp = pl.maxHp;
+      const hp0 = pl.hp;
+      b.beastClip('mGrab');
+      const o = { held: 0, up: 0, gw: 0, bites: 0, toss: false, esc: false };
+      let last = hp0,
+        held0 = false;
+      for (let i = 0; i < 200; i++) {
+        pl.iFrames = 0;
+        b.stagGuardT = 99;
+        window.__pump(1 / 60);
+        const c = pl.sts && pl.sts.carry;
+        if (c) {
+          o.held++;
+          o.up = Math.max(o.up, pl.pos.y - g.world.groundAt(pl.pos.x, pl.pos.z, pl.pos.y));
+          o.gw = Math.max(o.gw, (pl.model.an && pl.model.an.grabW) || 0);
+          if (pl.hp < last - 1) o.bites++;
+          if (esc && !held0) {
+            pl.statusQB();
+            pl.statusQB();
+            o.esc = !(pl.sts && pl.sts.carry);
+          }
+          held0 = true;
+        } else if (held0 && !o.toss && pl.hp < last - 1) o.toss = true;
+        last = pl.hp;
+        if (!b.aiState.clip && held0) break;
+      }
+      o.dmg = Math.round(hp0 - pl.hp);
+      return o;
+    }, esc);
+  const a = await run(false);
+  check(a.held > 20 && a.up > 2, `抓住：夾在鐮刃之間離地（${a.held} 格、離地 ${a.up.toFixed(1)} m）`);
+  check(a.gw > 0.8, `被抓的一方掙扎的動作（權重 ${a.gw.toFixed(2)}）`);
+  check(a.bites >= 2 && a.toss, `啃兩口之後甩出去（啃 ${a.bites} 次、甩出去 ${a.toss}、合計 ${a.dmg}）`);
+  const b = await run(true);
+  check(b.esc, 'QB 兩次掙脫');
+  await ctx.close();
+}
+// 依部位的受擊反應（render/hit-react-pose.js 的 partKick）：同一個受擊動作，打中左腳／右腳時那條腿的膝蓋彎得多、
+// 打中頭時頭甩得多；部位隨 hr 事件給客機
+async function testPartReact(browser, base) {
+  console.log('依部位的受擊反應');
+  const { ctx, page } = await newPage(browser, 'partreact');
+  await page.goto(base + '?test');
+  check(await waitVisible(page, 'title'), '標題畫面顯示');
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.save.level = 1;
+    g.startMission();
+  });
+  await page.waitForFunction(() => {
+    const g = window.__game;
+    return g.state === 'play' && g.player && g.warmWorld === g.world && !g.warmBusy;
+  });
+  await freezeLoop(page);
+  const r = await page.evaluate(() => {
+    const g = window.__game;
+    for (const e of g.enemies) e.updateAI = () => {};
+    g.waves = [];
+    g.wavePend = null;
+    const pl = g.player,
+      m = pl.model;
+    const legR = m.legs.find((L) => L.side > 0),
+      legL = m.legs.find((L) => L.side < 0);
+    // 同一次裡看打中後 0.5 秒內每個關節離打中時的最大變化（待機動作兩邊一樣，所以比較左右兩條膝蓋彎下去的量）
+    const run = (p) => {
+      pl.hrs = [];
+      pl.hrPress = 0;
+      window.__pump(1.2);
+      const J = () => [legR.knee.rotation.x, legL.knee.rotation.x, m.head.rotation.x];
+      const j0 = J();
+      pl.hrAdd('rifle', 0, 1, 0, false, 1, 1, p);
+      const d = [0, 0, 0];
+      for (let f = 0; f < 30; f++) {
+        window.__pump(1 / 60);
+        // 膝蓋看彎下去的量（負的＝彎），頭看絕對值
+        J().forEach((v, k) => (d[k] = Math.max(d[k], k < 2 ? j0[k] - v : Math.abs(v - j0[k]))));
+      }
+      return d;
+    };
+    const RR = run(5),
+      RL = run(6),
+      RH = run(1),
+      R0 = run(-1);
+    // hr 事件帶部位
+    const ev = [];
+    const ne = g.netEv;
+    g.net = { role: 'host' };
+    g.netEv = (e) => ev.push(e);
+    pl.hrFromHit({ type: 'bullet', id: 'w_rifle' }, 'kin', pl.center(), new THREE.Vector3(0, 0, 1), null, 0);
+    g.netEv = ne;
+    g.net = null;
+    const hr = ev.find((e) => e.t === 'hr');
+    return {
+      rR: RR[0],
+      rL: RR[1],
+      lL: RL[1],
+      lR: RL[0],
+      h: RH[2],
+      h0: R0[2],
+      hb: m.hb && m.hb[0] ? m.hb[0].part : -1,
+      evP: hr ? hr.p : 'none',
+    };
+  });
+  check(r.rR > 0.25 && r.rR > r.rL * 1.5, `打中右腳：右膝彎 ${r.rR.toFixed(2)}、左膝 ${r.rL.toFixed(2)}`);
+  check(r.lL > 0.25 && r.lL > r.lR * 1.5, `打中左腳：左膝彎 ${r.lL.toFixed(2)}、右膝 ${r.lR.toFixed(2)}`);
+  check(r.h > 0.2 && r.h > r.h0 * 1.3, `打中頭：頭甩 ${r.h.toFixed(2)}（不分部位 ${r.h0.toFixed(2)}）`);
+  check(r.evP === r.hb, `部位隨 hr 事件給客機（${r.evP}／${r.hb}）`);
+  await ctx.close();
+}
+// 垂直主題的深層（world/deep.js、game/deep.js）：自由出擊的單一區段（同一個種子）比較深度 0 與 2——
+// 色調、岩頂壓低、深層的地物、同一個種子產生的地圖一樣；環境事件（預警之後圈裡的玩家與敵人受傷、Boss／補給段不發生）、
+// 過關條件卡的提示
+async function testDeepLayers(browser, base) {
+  console.log('垂直主題的深層：色調、岩頂、地物、環境事件、過關條件');
+  const { ctx, page } = await newPage(browser, 'deep');
+  await seededRandom(page);
+  await page.goto(base + '?test');
+  check(await waitVisible(page, 'title'), '標題畫面顯示');
+  await freezeLoop(page);
+  const r = await page.evaluate(() => {
+    const g = window.__game;
+    const go = (theme, variant, depth, type = 'battle') => {
+      if (g.camp) {
+        g.clearMission();
+        g.campClearExits();
+        g.camp = null;
+      }
+      window.__reseed(4242);
+      g.fo = {
+        ...g.foCur(),
+        mode: 'seg',
+        type,
+        theme,
+        variant,
+        landmark: 'none',
+        depth,
+        level: 4,
+        tod: 'day',
+        weather: '',
+        zone: 'full',
+      };
+      g.foBegin();
+      g.campGo();
+      const w = g.world;
+      return {
+        deep: w.deep ? w.deep.hz : '',
+        ob: w.obstacles.length,
+        dn: w.deepN || 0,
+        sig: w.deepSig || 0,
+        sky: w.theme.sky,
+        roof: w.theme.roof ? +w.theme.roof.y.toFixed(2) : 0,
+        on: !!g.deepHzOn(),
+        goal: g.goalSpec(),
+        crys: w.obstacles.filter((o) => o.group && o.group.userData && o.group.userData.kind === 'crystal')
+          .length,
+      };
+    };
+    const d0 = go('desert', 'tunnels', 0);
+    const d2 = go('desert', 'tunnels', 2);
+    const d2b = go('desert', 'tunnels', 2);
+    // 環境事件：玩家站在圈裡、旁邊放一台敵人
+    const pl = g.player;
+    pl.iFrames = 0;
+    const e = g.enemies.find((x) => !x.dead && !x.isBoss);
+    e.updateAI = () => {};
+    e.pos.copy(pl.pos).add(new THREE.Vector3(3, 0, 0));
+    if (e.model) e.model.group.position.copy(e.pos);
+    const hp0 = pl.hp,
+      ehp0 = e.hp;
+    const H = g.deepHzOn();
+    const ok = g.deepEvent(H, pl.pos.clone());
+    const mid = pl.hp;
+    window.__pump(4, () => pl.hp < hp0 && e.hp < ehp0);
+    const ev = {
+      ok,
+      name: H.name,
+      before: hp0 - mid,
+      pl: Math.round(hp0 - pl.hp),
+      en: Math.round(ehp0 - e.hp),
+    };
+    // 自己發生（deepTick）：推進一段時間之後有事件
+    const n0 = g.deepN || 0;
+    g.deepT = 0.1;
+    window.__pump(0.5);
+    const auto = (g.deepN || 0) > n0;
+    const other = go('grid086', 'rust', 1);
+    const sup = go('desert', 'tunnels', 2, 'supply');
+    g.clearMission();
+    g.campClearExits();
+    g.camp = null;
+    return { d0, d2, d2b, ev, auto, other, sup };
+  });
+  check(
+    !r.d0.deep && r.d2.deep === 'rock',
+    `深度 0 沒有深層、深度 2 是礦坑的深層（${r.d0.deep}／${r.d2.deep}）`,
+  );
+  check(r.d2.sky !== r.d0.sky, `深層的色調不同（天空 ${r.d0.sky.toString(16)} → ${r.d2.sky.toString(16)}）`);
+  check(r.d2.roof > 0 && r.d2.roof < r.d0.roof, `岩頂壓低（${r.d0.roof} → ${r.d2.roof}）`);
+  check(r.d2.ob > r.d0.ob + 10, `深層的地物（障礙物 ${r.d0.ob} → ${r.d2.ob}）`);
+  check(
+    r.d2.dn > 10 && r.d2b.sig === r.d2.sig,
+    `同一個種子產生的深層地物一樣（${r.d2.dn} 個，${r.d2.sig}／${r.d2b.sig}）`,
+  );
+  check(
+    r.ev.ok && r.ev.before === 0 && r.ev.pl > 0 && r.ev.en > 0,
+    `環境事件「${r.ev.name}」：預警時不受傷、之後圈裡的玩家與敵人受傷（玩家 ${r.ev.pl}、敵人 ${r.ev.en}）`,
+  );
+  check(r.auto, '深層的區段自己會發生環境事件');
+  check(
+    r.d2.goal && /最深層礦脈/.test(r.d2.goal.sub) && /落石/.test(r.d2.goal.opt || ''),
+    `過關條件卡：層的名稱與環境事件的提示（${r.d2.goal && r.d2.goal.sub}／${r.d2.goal && r.d2.goal.opt}）`,
+  );
+  check(r.other.deep === 'steam' && r.other.on, `Lattice-9 的深層是蒸氣噴發（${r.other.deep}）`);
+  check(r.sup.deep === 'rock' && !r.sup.on, '補給區段有深層的地圖、沒有環境事件');
+  await ctx.close();
+}
 async function testFreeOpsMp(browser, url) {
   console.log('多人的任務模式（房主的作戰設定）');
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 680 } });
@@ -37434,6 +37778,10 @@ const STEPS = [
   ['testColossus', (c) => testColossus(c.browser, c.base)],
   ['testSegAir', (c) => testSegAir(c.browser, c.base)],
   ['testFreeOps', (c) => testFreeOps(c.browser, c.base)],
+  ['testDeepLayers', (c) => testDeepLayers(c.browser, c.base)],
+  ['testMoveMarks', (c) => testMoveMarks(c.browser, c.base)],
+  ['testMantisGrab', (c) => testMantisGrab(c.browser, c.base)],
+  ['testPartReact', (c) => testPartReact(c.browser, c.base)],
   ['testLoot', (c) => testLoot(c.browser, c.base)],
   ['testGear', (c) => testGear(c.browser, c.base)],
   ['testLegend', (c) => testLegend(c.browser, c.base)],

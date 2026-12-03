@@ -885,17 +885,20 @@ export const BEAST_DEFS = [
         high: 10,
         sel: { d1: 7, a1: 0.4, w: 3 },
       },
-      // 捕捉：範圍小、很痛，抓空是破綻
+      // 捕捉：範圍小、很痛，抓空是破綻。抓到（2026-12-03）：夾在雙鐮之間、拉到嘴邊啃兩口、甩出去
+      //（mech-beast.js 的 beastGrip；狀態 carry，QB 兩次掙脫；合計 500＋260×2＋350）
       mGrab: {
         t: 0.66,
         f: 8.8,
         side: 0,
         R: 3.6,
-        dmg: 1250,
+        dmg: 500,
         im: 1000,
         kb: 6,
         high: 10,
         open: 1.6,
+        carry: { t: 4, dmg: 350, im: 1400, toss: 26 },
+        grip: { bite: [0.49, 0.79], dmg: 260, im: 500, rel: 0.6 },
         sel: { d1: 5, a1: 0.35, w: 2 },
       },
       // 飛起來俯衝斬

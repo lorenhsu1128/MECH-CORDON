@@ -276,8 +276,16 @@ Object.assign(MechEntity.prototype, {
   // 抓投：時間到從高處丟下（房主／單機）——往下砸的速度＋落地前的一下傷害；掙脫（QB 兩次）就只是掉下去
   statusDrop(s) {
     const src = this.stsSrc(s);
-    this.vel.y = Math.min(this.vel.y, -(s.o.slam || 30) * DS);
-    if (src) this.vel.addScaledVector(src.vel, 0.4);
+    if (s.o.toss && src) {
+      // 螳螂的捕捉：往機獸的前方甩出去（水平＋稍微往上）
+      _cq.set(this.pos.x - src.pos.x, 0, this.pos.z - src.pos.z);
+      if (_cq.lengthSq() < 1e-4) _cq.set(-Math.sin(src.yaw), 0, -Math.cos(src.yaw));
+      _cq.normalize().multiplyScalar(s.o.toss * DS);
+      this.vel.set(_cq.x, 9 * DS, _cq.z);
+    } else {
+      this.vel.y = Math.min(this.vel.y, -(s.o.slam || 30) * DS);
+      if (src) this.vel.addScaledVector(src.vel, 0.4);
+    }
     this.grounded = false;
     if (s.o.dmg > 0)
       this.takeDamage(s.o.dmg, s.o.im || 0, src, this.center(), null, null, null, s.o.attr || 'kin');
@@ -288,13 +296,16 @@ Object.assign(MechEntity.prototype, {
     const src = this.stsSrc(s);
     if (!src || !src.model || !src.model.beast) return;
     const N = src.model.beast.nodes;
-    const a = N.l_foot || N.chest,
-      b = N.r_foot || a;
+    // 螳螂（有鐮刃）：夾在兩把鐮刃之間（機體的中心對著兩把鐮刃的中點）；猛禽：爪子抓著頭頂
+    const grip = !!(N.sl_blade && N.sr_blade);
+    const a = grip ? N.sl_blade : N.l_foot || N.chest,
+      b = grip ? N.sr_blade : N.r_foot || a;
     if (!a) return;
     a.getWorldPosition(_cp);
     b.getWorldPosition(_cq);
     _cp.add(_cq).multiplyScalar(0.5);
-    _cp.y -= (this.model.height || 3) * 0.95; // 爪子抓著頭頂
+    _cp.y -= (this.model.height || 3) * (grip ? 0.55 : 0.95);
+    if (grip) this.yaw = Math.atan2(this.pos.x - src.pos.x, this.pos.z - src.pos.z); // 面向螳螂
     _cq.copy(_cp).sub(this.pos);
     const L = _cq.length(),
       mx = 120 * DS;

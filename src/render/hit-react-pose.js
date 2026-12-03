@@ -3,6 +3,13 @@
 // 痙攣的抖動）。st.hr＝{ L: [{ k, t, T, x, z（機體座標的推力方向，z 正＝往後推）, y（−1 腳～1 頭）, w, s, n }], p（持續挨打）}
 import { clamp } from '../core/math.js';
 import { HR } from '../data/hit-react.js';
+import { HP } from './hit-parts.js';
+
+// 依部位的受擊反應（2026-12-03）：打中的部位（e.p，render/hit-parts.js 的 HP）→ 左右（右＝+1）
+const P_SIDE = { [HP.armR]: 1, [HP.armL]: -1, [HP.legR]: 1, [HP.legL]: -1, [HP.backR]: 1, [HP.backL]: -1 };
+const isArm = (p) => p === HP.armR || p === HP.armL;
+const isLeg = (p) => p === HP.legR || p === HP.legL;
+const isBack = (p) => p === HP.backR || p === HP.backL || p === HP.pack;
 
 const sm = (e) => e * e * (3 - 2 * e);
 // 時間曲線：0～1 的進度 → 幅度
@@ -55,8 +62,10 @@ export function hrPose(H, t) {
       z = e.z;
     // 扭轉的方向：打在側面依推的方向，正面／背後依序左右交替
     const ts = Math.abs(x) > 0.25 ? Math.sign(x) : e.n % 2 ? 1 : -1;
-    const head = e.y > 0.45,
-      leg = e.y < -0.35;
+    // 部位：知道打中哪一塊時照部位（不再用高度猜），否則照命中的高度
+    const P = e.p >= 0 ? e.p : -1;
+    const head = P >= 0 ? P === HP.head : e.y > 0.45,
+      leg = P >= 0 ? isLeg(P) : e.y < -0.35;
     const tk = leg ? 0.55 : head ? 1.25 : 1;
     const b = S.b || 0,
       tt = (S.t || 0) * tk;
@@ -78,8 +87,15 @@ export function hrPose(H, t) {
     }
     o.tw += -ts * (S.tw || 0) * a;
     o.crouch += (S.cr || 0) * a * (leg ? 1.8 : 1);
-    if (leg) o.rz += -ts * 0.1 * a; // 打在腳：膝蓋往那一側軟
-    if (head) o.tx += 0.12 * Math.sign(z || 1) * a; // 打在頭：上身多仰一點
+    if (leg) o.rz += -(P >= 0 ? P_SIDE[P] * 0.16 : ts * 0.1) * a; // 打在腳：往被打的那條腿沉（腳貼地的 IK 讓那條腿彎下去）
+    if (head) o.tx += (P >= 0 ? 0.22 : 0.12) * Math.sign(z || 1) * a; // 打在頭：上身仰（知道是頭時仰得多）
+    if (isArm(P)) {
+      // 打在手臂：上身往那一側扭、肩膀被推開
+      o.tw += -P_SIDE[P] * 0.22 * Math.sign(z || 1) * a;
+      o.tz += -P_SIDE[P] * 0.08 * a;
+    }
+    if (P === HP.waist) o.crouch += 0.1 * a; // 打在腰：往下一沉
+    if (isBack(P)) o.tx += -0.14 * a; // 打在背包、肩上武器：被往前推（彎腰）
     if (S.fl) o.flip += S.fl * a * Math.sign(z || 1);
     // 抖動（機槍的連續震、痙攣、燒灼）
     if (S.jit) {
@@ -137,12 +153,15 @@ export function hrKicks(m, an, H, kick) {
     if (!S) continue;
     const w = e.w * (e.a || 1),
       zs = Math.sign(e.z || 1);
+    // 依部位：打中的那一塊自己甩（手臂往後甩開、腳的膝蓋一軟、頭往後仰、背包往前）
+    if ((e.pn || e.n) > n0 && e.p >= 0) partKick(m, e.p, w, zs, kick);
     if (e.n > n0) {
       if (S.ka && m.arms) {
         kick(m.arms.r.up.rotation, 'z', S.ka * w); // 正的＝兩手往外甩，負的＝往內縮
         kick(m.arms.l.up.rotation, 'z', -S.ka * w);
       }
-      if (S.kh && m.head) kick(m.head.rotation, 'x', S.kh * zs * w * (e.y > 0.45 ? 2 : 1));
+      const hd = e.p >= 0 ? e.p === HP.head : e.y > 0.45;
+      if (S.kh && m.head) kick(m.head.rotation, 'x', S.kh * zs * w * (hd ? 2 : 1));
       if (S.kp && m.pack) kick(m.pack.rotation, 'x', S.kp * zs * w);
       if (S.kb && an.kk) {
         kick(an.kk.bl, 'x', S.kb * zs * w);
@@ -159,7 +178,35 @@ export function hrKicks(m, an, H, kick) {
       if (m.head) kick(m.head.rotation, 'z', (Math.random() - 0.5) * j * 0.6);
     }
   }
-  for (const e of H.L) an.hrN = Math.max(an.hrN || 0, e.n);
+  for (const e of H.L) an.hrN = Math.max(an.hrN || 0, e.n, e.pn || 0);
+}
+// 打中的部位自己的衝量（kick＝彈簧的角速度，rad/s；w＝幅度，Boss 霸體時小；zs＝推的方向，正＝往後推）
+function partKick(m, p, w, zs, kick) {
+  const sd = P_SIDE[p] || 0;
+  if (isArm(p) && m.arms) {
+    const ak = sd > 0 ? 'r' : 'l';
+    const A = m.arms[ak];
+    if (!A) return;
+    if (m.an) (m.an.armHit || (m.an.armHit = {}))[ak] = 0.32; // 動作 IK 的瞄準短暫放開（mech-ik.js 的 ARM_HIT_T）
+    kick(A.up.rotation, 'x', -15 * zs * w); // 往後甩（從背後打＝往前）
+    kick(A.up.rotation, 'z', sd * 8 * w); // 往外甩開
+    if (A.fore) kick(A.fore.rotation, 'x', 11 * w); // 前臂一折
+  } else if (isLeg(p) && m.legs) {
+    for (const L of m.legs) {
+      if (Math.sign(L.side) !== sd) continue;
+      kick(L.knee.rotation, 'x', -8 * w); // 膝蓋一軟
+      kick(L.thigh.rotation, 'x', 3.5 * w);
+      if (L.foot) kick(L.foot.rotation, 'x', 3 * w);
+    }
+  } else if (p === HP.head && m.head) {
+    if (m.an) m.an.headHit = 0.32; // 動作 IK 的頭部注視短暫放開（mech-ik.js）
+    kick(m.head.rotation, 'x', 12 * zs * w);
+    kick(m.head.rotation, 'z', (zs > 0 ? 1 : -1) * 4 * w);
+  } else if (isBack(p) && m.pack) {
+    kick(m.pack.rotation, 'x', 6 * zs * w);
+  } else if (p === HP.core && m.torso) {
+    kick(m.torso.rotation, 'x', 4 * zs * w);
+  }
 }
 
 // ---------- 第 3 期：載具與飛行（車身／機身整台的受擊偏移）----------

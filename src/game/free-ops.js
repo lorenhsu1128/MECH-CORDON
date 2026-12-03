@@ -27,6 +27,7 @@ import {
 } from '../data/free-ops.js';
 import { BRIEFINGS } from '../data/story.js';
 import { WINGMEN } from '../data/wingmen.js';
+import { deepName } from '../world/deep.js';
 import { LANDMARKS, landmarkKeys } from '../world/landmarks.js';
 import { VARIANTS, variantKeys } from '../world/variants.js';
 import { THEMES, corridorSpec } from '../world/world.js';
@@ -331,7 +332,10 @@ Object.assign(Game.prototype, {
         this.foSel(
           '深度',
           path + 'depth',
-          [0, 1, 2, 3, 4].map((d) => [d, d ? `第 ${d} 層（越深越暗、專屬敵人越多）` : '地表附近']),
+          [0, 1, 2, 3, 4].map((d) => [
+            d,
+            d ? `第 ${d} 層（${deepName(th, d) || '深層'}：深層的地物與環境事件，越深越多）` : '地表附近',
+          ]),
           s.depth,
         ),
       );

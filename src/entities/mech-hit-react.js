@@ -11,8 +11,9 @@ const MAX_N = 4; // 同時播放的受擊動作
 const NET_GAP = 0.12; // 同一種反應送給客機的最短間隔（機槍、雷射一直打中時）
 
 Object.assign(MechEntity.prototype, {
-  // takeDamage（不是近戰）：W＝武器定義、attr＝屬性、at＝命中點、dir＝子彈方向（爆炸是 undefined）、from＝攻擊者
-  hrFromHit(W, attr, at, dir, from) {
+  // takeDamage（不是近戰）：W＝武器定義、attr＝屬性、at＝命中點、dir＝子彈方向（爆炸是 undefined）、from＝攻擊者、
+  // hpi＝打中的區塊（render/hit-parts.js；人形機甲的子彈與光束才看部位，爆炸照舊不分）
+  hrFromHit(W, attr, at, dir, from, hpi) {
     if (!this.model || this.isProp || this.dead) return null;
     const k = hrKindOf(W, attr, !dir);
     if (!k) return null;
@@ -47,12 +48,14 @@ Object.assign(MechEntity.prototype, {
     // 第 5 期：打中弱點（CRITICAL，wpTake 設的 hrCrit）、蓄力強力彈（投射物設的 hrPw）＝放大、拉長
     const amp = (this.hrCrit ? 1.5 : 1) * (this.hrPw ? 1.5 : 1);
     this.hrCrit = false;
-    this.hrAdd(k, lx, lz, y, true, 0, amp);
+    const hb = this.model.hb;
+    const p = dir && hpi >= 0 && hb && !this.model.hbGen && hb[hpi] ? hb[hpi].part : -1;
+    this.hrAdd(k, lx, lz, y, true, 0, amp, p);
     return k;
   },
   // 加一個受擊動作（房主／單機 net＝true 時送 hr 事件）
-  // wo＝指定幅度（Boss 的大動作不受霸體限制）、amp＝放大（弱點、蓄力強力彈）
-  hrAdd(k, lx, lz, y, net, wo = 0, amp = 1) {
+  // wo＝指定幅度（Boss 的大動作不受霸體限制）、amp＝放大（弱點、蓄力強力彈）、p＝打中的部位（HP，−1＝不分部位）
+  hrAdd(k, lx, lz, y, net, wo = 0, amp = 1, p = -1) {
     const S = HR[k];
     if (!S) return;
     const L = this.hrs || (this.hrs = []);
@@ -69,6 +72,11 @@ Object.assign(MechEntity.prototype, {
       same.x = lx;
       same.z = lz;
       same.y = y;
+      if (p >= 0 && p !== same.p) {
+        // 連續打中別的部位：那個部位重新甩一下（hrKicks 看 pn）
+        same.p = p;
+        same.pn = this.hrN;
+      }
       if (net && this.t - (same.nt || -9) < NET_GAP) sendNet = false;
       if (sendNet) same.nt = this.t;
     } else {
@@ -85,6 +93,8 @@ Object.assign(MechEntity.prototype, {
         s: S.alt ? this.hrAlt : 1,
         n: this.hrN,
         nt: this.t,
+        p,
+        pn: this.hrN,
       };
       L.push(e);
       if (L.length > MAX_N) L.shift();
@@ -100,6 +110,7 @@ Object.assign(MechEntity.prototype, {
         y: +y.toFixed(2),
         w: wo || undefined,
         a: amp !== 1 ? +amp.toFixed(2) : undefined,
+        p: p >= 0 ? p : undefined,
       });
   },
   // 每格（move／remoteUpdate）

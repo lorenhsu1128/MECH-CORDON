@@ -1,6 +1,7 @@
 // ============================================================
 //  WORLD — 隨機關卡生成
 // ============================================================
+import { buildDeep, deepOf, deepTheme } from './deep.js';
 import { rawColor } from '../render/color-cm.js';
 import { RNG, clamp, lerp, makeNoise, makeNoiseP, makeRng, pick, rnd, rndi, withRng } from '../core/math.js';
 import { DS, MS, WS } from '../core/scale.js';
@@ -516,6 +517,9 @@ export class World {
     this.tod = opt.tod || ''; // 時間（主線）：'' 或 day／dusk／night／dawn
     this.depth = opt.depth || 0; // 垂直下降的深度（主線）：越深越暗
     this.themeKey = theme;
+    // 垂直主題的深層（world/deep.js）：色調、岩頂壓低；地物在變體與地標之後（buildDeep），環境事件在 game/deep.js
+    this.deep = LV ? null : deepOf(theme, this.depth);
+    if (this.deep) this.theme = deepTheme(this.theme, theme, this.depth);
     // 無邊界（上下左右相接，docs/torus-map-design.md）：主題改好才打開（torus）；自訂關卡與 opt.bounded（過場的地圖）照舊有邊界
     this.torus = !!this.theme.torus && !LV && !opt.bounded;
     this.fx = this.fz = 0; // 參考點：資料都搬到離它最近的那一份（wrap）
@@ -616,6 +620,7 @@ export class World {
       // 以下只在主線（或選了變體）時有：接在原本的亂數呼叫之後，不影響一般地圖
       if (this.variant && this.variant.build) this.variant.build(this);
       if (opt.landmark) this.addLandmark(opt.landmark);
+      if (this.deep) buildDeep(this); // 深層的地物（自己的亂數串）
       // 邊緣進場（opt.edge）：玩家從作戰區域的一側出發（planStart 用自己的亂數串，不影響生成）
       if (opt.edge && !LV) this.start = this.planStart();
       if (opt.entry) this.addEntry(opt.entry);

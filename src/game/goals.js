@@ -1,6 +1,7 @@
 // Game：過關條件——每個回合（自由出擊的任務、主線的每個區段、自訂關卡的每一段、模擬戰）開始時，
 // 畫面中央上方顯示「過關條件／失敗條件」卡片幾秒，之後左上的任務資訊一直顯示一行過關條件。
 // 房主、單機與客機各自依手上的資料產生（客機：主線用快照的 campC.view、自訂關卡用收到的關卡），不用同步。
+import { DEEP_HZ, DEEP_NO_HZ, deepName } from '../world/deep.js';
 import { escHtml } from '../core/html.js';
 import { SEG_TYPES } from '../data/campaign.js';
 import { Game } from './game.js';
@@ -93,7 +94,16 @@ Object.assign(Game.prototype, {
       } else win.push(T.goal + exit);
       if (this.camp && this.camp.heat && this.camp.heat.timed) lose.push('出擊超過 25 分鐘（危險條款）');
       lose.push(down);
-      return { sub: `區段 ${v.seg + 1}／${v.n}【${T.name}】${v.name || ''}`, win, lose };
+      // 垂直主題的深層（world/deep.js）：副標加層的名稱，有環境事件時提醒
+      const Wd = this.world && this.world.deep;
+      const dn = Wd ? deepName(this.world.themeKey, this.world.depth) : '';
+      const H = Wd && !DEEP_NO_HZ.has(type) ? DEEP_HZ[Wd.hz] : null;
+      return {
+        sub: `區段 ${v.seg + 1}／${v.n}【${T.name}】${v.name || ''}` + (dn ? `・${dn}` : ''),
+        win,
+        lose,
+        opt: H ? `深層的${H.name}：地面出現預警圈時離開（敵人也會被波及）` : undefined,
+      };
     }
     // 模擬戰
     if (this.sim) {

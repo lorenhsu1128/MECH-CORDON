@@ -381,7 +381,7 @@ Object.assign(Game.prototype, {
         {
           const tgt = this.entById(e.i);
           if (tgt && tgt.hrAdd && HR_KEYS[e.k])
-            tgt.hrAdd(HR_KEYS[e.k], e.x, e.z, e.y, false, e.w || 0, e.a || 1);
+            tgt.hrAdd(HR_KEYS[e.k], e.x, e.z, e.y, false, e.w || 0, e.a || 1, e.p >= 0 ? e.p : -1);
         }
         break;
       case 'dgv': // 敵人的閃避動作（mech-dodge.js 的 dgStart）

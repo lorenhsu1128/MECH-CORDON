@@ -3601,6 +3601,38 @@ export function animateMech(m, dt, st) {
       a.up.rotation.z = lerp(a.up.rotation.z, (kk2 === 'r' ? 1 : -1) * 0.7 * kd, kk); // 手往外甩
     }
   }
+  grabPose(m, an, dt, t, !!st.grab);
+}
+
+// 被抓住的掙扎（2026-12-03，螳螂的捕捉、猛禽的抓投：st.grab）：腳懸空輪流亂踢、雙手往上撐開鐮刃／爪子、
+// 上身扭動、頭左右甩；權重 an.grabW 進出都有過渡（放開之後慢慢回到原本的動作）
+function grabPose(m, an, dt, t, on) {
+  const gw = (an.grabW = lerp(an.grabW || 0, on ? 1 : 0, Math.min(1, dt * (on ? 9 : 3.5))));
+  if (gw < 0.01) return;
+  const kk = Math.min(1, dt * 16) * gw;
+  const ph = t * 8.5;
+  if (m.type === 'biped' || m.type === 'reverse')
+    for (const L of m.legs) {
+      const k = Math.sin(ph + (L.side > 0 ? 0 : Math.PI)); // 兩腳輪流踢
+      L.thigh.rotation.x = lerp(L.thigh.rotation.x, L.th + 0.35 + 0.5 * k, kk);
+      L.knee.rotation.x = lerp(L.knee.rotation.x, L.kn - 0.55 - 0.55 * Math.max(0, k), kk);
+      L.foot.rotation.x = lerp(L.foot.rotation.x, L.ft + 0.45, kk);
+      L.thigh.rotation.z = lerp(L.thigh.rotation.z, L.side * (0.12 + 0.1 * Math.sin(ph * 0.7)), kk);
+    }
+  for (const s of ['l', 'r']) {
+    const a = m.arms[s];
+    if (!a) continue;
+    const sd = s === 'r' ? 1 : -1,
+      w = Math.sin(ph * 1.3 + (s === 'r' ? 0 : 1.7));
+    a.up.rotation.x = lerp(a.up.rotation.x, 2.1 + 0.35 * w, kk); // 往上撐
+    a.up.rotation.z = lerp(a.up.rotation.z, sd * (0.55 + 0.2 * w), kk); // 往外推開
+    a.fore.rotation.x = lerp(a.fore.rotation.x, 0.5 + 0.45 * Math.max(0, -w), kk);
+  }
+  if (m.torso) {
+    m.torso.rotation.x = lerp(m.torso.rotation.x, 0.18 + 0.08 * Math.sin(ph * 0.9), kk); // 往後仰
+    m.torso.rotation.z = lerp(m.torso.rotation.z, 0.16 * Math.sin(ph * 1.1), kk); // 扭動
+  }
+  if (m.head) m.head.rotation.y = lerp(m.head.rotation.y, 0.5 * Math.sin(ph * 0.8), kk);
 }
 
 // 受擊反應（st.react＝{ k, ph 0～1, sd 往哪一側推, w 強度 }）的姿勢偏移：rx／rz＝全身傾斜（lift，正 x＝後仰、

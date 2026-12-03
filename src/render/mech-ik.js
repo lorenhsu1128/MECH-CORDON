@@ -8,6 +8,7 @@
 import { clamp, lerp } from '../core/math.js';
 import { OUTLINE_MAT } from './geometry.js';
 
+const ARM_HIT_T = 0.32; // 手臂（頭）被打中之後瞄準（注視）放開的秒數（hit-react-pose.js 的 partKick）
 const KEY = 'mech_cordon_ik';
 // [鍵, 名稱, 說明]
 export const IK_ITEMS = [
@@ -425,11 +426,17 @@ function upperBody(rig, ctx, sc) {
     dt,
     6,
   );
-  if (rig.head && W.head > 0.002) {
+  // 頭剛被打中（hit-react-pose.js 的 partKick 設 an.headHit）：注視短暫放開，讓頭甩出去
+  let wh = W.head;
+  if (rig.an && rig.an.headHit > 0) {
+    wh *= 1 - 0.85 * Math.min(1, rig.an.headHit / ARM_HIT_T);
+    rig.an.headHit = Math.max(0, rig.an.headHit - dt);
+  }
+  if (rig.head && wh > 0.002) {
     const h = rig.head;
     const [yaw, pitch] = lookAngles(h, hp);
-    h.rotation.y = lerp(h.rotation.y, clamp(yaw, -1.0, 1.0), W.head);
-    h.rotation.x = lerp(h.rotation.x, clamp(pitch, -0.5, 0.5), W.head);
+    h.rotation.y = lerp(h.rotation.y, clamp(yaw, -1.0, 1.0), wh);
+    h.rotation.x = lerp(h.rotation.x, clamp(pitch, -0.5, 0.5), wh);
     upd(h);
   }
   // ===== 肩上武器：轉向瞄準點（偏航 ±0.5、俯仰 −0.35～0.7）=====
@@ -485,9 +492,16 @@ function upperBody(rig, ctx, sc) {
         ? (ctx.boost && !firing ? 0.35 : 1) * (1 - 0.8 * rl) * (1 - low)
         : 0;
     W.arm[k] = smooth(W.arm[k], want, dt, 8);
-    if (W.arm[k] <= 0.002) continue;
-    aimArm(a, W.arm[k]);
-    aimArm(a, W.arm[k]);
+    // 這隻手剛被打中（hit-react-pose.js 的 partKick 設 an.armHit）：瞄準短暫放開，讓手臂甩出去再拉回來
+    const AH = rig.an && rig.an.armHit;
+    let wa = W.arm[k];
+    if (AH && AH[k] > 0) {
+      wa *= 1 - 0.85 * Math.min(1, AH[k] / ARM_HIT_T);
+      AH[k] = Math.max(0, AH[k] - dt);
+    }
+    if (wa <= 0.002) continue;
+    aimArm(a, wa);
+    aimArm(a, wa);
     // 另一隻手要扶槍：繞槍管方向（過肩關節）轉，把槍移向身體中線（槍管方向不變），再修正一次瞄準
     const ws = W.sup[k === 'l' ? 'r' : 'l'];
     if (ws > 0.002) {

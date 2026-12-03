@@ -45,9 +45,38 @@ Object.assign(MechEntity.prototype, {
   beastDrop() {
     const s = this.aiState;
     if (!s.carried) return;
-    const t = this.game.entById(s.carried);
+    const t = this.game.entById(s.carried - 1); // carried＝抓著的實體 id＋1（玩家的 id 是 0）
     s.carried = 0;
     if (t && !t.dead && t.hasStatus && t.hasStatus('carry')) t.clearStatus('carry', 'lost');
+  },
+  // 螳螂的捕捉（房主，片段中每格）：鐮刃夾住之後在嘴邊啃（grip.bite＝出手後幾秒）、片段結束前 grip.rel 秒甩出去
+  //（狀態 carry 的時間歸零 → statusDrop 往前甩＋傷害）；被抓的一方 QB 兩次掙脫
+  beastGrip(M, s, B) {
+    const t = this.game.entById(s.carried - 1);
+    if (!t || t.dead || !t.hasStatus || !t.hasStatus('carry')) {
+      s.carried = 0;
+      return;
+    }
+    const G = M.grip,
+      n = s.biteN || 0;
+    if (n < G.bite.length && s.clipT >= M.t + G.bite[n]) {
+      s.biteN = n + 1;
+      const c = t.center();
+      const dm = this.dmgMul * this.bodyMeleeK(s.clip);
+      this.hitKind = 'hit';
+      t.takeDamage(G.dmg * dm, G.im * dm, this, c, null, undefined, undefined, 'kin');
+      this.hitKind = null;
+      const g = this.game;
+      g.fx.flash(c, 1.4, 0xff4fd8, 0.12);
+      g.fx.streaks(c, 10, 0xffd0f0, 18, 0.3, 14);
+      SFX.play('crunch1', 1, 0.75, 0.05, 0.05, c);
+      if (t.pilotEnt && t.pilotEnt()) g.camShake = Math.max(g.camShake || 0, 0.3);
+    }
+    if (s.clipT >= clipDur(s.clip) - G.rel) {
+      const st = t.sts && t.sts.carry;
+      if (st) st.t = 0; // 下一格 statusTick：statusDrop（甩出去）＋解除
+      s.carried = 0;
+    }
   },
   // 開始一個動作片段（房主）
   beastClip(name) {
@@ -263,8 +292,14 @@ Object.assign(MechEntity.prototype, {
       // 抓投（猛禽的 rSnatch）：一次只抓一台（Boss、不能推的除外），帶上天、時間到丟下來（mech-status.js 的 carry）
       if (M.carry && !s.carried && t.addStatus && !t.dead && !t.isBoss && !t.noPush) {
         const C = M.carry;
-        if (t.addStatus('carry', C.t, { src: this.id, dmg: C.dmg * dm, im: C.im * dm, slam: C.slam })) {
-          s.carried = t.id;
+        if (
+          t.addStatus('carry', C.t, {
+            src: this.id,
+            ...{ dmg: C.dmg * dm, im: C.im * dm, slam: C.slam, toss: C.toss },
+          })
+        ) {
+          s.carried = t.id + 1; // id＋1：玩家的 id 是 0
+          s.biteN = 0;
           hit = true;
           continue;
         }
@@ -781,6 +816,7 @@ Object.assign(MechEntity.prototype, {
           this.beastStrike(M);
         }
       }
+      if (M && M.grip && s.carried) this.beastGrip(M, s, B);
       if (s.clipT >= clipDur(s.clip)) {
         const op = (M && M.open) || s.clipOpen || 0;
         if (op) this.bossOpen(op, true); // 撲空、放完大動作之後是破綻（Boss 改版的 D）

@@ -716,6 +716,7 @@ export class Game {
     this.updateShocks(dt);
     this.updateSupport(dt);
     this.updateHazards(dt);
+    this.deepTick(dt); // 垂直主題深層的環境事件（deep.js）
     this.lavaTick(dt); // 熔岩（lava.js）
     this.propCrushTick(); // 機甲踩平雜物（game/destruct.js）
     if (this.crowd) this.crowdTick(dt); // 地圖上的小人（crowd.js）

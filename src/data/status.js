@@ -74,8 +74,8 @@ export const STATUS_DEFS = {
     ch: '抓',
     hex: 0xff6a3a,
     esc: 'qb2',
-    desc: '被帶上天・時間到會被丟下來',
-    first: '被抓住了 — 連按兩次 QB 掙脫，否則會被帶到高處丟下來',
+    desc: '被抓住・時間到會被丟出去',
+    first: '被抓住了 — 連按兩次 QB 掙脫，否則會被丟出去',
   },
 };
 // QB 掙脫需要的次數（hook 一次；stick、latch、carry 兩次）

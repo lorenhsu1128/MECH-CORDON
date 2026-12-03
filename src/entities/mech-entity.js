@@ -318,6 +318,7 @@ export class MechEntity {
       hr: this.hrState(), // 依武器的受擊反應（mech-hit-react.js）
       knockF: this.knockF,
       knockX: this.knockX,
+      grab: !!(this.sts && this.sts.carry), // 被抓住（螳螂的捕捉、猛禽的抓投）：掙扎的動作
       persona: this.animPersonaOf(),
       gest: this.cineGest || null, // 過場的小動作（game/cine.js 的 cineDo：垂下武器、舉槍檢查）
       ...this.animWeapons(),
@@ -2547,7 +2548,7 @@ export class MechEntity {
     if (hpi >= 0 && this.team !== 'enemy') partFlash(this.model, hpi);
     if (attr !== 'none' && (at || from)) this.hitSparks(at, hpi, from, dir); // 命中點的火花與碎片（取代整台閃白）
     // 依武器的受擊反應（mech-hit-react.js）：有的時候通用的推一下減半
-    const hrk = melee ? null : this.hrFromHit(W, attr, at, dir, from);
+    const hrk = melee ? null : this.hrFromHit(W, attr, at, dir, from, hpi);
     this.hitAnim(
       dir || (from && from.pos ? this.pos.clone().sub(from.pos) : null),
       clamp(impact / 600, 0.15, 1.6) * (hrk ? 0.5 : 1),
@@ -3811,7 +3812,7 @@ export class MechEntity {
       grounded: this.grounded,
       moving: this.moving,
       boost: this.boost || this.qbT > 0,
-      knock: this.staggerT > 0 || this.downed,
+      knock: this.staggerT > 0 || this.downed || !!(this.sts && this.sts.carry), // 被抓住：IK 不瞄準、不貼地（掙扎的動作）
       melee: this.melee.active,
       meleePt: mt ? mt.center() : null,
       aim,

@@ -754,6 +754,21 @@ const BOSS = [
     },
   },
   {
+    id: 'deep_hz',
+    name: '垂直主題的深層：環境事件（落石、蒸氣、漏電、海水倒灌、燃料起火）',
+    who: '主線的礦坑、Lattice-9、研究特區、洋上都市、舊宇宙港往下一層以後（world/deep.js 的 DEEP_HZ）',
+    src: 'game/deep.js 的 deepEvent（預警 1.5～1.8 秒，R 6～9 ×MS；燃料起火留下燃燒地面）',
+    srcAt: [0, -30],
+    run: (S) => {
+      const p = tp(S);
+      S.warnCircle(p, 7 * MS, 1.8, 0xffa040);
+      S.at(1.8, () => S.boom(p, 7 * MS));
+      const q = tp(S).add(V(16 * DS, 0, 0));
+      S.warnCircle(q, 7 * MS, 1.6, 0xff6a2a);
+      S.at(1.6, () => S.pool(q, 5.6, 5));
+    },
+  },
+  {
     id: 'bs_beastSlam',
     name: '機獸：跳躍重擊（中距離）',
     who: '機獸（獅、虎、熊、猩猩、螳螂）',

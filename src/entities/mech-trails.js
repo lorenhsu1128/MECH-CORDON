@@ -52,10 +52,19 @@ Object.assign(MechEntity.prototype, {
   trailsTick(dt) {
     const g = this.game,
       m = this.model;
-    if (!g || !g.fx || !g.fx.ribbons || !m || m.vehicle || !m.arms || this.dead || !(dt > 0)) return;
+    if (!g || !g.fx || !g.fx.ribbons || !m || !m.arms || this.dead || !(dt > 0)) return;
     if (this.mesh && !this.mesh.visible) return;
     const R = g.fx.ribbons,
       k = this.scale || 1;
+    // ----- 履帶的載具（裝甲車）：和戰車腳同一套車痕與揚塵（履帶在 legsG 的 x＝±1.6、寬 0.8、長 4.1，render/vehicle-models.js） -----
+    if (m.vehicle) {
+      if (m.type === 'tank' && m.legsG && !this.flying) {
+        if (!m.tkC)
+          m.tkC = { node: m.legsG, x: [-1.6, 1.6], hw: 0.4, y: 0, z0: -1.85, z1: 1.85, zc: 0, pitch: 0.42 };
+        this.tankTrail(dt, k);
+      }
+      return;
+    }
     // ----- 刀光 -----
     const bt = this.bladeT || (this.bladeT = {});
     for (const s of ['l', 'r']) {
@@ -90,7 +99,7 @@ Object.assign(MechEntity.prototype, {
     // ----- 地面的推進氣流帶（動漫風：亮的氣流＋依地面材質的痕跡＋沿路揚塵） -----
     const an = m.an;
     if (!an || !m.legs || !m.legs.length) return;
-    const legged = m.type === 'biped' || m.type === 'reverse';
+    const legged = m.type === 'biped' || m.type === 'reverse' || m.type === 'quad'; // 四足也有（2026-12-03）
     const hv = Math.hypot(this.vel.x, this.vel.z);
     const on =
       this.grounded && legged && hv > 6 * (this.dk || 1) && (an.gW > 0.5 || an.qW > 0.3 || an.skid > 0.05);
