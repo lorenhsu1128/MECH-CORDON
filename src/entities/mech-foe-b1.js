@@ -15,6 +15,7 @@ import { DS, MS } from '../core/scale.js';
 import { MechEntity } from './mech-entity.js';
 import { snLegIK } from '../render/foe-models-b1.js';
 import { ribbonMesh } from '../fx/energy.js';
+import { buildVortex, vortexTick } from '../render/vortex-fx.js';
 import { Projectile } from './projectile.js';
 import { firePoint, losTol, measureLocal, rayClear } from './fire-point.js';
 
@@ -870,7 +871,7 @@ Object.assign(MechEntity.prototype, {
     const s = this.mesh.scale.x || 1;
     o.scale.setScalar(1 / s);
   },
-  // 旋風：疊起來的半透明漏斗，旋轉、上寬下窄（掛在機體網格底下，房主與客機依 bx 擺放）
+  // 旋風：專用著色器的沙塵漏斗（render/vortex-fx.js），掛在機體網格底下，房主與客機依 bx 擺放
   vortexFx_b1(dt, p) {
     let v = this.b1Vortex;
     if (!p) {
@@ -878,51 +879,13 @@ Object.assign(MechEntity.prototype, {
       return;
     }
     if (!v) {
-      v = this.b1Vortex = new THREE.Group();
-      v.userData.helper = true;
-      const mat = (o) =>
-        new THREE.MeshBasicMaterial({
-          color: 0xd8b07a,
-          transparent: true,
-          opacity: o,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-        });
-      v.userData.rings = [];
-      for (let i = 0; i < 5; i++) {
-        const r0 = 1 + i * 0.75,
-          r1 = 1.6 + i * 0.75;
-        const c = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, 2.2, 14, 1, true), mat(0.34 - i * 0.04));
-        c.position.y = 1.1 + i * 1.9;
-        v.add(c);
-        v.userData.rings.push(c);
-      }
-      // 捲起的碎石
-      for (let i = 0; i < 8; i++) {
-        const b = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.25, 0.25), mat(0.6));
-        b.userData.a = Math.random() * 6;
-        b.userData.h = 0.5 + Math.random() * 8;
-        v.add(b);
-        v.userData.rings.push(b);
-      }
+      v = this.b1Vortex = buildVortex();
       this.mesh.add(v);
     }
     v.visible = true;
     this.placeWorld_b1(v, new THREE.Vector3(p[0], p[1], p[2]), null);
     v.scale.multiplyScalar(MS); // 旋風照機甲的尺度
-    const t = this.t || 0;
-    v.userData.rings.forEach((c, i) => {
-      if (c.geometry.type === 'BoxGeometry') {
-        const a = c.userData.a + t * 5,
-          rr = 0.8 + c.userData.h * 0.35;
-        c.position.set(Math.cos(a) * rr, c.userData.h, Math.sin(a) * rr);
-        c.rotation.set(a, a * 1.3, 0);
-      } else {
-        c.rotation.y += dt * (6 - i * 0.8);
-        c.position.x = Math.sin(t * 2 + i) * 0.25 * i;
-      }
-    });
+    vortexTick(v, this.t || 0, dt);
   },
   // 死亡時收掉場上機制（房主）
   foeCleanup_b1() {
