@@ -5,7 +5,10 @@ import { makeRng } from '../core/math.js';
 import { MV_AIR, MV_DROP, MV_SEG, MV_THEMES, MV_TYPES, MV_WATER, MV_WORK } from '../data/map-veh.js';
 import { local } from '../render/foe-damage.js';
 import { MapVeh } from '../world/map-veh.js';
+import { MS } from '../core/scale.js';
 import { Game } from './game.js';
+
+const _mvS = new THREE.Sphere(); // mvCull 的判定球
 
 const STEP = 2.5; // 檢查路線的取樣間隔（公尺）
 const SLOPE = 1.3; // 每個取樣間隔最多高低差（公尺；約 27°，沙丘也開得上去）
@@ -620,6 +623,24 @@ Object.assign(Game.prototype, {
     for (const v of this.mvs || []) if (!v.dead) for (const pt of v.parts) out.push(pt);
   },
   // 每格（updateMapExtras）：單機／房主判定
+  // 整台載具不在視野（含陰影的投射範圍）內時藏起來（2026-12-03）：每台 11～17 個網格、10～16 種材質，
+  // 就算在畫面外，算繪與陰影那一輪還是每個網格都要判斷；整台一次判斷就好。由 game.js 的 lodTick 在算好視野（fx.view）之後呼叫
+  // （主迴圈裡載具的更新在 lodTick 之前，那時 fx.view 還是空的）；
+  // 掉進虛空（landed）、穿梭機飛出去等著（job.hide）的照它自己的
+  mvCull() {
+    const F = this.fx.view;
+    for (const v of this.mvs || []) {
+      if (!v.mesh || v.landed || (v.job && v.job.hide)) continue;
+      if (!F) {
+        v.mesh.visible = true;
+        continue;
+      }
+      const h = v.h || 3;
+      _mvS.center.set(v.pos.x, v.pos.y + h * 0.5, v.pos.z);
+      _mvS.radius = 0.6 * Math.hypot(v.len || 6, v.w || 3, h) + h * 2 + 5 * MS; // 留陰影投射的距離
+      v.mesh.visible = F.intersectsSphere(_mvS);
+    }
+  },
   mvTick(dt) {
     const L = this.mvs;
     if (!L || !(dt > 0)) return;

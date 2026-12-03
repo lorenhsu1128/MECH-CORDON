@@ -32,6 +32,9 @@ import { PMAT, propDebrisCol } from '../data/destruct.js';
 // 擊破時跪倒崩落的秒數（之後才碎裂）
 export const COLLAPSE_T = 0.55;
 
+// 爆炸的負載預算（explosion 的 blastLoad）：半徑的總和超過 BLAST_BUDGET 之後的爆炸用簡化版；BLAST_DECAY 秒的指數衰減
+const BLAST_BUDGET = 24,
+  BLAST_DECAY = 0.8;
 const FX_BUSY = 400; // 特效數量達到這個數時才略過畫面外的小粒子（一般戰鬥照原本）
 const FX_FAR = 70; // 粒子很多時，離鏡頭這麼遠（m）以上的減量
 const _skS = new THREE.Sphere(),
@@ -887,30 +890,43 @@ export class Effects {
     });
   }
   // kind（第 5 個參數，隨轉送帶給客機）：'pl'＝能量的爆炸（電漿導彈），砲火特效「華麗」時畫成電漿爆炸
+  // 爆炸的短時間負載（每個爆炸＝半徑×(大爆炸 1.5)，0.8 秒的指數衰減）：太密集時之後的爆炸用簡化版
+  // （Boss 碎裂、擊破的追加爆炸 1 秒多內十幾個大爆炸疊在一起，顯示卡的覆蓋面積太大，2026-12-03）
+  blastLoad(w) {
+    const now = this.time || 0;
+    const el = now - (this.blastT || 0);
+    const prev = this.blastL && el >= 0 ? this.blastL * Math.exp(-el / BLAST_DECAY) : 0; // 時鐘倒退（clear）＝重來
+    this.blastL = prev + w;
+    this.blastT = now;
+    return prev;
+  }
   explosion(p, r, color = 0xffa040, big = false, kind) {
     if (this.water) this.water.blast(p, r * this.k * (big ? 1.4 : 1)); // 水面的波（fx/water，各端自己算）
     const R = this.rich;
     if (R && kind === 'pl') return this.plasmaBlast(p, r, big);
+    // 簡化版（lite）：火球、火花、碎屑、煙減半，不放熱扭曲、拋射的火焰、地面爆炸、額外的光源
+    const lite = this.blastLoad(r * (big ? 1.5 : 1)) > BLAST_BUDGET;
+    const q = lite ? 0.5 : 1;
     this.flash(p, r * (R ? 0.42 : 0.32), 0xffffff, R ? 0.1 : 0.08);
     this.flash(p, r * (R ? 0.62 : 0.45), color, R ? 0.24 : 0.18);
     const K = this.k;
     // 火球：幾團火焰貼圖由白熱轉成暗紅，往外膨脹、旋轉（特效預設 fireball，fx/presets.js）
     emitPreset(this.g, 'fireball', p, {
       S: r * K * (R ? 1.25 : 1),
-      n: (big ? 2 : 1) * (R ? 1.5 : 1),
+      n: (big ? 2 : 1) * (R ? 1.5 : 1) * q,
       lifeK: (big ? 1.5 : 1) * (R ? 1.3 : 1),
     });
     this.shockwave(p.clone().setY(p.y - r * 0.3 * K), r * (R ? 2 : 1.6), 0xffc080, big ? 0.5 : 0.3);
     this.streaks(
       p,
-      (big ? 26 : 12) * (R ? 1.5 : 1),
+      Math.round((big ? 26 : 12) * (R ? 1.5 : 1) * q),
       0xffa030,
       rnd(16, 26) * (big ? 1.5 : 1),
       big ? 0.9 : 0.5,
       32,
     );
-    this.streaks(p, big ? 10 : 5, 0xffe0a0, rnd(24, 34), 0.25, 10);
-    if (R) {
+    this.streaks(p, Math.round((big ? 10 : 5) * q), 0xffe0a0, rnd(24, 34), 0.25, 10);
+    if (R && !lite) {
       this.blastExtra(p, r, big);
       if (this.ground && this.surfOf) {
         const gy = this.ground(p.x, p.z);
@@ -919,7 +935,7 @@ export class Effects {
       }
       this.heat(p, r * (big ? 3.4 : 2.6), big ? 0.7 : 0.5, 0.9, 3);
     }
-    for (let i = 0; i < (big ? 14 : 6) * (R ? 1.6 : 1); i++) {
+    for (let i = 0; i < (big ? 14 : 6) * (R ? 1.6 : 1) * q; i++) {
       const s = this.P('dk', 0x2a2a2a);
       s.position.copy(p);
       s.scale.setScalar(rnd(0.1, 0.24) * (big ? 1.6 : 1) * K);
@@ -935,7 +951,7 @@ export class Effects {
         if (t > 0.8) e.mesh.scale.multiplyScalar(0.9);
       });
     }
-    for (let i = 0; i < (big ? 8 : 4) * (R ? 1.75 : 1); i++)
+    for (let i = 0; i < (big ? 8 : 4) * (R ? 1.75 : 1) * q; i++)
       this.smoke(
         p.clone().add(new THREE.Vector3(rnd(-1, 1), rnd(0, 1.5), rnd(-1, 1)).multiplyScalar(r * 0.3 * K)),
         r * (R ? 0.45 : 0.35) * rnd(0.7, 1.3),
@@ -943,7 +959,7 @@ export class Effects {
         (big ? 1.6 : 1.0) * (R ? 1.7 : 1),
         R ? 3.2 : 2.5,
       );
-    this.flashLight(p, color, (big ? 40 : 18) * (R ? 1.6 : 1));
+    if (!lite) this.flashLight(p, color, (big ? 40 : 18) * (R ? 1.6 : 1));
   }
   // 華麗的爆炸多出來的部分（不轉送；explosion 已經轉送過）：拖著火與黑煙飛出去的碎塊、貼地爆炸的焦痕
   blastExtra(p, r, big) {
@@ -2604,8 +2620,9 @@ export class Effects {
     this.flashLight(center, 0xffc060, ent.isBoss ? 60 : 30);
     // 依遊戲時間（fx.task）排程，不用 setTimeout：暫停時不會繼續爆，也不會在實際時間的空檔取用亂數
     // （遊戲邏輯共用同一個亂數串；冒煙測試快轉模擬時，結果會依實際經過的時間不同）
-    const nB = ent.isBoss ? 8 : 3,
-      step = ent.isBoss ? 0.16 : 0.11;
+    // Boss：5 個、間隔 0.24 秒（2026-12-03 從 8 個／0.16 秒減少，總時間差不多；太密集時顯示卡吃不消）
+    const nB = ent.isBoss ? 5 : 3,
+      step = ent.isBoss ? 0.24 : 0.11;
     let k = 0;
     this.task(nB * step + 0.08, (e, t) => {
       const el = t * e.max;
@@ -2800,6 +2817,7 @@ export class Effects {
     for (const b of this.batchList) b.clear();
     for (const g of this.gList) g.clear();
     this.time = 0;
+    this.blastL = 0; // 爆炸的負載（blastLoad）跟著時鐘歸零
     this.light.intensity = 0;
     this.glows.clear();
     for (const L of this.fireLights) L.intensity = 0;

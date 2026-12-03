@@ -21,6 +21,11 @@ import { loadLevel } from '../level/known.js';
 // 距離分級（lodTick）與 AI 分批（aiStep）的門檻
 const LOD_IK_DIST = 60; // 離鏡頭這麼遠（m）以上不跑 IK（一般模式乘 DS：機甲三倍高改版）
 const LOD_SHADOW_DIST = 90; // 離鏡頭這麼遠（m）以上不投影（陰影貼圖的範圍是鏡頭注視點 ±70 m；一般模式乘 DS）
+// 動作的距離分級（2026-12-03，MechEntity.animLod）：畫面外的每 LOD_ANIM_OFF 秒、離鏡頭 LOD_ANIM_DIST 以外的每 LOD_ANIM_FAR 秒
+// 才更新動作（animateMech、IK、足跡；都在 IK 已經關掉的距離之外）；Boss、玩家、鏡頭跟著的對象照舊每格
+const LOD_ANIM_OFF = 0.1,
+  LOD_ANIM_FAR = 1 / 30,
+  LOD_ANIM_DIST = 90;
 const AI_BATCH_MIN = 64; // 場上的敵人＋友軍達到這個數量才分批更新 AI
 const AI_BATCH_NEAR = 45; // 離玩家這麼近（m）的照常每格更新（一般模式乘 DS）
 const LOD_LIST = [];
@@ -809,6 +814,7 @@ export class Game {
       if (off || e === this.player || e === this.camFocus) {
         e.lodIk = false;
         e.lodVis = true;
+        e.lodAnim = 0;
         if (e.shLodOff) e.setShadowLod(true);
         continue;
       }
@@ -819,10 +825,20 @@ export class Game {
       const vis = _lodF.intersectsSphere(_lodS);
       e.lodVis = vis; // 在畫面內
       e.lodIk = !vis || d > (e.lodIk ? ikD * 0.92 : ikD);
+      // this.animLodOff：冒煙測試量姿勢時關掉（受擊動作的測試機體多半在畫面外）
+      e.lodAnim =
+        this.animLodOff || e.isBoss || e.isPlayer
+          ? 0
+          : !vis
+            ? LOD_ANIM_OFF
+            : d > LOD_ANIM_DIST * DS
+              ? LOD_ANIM_FAR
+              : 0;
       // 全像的假敵人自己關掉陰影，不碰
       if (!e.decoy) e.setShadowLod(d < (e.shLodOff ? shD * 0.92 : shD));
     }
     list.length = 0;
+    if (this.mvs) this.mvCull(); // 地圖載具：整台不在視野內時藏起來（map-veh.js）
   }
   // ---------- AI 分批 ----------
   // this.aiBatch：true＝一律、false＝不分批、其他（預設）＝場上的敵人＋友軍達到 AI_BATCH_MIN 才分批，

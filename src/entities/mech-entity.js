@@ -3473,7 +3473,7 @@ export class MechEntity {
       this.landT = this.landT === undefined ? 9 : this.landT + dt;
       const fwdV = clamp(this.vel.dot(fwd) / spd, -1, 1);
       this.ikGait(dt);
-      const adt = dt;
+      const adt = this.animLod(dt); // 動作的距離分級：這一格不更新＝0（Game.lodTick 的 lodAnim）
       if (adt)
         animateMech(this.model, adt, {
           moving: this.moving,
@@ -3846,6 +3846,20 @@ export class MechEntity {
     if (!c) return this.move(dt, new THREE.Vector3(), false, false, false, null);
     const t = c.tgt && !c.tgt.dead ? c.tgt : null;
     this.move(dt, c.wish.clone(), c.hover, false, c.ab && !!t, t);
+  }
+  // 動作的距離分級（Game.lodTick 設 lodAnim：0＝每格、其他＝更新的間隔秒）：累積到間隔才更新一次，
+  // 這一次的時間步最多 1/30 秒（彈簧有子步驟，太大的時間步只是多算；畫面外看不到，慢一點沒關係）
+  animLod(dt) {
+    const iv = this.lodAnim || 0;
+    if (!iv) {
+      this.animAcc = 0;
+      return dt;
+    }
+    this.animAcc = (this.animAcc || 0) + dt;
+    if (this.animAcc < iv) return 0;
+    const a = Math.min(this.animAcc, 1 / 30);
+    this.animAcc = 0;
+    return a;
   }
   // 能不能分批：一般的敵人與友軍（Boss、部位、目標物、主題專屬敵人、自訂關卡的單位、靶場、離場中、近戰中的照常每格）
   aiBatchable() {

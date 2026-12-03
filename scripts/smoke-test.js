@@ -25882,6 +25882,14 @@ async function testFx(browser, base) {
     let d0 = G.dc.n;
     fx.explosion(at(-12, 8, 1), 4, 0xffa040, true);
     out.crater = G.dc.n - d0; // 焦痕＋坑＋邊＋裂痕
+    // 爆炸的負載預算（2026-12-03）：同一段時間太多大爆炸時，之後的用簡化版（不放熱扭曲）
+    fx.clear();
+    const h0 = fx.ht.n;
+    fx.explosion(at(-30, 8, 1), 6, 0xffa040, true);
+    const h1 = fx.ht.n;
+    for (let i = 0; i < 6; i++) fx.explosion(at(-30 + i * 4, 14, 1), 6, 0xffa040, true);
+    out.budget = [h1 - h0, fx.ht.n - h1];
+    fx.clear();
     fx.clear();
     const s0p = G.sm.n,
       l0p = fx.list.length;
@@ -26025,6 +26033,10 @@ async function testFx(browser, base) {
   );
   check(r.cas === 2 && r.casFloor, `華麗的彈殼：一次 2 個、落地後留在地上（${r.cas}、${r.casFloor}）`);
   check(r.crater >= 4, `貼地的大爆炸：焦痕＋坑＋坑的邊＋裂痕（${r.crater} 張）`);
+  check(
+    r.budget[0] === 1 && r.budget[1] < 6,
+    `爆炸的負載預算：第一個有熱扭曲、太密集之後的用簡化版（${r.budget}）`,
+  );
   check(
     r.plasma.sm === 0 && r.plasma.mesh >= 1 && r.plasma.gl > 15,
     `電漿爆炸：沒有黑煙、往外撐開的光球、紫色的光點（${JSON.stringify(r.plasma)}）`,
@@ -31549,6 +31561,8 @@ async function testHitReact(browser, base) {
   await page.goto(base + '?test');
   await waitVisible(page, 'title');
   await freezeLoop(page);
+  // 動作的距離分級關掉：測試的機體多半在畫面外，MechEntity.animLod 會讓受擊姿勢每 0.1 秒才更新
+  await page.evaluate(() => (window.__game.animLodOff = true));
   const SPLASH = ['w_bz', 'w_gl', 'bw_ms', 'bw_ms8', 'bw_pm', 'bw_gr'];
   const WS = await page.evaluate(() =>
     ['arm', 'back'].flatMap((c) =>
