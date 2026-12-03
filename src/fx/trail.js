@@ -64,10 +64,18 @@ void main() {
   float soft = vP.x, streak = vP.y, freq = vP.z, flow = vP.w, core = vQ.x, along = vQ.y;
   float e = 1.0 - abs(vC.x * 2.0 - 1.0);
   float a = smoothstep(0.0, soft, e);
-  // 條紋：橫向分成幾條，沿著帶子慢慢變化（拉長的雜訊＝速度線）
-  float y = vC.y * along - time * flow;
-  float n = vn(vec2(vC.x * freq, y)) * 0.65 + vn(vec2(vC.x * freq * 2.3 + 7.0, y * 1.7)) * 0.35;
-  a *= mix(1.0, smoothstep(0.28, 0.72, n), streak);
+  if (along < 0.0) {
+    // 履帶的車痕（along＜0）：沿著帶子等距的橫條（履帶齒，每公尺 -along 條）＋一點雜訊
+    float b = fract(vC.y * -along);
+    float bar = smoothstep(0.0, 0.08, b) * (1.0 - smoothstep(0.5, 0.58, b));
+    float n = vn(vec2(vC.x * freq, vC.y * 1.3));
+    a *= mix(1.0, (0.3 + 0.7 * bar) * (0.7 + 0.3 * n), streak);
+  } else {
+    // 條紋：橫向分成幾條，沿著帶子慢慢變化（拉長的雜訊＝速度線）
+    float y = vC.y * along - time * flow;
+    float n = vn(vec2(vC.x * freq, y)) * 0.65 + vn(vec2(vC.x * freq * 2.3 + 7.0, y * 1.7)) * 0.35;
+    a *= mix(1.0, smoothstep(0.28, 0.72, n), streak);
+  }
   // 中線比較亮（氣流的核心）
   vec3 c = vCol + vec3(core) * smoothstep(0.55, 1.0, e);
   gl_FragColor = vec4(c, vA * a);

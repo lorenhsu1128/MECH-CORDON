@@ -16,7 +16,7 @@ import {
   warnAreaMat,
   waveMat,
 } from './energy.js';
-import { SHARED_GEO, mergeGeos } from '../render/geometry.js';
+import { SHARED_GEO, mergeGeos, isOutline } from '../render/geometry.js';
 import { FxBatch } from './batch.js';
 import { GpuFx } from './gpu.js';
 import { setFxLights, clearFxLights } from '../render/style/shader.js';
@@ -111,6 +111,13 @@ function poolTex(kind) {
 
 const FIRE_LIGHTS = 3;
 const COLUMNS_MAX = 4;
+// 擊破的碎片（shatter）：最多幾塊（Boss／其他）、最大的幾塊才投影
+const SHATTER_MAX_BOSS = 12,
+  SHATTER_MAX = 10,
+  SHATTER_SHADOW = 5,
+  SHATTER_MESH = 3;
+const _v3 = new THREE.Vector3(),
+  _q4 = new THREE.Quaternion();
 // 地面材質的顏色（第 8.4 期）：沙與混凝土用主題的地面色（往亮一點混），其他固定
 const SURF_COL = { snow: 0xf2f6fa, ice: 0xdcecf6, water: 0xe8f2f8 };
 const _gc = new THREE.Color();
@@ -2488,13 +2495,35 @@ export class Effects {
     root.traverse((o) => {
       if ((o.isGroup || o.type === 'Object3D') && o.children.some((c) => c.isMesh)) nodes.push(o);
     });
+    // 碎片的負擔（2026-12-03 使用者回報：擊破 Boss 後整個遊戲變卡）：人形 Boss 一台拆成二十幾塊、九十個網格，
+    // 機獸三十幾塊、近兩百個網格（每個都有主畫面、陰影、SSAO 的法線各畫一次），飛 9～11 秒，繪製次數翻倍。
+    // 所以只留最大的 SHATTER_MAX 塊（其他的在爆炸裡消失）、碎片不帶描邊外殼、只有最大的幾塊投影、冒煙的碎片限量
+    const _s = new THREE.Vector3();
+    const cand = [];
     for (const n of nodes) {
+      const meshes = n.children.filter(
+        (c) => c.isMesh && c.material.blending !== THREE.AdditiveBlending && !isOutline(c.material),
+      );
+      if (!meshes.length) continue;
+      // 每塊只帶最大的 SHATTER_MESH 個網格（機獸一個節點有五、六個小零件）
+      const rs = meshes.map((m) => {
+        if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+        m.matrixWorld.decompose(_v3, _q4, _s);
+        return { m, r: m.geometry.boundingSphere.radius * Math.max(_s.x, _s.y, _s.z) };
+      });
+      rs.sort((a, b) => b.r - a.r);
+      cand.push({ n, meshes: rs.slice(0, SHATTER_MESH).map((x) => x.m), r: rs[0].r });
+    }
+    cand.sort((a, b) => b.r - a.r);
+    const keep = cand.slice(0, ent.isBoss ? SHATTER_MAX_BOSS : SHATTER_MAX);
+    let burnN = ent.isBoss ? 4 : 2;
+    keep.forEach(({ n, meshes, r }, idx) => {
       const g = new THREE.Group();
       n.matrixWorld.decompose(g.position, g.quaternion, g.scale);
-      const meshes = n.children.filter((c) => c.isMesh && c.material.blending !== THREE.AdditiveBlending);
       for (const m of meshes) {
         n.remove(m);
         g.add(m); // 碎片群組＝原節點的世界變換，網格保留自己的區域變換
+        m.castShadow = idx < SHATTER_SHADOW;
       }
       // sub-groups (e.g. weapons under hand) are handled as their own nodes; flames are not meshes so they vanish with the root
       this.scene.add(g);
@@ -2510,14 +2539,18 @@ export class Effects {
         .add(new THREE.Vector3(rnd(-2, 2), rnd(4, 11), rnd(-2, 2)))
         .multiplyScalar(K);
       const av = new THREE.Vector3(rnd(-7, 7), rnd(-7, 7), rnd(-7, 7));
-      const burning = frand() < 0.35;
+      const burning = burnN > 0 && idx < 8 && frand() < 0.5;
+      if (burning) burnN--;
       let rest = false;
       let smokeT = 0;
       pieces.push(g);
+      // Boss 的碎片早一點沉下去（大塊的照大小沉得快，消失前整塊沉進地面）
+      const life = ent.isBoss ? 6 + frand() * 1.5 : 7.5 + frand() * 2;
+      const sink = Math.max(0.8 * K, (r * 1.6) / (life * 0.25));
       this.list.push({
         mesh: g,
-        life: 9 + frand() * 2,
-        max: 11,
+        life,
+        max: life,
         fn: (e, t, dt) => {
           if (!rest) {
             v.y -= 34 * K * dt;
@@ -2540,9 +2573,9 @@ export class Effects {
               }
             }
           }
-          if (burning) {
+          if (burning && t < 0.7) {
             smokeT += dt;
-            if (smokeT > 0.12) {
+            if (smokeT > 0.2) {
               smokeT = 0;
               this.smoke(g.position.clone(), 0.7, 0x3a3d44, 1.2, 2.2);
               if (frand() < 0.5)
@@ -2555,12 +2588,17 @@ export class Effects {
                 );
             }
           }
-          if (t > 0.85) {
-            g.position.y -= dt * 0.8 * K;
-          } // sink away at the end
+          if (t > 0.75) g.position.y -= dt * sink; // 最後沉進地面
         },
       });
-    }
+    });
+    // 沒帶走的零件（小塊、描邊外殼、陰影的代理）從模型拿掉：擊破的敵人到任務結束前都留在場景裡（隱藏），
+    // 不讓場景越積越多（幾何是共用的，不釋放）
+    const rest = [];
+    root.traverse((o) => {
+      if (o.isMesh) rest.push(o);
+    });
+    for (const o of rest) if (o.parent) o.parent.remove(o);
     // secondary detonations + big flash
     this.explosion(center, ent.isBoss ? 12 : 5, 0xffa040, true);
     this.flashLight(center, 0xffc060, ent.isBoss ? 60 : 30);
