@@ -1550,3 +1550,350 @@
 - 擊破：`SFX.explode('huge')`＋`SFX.wreck` mech-entity.js:2722～2723、`SFX.stinger(true)` :2762。
 - 機獸：`mech-beast-fx.js` 的 VOICE 表與 kindOf（五種出手聲），八隻共用合成音。
 - 沒有 `SFX` 呼叫、要新增掛勾的：登場橫幅（juice.js:546）、狂暴（bosses.js:194）、防禦護盾（mech-dodge.js:479）、閃避的動作片段（mech-dodge.js:668）、`fx.flameCone`／`fx.firePool`／`fx.warn*`／`fx.pillarStrike`（全部無聲）、迷彩與分身、列車與巨兵的行進循環。
+
+## 十、Boss 的新招式與漏掉的事件（2026-12-03，交接給另一台產生：docs/sfx-handoff-2026-12-03.md）
+
+36 隻 Boss 的新招式（`data/boss-moves.js` 的 `BMOVES`，每隻兩招）各兩個聲音：**蓄力**（`<前綴>_mv_<招式>_wind`，招式名稱跳出、地面預警的那一刻）與**出手**（`<前綴>_mv_<招式>_go`，位移與攻擊放出）；踏擊、衝擊波、能量環的落點另外播共用的 `boss_common_slam`／`shock`／`ring`（個別 Boss 有自己的 `<前綴>_slam` 等時優先）。加上 11-23 之後新增、一直沒有素材的 5 個事件。程式在 `entities/mech-boss-moves.js`（沒有素材時照舊播共用的聲音）。
+
+
+### 招式共用的落點
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_common_slam` | 新招式的踏擊、砸地落點（所有 Boss 共用；個別 Boss 有 `<前綴>_slam` 時用它） | blastTeam 沒有聲音 | entities/mech-boss-moves.js（bmvAct） | 1.2 | 3 | A giant war machine slamming into the ground: massive concrete-shattering impact, deep boom and scattering debris |
+| `boss_common_shock` | 新招式的地面衝擊波擴散（共用） | 沒有聲音 | entities/mech-boss-moves.js（bmvAct） | 1.5 | 3 | A ground shockwave from a giant machine spreading outward: deep rumbling thud rolling across the ground |
+| `boss_common_ring` | 新招式的能量環擴散（共用） | `laserBig`（共用） | entities/mech-boss-moves.js（bmvAct） | 1.5 | 3 | An expanding energy ring released by a giant machine: rising sci-fi pulse hum sweeping outward |
+
+### 11-23 之後新增、沒有素材的事件
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_sandworm_dive_early` | SANDWORM 被打到提早鑽回地下 | `charge`／`heavy`（共用） | entities/mech-dodge.js:630 | 1.5 | 2 | A giant drill worm machine quickly diving back underground: grinding drill burst and collapsing earth rumble |
+| `boss_salamander_emerge_warn` | SALAMANDER 從熔岩下鑽出前的預警 | `charge`／`heavy`（共用） | entities/mech-boss4.js:326（salaAI） | 1.5 | 2 | A lava salamander machine about to burst out of the ground: bubbling magma and cracking earth warning rumble |
+| `boss_colossus_salvo_warn` | COLOSSUS 甲板砲齊射的預警 | `charge`／`heavy`（共用） | entities/mech-boss4.js:682（deckgunAI） | 1.5 | 2 | A massive naval deck gun preparing a salvo: heavy turret locking clunks and a rising warning hum |
+| `boss_nullifier_emp_charge` | NULLIFIER 電磁脈衝的充能 | `charge`／`heavy`（共用） | entities/mech-boss.js:660（hunterAI） | 1.5 | 2 | An electromagnetic hunter mech charging an EMP burst: rising electric whine and building static crackle |
+| `boss_pulsar_ring_charge` | PULSAR 能量環的充能 | `charge`／`heavy`（共用） | entities/mech-boss2.js:1380（ibisAI） | 1.5 | 2 | A bladed pulse-wing mech charging an energy pulse ring: swelling sci-fi hum and shimmering resonance |
+
+### MONOLITH（MONOLITH，音效前綴 `boss_monolith`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_monolith_mv_jumpslam_wind` | 新招式「跳躍踏擊」的蓄力（蹲低、地面預警，0.6 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A colossal armored fortress mech crouching low, hydraulics compressing under strain, ominous wind-up before an attack |
+| `boss_monolith_mv_jumpslam_go` | 新招式「跳躍踏擊」的出手（跳躍＋slam＋shock） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.5 | 2 | A colossal armored fortress mech launches into a heavy jump with a booming thrust into a massive ground-slam impact and a ground shockwave rumbling outward |
+| `boss_monolith_mv_spinfire_wind` | 新招式「迴旋砲擊」的蓄力（扭身、地面預警，0.7 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A colossal armored fortress mech twisting its body back, gears ratcheting tight, ominous wind-up before an attack |
+| `boss_monolith_mv_spinfire_go` | 新招式「迴旋砲擊」的出手（原地＋ring＋volley） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.4 | 2 | A colossal armored fortress mech unleashes an expanding energy ring hum and a rapid volley of gunfire |
+
+### DOPPEL（mirror，音效前綴 `boss_doppel`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_doppel_mv_flash_wind` | 新招式「瞬步斬」的蓄力（後縮前撲、地面預警，0.45 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | An agile humanoid copy mech pulling back as thrusters spool up with a rising whine, ominous wind-up before an attack |
+| `boss_doppel_mv_flash_go` | 新招式「瞬步斬」的出手（衝刺＋volley） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.1 | 2 | An agile humanoid copy mech bursts forward with an explosive thruster roar into a rapid volley of gunfire |
+| `boss_doppel_mv_backshot_wind` | 新招式「後躍齊射」的蓄力（後仰、地面預警，0.4 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | An agile humanoid copy mech rearing up with a deep hydraulic groan, ominous wind-up before an attack |
+| `boss_doppel_mv_backshot_go` | 新招式「後躍齊射」的出手（後躍＋volley） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.3 | 2 | An agile humanoid copy mech kicks backward with a sharp thruster blast into a rapid volley of gunfire |
+
+### AEGIS（flagship，音效前綴 `boss_aegis`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_aegis_mv_ram_wind` | 新招式「艦首衝角」的蓄力（後縮前撲、地面預警，0.9 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.9 | 2 | A hovering shielded command battleship pulling back as thrusters spool up with a rising whine, ominous wind-up before an attack |
+| `boss_aegis_mv_ram_go` | 新招式「艦首衝角」的出手（衝刺＋撞擊） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.7 | 2 | A hovering shielded command battleship bursts forward with an explosive thruster roar into a heavy body strike |
+| `boss_aegis_mv_broadside_wind` | 新招式「側舷齊射」的蓄力（扭向一側、地面預警，0.8 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A hovering shielded command battleship slewing to one side with a grinding turret motor, ominous wind-up before an attack |
+| `boss_aegis_mv_broadside_go` | 新招式「側舷齊射」的出手（側移＋line＋lead） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.5 | 2 | A hovering shielded command battleship slides sideways on a fast thruster whoosh into a line of artillery blasts and aimed heavy cannon shots |
+
+### TETRARCH（TETRARCH，音效前綴 `boss_tetrarch`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_tetrarch_mv_quadleap_wind` | 新招式「四足跳擊」的蓄力（蹲低、地面預警，0.7 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant four-legged walker tank crouching low, hydraulics compressing under strain, ominous wind-up before an attack |
+| `boss_tetrarch_mv_quadleap_go` | 新招式「四足跳擊」的出手（跳躍＋slam＋shock） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.6 | 2 | A giant four-legged walker tank launches into a heavy jump with a booming thrust into a massive ground-slam impact and a ground shockwave rumbling outward |
+| `boss_tetrarch_mv_spinlaser_wind` | 新招式「旋轉雷射」的蓄力（扭身、地面預警，0.8 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant four-legged walker tank twisting its body back, gears ratcheting tight, ominous wind-up before an attack |
+| `boss_tetrarch_mv_spinlaser_go` | 新招式「旋轉雷射」的出手（原地＋sweep） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.6 | 2 | A giant four-legged walker tank unleashes a sweeping laser beam hum |
+
+### SERAPHIM（funnel，音效前綴 `boss_seraphim`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_seraphim_mv_diveblade_wind` | 新招式「急降光刃」的蓄力（拉高、地面預警，0.6 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A winged command mech with floating gun drones climbing as engines build to a scream, ominous wind-up before an attack |
+| `boss_seraphim_mv_diveblade_go` | 新招式「急降光刃」的出手（衝刺＋ring） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.3 | 2 | A winged command mech with floating gun drones bursts forward with an explosive thruster roar into an expanding energy ring hum |
+| `boss_seraphim_mv_wingfan_wind` | 新招式「翼展散射」的蓄力（挺起、地面預警，0.7 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A winged command mech with floating gun drones rising with a surging reactor hum, ominous wind-up before an attack |
+| `boss_seraphim_mv_wingfan_go` | 新招式「翼展散射」的出手（後躍＋fan） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.2 | 2 | A winged command mech with floating gun drones kicks backward with a sharp thruster blast into a fan of energy blasts |
+
+### DUO（duo，音效前綴 `boss_duo`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_duo_mv_cross_wind` | 新招式「交叉突擊」的蓄力（後縮前撲、地面預警，0.5 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A pair of agile twin assault mechs pulling back as thrusters spool up with a rising whine, ominous wind-up before an attack |
+| `boss_duo_mv_cross_go` | 新招式「交叉突擊」的出手（衝刺＋撞擊） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.1 | 2 | A pair of agile twin assault mechs bursts forward with an explosive thruster roar into a heavy body strike |
+| `boss_duo_mv_hopshot_wind` | 新招式「跳射」的蓄力（後仰、地面預警，0.35 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A pair of agile twin assault mechs rearing up with a deep hydraulic groan, ominous wind-up before an attack |
+| `boss_duo_mv_hopshot_go` | 新招式「跳射」的出手（側移＋volley） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.4 | 2 | A pair of agile twin assault mechs slides sideways on a fast thruster whoosh into a rapid volley of gunfire |
+
+### MIRAGE（phantom，音效前綴 `boss_mirage`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_mirage_mv_ghostthrust_wind` | 新招式「殘影突刺」的蓄力（後縮前撲、地面預警，0.5 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A cloaking stealth electronic warfare mech pulling back as thrusters spool up with a rising whine, ominous wind-up before an attack |
+| `boss_mirage_mv_ghostthrust_go` | 新招式「殘影突刺」的出手（衝刺＋撞擊） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.1 | 2 | A cloaking stealth electronic warfare mech bursts forward with an explosive thruster roar into a heavy body strike |
+| `boss_mirage_mv_flashcage_wind` | 新招式「閃光牢籠」的蓄力（後仰、地面預警，0.5 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A cloaking stealth electronic warfare mech rearing up with a deep hydraulic groan, ominous wind-up before an attack |
+| `boss_mirage_mv_flashcage_go` | 新招式「閃光牢籠」的出手（後躍＋cage） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.4 | 2 | A cloaking stealth electronic warfare mech kicks backward with a sharp thruster blast into a crackling energy cage snapping shut |
+
+### ARCHON（ARCHON，音效前綴 `boss_archon`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_archon_mv_orbitslash_wind` | 新招式「迴旋斬擊」的蓄力（扭身、地面預警，0.5 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | An elite humanoid command mech twisting its body back, gears ratcheting tight, ominous wind-up before an attack |
+| `boss_archon_mv_orbitslash_go` | 新招式「迴旋斬擊」的出手（繞到側面＋slam） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.4 | 2 | An elite humanoid command mech sweeps around in a fast thruster arc into a massive ground-slam impact |
+| `boss_archon_mv_skyrain_wind` | 新招式「空中導彈雨」的蓄力（挺起、地面預警，0.45 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | An elite humanoid command mech rising with a surging reactor hum, ominous wind-up before an attack |
+| `boss_archon_mv_skyrain_go` | 新招式「空中導彈雨」的出手（後躍＋rain） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.6 | 2 | An elite humanoid command mech kicks backward with a sharp thruster blast into a rain of falling shells |
+
+### CERBERUS（trinity，音效前綴 `boss_cerberus`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_cerberus_mv_stomp_wind` | 新招式「重踏」的蓄力（抬腳、地面預警，0.7 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A three-part combining assault mech lifting one heavy leg with creaking servos, ominous wind-up before an attack |
+| `boss_cerberus_mv_stomp_go` | 新招式「重踏」的出手（原地＋shock＋slam） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.0 | 2 | A three-part combining assault mech unleashes a ground shockwave rumbling outward and a massive ground-slam impact |
+| `boss_cerberus_mv_triplerush_wind` | 新招式「三連突進」的蓄力（後縮前撲、地面預警，0.7 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A three-part combining assault mech pulling back as thrusters spool up with a rising whine, ominous wind-up before an attack |
+| `boss_cerberus_mv_triplerush_go` | 新招式「三連突進」的出手（衝刺＋line） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.4 | 2 | A three-part combining assault mech bursts forward with an explosive thruster roar into a line of artillery blasts |
+
+### NULLIFIER（hunter，音效前綴 `boss_nullifier`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_nullifier_mv_emprush_wind` | 新招式「電磁突進」的蓄力（後縮前撲、地面預警，0.55 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | An electromagnetic hunter mech pulling back as thrusters spool up with a rising whine, ominous wind-up before an attack |
+| `boss_nullifier_mv_emprush_go` | 新招式「電磁突進」的出手（衝刺＋ring） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.2 | 2 | An electromagnetic hunter mech bursts forward with an explosive thruster roar into an expanding energy ring hum |
+| `boss_nullifier_mv_empleap_wind` | 新招式「EMP 跳擊」的蓄力（蹲低、地面預警，0.6 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | An electromagnetic hunter mech crouching low, hydraulics compressing under strain, ominous wind-up before an attack |
+| `boss_nullifier_mv_empleap_go` | 新招式「EMP 跳擊」的出手（跳躍＋slam＋erupt） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.5 | 2 | An electromagnetic hunter mech launches into a heavy jump with a booming thrust into a massive ground-slam impact and ground eruptions bursting upward |
+
+### SOVEREIGN（sovereign，音效前綴 `boss_sovereign`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_sovereign_mv_royalsweep_wind` | 新招式「王座迴旋」的蓄力（扭向一側、地面預警，0.6 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A regal heavy armored command mech slewing to one side with a grinding turret motor, ominous wind-up before an attack |
+| `boss_sovereign_mv_royalsweep_go` | 新招式「王座迴旋」的出手（繞到側面＋sweep） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.5 | 2 | A regal heavy armored command mech sweeps around in a fast thruster arc into a sweeping laser beam hum |
+| `boss_sovereign_mv_descent_wind` | 新招式「認證降臨」的蓄力（挺起、地面預警，0.6 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A regal heavy armored command mech rising with a surging reactor hum, ominous wind-up before an attack |
+| `boss_sovereign_mv_descent_go` | 新招式「認證降臨」的出手（跳躍＋pillars＋slam） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.6 | 2 | A regal heavy armored command mech launches into a heavy jump with a booming thrust into light pillars striking from the sky and a massive ground-slam impact |
+
+### VIPER（interceptor，音效前綴 `boss_viper`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_viper_mv_barrel_wind` | 新招式「急速橫滾」的蓄力（橫滾、地面預警，0.4 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A high-speed assault jet mech jets spooling up for a barrel roll, ominous wind-up before an attack |
+| `boss_viper_mv_barrel_go` | 新招式「急速橫滾」的出手（原地＋lead） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.3 | 2 | A high-speed assault jet mech unleashes aimed heavy cannon shots |
+| `boss_viper_mv_divebomb_wind` | 新招式「俯衝轟炸」的蓄力（拉高、地面預警，0.5 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A high-speed assault jet mech climbing as engines build to a scream, ominous wind-up before an attack |
+| `boss_viper_mv_divebomb_go` | 新招式「俯衝轟炸」的出手（原地＋line） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.4 | 2 | A high-speed assault jet mech unleashes a line of artillery blasts |
+
+### HALBERD（railgun，音效前綴 `boss_halberd`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_halberd_mv_swivel_wind` | 新招式「砲身急旋」的蓄力（扭向一側、地面預警，0.7 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A huge stationary railgun battery slewing to one side with a grinding turret motor, ominous wind-up before an attack |
+| `boss_halberd_mv_swivel_go` | 新招式「砲身急旋」的出手（原地＋sweep） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.6 | 2 | A huge stationary railgun battery unleashes a sweeping laser beam hum |
+| `boss_halberd_mv_recoilshock_wind` | 新招式「反衝震波」的蓄力（架砲、地面預警，0.6 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A huge stationary railgun battery locking its cannons with heavy mechanical clunks and a charging hum, ominous wind-up before an attack |
+| `boss_halberd_mv_recoilshock_go` | 新招式「反衝震波」的出手（原地＋line＋shock） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.1 | 2 | A huge stationary railgun battery unleashes a line of artillery blasts and a ground shockwave rumbling outward |
+
+### SANDWORM（worm，音效前綴 `boss_sandworm`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_sandworm_mv_headslam_wind` | 新招式「頭槌崩地」的蓄力（後仰、地面預警，0.7 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant burrowing drill worm machine rearing up with a deep hydraulic groan, ominous wind-up before an attack |
+| `boss_sandworm_mv_headslam_go` | 新招式「頭槌崩地」的出手（原地＋slam＋erupt） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.1 | 2 | A giant burrowing drill worm machine unleashes a massive ground-slam impact and ground eruptions bursting upward |
+| `boss_sandworm_mv_sandspit_wind` | 新招式「沙流噴吐」的蓄力（後縮前撲、地面預警，0.6 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant burrowing drill worm machine pulling back as thrusters spool up with a rising whine, ominous wind-up before an attack |
+| `boss_sandworm_mv_sandspit_go` | 新招式「沙流噴吐」的出手（原地＋line） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.2 | 2 | A giant burrowing drill worm machine unleashes a line of artillery blasts |
+
+### HELIOS（heli，音效前綴 `boss_helios`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_helios_mv_swing_wind` | 新招式「機身側甩」的蓄力（傾斜、地面預警，0.5 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A heavy armored gunship helicopter banking hard, engines whining, ominous wind-up before an attack |
+| `boss_helios_mv_swing_go` | 新招式「機身側甩」的出手（側移＋volley） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.3 | 2 | A heavy armored gunship helicopter slides sideways on a fast thruster whoosh into a rapid volley of gunfire |
+| `boss_helios_mv_sweepbomb_wind` | 新招式「低空掃蕩」的蓄力（拉高、地面預警，0.6 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A heavy armored gunship helicopter climbing as engines build to a scream, ominous wind-up before an attack |
+| `boss_helios_mv_sweepbomb_go` | 新招式「低空掃蕩」的出手（衝刺＋撞擊） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.6 | 2 | A heavy armored gunship helicopter bursts forward with an explosive thruster roar into a heavy body strike |
+
+### CINDER（furnace，音效前綴 `boss_cinder`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_cinder_mv_furnaceram_wind` | 新招式「爐口衝撞」的蓄力（後縮前撲、地面預警，0.8 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A molten slag furnace crawler machine pulling back as thrusters spool up with a rising whine, ominous wind-up before an attack |
+| `boss_cinder_mv_furnaceram_go` | 新招式「爐口衝撞」的出手（衝刺＋撞擊） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.5 | 2 | A molten slag furnace crawler machine bursts forward with an explosive thruster roar into a heavy body strike |
+| `boss_cinder_mv_slagspin_wind` | 新招式「熔渣迴轉」的蓄力（扭身、地面預警，0.7 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A molten slag furnace crawler machine twisting its body back, gears ratcheting tight, ominous wind-up before an attack |
+| `boss_cinder_mv_slagspin_go` | 新招式「熔渣迴轉」的出手（原地＋ring＋pools） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.5 | 2 | A molten slag furnace crawler machine unleashes an expanding energy ring hum and molten fire splashing |
+
+### BASTILLE（artillery，音效前綴 `boss_bastille`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_bastille_mv_recoilvolley_wind` | 新招式「全砲台後座」的蓄力（架砲、地面預警，0.6 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A fortified heavy artillery emplacement locking its cannons with heavy mechanical clunks and a charging hum, ominous wind-up before an attack |
+| `boss_bastille_mv_recoilvolley_go` | 新招式「全砲台後座」的出手（原地＋lead＋rain） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.2 | 2 | A fortified heavy artillery emplacement unleashes aimed heavy cannon shots and a rain of falling shells |
+| `boss_bastille_mv_quake_wind` | 新招式「震地砲擊」的蓄力（蓄能顫動、地面預警，0.8 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A fortified heavy artillery emplacement trembling as energy builds with a crackling buzz, ominous wind-up before an attack |
+| `boss_bastille_mv_quake_go` | 新招式「震地砲擊」的出手（原地＋shock＋mines） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.0 | 2 | A fortified heavy artillery emplacement unleashes a ground shockwave rumbling outward and mines scattering with metallic clicks |
+
+### BEHEMOTH（rampart，音效前綴 `boss_behemoth`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_behemoth_mv_tailswing_wind` | 新招式「車身甩擊」的蓄力（扭向一側、地面預警，0.7 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant armored bulldozer fortress slewing to one side with a grinding turret motor, ominous wind-up before an attack |
+| `boss_behemoth_mv_tailswing_go` | 新招式「車身甩擊」的出手（原地＋slam） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.1 | 2 | A giant armored bulldozer fortress unleashes a massive ground-slam impact |
+| `boss_behemoth_mv_plowup_wind` | 新招式「前鏟掀地」的蓄力（後仰、地面預警，0.8 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant armored bulldozer fortress rearing up with a deep hydraulic groan, ominous wind-up before an attack |
+| `boss_behemoth_mv_plowup_go` | 新招式「前鏟掀地」的出手（原地＋line＋erupt） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.2 | 2 | A giant armored bulldozer fortress unleashes a line of artillery blasts and ground eruptions bursting upward |
+
+### ARACHNE（spider，音效前綴 `boss_arachne`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_arachne_mv_spiderleap_wind` | 新招式「多足跳躍」的蓄力（蹲低、地面預警，0.8 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant multi-legged spider fortress crouching low, hydraulics compressing under strain, ominous wind-up before an attack |
+| `boss_arachne_mv_spiderleap_go` | 新招式「多足跳躍」的出手（跳躍＋slam＋shock） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.6 | 2 | A giant multi-legged spider fortress launches into a heavy jump with a booming thrust into a massive ground-slam impact and a ground shockwave rumbling outward |
+| `boss_arachne_mv_minespin_wind` | 新招式「旋轉布雷」的蓄力（扭身、地面預警，0.6 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant multi-legged spider fortress twisting its body back, gears ratcheting tight, ominous wind-up before an attack |
+| `boss_arachne_mv_minespin_go` | 新招式「旋轉布雷」的出手（原地＋mines＋ring） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.5 | 2 | A giant multi-legged spider fortress unleashes mines scattering with metallic clicks and an expanding energy ring hum |
+
+### JUDGEMENT（orbital，音效前綴 `boss_judgement`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_judgement_mv_pulse_wind` | 新招式「導引脈衝」的蓄力（蓄能顫動、地面預警，0.8 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | An orbital strike guidance tower trembling as energy builds with a crackling buzz, ominous wind-up before an attack |
+| `boss_judgement_mv_pulse_go` | 新招式「導引脈衝」的出手（原地＋ring＋pillars） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.1 | 2 | An orbital strike guidance tower unleashes an expanding energy ring hum and light pillars striking from the sky |
+| `boss_judgement_mv_chain_wind` | 新招式「光柱連鎖」的蓄力（挺起、地面預警，0.6 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | An orbital strike guidance tower rising with a surging reactor hum, ominous wind-up before an attack |
+| `boss_judgement_mv_chain_go` | 新招式「光柱連鎖」的出手（原地＋pillars） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.2 | 2 | An orbital strike guidance tower unleashes light pillars striking from the sky |
+
+### CITADEL（train，音效前綴 `boss_citadel`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_citadel_mv_brakeshell_wind` | 新招式「急煞砲擊」的蓄力（架砲、地面預警，0.6 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | An armored battle train locking its cannons with heavy mechanical clunks and a charging hum, ominous wind-up before an attack |
+| `boss_citadel_mv_brakeshell_go` | 新招式「急煞砲擊」的出手（原地＋rain） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.2 | 2 | An armored battle train unleashes a rain of falling shells |
+| `boss_citadel_mv_broadside_wind` | 新招式「側舷掃射」的蓄力（扭向一側、地面預警，0.7 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | An armored battle train slewing to one side with a grinding turret motor, ominous wind-up before an attack |
+| `boss_citadel_mv_broadside_go` | 新招式「側舷掃射」的出手（原地＋sweep） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.5 | 2 | An armored battle train unleashes a sweeping laser beam hum |
+
+### LEVIATHAN（fortress，音效前綴 `boss_leviathan`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_leviathan_mv_tiltsweep_wind` | 新招式「艦體傾斜掃射」的蓄力（傾斜、地面預警，0.8 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant flying sky fortress banking hard, engines whining, ominous wind-up before an attack |
+| `boss_leviathan_mv_tiltsweep_go` | 新招式「艦體傾斜掃射」的出手（側移＋sweep） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.6 | 2 | A giant flying sky fortress slides sideways on a fast thruster whoosh into a sweeping laser beam hum |
+| `boss_leviathan_mv_gravbomb_wind` | 新招式「重力投彈」的蓄力（拉高、地面預警，0.7 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant flying sky fortress climbing as engines build to a scream, ominous wind-up before an attack |
+| `boss_leviathan_mv_gravbomb_go` | 新招式「重力投彈」的出手（原地＋line＋pools） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.4 | 2 | A giant flying sky fortress unleashes a line of artillery blasts and molten fire splashing |
+
+### PULSAR（ibis，音效前綴 `boss_pulsar`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_pulsar_mv_wingroll_wind` | 新招式「翼刃迴旋」的蓄力（橫滾、地面預警，0.45 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A bladed pulse-wing flying mech jets spooling up for a barrel roll, ominous wind-up before an attack |
+| `boss_pulsar_mv_wingroll_go` | 新招式「翼刃迴旋」的出手（衝刺＋ring） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.2 | 2 | A bladed pulse-wing flying mech bursts forward with an explosive thruster roar into an expanding energy ring hum |
+| `boss_pulsar_mv_plunge_wind` | 新招式「急降刺擊」的蓄力（拉高、地面預警，0.6 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A bladed pulse-wing flying mech climbing as engines build to a scream, ominous wind-up before an attack |
+| `boss_pulsar_mv_plunge_go` | 新招式「急降刺擊」的出手（衝刺＋slam） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.2 | 2 | A bladed pulse-wing flying mech bursts forward with an explosive thruster roar into a massive ground-slam impact |
+
+### ANVIL（anvil，音效前綴 `boss_anvil`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_anvil_mv_leapforge_wind` | 新招式「跳躍鍛打」的蓄力（蹲低、地面預警，0.8 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant forge-hammer smith mech crouching low, hydraulics compressing under strain, ominous wind-up before an attack |
+| `boss_anvil_mv_leapforge_go` | 新招式「跳躍鍛打」的出手（跳躍＋slam＋shock） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.6 | 2 | A giant forge-hammer smith mech launches into a heavy jump with a booming thrust into a massive ground-slam impact and a ground shockwave rumbling outward |
+| `boss_anvil_mv_hammerspin_wind` | 新招式「迴轉鎚」的蓄力（扭身、地面預警，0.8 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant forge-hammer smith mech twisting its body back, gears ratcheting tight, ominous wind-up before an attack |
+| `boss_anvil_mv_hammerspin_go` | 新招式「迴轉鎚」的出手（原地＋slam＋erupt） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.5 | 2 | A giant forge-hammer smith mech unleashes a massive ground-slam impact and ground eruptions bursting upward |
+
+### SALAMANDER（salamander，音效前綴 `boss_salamander`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_salamander_mv_taillash_wind` | 新招式「甩尾」的蓄力（扭向一側、地面預警，0.55 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A lava-dwelling salamander assault machine slewing to one side with a grinding turret motor, ominous wind-up before an attack |
+| `boss_salamander_mv_taillash_go` | 新招式「甩尾」的出手（原地＋slam＋pools） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.1 | 2 | A lava-dwelling salamander assault machine unleashes a massive ground-slam impact and molten fire splashing |
+| `boss_salamander_mv_biterush_wind` | 新招式「撲咬突進」的蓄力（後縮前撲、地面預警，0.6 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A lava-dwelling salamander assault machine pulling back as thrusters spool up with a rising whine, ominous wind-up before an attack |
+| `boss_salamander_mv_biterush_go` | 新招式「撲咬突進」的出手（衝刺＋撞擊） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.3 | 2 | A lava-dwelling salamander assault machine bursts forward with an explosive thruster roar into a heavy body strike |
+
+### GANTRY（gantry，音效前綴 `boss_gantry`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_gantry_mv_swingdrop_wind` | 新招式「吊臂甩貨」的蓄力（扭向一側、地面預警，0.7 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant gantry crane war machine slewing to one side with a grinding turret motor, ominous wind-up before an attack |
+| `boss_gantry_mv_swingdrop_go` | 新招式「吊臂甩貨」的出手（原地＋rain） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.4 | 2 | A giant gantry crane war machine unleashes a rain of falling shells |
+| `boss_gantry_mv_rush_wind` | 新招式「全速橫移」的蓄力（傾斜、地面預警，0.6 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant gantry crane war machine banking hard, engines whining, ominous wind-up before an attack |
+| `boss_gantry_mv_rush_go` | 新招式「全速橫移」的出手（側移＋lead） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.6 | 2 | A giant gantry crane war machine slides sideways on a fast thruster whoosh into aimed heavy cannon shots |
+
+### COLOSSUS（deckgun，音效前綴 `boss_colossus`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_colossus_mv_traverse_wind` | 新招式「砲塔急旋」的蓄力（扭向一側、地面預警，0.8 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A massive deck-mounted naval gun slewing to one side with a grinding turret motor, ominous wind-up before an attack |
+| `boss_colossus_mv_traverse_go` | 新招式「砲塔急旋」的出手（原地＋sweep） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.7 | 2 | A massive deck-mounted naval gun unleashes a sweeping laser beam hum |
+| `boss_colossus_mv_mainrecoil_wind` | 新招式「主砲後座震波」的蓄力（架砲、地面預警，0.8 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A massive deck-mounted naval gun locking its cannons with heavy mechanical clunks and a charging hum, ominous wind-up before an attack |
+| `boss_colossus_mv_mainrecoil_go` | 新招式「主砲後座震波」的出手（原地＋shock＋line） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.2 | 2 | A massive deck-mounted naval gun unleashes a ground shockwave rumbling outward and a line of artillery blasts |
+
+### HEARTH（reactor，音效前綴 `boss_hearth`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_hearth_mv_heartbeat_wind` | 新招式「核心脈動」的蓄力（蓄能顫動、地面預警，0.8 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant pulsing reactor core machine trembling as energy builds with a crackling buzz, ominous wind-up before an attack |
+| `boss_hearth_mv_heartbeat_go` | 新招式「核心脈動」的出手（原地＋ring＋ring） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.5 | 2 | A giant pulsing reactor core machine unleashes an expanding energy ring hum and an expanding energy ring hum |
+| `boss_hearth_mv_coolant_wind` | 新招式「冷卻噴射」的蓄力（挺起、地面預警，0.7 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant pulsing reactor core machine rising with a surging reactor hum, ominous wind-up before an attack |
+| `boss_hearth_mv_coolant_go` | 新招式「冷卻噴射」的出手（原地＋pools＋cage） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.3 | 2 | A giant pulsing reactor core machine unleashes molten fire splashing and a crackling energy cage snapping shut |
+
+### 獅型機獸（beast_lion，音效前綴 `beast_lion`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `beast_lion_mv_flankpounce_wind` | 新招式「側撲」的蓄力（後縮前撲、地面預警，0.5 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant mechanical lion beast pulling back as thrusters spool up with a rising whine, with a mechanical beast growl, ominous wind-up before an attack |
+| `beast_lion_mv_flankpounce_go` | 新招式「側撲」的出手（繞到側面＋slam） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.3 | 2 | A giant mechanical lion beast sweeps around in a fast thruster arc into a massive ground-slam impact and a fierce mechanical roar |
+| `beast_lion_mv_kingroar_wind` | 新招式「獸王震吼」的蓄力（後仰、地面預警，0.6 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant mechanical lion beast rearing up with a deep hydraulic groan, with a mechanical beast growl, ominous wind-up before an attack |
+| `beast_lion_mv_kingroar_go` | 新招式「獸王震吼」的出手（原地＋ring＋shock） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.3 | 2 | A giant mechanical lion beast unleashes an expanding energy ring hum and a ground shockwave rumbling outward and a fierce mechanical roar |
+
+### 劍齒虎機獸（beast_tiger，音效前綴 `beast_tiger`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `beast_tiger_mv_frostspin_wind` | 新招式「旋身冰刃」的蓄力（扭身、地面預警，0.4 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant frost sabertooth mechanical tiger twisting its body back, gears ratcheting tight, with a mechanical beast growl, ominous wind-up before an attack |
+| `beast_tiger_mv_frostspin_go` | 新招式「旋身冰刃」的出手（原地＋fan） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.3 | 2 | A giant frost sabertooth mechanical tiger unleashes a fan of energy blasts and a fierce mechanical roar |
+| `beast_tiger_mv_icelunge_wind` | 新招式「冰爪飛撲」的蓄力（後縮前撲、地面預警，0.4 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant frost sabertooth mechanical tiger pulling back as thrusters spool up with a rising whine, with a mechanical beast growl, ominous wind-up before an attack |
+| `beast_tiger_mv_icelunge_go` | 新招式「冰爪飛撲」的出手（衝刺＋rain） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.2 | 2 | A giant frost sabertooth mechanical tiger bursts forward with an explosive thruster roar into a rain of falling shells and a fierce mechanical roar |
+
+### 熊型機獸（beast_bear，音效前綴 `beast_bear`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `beast_bear_mv_standquake_wind` | 新招式「起身震地」的蓄力（挺起、地面預警，0.7 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant lava-armored mechanical bear rising with a surging reactor hum, with a mechanical beast growl, ominous wind-up before an attack |
+| `beast_bear_mv_standquake_go` | 新招式「起身震地」的出手（原地＋shock＋erupt） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.2 | 2 | A giant lava-armored mechanical bear unleashes a ground shockwave rumbling outward and ground eruptions bursting upward and a fierce mechanical roar |
+| `beast_bear_mv_lavacharge_wind` | 新招式「熔岩衝撞」的蓄力（後縮前撲、地面預警，0.6 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant lava-armored mechanical bear pulling back as thrusters spool up with a rising whine, with a mechanical beast growl, ominous wind-up before an attack |
+| `beast_bear_mv_lavacharge_go` | 新招式「熔岩衝撞」的出手（衝刺＋撞擊） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.5 | 2 | A giant lava-armored mechanical bear bursts forward with an explosive thruster roar into a heavy body strike and a fierce mechanical roar |
+
+### 鱷龜機獸（beast_turtle，音效前綴 `beast_turtle`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `beast_turtle_mv_shellslide_wind` | 新招式「旋殼滑行」的蓄力（扭身、地面預警，0.6 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant armored mechanical snapping turtle twisting its body back, gears ratcheting tight, with a mechanical beast growl, ominous wind-up before an attack |
+| `beast_turtle_mv_shellslide_go` | 新招式「旋殼滑行」的出手（衝刺＋ring） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.6 | 2 | A giant armored mechanical snapping turtle bursts forward with an explosive thruster roar into an expanding energy ring hum and a fierce mechanical roar |
+| `beast_turtle_mv_shellshake_wind` | 新招式「甩殼砲擊」的蓄力（蓄能顫動、地面預警，0.7 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant armored mechanical snapping turtle trembling as energy builds with a crackling buzz, with a mechanical beast growl, ominous wind-up before an attack |
+| `beast_turtle_mv_shellshake_go` | 新招式「甩殼砲擊」的出手（原地＋rain） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.2 | 2 | A giant armored mechanical snapping turtle unleashes a rain of falling shells and a fierce mechanical roar |
+
+### 猩猩機獸（beast_gorilla，音效前綴 `beast_gorilla`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `beast_gorilla_mv_drumleap_wind` | 新招式「捶胸跳擊」的蓄力（蹲低、地面預警，0.6 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant mechanical gorilla crouching low, hydraulics compressing under strain, with a mechanical beast growl, ominous wind-up before an attack |
+| `beast_gorilla_mv_drumleap_go` | 新招式「捶胸跳擊」的出手（跳躍＋slam＋shock） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.5 | 2 | A giant mechanical gorilla launches into a heavy jump with a booming thrust into a massive ground-slam impact and a ground shockwave rumbling outward and a fierce mechanical roar |
+| `beast_gorilla_mv_throwbarrage_wind` | 新招式「投擲連打」的蓄力（後仰、地面預警，0.5 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant mechanical gorilla rearing up with a deep hydraulic groan, with a mechanical beast growl, ominous wind-up before an attack |
+| `beast_gorilla_mv_throwbarrage_go` | 新招式「投擲連打」的出手（原地＋line） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.3 | 2 | A giant mechanical gorilla unleashes a line of artillery blasts and a fierce mechanical roar |
+
+### 蠍型機獸（beast_scorpion，音效前綴 `beast_scorpion`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `beast_scorpion_mv_burrowambush_wind` | 新招式「鑽地伏擊」的蓄力（蹲低、地面預警，0.7 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant mechanical scorpion crouching low, hydraulics compressing under strain, with a mechanical beast growl, ominous wind-up before an attack |
+| `beast_scorpion_mv_burrowambush_go` | 新招式「鑽地伏擊」的出手（原地＋mines＋erupt） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.2 | 2 | A giant mechanical scorpion unleashes mines scattering with metallic clicks and ground eruptions bursting upward and a fierce mechanical roar |
+| `beast_scorpion_mv_tailsweep_wind` | 新招式「毒尾橫掃」的蓄力（扭向一側、地面預警，0.5 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant mechanical scorpion slewing to one side with a grinding turret motor, with a mechanical beast growl, ominous wind-up before an attack |
+| `beast_scorpion_mv_tailsweep_go` | 新招式「毒尾橫掃」的出手（原地＋slam＋pools） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.2 | 2 | A giant mechanical scorpion unleashes a massive ground-slam impact and molten fire splashing and a fierce mechanical roar |
+
+### 螳螂機獸（beast_mantis，音效前綴 `beast_mantis`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `beast_mantis_mv_scytheorbit_wind` | 新招式「鐮刃迴旋」的蓄力（扭身、地面預警，0.45 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant mechanical praying mantis twisting its body back, gears ratcheting tight, with a mechanical beast growl, ominous wind-up before an attack |
+| `beast_mantis_mv_scytheorbit_go` | 新招式「鐮刃迴旋」的出手（繞到側面＋slam） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.3 | 2 | A giant mechanical praying mantis sweeps around in a fast thruster arc into a massive ground-slam impact and a fierce mechanical roar |
+| `beast_mantis_mv_slashwave_wind` | 新招式「斬擊波」的蓄力（後縮前撲、地面預警，0.5 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant mechanical praying mantis pulling back as thrusters spool up with a rising whine, with a mechanical beast growl, ominous wind-up before an attack |
+| `beast_mantis_mv_slashwave_go` | 新招式「斬擊波」的出手（原地＋fan） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.2 | 2 | A giant mechanical praying mantis unleashes a fan of energy blasts and a fierce mechanical roar |
+
+### 猛禽機獸（beast_raptor，音效前綴 `beast_raptor`）
+
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `beast_raptor_mv_gale_wind` | 新招式「旋風」的蓄力（挺起、地面預警，0.6 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant mechanical raptor bird rising with a surging reactor hum, with a mechanical beast growl, ominous wind-up before an attack |
+| `beast_raptor_mv_gale_go` | 新招式「旋風」的出手（原地＋ring＋mines） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.3 | 2 | A giant mechanical raptor bird unleashes an expanding energy ring hum and mines scattering with metallic clicks and a fierce mechanical roar |
+| `beast_raptor_mv_strafedive_wind` | 新招式「俯衝掃擊」的蓄力（拉高、地面預警，0.5 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant mechanical raptor bird climbing as engines build to a scream, with a mechanical beast growl, ominous wind-up before an attack |
+| `beast_raptor_mv_strafedive_go` | 新招式「俯衝掃擊」的出手（衝刺＋line） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.4 | 2 | A giant mechanical raptor bird bursts forward with an explosive thruster roar into a line of artillery blasts and a fierce mechanical roar |
