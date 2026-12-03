@@ -299,9 +299,17 @@ Object.assign(MechEntity.prototype, {
       0.65,
     );
     this.airRoll = lerp(this.airRoll || 0, rollT, Math.min(1, dt * 5));
+    this.airOx = x; // 快照的 aq（多人：客機照它擺別的機體）
     _q.setFromAxisAngle(_Y, this.yaw);
     _qx.setFromAxisAngle(_X, x);
     _qr.setFromAxisAngle(_Z, this.airRoll);
+    this.mesh.quaternion.copy(_q).multiply(_qx).multiply(_qr);
+  },
+  // 客機端的遠端實體（remoteUpdate）：照快照的 aq＝[俯仰, 橫滾] 擺整台
+  airApplyQ(q) {
+    _q.setFromAxisAngle(_Y, this.yaw);
+    _qx.setFromAxisAngle(_X, q[0] || 0);
+    _qr.setFromAxisAngle(_Z, q[1] || 0);
     this.mesh.quaternion.copy(_q).multiply(_qx).multiply(_qr);
   },
   // ---------- 內建的空戰標準導彈 ----------

@@ -57,6 +57,60 @@ Object.assign(Game.prototype, {
     this.airMlT = 0;
     this.airSupAcc = 0;
   },
+  // ---------- 多人（2026-12-03，主線的空戰區段）----------
+  // 房主：客機的飛行輸入（buildLocalInput 的 ai＝[推力, 橫移, 機首方向 x, y, z]）
+  hostAirInput(e, inp) {
+    const a = Array.isArray(inp.ai) ? inp.ai : null;
+    if (!a || a.length < 5) return;
+    e.airIn = { thr: clamp(+a[0] || 0, -1, 1), side: clamp(+a[1] || 0, -1, 1) };
+    const d = new THREE.Vector3(+a[2] || 0, +a[3] || 0, +a[4] || 0);
+    if (d.lengthSq() > 1e-4) e.airAim = d.normalize();
+    e.fpFace = true;
+  },
+  // 房主：客機的空戰導彈（按住＝鎖定中就繼續發射，照 airPlayerTick）與補給（不播房主的 HUD 與音效）
+  hostAirTick(e, held, dt) {
+    if (e.aam) {
+      e.aamTick(dt);
+      const ok = e.aamCan(e.lock);
+      if (held && (!e._aamHeld || ok)) e.aamLaunch(e.lock);
+      e._aamHeld = held;
+    }
+    const hurt = e.airHurtT === undefined ? -99 : e.airHurtT;
+    if (e.hp > 0 && e.t - hurt > AIR.REGEN_DELAY && e.hp < e.maxHp * AIR.REGEN_CAP)
+      e.hp = Math.min(e.maxHp * AIR.REGEN_CAP, e.hp + e.maxHp * AIR.REGEN_RATE * dt);
+    const B = this.airBase;
+    if (!B || B.dead) return;
+    const bc = B.center();
+    if (Math.hypot(e.pos.x - bc.x, e.pos.z - bc.z) > AIR.BASE_R || e.pos.y - bc.y > AIR.BASE_H) return;
+    e.hp = Math.min(e.maxHp, e.hp + e.maxHp * AIR.BASE_AP * dt);
+    e.airSupAcc = (e.airSupAcc || 0) + AIR.BASE_AAM * dt;
+    const add = Math.floor(e.airSupAcc);
+    e.airSupAcc -= add;
+    if (e.aam && add) e.aam.n = Math.min(AIR.AAM_N, e.aam.n + add);
+  },
+  // 客機：開局的地圖是空域＝進入空域模式（鏡頭、雲、HUD），自己的機體進入飛行（移動預測照飛行模型）
+  airClientBegin(seed) {
+    this.airMode = true;
+    this.airMsl = [];
+    this.airStats = this.airStats || { kills: 0, aces: 0, ground: 0, chain: 0 };
+    this.camera.far = CAM_FAR;
+    this.camera.updateProjectionMatrix();
+    document.body.classList.add('airMode');
+    this.airCloudsInit(seed || 1);
+    this.airStickG = false;
+    this.airTail = [];
+    const p = this.player;
+    if (p && !p.air) {
+      p.airInit(Math.max(p.pos.y, START_ALT * 0.5));
+      p.aamInit(AIR.AAM_N);
+    }
+  },
+  // 客機每格（clientTick）：空戰導彈的裝填顯示、追著自己的導彈的警報、飛掠聲
+  airClientTick(p, dt) {
+    if (p.aam) p.aamTick(dt);
+    this.airMslWarn(p, dt);
+    this.airFlybyTick(p);
+  },
   // 離開空域（clearMission）
   airEnd() {
     if (!this.airMode) return;
@@ -516,12 +570,16 @@ Object.assign(Game.prototype, {
     if (ok && !this.aamLockWas && !SFX.aiPlay('air_lock_on', 0.8, 1, 0.01, 0.05, null, 'ui'))
       SFX.tone(1760, 1760, 0.07, 0.16, 'square', 'ui'); // 鎖定音
     this.aamLockWas = ok;
-    // 追著自己的導彈：警報（越近嗶得越快）
+    this.airMslWarn(p, dt);
+  },
+  // 追著自己的導彈：警報（越近嗶得越快）；客機的投射物記著目標的 id（tg）
+  airMslWarn(p, dt) {
     const inc = [];
     let tMin = 9;
     for (const pr of this.projectiles) {
-      if (pr.dead || pr.kind !== 'missile' || pr.target !== p || !pr.owner || pr.owner.team === p.team)
-        continue;
+      if (pr.dead || pr.kind !== 'missile') continue;
+      const mine = pr.target === p || (pr.tg !== undefined && pr.tg === p.id);
+      if (!mine || (pr.owner && pr.owner.team === p.team) || (!pr.owner && pr.team === p.team)) continue;
       inc.push(pr);
       tMin = Math.min(tMin, pr.pos.distanceTo(p.center()) / Math.max(1, pr.vel.length()));
     }

@@ -222,7 +222,7 @@ Object.assign(Game.prototype, {
   },
   // 這個區段能不能是某種類型（護送要有公路）
   campTypeOk(type, i) {
-    if (type === 'air') return !this.campMp(); // 空戰只有單人（seg-air.js）
+    // 空戰：2026-12-03 起多人也有（seg-air.js、mp-host.js 的 hostAirInput、mp-client.js 的 airClientBegin）
     if (type !== 'escort' && type !== 'chase') return true;
     const seg = this.campSortie().segs[i],
       p = this.camp.plan[i] || {};

@@ -154,7 +154,9 @@ Object.assign(Game.prototype, {
       e.jumpExt = true;
       if (e._jc !== undefined && inp.jc !== e._jc) e.jumpPressQ = true;
       e._jc = inp.jc;
+      if (e.air) this.hostAirInput(e, inp); // 空域：客機的推力、橫移、機首方向（air.js）
       e.move(dt, wish, !!(b & 16), qb, !!(b & 64), e.lock);
+      if (e.air) this.hostAirTick(e, !!(b & 256), dt); // 空域：空戰導彈、補給（air.js）
       const aimRv = inp.aimR ? new THREE.Vector3(inp.aimR[0], inp.aimR[1], inp.aimR[2]) : null;
       const fs = (slot, held, edgeKey) => {
         const w = e.weapons[slot];

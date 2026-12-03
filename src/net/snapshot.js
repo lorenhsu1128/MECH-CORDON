@@ -68,6 +68,9 @@ function serSpecial(e) {
     if (t) o.bt = t;
   }
   if (e.body && e.body.mask) o.bd = e.body.mask; // 身體部位破壞（mech-body.js）
+  // 空域（多人的空戰區段）：機體的俯仰與橫滾（mech-air.js 的 airOrient）、空戰導彈的剩餘數
+  if (e.air) o.aq = [+(e.airOx || 0).toFixed(2), +(e.airRoll || 0).toFixed(2)];
+  if (e.aam && e.team === 'player') o.am = e.aam.n;
   if (e.body) {
     const bf = e.bodySer();
     if (bf) o.bf = bf; // 還沒壞的區域的累積（HUD 的耐久條）
@@ -143,6 +146,8 @@ export function applyEnt(e, s, g) {
   e.aw = s.aw || 0;
   e.afs = s.af || 0;
   e.btC = s.bt || null;
+  e.airQ = s.aq || null; // 空域：別的機體在空中的姿勢（mech-remote.js）
+  if (s.am !== undefined && e.aam) e.aam.n = s.am;
   if ((s.bd || s.bf || e.body) && e.bodySet) e.bodySet(s.bd || 0, s.bf || null);
   e.bkC = (s.bk || 0) / 100;
   if (s.su || e.sts) e.statusApply(s.su);

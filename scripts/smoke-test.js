@@ -19849,7 +19849,7 @@ async function testSegAir(browser, base) {
     out.fail = g.state;
     return out;
   });
-  check(!r.mpOk && r.soloOk, '空戰區段只在單人出現');
+  check(r.mpOk && r.soloOk, '空戰區段單人與多人都會出現（多人的在 testMpAir 測）');
   check(
     r.theme === 'airspace' && r.air && r.base && r.enemies > 0,
     `空戰區段：地圖換成空域、飛行、友軍雷達站、敵機 ${r.enemies}`,
@@ -27611,6 +27611,127 @@ async function testMpBeast(browser, url) {
 }
 
 // 主線第 5 期：多人合作推主線（房主的進度、出口投票、轉場等待與整備、各自三選一、紀錄點同步、全滅失敗、房主遷移）
+// 多人的空戰區段（seg-air.js、air.js 的 hostAirInput／airClientBegin）：房主把區段換成空戰 → 雙方都進入飛行、
+// 客機的機首方向與推力送到房主、客機按空戰導彈由房主發射、客機看得到別台機體在空中的姿勢
+async function testMpAir(browser, url) {
+  console.log('多人的空戰區段：雙方飛行、客機的飛行輸入、空戰導彈、空中的姿勢');
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 680 } });
+  const host = await ctx.newPage();
+  const cli = await ctx.newPage();
+  watch(host, 'mpair:host');
+  watch(cli, 'mpair:client');
+  await host.goto(url);
+  await cli.goto(url);
+  await host.click('#btnMP');
+  await setNick(host, 'HOST');
+  await host.click('#btnMPHost');
+  await waitVisible(host, 'lobby');
+  await host.check('#mpAuto');
+  await host.dispatchEvent('#mpAuto', 'change');
+  await cli.click('#btnMP');
+  await setNick(cli, 'CLIENT');
+  await wait(1000);
+  await cli.click('#btnMPList');
+  await cli.waitForSelector('#mpRooms .part', { timeout: 15000 });
+  await cli.click('#mpRooms .part');
+  await waitVisible(cli, 'lobby', 15000);
+  await host.selectOption('#pvMode', 'story');
+  await wait(500);
+  for (const p of [host, cli]) await p.evaluate(() => (window.__game.autoPickMod = true));
+  await cli.evaluate(() => (window.__game.hostLostMs = 15000));
+  await cli.click('#btnLobbyReady');
+  await wait(500);
+  await host.click('#btnLobbyReady');
+  await wait(500);
+  await host.click('#btnLobbySortie');
+  await cli.bringToFront();
+  await host.evaluate(() => (window.requestAnimationFrame = () => 0));
+  let pumping = true;
+  const pumpLoop = (async () => {
+    while (pumping) {
+      await host.evaluate(() => window.__game.loop()).catch(() => {});
+      await wait(20);
+    }
+  })();
+  const started = (await waitVisible(host, 'hudWrap', 25000)) && (await waitVisible(cli, 'hudWrap', 25000));
+  check(started, '主線合作：雙方進入區段 1');
+  // 房主把這一段換成空戰區段、重新進場
+  await host.evaluate(() => {
+    const g = window.__game;
+    g.camp.types[g.camp.seg] = 'air';
+    g.campEnterSeg();
+  });
+  let ok = false;
+  for (let i = 0; i < 150 && !ok; i++) {
+    await wait(100);
+    ok = await cli.evaluate(() => {
+      const g = window.__game;
+      return !!(g.airMode && g.player && g.player.air && g.world && g.world.themeKey === 'airspace');
+    });
+  }
+  const h0 = await host.evaluate(() => {
+    const g = window.__game;
+    const c = g.players.find((p) => !p.isPlayer);
+    return { air: g.airMode && g.player.air, cAir: !!(c && c.air), n: c && c.aam ? c.aam.n : -1 };
+  });
+  check(ok && h0.air && h0.cAir, '空戰區段：房主與客機都進入飛行（客機進入空域模式）');
+  // 客機往右上看並推進：房主那台的機首方向跟著變
+  await cli.evaluate(() => {
+    const g = window.__game;
+    g.fpYaw -= 0.8;
+    g.fpPitch = 0.25;
+  });
+  await cli.keyboard.down('KeyW');
+  await wait(1500);
+  const h1 = await host.evaluate(() => {
+    const g = window.__game;
+    const c = g.players.find((p) => !p.isPlayer);
+    return { thr: c.airIn ? c.airIn.thr : 0, aimY: c.airAim ? c.airAim.y : 0 };
+  });
+  await cli.keyboard.up('KeyW');
+  check(
+    h1.thr > 0.5 && h1.aimY > 0.1,
+    `客機的推力與機首方向送到房主（推力 ${h1.thr}、機首往上 ${h1.aimY.toFixed(2)}）`,
+  );
+  // 客機發射空戰導彈：房主替它發射（剩餘數減少）
+  await host.evaluate(() => {
+    const g = window.__game;
+    const c = g.players.find((p) => !p.isPlayer);
+    const e = g.enemies.find((x) => !x.dead && x.air && !x.isBoss);
+    if (e) {
+      // 敵機放到客機正前方 300 m（鎖得到）
+      const f = c.airDirNow();
+      e.pos.copy(c.pos).addScaledVector(f, 300);
+      e.airIdle = null;
+    }
+  });
+  await wait(500);
+  await cli.evaluate(() => {
+    const g = window.__game;
+    const e = g.enemies.find((x) => !x.dead && x.air);
+    g.player.lock = e || null;
+  });
+  await cli.keyboard.down('KeyC');
+  await wait(900);
+  await cli.keyboard.up('KeyC');
+  const h2 = await host.evaluate(() => {
+    const g = window.__game;
+    const c = g.players.find((p) => !p.isPlayer);
+    return c.aam ? c.aam.n : -1;
+  });
+  check(h2 >= 0 && h2 < h0.n, `客機的空戰導彈由房主發射（${h0.n} → ${h2}）`);
+  // 客機看得到房主在空中的姿勢（快照的 aq）
+  const q = await cli.evaluate(() => {
+    const g = window.__game;
+    const h = g.players.find((p) => !p.isPlayer);
+    return !!(h && h.airQ);
+  });
+  check(q, '客機：別台機體在空中的姿勢（快照的 aq）');
+  await cli.screenshot({ path: path.join(SHOT_DIR, 'mp-air-client.png') });
+  pumping = false;
+  await pumpLoop;
+  await ctx.close();
+}
 // 多人時的宿敵（game/nemesis.js）：客機被敵對 AC 擊倒 → 宿敵記在客機自己的存檔；客機的宿敵（準備訊息帶給房主）闖入、
 // 被擊破 → 客機的存檔記下被擊破、拿到獎金；台詞給全體
 async function testMpNemesis(browser, url) {
@@ -38424,6 +38545,7 @@ const STEPS = [
   ['testFreeOpsMp', (c) => testFreeOpsMp(c.browser, c.base + '?lan=local&test')],
   ['testMpBoard', (c) => testMpBoard(c.browser, c.base + '?lan=local&test')],
   ['testMpNemesis', (c) => testMpNemesis(c.browser, c.base + '?lan=local&test')],
+  ['testMpAir', (c) => testMpAir(c.browser, c.base + '?lan=local&test')],
   ['testDevicesMp', (c) => testDevicesMp(c.browser, c.base + '?lan=local&test')],
   ['testMpLevels', (c) => testMpLevels(c.browser, c.base + '?lan=local&test')],
   ['testServerSeed', () => testServerSeed()],

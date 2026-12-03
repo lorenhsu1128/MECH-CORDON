@@ -46,6 +46,7 @@ Object.assign(MechEntity.prototype, {
       this.mesh.rotation.z = lerp(this.mesh.rotation.z, this.leanZ || 0, Math.min(1, dt * 8));
     }
     if (this.evK || this.dgShield) this.evBody(dt); // 閃避：甩尾、傾斜、橫滾、殘影、防禦的護盾
+    if (this.airQ) this.airApplyQ(this.airQ); // 空域：在空中的姿勢（快照的 aq，mech-air.js）
     if (this.model.vehicle) {
       const rel =
         ((((this.aimYaw - this.yaw + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI;

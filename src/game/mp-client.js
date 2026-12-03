@@ -81,6 +81,7 @@ Object.assign(Game.prototype, {
       this.campClientView(d.camp);
       this.campRuleFog(); // 委託板的「濃霧」（board.js）
     }
+    if (d.theme === 'airspace') this.airClientBegin(d.seed); // 主線的空戰區段（air.js）
     if (this.spectator) {
       this.player = this.players[0] || null;
       this.spectateIdx = 0;
@@ -549,6 +550,7 @@ Object.assign(Game.prototype, {
     } else if (p.downed) {
       n.sendInput({ t: 'in', mv: [0, 0], aim: [p.pos.x, p.pos.y, p.pos.z - 10], b: 0, lock: -1 });
     }
+    if (p.air && this.airMode && !this.spectator) this.airClientTick(p, dt); // 空域：導彈警報、飛掠聲（air.js）
     // 插值其他實體
     // 插值時鐘：以固定速率前進，緩慢校正到「最新快照 − 80 ms」，避免快照到達抖動造成一格一格
     if (this.snapClock !== undefined) {
@@ -683,7 +685,9 @@ Object.assign(Game.prototype, {
     const qbHeld = this.act('qb');
     const qbEdge = qbHeld && !this._qbPrev;
     this._qbPrev = qbHeld;
-    if (!p.melee.active) p.move(dt, wish, this.act('jump'), qbEdge, this.act('ab'), p.lock);
+    if (p.air) this.airInput(p, wish); // 空域：推力、橫移、機首方向（air.js；房主照 ai 處理）
+    const jumpIn = this.act('jump') || !!(p.air && this.airStickG); // 空域：急轉彎
+    if (!p.melee.active) p.move(dt, wish, jumpIn, qbEdge, this.act('ab'), p.lock);
     else p.remoteUpdate(dt); // 預測（近戰中由主機主導）
     this.separateMechs(dt, [p, ...this.enemies, ...this.allies, ...this.players.filter((x) => x !== p)]);
     if (p.corr) {
@@ -713,13 +717,14 @@ Object.assign(Game.prototype, {
     if (this.act('fireL')) b |= 2;
     if (this.act('backL')) b |= 4;
     if (this.act('backR')) b |= 8;
-    const jHeld = this.act('jump');
+    const jHeld = jumpIn;
     if (jHeld) b |= 16;
     if (jHeld && !this._jPrev) this._jc = ((this._jc || 0) + 1) & 255; // 按下次數：短按不會在兩次輸入之間漏掉
     this._jPrev = jHeld;
     if (qbHeld) b |= 32;
     if (this.act('ab')) b |= 64;
     if (this.devNear && this.act('interact')) b |= 128; // 互動鍵（地圖互動裝置，devices.js）
+    if (p.air && this.act('aam')) b |= 256; // 空域：空戰導彈
     const cs = [this.save.asm.c1, this.save.asm.c2].map((id) => ((this.save.items[id] || 0) > 0 ? id : null));
     return {
       t: 'in',
@@ -738,6 +743,17 @@ Object.assign(Game.prototype, {
       aro: this.ctrl.activeReload === 'off' ? 1 : 0, // 主動裝填關閉
       // 方向派生：'' 中立、f 前、b 後、l／r 側，後面加 ! ＝觸控的滑動
       mk: (mk.k === 's' ? (mk.side > 0 ? 'r' : 'l') : mk.k) + (mk.sw ? '!' : ''),
+      // 空域：[推力, 橫移, 機首方向 x, y, z]（mp-host.js 的 hostAirInput）
+      ai:
+        p.air && p.airIn && p.airAim
+          ? [
+              +p.airIn.thr.toFixed(2),
+              +p.airIn.side.toFixed(2),
+              +p.airAim.x.toFixed(3),
+              +p.airAim.y.toFixed(3),
+              +p.airAim.z.toFixed(3),
+            ]
+          : undefined,
       cs1: this.cs1Pressed ? 1 : 0,
       cs2: this.cs2Pressed ? 1 : 0,
       csIds: cs,
