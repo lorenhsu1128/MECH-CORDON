@@ -304,20 +304,47 @@ Object.assign(Game.prototype, {
   },
   // 武器的持續音（自製 AI 音效，docs/sfx-gen-design.md）：加特林的轉管、飛行中的導彈、導彈的鎖定與來襲警報
   audioWeaponTick(p, a, dt) {
-    // 轉管：最近 0.4 秒開過火的加特林（自機）
-    for (const k in p.weapons || {}) {
-      const w = p.weapons[k],
-        d = w && w.def;
-      if (!d || !d.spin) continue;
-      const on = (p.t || 0) - (w.lastShot === undefined ? -99 : w.lastShot) < 0.4 ? 1 : 0;
+    // 轉管：最近 0.4 秒開過火的加特林。同一台的手持（MG-18）與肩上（GT-70）各一條（雙持合成一條，槍聲改良 2026-12-03）；
+    // 自機之外，離自己最近的兩台敵方加特林也有（小聲一點）
+    const spinOf = (e, back) => {
+      let on = 0,
+        sp = 0;
+      for (const k in e.weapons || {}) {
+        const w = e.weapons[k],
+          d = w && w.def;
+        if (!d || !d.spin || k.endsWith('back') !== back) continue;
+        if ((e.t || 0) - (w.lastShot === undefined ? -99 : w.lastShot) < 0.4) on = 1;
+        sp = Math.max(sp, clamp((w.streak || 0) / Math.max(0.3, d.spin), 0, 1));
+      }
+      return [on, sp];
+    };
+    for (const back of [false, true]) {
+      const [on, sp] = spinOf(p, back);
       SFX.loopAt(
-        'spin' + k,
-        k.endsWith('back') ? '@gun_gat_hvy_spin' : '@gun_mg_spin',
+        'spin' + (back ? 'B' : 'A'),
+        back ? '@gun_gat_hvy_spin' : '@gun_mg_spin',
         on * 0.45,
-        0.8 + 0.4 * clamp((w.streak || 0) / Math.max(0.3, d.spin), 0, 1),
+        0.8 + 0.4 * sp,
         p.center(),
       );
     }
+    const E = [];
+    for (const e of this.enemies || []) {
+      if (e.dead || !e.weapons || e.pos.distanceTo(p.pos) > 60 * DS) continue;
+      for (const back of [false, true]) {
+        const [on, sp] = spinOf(e, back);
+        if (on) E.push([e.pos.distanceTo(p.pos), e, back, sp]);
+      }
+    }
+    E.sort((x, y) => x[0] - y[0]);
+    for (const [, e, back, sp] of E.slice(0, 2))
+      SFX.loopAt(
+        'spinE' + e.id + (back ? 'B' : 'A'),
+        back ? '@gun_gat_hvy_spin' : '@gun_mg_spin',
+        0.35,
+        0.8 + 0.4 * sp,
+        e.center(),
+      );
     // 導彈：最近的 4 發的飛行聲；追著自己的導彈 → 警報（越近越急）
     const L = [];
     let near = Infinity;

@@ -1897,3 +1897,62 @@
 | `beast_raptor_mv_gale_go` | 新招式「旋風」的出手（原地＋ring＋mines） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.3 | 2 | A giant mechanical raptor bird unleashes an expanding energy ring hum and mines scattering with metallic clicks and a fierce mechanical roar |
 | `beast_raptor_mv_strafedive_wind` | 新招式「俯衝掃擊」的蓄力（拉高、地面預警，0.5 秒） | `charge`（共用） | entities/mech-boss-moves.js（bmvStart） | 0.8 | 2 | A giant mechanical raptor bird climbing as engines build to a scream, with a mechanical beast growl, ominous wind-up before an attack |
 | `beast_raptor_mv_strafedive_go` | 新招式「俯衝掃擊」的出手（衝刺＋line） | 沒有聲音 | entities/mech-boss-moves.js（bmvRun 的出手） | 1.4 | 2 | A giant mechanical raptor bird bursts forward with an explosive thruster roar into a line of artillery blasts and a fierce mechanical roar |
+
+## 十一、第二批（2026-12-03：36 隻 Boss 各打 60 秒的實測找到的缺口；交接 docs/sfx-handoff-2026-12-03.md 的第五節）
+
+量測：每隻在模擬器打 60 秒（20、40 秒時壓到第二、第三型態），記錄每個要播的專屬音效鍵有沒有素材、直接播了哪些共用舊鍵。光束與能量環、地雷的程式這次接好後備（`b3Beam` 先試 `<前綴>_beam`、`pulseRing` 先試 `<前綴>_ring`、布雷先試 `boss_common_mine_*`），素材進來就生效。
+
+
+### 程式早就呼叫、一直沒有素材的（實測找到）
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_archon_laser_charge` | ARCHON 雷射的蓄力開始（一般大型 Boss 的 bossAI 事件） | 沒有聲音（只有槍聲） | entities/mech-boss3.js:245～263 | 1.2 | 2 | An elite humanoid command mech charging a heavy laser rifle: rising high-pitched energy whine building tension |
+| `boss_archon_laser_fire` | ARCHON 雷射的發射（一般大型 Boss 的 bossAI 事件） | 沒有聲音（只有槍聲） | entities/mech-boss3.js:245～263 | 1.0 | 2 | An elite humanoid command mech firing a charged heavy laser: sharp energy crack and bright blast |
+| `boss_archon_stomp` | ARCHON 踏地衝擊波的預警（一般大型 Boss 的 bossAI 事件） | 沒有聲音（只有槍聲） | entities/mech-boss3.js:245～263 | 1.2 | 2 | An elite humanoid command mech stomping the ground: heavy metal foot impact with a deep shockwave thud |
+| `boss_archon_sweep` | ARCHON 第二型態的雷射橫掃（一般大型 Boss 的 bossAI 事件） | 沒有聲音（只有槍聲） | entities/mech-boss3.js:245～263 | 2.0 | 2 | An elite humanoid command mech sweeping a continuous laser beam across the battlefield: searing energy hum |
+| `boss_tetrarch_rush` | TETRARCH 突進（一般大型 Boss 的 bossAI 事件） | 沒有聲音（只有槍聲） | entities/mech-boss3.js:245～263 | 1.5 | 2 | A giant four-legged walker tank charging forward at full speed: thundering heavy footfalls and roaring thrusters |
+| `boss_tetrarch_stomp` | TETRARCH 踏地衝擊波的預警（一般大型 Boss 的 bossAI 事件） | 沒有聲音（只有槍聲） | entities/mech-boss3.js:245～263 | 1.2 | 2 | A giant four-legged walker tank stomping the ground: heavy metal foot impact with a deep shockwave thud |
+| `boss_monolith_laser_charge` | MONOLITH 雷射的蓄力開始（一般大型 Boss 的 bossAI 事件） | 沒有聲音（只有槍聲） | entities/mech-boss3.js:245～263 | 1.2 | 2 | A colossal armored fortress mech charging a heavy laser rifle: rising high-pitched energy whine building tension |
+| `boss_monolith_laser_fire` | MONOLITH 雷射的發射（一般大型 Boss 的 bossAI 事件） | 沒有聲音（只有槍聲） | entities/mech-boss3.js:245～263 | 1.0 | 2 | A colossal armored fortress mech firing a charged heavy laser: sharp energy crack and bright blast |
+| `boss_monolith_sweep` | MONOLITH 第二型態的雷射橫掃（一般大型 Boss 的 bossAI 事件） | 沒有聲音（只有槍聲） | entities/mech-boss3.js:245～263 | 2.0 | 2 | A colossal armored fortress mech sweeping a continuous laser beam across the battlefield: searing energy hum |
+| `beast_lion_pods` | 獅型的肩上導彈莢艙齊射 | 沒有聲音（只有槍聲） | entities/mech-beast.js（齊射、拋射、招式片段） | 1.5 | 2 | A giant mechanical lion launching a salvo from shoulder missile pods: rapid rocket whooshes |
+| `beast_tiger_pods` | 劍齒虎的導彈莢艙齊射 | 沒有聲音（只有槍聲） | entities/mech-beast.js（齊射、拋射、招式片段） | 1.5 | 2 | A giant frost sabertooth mechanical tiger firing a salvo from missile pods: rapid rocket whooshes |
+| `beast_bear_how` | 熊的背上重榴彈砲 | 沒有聲音（只有槍聲） | entities/mech-beast.js（齊射、拋射、招式片段） | 1.5 | 2 | A giant mechanical bear firing a back-mounted howitzer: deep cannon boom and a whistling shell |
+| `beast_raptor_msl` | 猛禽的翼下導彈 | 沒有聲音（只有槍聲） | entities/mech-beast.js（齊射、拋射、招式片段） | 1.5 | 2 | A giant mechanical raptor bird launching underwing missiles: sharp rocket ignition whoosh |
+| `beast_raptor_rsnatch` | 猛禽的抓投（rSnatch：抓住帶上天） | 沒有聲音（只有槍聲） | entities/mech-beast.js（齊射、拋射、招式片段） | 1.5 | 2 | A giant mechanical raptor bird snatching its prey with steel talons: claws clamping shut, heavy wing flap and a metallic screech |
+
+### 光束與能量環：每隻 Boss 自己的（以前全部共用 `laserBig`，量測 60 秒共 581 次）
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_tetrarch_beam` | TETRARCH 的光束（橫掃、扇形、十字、牢籠：b3Beam 沒有指定專屬鍵時） | `laserBig`（共用） | entities/mech-boss3.js（b3Beam） | 1.5 | 2 | A giant four-legged walker tank firing a powerful energy beam: intense sci-fi laser hum with crackling discharge |
+| `boss_halberd_beam` | HALBERD 的光束（橫掃、扇形、十字、牢籠：b3Beam 沒有指定專屬鍵時） | `laserBig`（共用） | entities/mech-boss3.js（b3Beam） | 1.5 | 2 | A huge stationary railgun battery firing a powerful energy beam: intense sci-fi laser hum with crackling discharge |
+| `boss_seraphim_beam` | SERAPHIM 的光束（橫掃、扇形、十字、牢籠：b3Beam 沒有指定專屬鍵時） | `laserBig`（共用） | entities/mech-boss3.js（b3Beam） | 1.5 | 2 | A winged command mech with floating gun drones firing a powerful energy beam: intense sci-fi laser hum with crackling discharge |
+| `boss_sovereign_beam` | SOVEREIGN 的光束（橫掃、扇形、十字、牢籠：b3Beam 沒有指定專屬鍵時） | `laserBig`（共用） | entities/mech-boss3.js（b3Beam） | 1.5 | 2 | A regal heavy armored command mech firing a powerful energy beam: intense sci-fi laser hum with crackling discharge |
+| `boss_leviathan_beam` | LEVIATHAN 的光束（橫掃、扇形、十字、牢籠：b3Beam 沒有指定專屬鍵時） | `laserBig`（共用） | entities/mech-boss3.js（b3Beam） | 1.5 | 2 | A giant flying sky fortress firing a powerful energy beam: intense sci-fi laser hum with crackling discharge |
+| `boss_hearth_beam` | HEARTH 的光束（橫掃、扇形、十字、牢籠：b3Beam 沒有指定專屬鍵時） | `laserBig`（共用） | entities/mech-boss3.js（b3Beam） | 1.5 | 2 | A giant pulsing reactor core machine firing a powerful energy beam: intense sci-fi laser hum with crackling discharge |
+| `boss_citadel_beam` | CITADEL 的光束（橫掃、扇形、十字、牢籠：b3Beam 沒有指定專屬鍵時） | `laserBig`（共用） | entities/mech-boss3.js（b3Beam） | 1.5 | 2 | An armored battle train firing a powerful energy beam: intense sci-fi laser hum with crackling discharge |
+| `boss_colossus_beam` | COLOSSUS 的光束（橫掃、扇形、十字、牢籠：b3Beam 沒有指定專屬鍵時） | `laserBig`（共用） | entities/mech-boss3.js（b3Beam） | 1.5 | 2 | A massive deck-mounted naval gun firing a powerful energy beam: intense sci-fi laser hum with crackling discharge |
+| `boss_mirage_beam` | MIRAGE 的光束（橫掃、扇形、十字、牢籠：b3Beam 沒有指定專屬鍵時） | `laserBig`（共用） | entities/mech-boss3.js（b3Beam） | 1.5 | 2 | A cloaking stealth electronic warfare mech firing a powerful energy beam: intense sci-fi laser hum with crackling discharge |
+| `beast_raptor_beam` | 猛禽機獸 的光束（橫掃、扇形、十字、牢籠：b3Beam 沒有指定專屬鍵時） | `laserBig`（共用） | entities/mech-boss3.js（b3Beam） | 1.5 | 2 | A giant mechanical raptor bird firing a powerful energy beam: intense sci-fi laser hum with crackling discharge |
+| `beast_mantis_beam` | 螳螂機獸 的光束（橫掃、扇形、十字、牢籠：b3Beam 沒有指定專屬鍵時） | `laserBig`（共用） | entities/mech-boss3.js（b3Beam） | 1.5 | 2 | A giant mechanical praying mantis firing a powerful energy beam: intense sci-fi laser hum with crackling discharge |
+| `beast_gorilla_beam` | 猩猩機獸 的光束（橫掃、扇形、十字、牢籠：b3Beam 沒有指定專屬鍵時） | `laserBig`（共用） | entities/mech-boss3.js（b3Beam） | 1.5 | 2 | A giant mechanical gorilla firing a powerful energy beam: intense sci-fi laser hum with crackling discharge |
+| `beast_tiger_beam` | 劍齒虎機獸 的光束（橫掃、扇形、十字、牢籠：b3Beam 沒有指定專屬鍵時） | `laserBig`（共用） | entities/mech-boss3.js（b3Beam） | 1.5 | 2 | A giant frost sabertooth mechanical tiger firing a powerful energy beam: intense sci-fi laser hum with crackling discharge |
+| `beast_lion_beam` | 獅型機獸 的光束（橫掃、扇形、十字、牢籠：b3Beam 沒有指定專屬鍵時） | `laserBig`（共用） | entities/mech-boss3.js（b3Beam） | 1.5 | 2 | A giant mechanical lion beast firing a powerful energy beam: intense sci-fi laser hum with crackling discharge |
+| `boss_monolith_beam` | MONOLITH 的光束（橫掃、扇形、十字、牢籠：b3Beam 沒有指定專屬鍵時） | `laserBig`（共用） | entities/mech-boss3.js（b3Beam） | 1.5 | 2 | A colossal armored fortress mech firing a powerful energy beam: intense sci-fi laser hum with crackling discharge |
+| `beast_mantis_ring` | 螳螂機獸 的能量環擴散（pulseRing） | `laserBig`（共用） | game/bosses2.js（pulseRing） | 1.5 | 2 | A giant mechanical praying mantis releasing an expanding energy shockwave ring: deep pulsing sci-fi whoom sweeping outward |
+| `beast_gorilla_ring` | 猩猩機獸 的能量環擴散（pulseRing） | `laserBig`（共用） | game/bosses2.js（pulseRing） | 1.5 | 2 | A giant mechanical gorilla releasing an expanding energy shockwave ring: deep pulsing sci-fi whoom sweeping outward |
+| `beast_bear_ring` | 熊型機獸 的能量環擴散（pulseRing） | `laserBig`（共用） | game/bosses2.js（pulseRing） | 1.5 | 2 | A giant lava-armored mechanical bear releasing an expanding energy shockwave ring: deep pulsing sci-fi whoom sweeping outward |
+| `beast_tiger_ring` | 劍齒虎機獸 的能量環擴散（pulseRing） | `laserBig`（共用） | game/bosses2.js（pulseRing） | 1.5 | 2 | A giant frost sabertooth mechanical tiger releasing an expanding energy shockwave ring: deep pulsing sci-fi whoom sweeping outward |
+| `beast_lion_ring` | 獅型機獸 的能量環擴散（pulseRing） | `laserBig`（共用） | game/bosses2.js（pulseRing） | 1.5 | 2 | A giant mechanical lion beast releasing an expanding energy shockwave ring: deep pulsing sci-fi whoom sweeping outward |
+| `boss_cinder_ring` | CINDER 的能量環擴散（pulseRing） | `laserBig`（共用） | game/bosses2.js（pulseRing） | 1.5 | 2 | A molten slag furnace crawler machine releasing an expanding energy shockwave ring: deep pulsing sci-fi whoom sweeping outward |
+| `boss_hearth_ring` | HEARTH 的能量環擴散（pulseRing） | `laserBig`（共用） | game/bosses2.js（pulseRing） | 1.5 | 2 | A giant pulsing reactor core machine releasing an expanding energy shockwave ring: deep pulsing sci-fi whoom sweeping outward |
+| `boss_gantry_ring` | GANTRY 的能量環擴散（pulseRing） | `laserBig`（共用） | game/bosses2.js（pulseRing） | 1.5 | 2 | A giant gantry crane war machine releasing an expanding energy shockwave ring: deep pulsing sci-fi whoom sweeping outward |
+| `boss_mirage_ring` | MIRAGE 的能量環擴散（pulseRing） | `laserBig`（共用） | game/bosses2.js（pulseRing） | 1.5 | 2 | A cloaking stealth electronic warfare mech releasing an expanding energy shockwave ring: deep pulsing sci-fi whoom sweeping outward |
+| `boss_archon_ring` | ARCHON 的能量環擴散（pulseRing） | `laserBig`（共用） | game/bosses2.js（pulseRing） | 1.5 | 2 | An elite humanoid command mech releasing an expanding energy shockwave ring: deep pulsing sci-fi whoom sweeping outward |
+| `boss_nullifier_ring` | NULLIFIER 的能量環擴散（pulseRing） | `laserBig`（共用） | game/bosses2.js（pulseRing） | 1.5 | 2 | An electromagnetic hunter mech releasing an expanding energy shockwave ring: deep pulsing sci-fi whoom sweeping outward |
+
+### 地雷（Boss 與一般敵人的布雷，布雷無人機以外）
+| 建議的音效鍵 | 事件的描述 | 目前的聲音 | 觸發處 | 長度（秒） | 變化數 | 英文提示詞 |
+|---|---|---|---|---|---|---|
+| `boss_common_mine_drop` | 布下地雷（以前播介面音 ui2） | `ui2` | game/support.js（layMine） | 0.8 | 3 | A heavy mine dropped onto the ground and arming: metallic clunk followed by a short electronic arming chirp |
+| `boss_common_mine_trig` | 地雷被觸發（快要爆炸） | `ui2` | game/support.js（updateSupport） | 0.6 | 3 | A proximity mine triggered: sharp rapid warning beeps right before detonation |

@@ -6,7 +6,7 @@ import { clamp, lerp, makeRng } from '../core/math.js';
 import { DS } from '../core/scale.js';
 import { SFX_DATA } from './sfx-data.js';
 import { synthAll } from './synth.js';
-import { GUN, GUN_OF_ID, GUN_OF_KIND, ENV } from './recipes.js';
+import { GUN, GUN_CHARGED, GUN_DIST, GUN_LOUD, GUN_OF_ID, GUN_OF_KIND, ENV } from './recipes.js';
 
 // 音效自己的亂數（音高變化、隨機選檔、雜訊）：不用 Math.random，因為遊戲邏輯共用它，而音效依 AudioContext 的
 // 實際時間節流（minGap）——播不播會改變遊戲邏輯之後拿到的亂數（冒煙測試固定種子快轉模擬時結果每次不同）
@@ -17,10 +17,16 @@ const KEY_MAX = 4; // 同一個鍵同時最多幾個（配方可以改）
 const NEAR_D = 30; // 槍聲的近距離（× dk）：之內只用 near
 const FAR_D = 90; // 之外只用 far，中間交叉淡化
 const SND_V = 343; // 音速（遠的爆炸晚一點聽到）
+// 槍聲改良（2026-12-03，docs/audio-design.md 的「槍聲改良」）
+const SHOT_MERGE_T = 0.04; // 同一台、同一種配方、不同槽位在這之內的第二聲合併（第一聲 +2 dB）
+const DIST_D0 = 110; // 遠方的戰鬥聲從這裡（× dk）開始淡入，到 DIST_D1 淡出（遠距離層在 140 播不到）
+const DIST_D1 = 380;
+const _punch = new WeakMap(); // 素材的「最響的 0.1 秒」（dB，punchDb）
 
 // 多人：這些高階的呼叫整個轉送給客機（客機依自己的距離決定播哪幾層）；數字＝位置參數的索引
 const NET_FNS = {
   shot: 2,
+  mslTube: 0,
   charge: 0,
   explode: 1,
   wreck: 0,
@@ -585,7 +591,7 @@ export const SFX = {
     const gk = k + (pos ? '@' : '');
     if (this.lastT[gk] && t - this.lastT[gk] < minGap) return;
     const d = pos ? this.dist(pos) : 0;
-    if (d > 140 * this.dk) return;
+    if (d > (o && o.far ? DIST_D1 + 40 : 140) * this.dk) return; // o.far：遠方的戰鬥聲
     const rate1 = rate * (1 + (arnd() * 2 - 1) * detune);
     const vr = o && o.vr !== undefined ? o.vr : 1.5;
     const vol1 = vol * Math.pow(10, ((arnd() * 2 - 1) * vr) / 20);
@@ -663,6 +669,13 @@ export const SFX = {
       pn.connect(lp);
       out = lp;
     }
+    if (!pos && o && o.pan && c.createStereoPanner) {
+      // 自機的槍聲：右手偏右、左手偏左（槍聲改良）
+      const sp = c.createStereoPanner();
+      sp.pan.value = clamp(o.pan, -1, 1);
+      out.connect(sp);
+      out = sp;
+    }
     out.connect(this.sfx);
     if (o && o.send > 0 && this.tailIn) {
       const sg = c.createGain();
@@ -702,6 +715,8 @@ export const SFX = {
     return true;
   },
   pickKey(list) {
+    // '@a>@b'：a 有素材就只用 a，沒有才用 b（新素材的後備，recipes.js）
+    if (list.some((k) => k.includes('>'))) list = list.map((k) => (k.includes('>') ? this.pickChain(k) : k));
     let ok = null;
     if (list.some((k) => k[0] === '@')) {
       const ai = [];
@@ -717,17 +732,47 @@ export const SFX = {
     if (ok[i] === this.rr[id]) i = (i + 1) % ok.length;
     return (this.rr[id] = ok[i]);
   },
+  pickChain(k) {
+    const P = k.split('>');
+    for (const p of P) if (p[0] === '@' ? this.aiVar(p.slice(1)).length : this.buf[p]) return p;
+    return P[P.length - 1];
+  },
+  // 素材最響的 0.1 秒（dB；前 0.4 秒內、每 0.02 秒滑一次）：自製音效的響度補正（槍聲改良）
+  punchDb(b) {
+    if (!b) return -20;
+    let v = _punch.get(b);
+    if (v !== undefined) return v;
+    const d = b.getChannelData(0),
+      sr = b.sampleRate;
+    const W = Math.max(1, Math.floor(sr * 0.1)),
+      step = Math.max(1, Math.floor(sr * 0.02)),
+      end = Math.min(d.length, Math.floor(sr * 0.4) + W);
+    let best = 0;
+    for (let i = 0; i + W <= end || i === 0; i += step) {
+      let s = 0;
+      const e = Math.min(d.length, i + W);
+      for (let j = i; j < e; j++) s += d[j] * d[j];
+      best = Math.max(best, s / Math.max(1, e - i));
+      if (e >= end) break;
+    }
+    v = 10 * Math.log10(Math.max(1e-10, best));
+    _punch.set(b, v);
+    return v;
+  },
   pickPlay(list, vol, rate, pos, detune = 0.06, minGap = 0.03) {
     const k = this.pickKey(list) || list[0];
     this.play(k, vol, rate, detune, minGap, pos);
   },
-  // 配方的一層：[清單, 音量, 音高] × 倍率
-  layer(L, vk, rk, pos, o, delay = 0, detune = 0.05, gap = 0.012) {
+  // 配方的一層：[清單, 音量, 音高] × 倍率；norm＝響度的目標（dB，自製音效才補正，GUN_LOUD）
+  layer(L, vk, rk, pos, o, delay = 0, detune = 0.05, gap = 0.012, norm) {
     if (!L || vk <= 0.003) return false;
     const k = this.pickKey(L[0]);
     if (!k) return false;
+    let v = L[1] * vk;
+    if (this.pickAi && norm !== undefined)
+      v = vk * clamp(Math.pow(10, (norm - this.punchDb(this.buf[k])) / 20), 0.15, 4);
     // AI 音效是照遊戲要的音高做的：配方的音高（給舊素材移調用）不套用
-    this.play(k, L[1] * vk, (this.pickAi ? 1 : L[2]) * rk, detune, gap, pos, null, delay, o);
+    this.lastV = this.play(k, v, (this.pickAi ? 1 : L[2]) * rk, detune, gap, pos, null, delay, o) || null;
     return true;
   },
   // ---- 合成音（短促的提示音、心跳、無線電雜訊）----
@@ -890,6 +935,7 @@ export const SFX = {
   },
   loopsAtTick() {
     if (!this.ctx) return;
+    this.afTick(); // 連射的開火循環（槍聲改良的第 3 期）
     const t = this.ctx.currentTime;
     for (const k in this.loopsAt) {
       const L = this.loopsAt[k];
@@ -1034,12 +1080,20 @@ export const SFX = {
   },
   // ---- 武器（recipes.js 的配方）----
   // kind＝種類、id＝武器零件 id、pos＝發射點、src＝開火的實體（自機＝不分位置、完整的層；多人時客機收到自己的那一槍也一樣）
-  mgHeat: 0,
-  mgT: 0,
-  shot(kind, id, pos, src) {
+  // 配方的名稱：蓄力射擊照 GUN_CHARGED（以前武器 id 優先，蓄力一直播成一般的聲音）
+  gunName(kind, id) {
+    if (kind === 'laserCharged') return GUN_CHARGED[id] || 'laserCharged';
+    return GUN_OF_ID[id] || GUN_OF_KIND[kind];
+  },
+  shotLast: {}, // 同一台、同一種配方的上一聲（合併用）：{ t, slot, v（近距離層的發聲）, boost }
+  shotHeat: {}, // 連射的熱度（每台各自）
+  af: {}, // 連射的開火循環（第 3 期）
+  // slot＝開火的槽位（同一台的相同武器：不同槽位在 SHOT_MERGE_T 內只播一聲，同一把的連射照常）
+  shot(kind, id, pos, src, slot) {
     const own = src ? !!src.isPlayer : !pos;
     const P = own ? null : pos || null;
-    const R = GUN[GUN_OF_ID[id] || GUN_OF_KIND[kind]];
+    const name = this.gunName(kind, id);
+    const R = GUN[name];
     if (!R) {
       if (kind === 'blade') {
         this.play('boostUp', 0.6, 1.5, 0.1, 0.03, P);
@@ -1048,13 +1102,24 @@ export const SFX = {
       }
       return;
     }
-    // 機槍連射越打越熱：音高慢慢往上
+    const t = this.ctx ? this.ctx.currentTime : 0;
+    const sk = (src && src.id !== undefined ? src.id : own ? 'own' : 'x') + '|' + name;
+    // 1. 同一台的相同武器合併（War Robots 的作法）：不同槽位、很近的時間＝只播第一聲，第一聲加大約 2 dB
+    const last = this.shotLast[sk];
+    if (last && t - last.t < SHOT_MERGE_T && slot && last.slot && slot !== last.slot) {
+      if (!last.boost && last.v && last.v.g) {
+        last.v.g.gain.value *= 1.26;
+        last.boost = true;
+      }
+      return;
+    }
+    // 2. 連射越打越熱：音高慢慢往上（每台各自算；以前全場共用一個計數）
     let rk = 1;
-    if (R === GUN.gatling || R === GUN.gatlingHvy) {
-      const t = this.ctx ? this.ctx.currentTime : 0;
-      this.mgHeat = t - this.mgT < 0.25 ? Math.min(24, this.mgHeat + 1) : 0;
-      this.mgT = t;
-      rk = 1 + this.mgHeat * 0.004;
+    if (R.heat) {
+      const H = this.shotHeat[sk] || (this.shotHeat[sk] = { h: 0, t: -9 });
+      H.h = t - H.t < 0.25 ? Math.min(24, H.h + 1) : 0;
+      H.t = t;
+      rk = 1 + H.h * 0.004;
     }
     const gap = R.gap || 0.025;
     const d = P ? this.dist(P) : 0;
@@ -1063,28 +1128,162 @@ export const SFX = {
     const u = clamp((d - dn) / (df - dn), 0, 1);
     const th = !own && src && this.threatOf ? this.threatOf(src) : 1;
     const vk = own ? 1.1 : th > 1 ? 1.25 : 0.85;
+    // 自機：右手偏右、左手偏左（槍口在機體的哪一側）
+    let pan = 0;
+    if (own && pos && src && src.pos && src.yaw !== undefined) {
+      const rx = -Math.cos(src.yaw),
+        rz = Math.sin(src.yaw);
+      pan =
+        clamp(
+          ((pos.x - src.pos.x) * rx + (pos.z - src.pos.z) * rz) / Math.max(1, (src.radius || 3) * 1.2),
+          -1,
+          1,
+        ) * 0.3;
+    }
     const o = {
       pr: own ? 3 : th,
       hp: own ? 0 : 120,
       send: (R.tail || 0.3) * (own ? 0.6 : 0.8 + u * 0.8),
       max: R.max || KEY_MAX,
+      pan,
     };
+    const nl = GUN_LOUD[name],
+      fl = nl !== undefined ? nl - 5 : undefined;
+    // 3. 連射的開火循環（第 3 期：MG-18、GT-70）：有循環的素材時，一段連射＝一條循環＋停火的收尾；第一發照常（起音）
+    const loopOn = !!R.loop && this.aiVar(R.loop.near.slice(1)).length > 0;
+    const A = loopOn ? this.af[sk] : undefined;
+    if (loopOn && A) {
+      A.iv = lerp(A.iv, clamp(t - A.t, 0.01, 0.4), 0.3);
+      Object.assign(A, { t, P, own, src, rk, u, vk, d, pan, th });
+      if (own) this.layer(R.low, 0.6, 1, null, { pr: 3, max: 3 }, 0, 0.03, Math.max(gap, 0.09)); // 自機的重擊（稀疏一點）
+      this.shotLast[sk] = { t, slot, v: null };
+      return;
+    }
+    // 4. 遠方的戰鬥聲（遠距離層播不到的地方）
+    if (!own && R.dist && d > DIST_D0 * this.dk) {
+      const w =
+        clamp((d - DIST_D0 * this.dk) / (30 * this.dk), 0, 1) *
+        clamp((DIST_D1 * this.dk - d) / (80 * this.dk), 0, 1);
+      if (w > 0.02)
+        this.layer(
+          [[GUN_DIST[R.dist]], 0.5, 1],
+          vk * 0.55 * w,
+          1,
+          P,
+          { pr: 0.6, max: 3, far: true, send: 0.6 },
+          (d / SND_V) * 0.35,
+          0.08,
+          0.06,
+          -24,
+        );
+    }
     // 近距離（自機、近的敵人）：near；遠的交叉淡化成 far（晚一點到：音速）
-    let ok = false;
-    if (u < 1) ok = this.layer(R.near, vk * (1 - u), rk, P, o, 0, 0.05, gap);
+    let ok = false,
+      nv = null;
+    if (u < 1) {
+      ok = this.layer(R.near, vk * (1 - u), rk, P, o, 0, 0.05, gap, nl);
+      nv = this.lastV;
+    }
     if (u > 0)
       ok =
-        this.layer(R.far, vk * (0.35 + 0.65 * u), rk, P, o, (Math.max(0, d - 60) / SND_V) * 0.5, 0.05, gap) ||
-        ok;
+        this.layer(
+          R.far,
+          vk * (0.35 + 0.65 * u),
+          rk,
+          P,
+          o,
+          (Math.max(0, d - 60) / SND_V) * 0.5,
+          0.05,
+          gap,
+          fl,
+        ) || ok;
     if (!ok) this.layer(R.fb, vk * (own ? 1 : 0.9), rk, P, o, 0, 0.06, gap);
+    this.shotLast[sk] = { t, slot, v: nv || this.lastV };
+    if (loopOn) this.af[sk] = { t, t0: t, iv: R.iv || 0.05, P, own, src, rk, u, vk, d, pan, th, R };
     // near 換成 AI 音效之後不再疊舊的 body 層（AI 的近距離已經含厚度）
-    const aiNear = R.near && R.near[0][0][0] === '@' && this.aiVar(R.near[0][0].slice(1)).length > 0;
+    const aiNear = R.near && this.pickKey([R.near[0][0]]) && this.pickAi;
     if (own) {
       if (!aiNear) this.layer(R.body, 1, rk, null, o, 0.004, 0.05, gap);
-      this.layer(R.low, 1, 1, null, { pr: 3, max: 3 }, 0, 0.03, gap);
+      this.layer(R.low, 1, 1, null, { pr: 3, max: 3, pan }, 0, 0.03, gap);
       this.layer(R.mech, 1, rk, null, o, 0.03, 0.08, 0.12); // 機械聲：最多每 0.12 秒一次
     } else if (u < 0.5 && R.body && !aiNear)
       this.layer(R.body, vk * 0.35 * (1 - u * 2), rk, P, o, 0.004, 0.05, gap);
+  },
+  // 連射的開火循環（每格，loopsAtTick 呼叫）：還在開火＝更新近／遠兩條循環的音量、速度、位置；停火＝收尾
+  afTick() {
+    const t = this.ctx.currentTime;
+    for (const sk in this.af) {
+      const A = this.af[sk],
+        R = A.R,
+        L = R.loop;
+      const hold = clamp(A.iv * 2.2, 0.12, 0.35);
+      const pos = A.own ? this.lpos : A.P;
+      if (!pos) {
+        delete this.af[sk];
+        continue;
+      }
+      if (t - A.t < hold) {
+        if (t - A.t0 < 0.02) continue; // 第一發剛播（起音），循環下一格才接上
+        const rate = clamp((R.iv || 0.05) / Math.max(0.01, A.iv), 0.75, 1.25) * A.rk;
+        const g0 = A.own ? 1.1 : A.th > 1 ? 1.25 : 0.85;
+        const vn = g0 * (1 - A.u) * 0.9,
+          vf = g0 * (0.35 + 0.65 * A.u) * 0.7;
+        this.loopAt('afN' + sk, L.near, vn, rate, pos);
+        if (A.u > 0 && this.aiVar(L.far.slice(1)).length) this.loopAt('afF' + sk, L.far, vf, rate, pos);
+        continue;
+      }
+      // 停火：收尾（近／遠照距離），循環由 loopsAtTick 淡出
+      delete this.af[sk];
+      if (t - A.t0 < 0.15) continue; // 只開一發：起音就夠
+      const o = {
+        pr: A.own ? 3 : A.th,
+        hp: A.own ? 0 : 120,
+        send: (R.tail || 0.3) * 1.2,
+        max: 4,
+        pan: A.pan,
+      };
+      const P = A.own ? null : A.P;
+      const tl = GUN_LOUD[Object.keys(GUN).find((k) => GUN[k] === R)];
+      if (A.u < 1)
+        this.layer(
+          [[L.tail], 0.7, 1],
+          (A.own ? 1.1 : 0.85) * (1 - A.u),
+          1,
+          P,
+          o,
+          0,
+          0.04,
+          0.05,
+          tl !== undefined ? tl - 2 : undefined,
+        );
+      if (A.u > 0 && L.tailFar)
+        this.layer(
+          [[L.tailFar], 0.5, 1],
+          0.85 * A.u,
+          1,
+          P,
+          o,
+          0,
+          0.04,
+          0.05,
+          tl !== undefined ? tl - 7 : undefined,
+        );
+    }
+  },
+  // 多連導彈的每個發射管（mech-entity.js 的 mslQ；第一發是完整的發射聲）：小的「噗」
+  mslTube(pos, src) {
+    const own = src ? !!src.isPlayer : !pos;
+    this.layer(
+      [['@gun_msl_tube>@gun_ms_launch', 'rocket'], 0.3, 1.3],
+      own ? 0.5 : 0.4,
+      1,
+      own ? null : pos,
+      { pr: own ? 2 : 1, max: 6, send: 0.2 },
+      0,
+      0.08,
+      0.03,
+      -24,
+    );
   },
   charge(pos) {
     if (this.aiPlay('charge_loop', 0.8, 1, 0.03, 0.2, pos)) return;

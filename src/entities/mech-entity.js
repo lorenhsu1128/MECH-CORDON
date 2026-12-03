@@ -911,7 +911,7 @@ export class MechEntity {
         shoot(jitter(dir), 'bullet');
         g.fx.muzzle(muzzle, dir, d.color || 0xffd080, slot.endsWith('back') ? 1.1 : 0.9);
         g.fx.casing(this.muzzle(slot, 'mid'), w.side, dir); // 彈殼從機匣彈出
-        SFX.shot('bullet', d.id, muzzle, this);
+        SFX.shot('bullet', d.id, muzzle, this, slot);
         SFX.casing(muzzle, !!d.spin && slot.endsWith('back'));
         w.cd = d.rof * (d.spin ? 2.5 - 1.5 * clamp(w.streak / d.spin, 0, 1) : 1); // 加特林：轉速慢慢提升
         this.recoil[w.side > 0 ? 'r' : 'l'] = 0.35;
@@ -931,7 +931,7 @@ export class MechEntity {
         for (let i = 0; i < (pwK === 'slug' ? 1 : d.pellets); i++) shoot(jitter(dir), 'bullet');
         g.fx.muzzle(muzzle, dir, 0xffa050, 1.8, 'sg'); // 霰彈槍：前方扇形的煙
         g.fx.casing(this.muzzle(slot, 'mid'), w.side, dir);
-        SFX.shot('shotgun', d.id, muzzle, this);
+        SFX.shot('shotgun', d.id, muzzle, this, slot);
         if (!d.enShot) SFX.casing(muzzle, true);
         w.cd = d.rof;
         this.recoil[w.side > 0 ? 'r' : 'l'] = 0.9;
@@ -955,7 +955,7 @@ export class MechEntity {
           g.fx.muzzle(muzzle, dir, 0xff8040, 2.4, 'bz', rear);
           g.fx.smoke(rear, 1.2, 0x9a9ea6, 0.8, 2);
         }
-        SFX.shot('shell', d.id, muzzle, this);
+        SFX.shot('shell', d.id, muzzle, this, slot);
         w.cd = d.rof;
         this.vel.addScaledVector(dir, -5);
         this.recoil[w.side > 0 ? 'r' : 'l'] = 1.2;
@@ -1007,7 +1007,7 @@ export class MechEntity {
           );
           g.fx.muzzle(muzzle, dir, 0xff8040, 1.8); // 榴彈：槍口的火光與煙（沒有後焰）
           g.fx.smoke(muzzle, 0.9, 0x9a9ea6, 0.7, 1.6);
-          SFX.shot('grenade', d.id, muzzle, this);
+          SFX.shot('grenade', d.id, muzzle, this, slot);
           w.cd = d.rof;
           this.recoil[w.side > 0 ? 'r' : 'l'] = 1;
           if (slot.endsWith('back')) this.recoil[w.side > 0 ? 'br' : 'bl'] = 1;
@@ -1086,6 +1086,7 @@ export class MechEntity {
                 const p = this.muzzleSafe(slot, T.pos);
                 mk(i, p, T.dir);
                 g.fx.muzzle(p, T.dir, 0xffc0a0, 0.8, 'ms'); // 發射管口的小閃光與往後的煙
+                if (i > 0) SFX.mslTube(p, this); // 每個發射管各一聲小的「噗」（第一發是完整的發射聲；槍聲改良）
               };
               if (i === 0) go();
               else (this.mslQ || (this.mslQ = [])).push({ at: this.t + i * MSL_GAP, go });
@@ -1102,7 +1103,7 @@ export class MechEntity {
               0.8,
               2.5,
             );
-          SFX.shot('missile', d.id, muzzle, this);
+          SFX.shot('missile', d.id, muzzle, this, slot);
           w.cd = ml ? Math.max(d.rof, AIR.ML_CD * Math.sqrt((d.count || 4) / 4)) : d.rof;
           if (this.isPlayer) g.rumble(0.2, 0.7, 160);
         }
@@ -1295,7 +1296,7 @@ export class MechEntity {
             );
             if (this.isPlayer) g.camShake = Math.max(g.camShake, 0.14);
           }
-          SFX.shot(charged ? 'laserCharged' : 'laser', d.id, muzzle, this);
+          SFX.shot(charged ? 'laserCharged' : 'laser', d.id, muzzle, this, slot);
           if (this.pm) this.lgLaserHits(hits, ldmg, limp, d, charged); // 傳說模組：折射雷射、蓄力共鳴
           if (g.range && this === g.player) g.rangeShot(d.id);
           w.cd = d.rof * (charged ? 1.6 : 1);
