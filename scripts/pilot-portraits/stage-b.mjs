@@ -47,6 +47,12 @@ for (;;) {
     fs.appendFileSync(DONE, id + '\n');
     continue;
   }
+  // ComfyUI 沒在跑時先啟動（自動完成的 --restart-comfy 只在它已經在跑時重開）
+  const up = spawnSync('curl', ['-s', '-m', '3', 'http://127.0.0.1:8188/system_stats'], { encoding: 'utf8' });
+  if (!/system/.test(up.stdout || '')) {
+    log('ComfyUI 沒在跑，先啟動');
+    spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'scripts/comfy-restart.ps1'], { cwd: ROOT, stdio: 'ignore', windowsHide: true, timeout: 8 * 60 * 1000 });
+  }
   const ok = run(['char', id, 'auto', '--restart-comfy'], 3000);
   run(['char', id, 'qa']);
   log(
