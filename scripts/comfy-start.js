@@ -32,6 +32,9 @@ const args = [
   '--disable-auto-launch',
   '--preview-method',
   'none',
+  // 額外的參數（環境變數 COMFY_EXTRA_ARGS，空白分隔）：例如 32 GB 的電腦產立繪時 --cache-ram 6 8（保留 6～8 GB 的主記憶體，
+  // 預設的快取會把不用的模型留到用光主記憶體：2026-12-04 Qwen＋NoobAI 吃到 17.8 GB、ComfyUI 掛掉）
+  ...(process.env.COMFY_EXTRA_ARGS || '').split(/\s+/).filter(Boolean),
 ];
 console.log(`ComfyUI：http://127.0.0.1:${port}/`);
 // 素材一律用原本那一版的模型（2026-12-03 使用者定案，docs/sfx-gen-design.md 的坑）：See-through 等節點的模型在
