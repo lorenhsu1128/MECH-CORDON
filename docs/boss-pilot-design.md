@@ -343,6 +343,7 @@
 - RTX 4070：主圖 8 張約 75 秒。
 - **這台沒有自動標框的偵測模型**（立繪工房的 `MCFaceBoxes` 第一次用到時從 Hugging Face 下載 deepghs 的 YOLO；舊的立繪在別台做，這台從沒下載過；不下載新模型）：臉、眼睛、嘴的框照 `char <id> sheet grid` 的格線圖人工量，寫在 `scripts/pilot-portraits/boxes.txt`（第 5 欄起是 `char <id> flag` 的參數：眼鏡、張嘴的底圖、不眨眼、保留區），`stage-b.mjs` 在自動完成之前以 `char <id> box` 寫進角色卡（有框時自動完成不再自動標框）。
 - 自動完成的 `--restart-comfy` 在這台會 fetch failed（`comfy-restart.ps1` 在舊的 ComfyUI 還沒完全結束時就判斷已啟動），`stage-b.mjs` 改成自己關掉、等埠關了再啟動、連續三次回應才開始。
+- **記憶體**（32 GB 的電腦）：Qwen-Image-Edit（Q4 約 12 GB）＋文字編碼器（約 8 GB）＋NoobAI 放不進 12 GB 的顯示卡，ComfyUI 吃到約 18 GB 主記憶體；這台不開 ComfyUI 時可用約 19 GB（系統的提交量本來就有約 90 GB），所以產圖時可用只剩 1 GB 左右，第一次產表情時 ComfyUI 掛過一次。`stage-b.mjs` 預設以 `COMFY_EXTRA_ARGS="--cache-ram 6 8 --disable-pinned-memory --fast-disk"` 啟動 ComfyUI（`scripts/comfy-start.js`）：不固定主記憶體、卸下的權重從磁碟讀回（記憶體不夠時系統可以丟掉）。產圖時不要跑其他重的東西。
 - 特例：R-07B 戴全罩頭盔沒有臉，不跑自動完成；CHOIR 一直閉著眼睛（招牌表情「睜眼」以外不眨眼）；SCALD、SALVO、BERSERKER、HORNET 的主圖是張著嘴（`--open=neutral`）。
 - 這台只有 Windows 內建的 PowerShell 5.1：`scripts/comfy-restart.ps1` 改成有 BOM 的 UTF-8，5.1 才讀得懂中文註解（自動完成的 `--restart-comfy` 用它）。`scripts/comfy-start.js` 在 See-through 的模型下載過時設 `HF_HUB_OFFLINE=1`。
 
