@@ -2,9 +2,9 @@
 // 記憶體看守（立繪批次 stage-b.mjs 啟動時一起開）：32 GB 的電腦跑 Qwen-Image-Edit 時 ComfyUI 吃到約 18 GB，
 // 主記憶體用光會讓整台電腦卡死（2026-12-04 當機一次）。每 3 秒看一次可用的主記憶體：
 //   低於 SOFT（預設 2500 MB）→ 叫 ComfyUI 清掉快取（/free，最多每分鐘一次）
-//   連續 30 秒低於 HARD（預設 600 MB）或連續兩次低於 CRIT（預設 150 MB）→ 直接關掉 ComfyUI 的 python
+//   連續 60 秒低於 HARD（預設 600 MB）或連續兩次低於 CRIT（預設 150 MB）→ 直接關掉 ComfyUI 的 python
 //   （批次會重開 ComfyUI、自動完成從進度接著做）。每張圖開始、模型初始化時會有幾秒掉到 200 MB 左右的尖峰
-//   （讀進來的 GGUF 是可以丟掉的檔案頁），撐得過去；剛開機時模型檔不在快取裡、從磁碟讀要 20 秒以上（2026-12-05 被 15 秒的門檻誤關）。
+//   （讀進來的 GGUF 是可以丟掉的檔案頁），撐得過去；剛開機時模型檔不在快取裡、從磁碟讀要 20 秒以上（2026-12-05 被 15 秒、30 秒的門檻誤關：載入時 ComfyUI 私有約 19 GB，分頁檔有 64 GB，換出別的程式幾十秒不會卡死）。
 //   卡死整台電腦的是長時間不夠，所以看持續的時間
 // node scripts/pilot-portraits/mem-guard.mjs [父程序 pid]：父程序結束時自己結束；紀錄 tools/charwork/_memguard.log
 import { spawnSync } from 'child_process';
@@ -68,7 +68,7 @@ setInterval(async () => {
     low++;
     crit = mb < CRIT ? crit + 1 : 0;
     if (low === 1) log(`可用記憶體 ${mb} MB（ComfyUI 私有 ${comfyPriv()} MB）`);
-    if (low >= 10 || crit >= 2) {
+    if (low >= 20 || crit >= 2) {
       log(`可用記憶體 ${mb} MB 已經 ${low * 3} 秒，關掉 ComfyUI`);
       spawnSync('powershell', ['-NoProfile', '-Command', KILL], { stdio: 'ignore', windowsHide: true });
       low = crit = 0;
