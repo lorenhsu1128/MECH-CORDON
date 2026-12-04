@@ -701,6 +701,7 @@ export class Game {
     }
     this.updateMapExtras(dt);
     this.aiDirectorTick(dt); // 敵人 AI：攻擊權杖、節奏導演（ai-director.js）
+    this.tauntTick(dt); // 敵人的垃圾話與 Boss 駕駛員的對白（taunts.js）
     this.lodTick(); // 距離分級：遠處與畫面外的 IK、陰影、粒子
     const batch = this.aiBatchOn();
     for (const e of this.enemies) {

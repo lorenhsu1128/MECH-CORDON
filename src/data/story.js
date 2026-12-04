@@ -2,6 +2,7 @@
 // 委託方、說話者、戰區總覽圖的區域、出擊的簡報、通訊（依事件與條件觸發）。台詞可以直接在這裡補。
 
 import { escHtml } from '../core/html.js';
+import { PILOT_SPEAKERS } from './pilots.js';
 
 // 委託方（4 家；戰術模組的風格在第 4 期使用）
 export const FACTIONS = {
@@ -99,6 +100,8 @@ export const SPEAKERS = {
     mark: 'P',
     note: '失去礦工隊的老礦工（第 1 章的宿敵）',
   },
+  // Boss 駕駛員、機獸的監控者、具名 AC（docs/boss-pilot-design.md，data/pilots.js）
+  ...PILOT_SPEAKERS,
 };
 
 // 戰區總覽圖的區域：x, y 是 0～100 的相對座標；章節依序開放；lx, ly＝區域名稱的位置（預設在圓的上方，避開節點）

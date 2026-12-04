@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "winch",
+  "name": "WINCH",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】GANTRY 的駕駛員：方舟的船塢長、守門人，任何人都不能阻止方舟起航，固執的老工人。\n\n【外觀的年紀】男角一律看起來年輕（tools/charagen-refs/male_*.jpg）：臉是二十到三十出頭的動漫臉，劇本上的年紀只表現在髮色、傷疤、服裝與神情。\n【臉】固執的琥珀色眼睛、粗眉、下巴的灰鬍渣（短）。\n【髮型】灰色的短髮、工人頭巾。\n【服裝】黑白為底＋船塢黃（#e0c060）：吊掛索具的背帶、厚重的工作服、粗糙的大手、方舟的徽章、肩上纏著鋼索。\n【姿勢】p1：大腿以上，雙手抓著胸前的背帶、瞪著鏡頭。\n【表情】共用 8＋招牌：固執、吆喝。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1boy, solo, (adult:1.2), young man, male focus, grey hair, short hair, bandana, amber eyes, thick eyebrows, stubble, stern, closed mouth, rigging harness, heavy work clothes, steel cable over shoulder, emblem, hands on harness straps, black and white color scheme, yellow accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, old man, elderly, wrinkles, bald, fat, 1girl, androgynous, child, long hair, smile, blue, green"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "stubborn",
+      "name": "固執",
+      "prompt": "Make the character scowl stubbornly, arms tense.",
+      "tags": "scowl, frown"
+    },
+    {
+      "id": "shout",
+      "name": "吆喝",
+      "prompt": "Make the character shout like a dock foreman, mouth wide open.",
+      "tags": "shouting, open mouth"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_1795114349.webp",
+          "seed": 1795114349
+        },
+        {
+          "file": "p1_cand_1380667883.webp",
+          "seed": 1380667883
+        },
+        {
+          "file": "p1_cand_71570297.webp",
+          "seed": 71570297
+        },
+        {
+          "file": "p1_cand_203884468.webp",
+          "seed": 203884468
+        },
+        {
+          "file": "p1_cand_571120212.webp",
+          "seed": 571120212
+        },
+        {
+          "file": "p1_cand_1768071822.webp",
+          "seed": 1768071822
+        },
+        {
+          "file": "p1_cand_926594808.webp",
+          "seed": 926594808
+        },
+        {
+          "file": "p1_cand_424967054.webp",
+          "seed": 424967054
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "m",
+    "age": "劇本上五十五歲",
+    "color": "#e0c060",
+    "note": "GANTRY 的駕駛員：方舟的船塢長、守門人，任何人都不能阻止方舟起航，固執的老工人。"
+  },
+  "t": 1796346322059
+}

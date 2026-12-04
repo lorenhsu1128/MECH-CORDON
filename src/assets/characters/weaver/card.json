@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "weaver",
+  "name": "WEAVER",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】ARACHNE 的駕駛員：掘骸者的工匠、SPIRE 的副手，尖酸、愛炫耀改裝，叫你「入侵者」。\n\n【臉】尖銳的金色眼睛、雀斑、嘴角的壞笑。\n【髮型】編成粗辮子的金棕色長髮。\n【服裝】黑白為底＋黃銅色（#c0a030）：拼湊的裝甲外套、腰上滿滿的工具帶、多鏡片的工匠護目鏡戴在頭上、手套、肩上的機械手臂（小型的輔助臂）。\n【姿勢】p1：大腿以上，一手拿著扳手指向鏡頭、一手叉腰。\n【表情】共用 8＋招牌：嘲笑、炫耀。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1girl, solo, young woman, slender, blonde hair, brown hair, long hair, thick braid, golden eyes, freckles, smirk, multi-lens goggles on head, patchwork armored jacket, tool belt, gloves, small mechanical arm on shoulder, pointing wrench at viewer, hand on hip, black and white color scheme, brass accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, child, loli, cleavage, navel, (large breasts:1.3), (midriff:1.4), crop top, short hair, blue, green, red"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "sneer",
+      "name": "嘲笑",
+      "prompt": "Make the character sneer with a mocking grin.",
+      "tags": "smirk, mocking"
+    },
+    {
+      "id": "proud",
+      "name": "炫耀",
+      "prompt": "Make the character look proud and smug with her chin raised.",
+      "tags": "smug, chin raised"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_695053512.webp",
+          "seed": 695053512
+        },
+        {
+          "file": "p1_cand_1663127268.webp",
+          "seed": 1663127268
+        },
+        {
+          "file": "p1_cand_290152886.webp",
+          "seed": 290152886
+        },
+        {
+          "file": "p1_cand_2063045905.webp",
+          "seed": 2063045905
+        },
+        {
+          "file": "p1_cand_523358185.webp",
+          "seed": 523358185
+        },
+        {
+          "file": "p1_cand_1883241259.webp",
+          "seed": 1883241259
+        },
+        {
+          "file": "p1_cand_289609724.webp",
+          "seed": 289609724
+        },
+        {
+          "file": "p1_cand_1271562837.webp",
+          "seed": 1271562837
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "f",
+    "age": "劇本上二十四歲",
+    "color": "#c0a030",
+    "note": "ARACHNE 的駕駛員：掘骸者的工匠、SPIRE 的副手，尖酸、愛炫耀改裝，叫你「入侵者」。"
+  },
+  "t": 1796345429386
+}

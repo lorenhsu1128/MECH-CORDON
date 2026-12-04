@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "dispatch",
+  "name": "DISPATCH",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】IRON CITADEL 的駕駛員：卡斯特隆的列車長，準時狂。「本列車準點發車。」\n\n【外觀的年紀】男角一律看起來年輕（tools/charagen-refs/male_*.jpg）：臉是二十到三十出頭的動漫臉，劇本上的年紀只表現在髮色、傷疤、服裝與神情。\n【臉】一絲不苟的神情、細長的紅褐色眼睛、眼鏡。\n【髮型】梳得整整齊齊的黑色油頭。\n【服裝】黑白為底＋鐵鏽紅（#c05030）：鐵道的制服、制服帽與帽徽、白手套、胸前的懷錶鏈、肩上的哨子。\n【姿勢】p1：大腿以上，一手拿著打開的懷錶、看錶再看鏡頭。\n【表情】共用 8＋招牌：誤點大怒、看錶。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1boy, solo, (adult:1.2), young man, male focus, black hair, slicked back hair, red-brown eyes, glasses, stern, closed mouth, railway conductor uniform, conductor cap, cap badge, white gloves, pocket watch chain, holding open pocket watch, whistle on shoulder, black and white color scheme, rust red accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, old man, elderly, wrinkles, bald, fat, 1girl, androgynous, child, beard, long hair, blue, green"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "fury",
+      "name": "誤點大怒",
+      "prompt": "Make the character explode in anger: veins, eyes wide, mouth shouting.",
+      "tags": "angry, shouting, wide eyes"
+    },
+    {
+      "id": "check",
+      "name": "看錶",
+      "prompt": "Make the character look down sternly as if checking a watch.",
+      "tags": "looking down, serious"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_1661851475.webp",
+          "seed": 1661851475
+        },
+        {
+          "file": "p1_cand_77916453.webp",
+          "seed": 77916453
+        },
+        {
+          "file": "p1_cand_873947303.webp",
+          "seed": 873947303
+        },
+        {
+          "file": "p1_cand_888882952.webp",
+          "seed": 888882952
+        },
+        {
+          "file": "p1_cand_1864352223.webp",
+          "seed": 1864352223
+        },
+        {
+          "file": "p1_cand_1864133737.webp",
+          "seed": 1864133737
+        },
+        {
+          "file": "p1_cand_1048021628.webp",
+          "seed": 1048021628
+        },
+        {
+          "file": "p1_cand_243750079.webp",
+          "seed": 243750079
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "m",
+    "age": "劇本上四十五歲",
+    "color": "#c05030",
+    "note": "IRON CITADEL 的駕駛員：卡斯特隆的列車長，準時狂。「本列車準點發車。」"
+  },
+  "t": 1796345056232
+}

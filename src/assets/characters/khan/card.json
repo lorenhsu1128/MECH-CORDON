@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "khan",
+  "name": "KHAN",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】MONOLITH 的駕駛員：荒野遊牧集團的首領，移動要塞是他們的家；豪邁、講義氣、講荒野的規矩。\n\n【外觀的年紀】男角一律看起來年輕（tools/charagen-refs/male_*.jpg）：臉是二十到三十出頭的動漫臉，劇本上的年紀只表現在髮色、傷疤、服裝與神情。\n【臉】豪邁的褐色眼睛、臉上的部族彩繪（兩道橘色）、大大的笑容。\n【髮型】編成好幾條細辮的黑色長髮。\n【服裝】黑白為底＋土褐（#c08040）：毛皮披肩、拼裝的護甲、皮帶上的護身符、手臂的布條。\n【姿勢】p1：大腿以上，雙手叉腰、仰頭大笑。\n【表情】共用 8＋招牌：豪笑、荒野的規矩。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1boy, solo, (adult:1.2), young man, male focus, black hair, long hair, braids, brown eyes, face paint, tribal markings, big grin, fur mantle, patchwork armor, amulets on belt, cloth wraps on arms, hands on hips, black and white color scheme, brown accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, old man, elderly, wrinkles, bald, fat, 1girl, androgynous, child, beard, short hair, blue, green"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "laugh_big",
+      "name": "豪笑",
+      "prompt": "Make the character laugh heartily, head thrown back.",
+      "tags": "laughing, open mouth"
+    },
+    {
+      "id": "stern",
+      "name": "荒野的規矩",
+      "prompt": "Make the character look stern and serious.",
+      "tags": "serious, frown"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_469888158.webp",
+          "seed": 469888158
+        },
+        {
+          "file": "p1_cand_2012536071.webp",
+          "seed": 2012536071
+        },
+        {
+          "file": "p1_cand_1942251568.webp",
+          "seed": 1942251568
+        },
+        {
+          "file": "p1_cand_1429693602.webp",
+          "seed": 1429693602
+        },
+        {
+          "file": "p1_cand_700134174.webp",
+          "seed": 700134174
+        },
+        {
+          "file": "p1_cand_354938067.webp",
+          "seed": 354938067
+        },
+        {
+          "file": "p1_cand_247796836.webp",
+          "seed": 247796836
+        },
+        {
+          "file": "p1_cand_976303683.webp",
+          "seed": 976303683
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "m",
+    "age": "劇本上四十歲",
+    "color": "#c08040",
+    "note": "MONOLITH 的駕駛員：荒野遊牧集團的首領，移動要塞是他們的家；豪邁、講義氣、講荒野的規矩。"
+  },
+  "t": 1796346617917
+}

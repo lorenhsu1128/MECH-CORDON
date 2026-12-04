@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "aldous",
+  "name": "ALDOUS",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】SOVEREIGN 的駕駛員：霍斯特的父親、簽署者的後代、守門人，每個週期醒來按下同一個按鈕。「這是我們的約定。」\n\n【外觀的年紀】男角一律看起來年輕（tools/charagen-refs/male_*.jpg）：臉是二十到三十出頭的動漫臉，劇本上的年紀只表現在髮色、傷疤、服裝與神情。\n【臉】和霍斯特相似的輪廓、蒼白、深陷的淡金色眼睛、平靜的神情。\n【髮型】白色的短髮往後梳。\n【服裝】黑白為底＋淡金（#f0d080）：深色的禮服式駕駛服、金色的簽署者徽章、白手套。\n【姿勢】p1：大腿以上，雙手交疊在身前、平靜地看鏡頭。\n【表情】共用 8＋招牌：起誓、動搖。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1boy, solo, (adult:1.2), young man, male focus, white hair, short hair, slicked back hair, pale yellow eyes, sunken eyes, pale skin, calm, closed mouth, dark formal pilot uniform, gold emblem, white gloves, hands together, black and white color scheme, gold accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, old man, elderly, wrinkles, bald, fat, 1girl, androgynous, child, beard, long hair, blue, red, green"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "vow",
+      "name": "起誓",
+      "prompt": "Make the character close his eyes solemnly as if reciting a vow.",
+      "tags": "closed eyes, solemn"
+    },
+    {
+      "id": "shaken",
+      "name": "動搖",
+      "prompt": "Make the character look shaken, eyes widened slightly, lips parted.",
+      "tags": "surprised, parted lips, sad"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_374148156.webp",
+          "seed": 374148156
+        },
+        {
+          "file": "p1_cand_1234946973.webp",
+          "seed": 1234946973
+        },
+        {
+          "file": "p1_cand_1922807642.webp",
+          "seed": 1922807642
+        },
+        {
+          "file": "p1_cand_48931699.webp",
+          "seed": 48931699
+        },
+        {
+          "file": "p1_cand_1994834189.webp",
+          "seed": 1994834189
+        },
+        {
+          "file": "p1_cand_1636603435.webp",
+          "seed": 1636603435
+        },
+        {
+          "file": "p1_cand_1964904388.webp",
+          "seed": 1964904388
+        },
+        {
+          "file": "p1_cand_1227997627.webp",
+          "seed": 1227997627
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "m",
+    "age": "劇本上很老（看起來年輕）",
+    "color": "#f0d080",
+    "note": "SOVEREIGN 的駕駛員：霍斯特的父親、簽署者的後代、守門人，每個週期醒來按下同一個按鈕。「這是我們的約定。」"
+  },
+  "t": 1796346544242
+}

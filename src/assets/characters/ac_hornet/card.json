@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "ac_hornet",
+  "name": "HORNET",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】具名 AC HORNET（高機動騷擾）：吵鬧的小鬼，嗡嗡嗡、愛挑釁。\n\n【臉】頑皮的黃色眼睛、虎牙、吐舌頭。\n【髮型】黃黑挑染的短雙馬尾。\n【服裝】黑白為底＋黃（#ffd020）：黃黑條紋的連身駕駛服、短外套、耳機、手套。\n【姿勢】p1：大腿以上，一手比 YA、一手扶著耳機，跳起來的姿勢。\n【表情】共用 8＋招牌：扮鬼臉、生氣。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1girl, solo, young woman, slender, blonde hair, black streaks, short twintails, yellow eyes, fang, tongue out, yellow and black striped pilot suit, short jacket, headphones, gloves, v sign, jumping, energetic, black and white color scheme, yellow accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, child, loli, cleavage, navel, (large breasts:1.3), (midriff:1.4), crop top, long hair, blue, red, (loli:1.2)"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "mock",
+      "name": "扮鬼臉",
+      "prompt": "Make the character pull a mocking face with tongue out.",
+      "tags": "akanbe, tongue out"
+    },
+    {
+      "id": "pout",
+      "name": "生氣",
+      "prompt": "Make the character pout angrily with puffed cheeks.",
+      "tags": "pout, angry"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_109512561.webp",
+          "seed": 109512561
+        },
+        {
+          "file": "p1_cand_1306045795.webp",
+          "seed": 1306045795
+        },
+        {
+          "file": "p1_cand_371969210.webp",
+          "seed": 371969210
+        },
+        {
+          "file": "p1_cand_292257685.webp",
+          "seed": 292257685
+        },
+        {
+          "file": "p1_cand_313371947.webp",
+          "seed": 313371947
+        },
+        {
+          "file": "p1_cand_1358610086.webp",
+          "seed": 1358610086
+        },
+        {
+          "file": "p1_cand_507050424.webp",
+          "seed": 507050424
+        },
+        {
+          "file": "p1_cand_279947196.webp",
+          "seed": 279947196
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "f",
+    "age": "劇本上十七歲",
+    "color": "#ffd020",
+    "note": "具名 AC HORNET（高機動騷擾）：吵鬧的小鬼，嗡嗡嗡、愛挑釁。"
+  },
+  "t": 1796347209829
+}

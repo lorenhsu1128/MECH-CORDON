@@ -1,0 +1,3736 @@
+{
+ "grunt": {
+  "n_allyDown0": {
+   "t": "你還是一樣狠。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "n_allyDown1": {
+   "t": "他們不重要。我要的是你。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "n_allyDown2": {
+   "t": "少礙事。你的對手是我。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "n_dodge0": {
+   "t": "……你也變強了。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "n_dodge1": {
+   "t": "這招上次你沒躲過的。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "n_dodge2": {
+   "t": "可惡，你也在學。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "n_down0": {
+   "t": "……下次，我還會回來。",
+   "k": "low",
+   "e": "sad"
+  },
+  "n_down1": {
+   "t": "這次……算你贏。",
+   "k": "low",
+   "e": "sad"
+  },
+  "n_down2": {
+   "t": "我記住了……你也記住我。",
+   "k": "low",
+   "e": "sad"
+  },
+  "n_far0": {
+   "t": "躲？上次你可沒躲。",
+   "k": "taunt",
+   "e": "think"
+  },
+  "n_far1": {
+   "t": "我記得你的習慣，出來。",
+   "k": "taunt",
+   "e": "think"
+  },
+  "n_far2": {
+   "t": "我追了你多遠，你知道嗎？",
+   "k": "taunt",
+   "e": "think"
+  },
+  "n_hitP0": {
+   "t": "跟上次一樣痛吧？",
+   "k": "shout",
+   "e": "smile"
+  },
+  "n_hitP1": {
+   "t": "這一下，我練了好久。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "n_hitP2": {
+   "t": "你的裝甲哪裡薄，我記得。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "n_hurt0": {
+   "t": "這一下……上次沒有。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "n_hurt1": {
+   "t": "你也記得我了，是吧？",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "n_hurt2": {
+   "t": "痛……但我等這天很久了。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "n_kill0": {
+   "t": "又是我贏。你記住了嗎？",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "n_kill1": {
+   "t": "我說過，我會回來的。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "n_kill2": {
+   "t": "這才是我們之間的結局。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "n_low0": {
+   "t": "不……我不能再輸給你。",
+   "k": "low",
+   "e": "panic"
+  },
+  "n_low1": {
+   "t": "我是為了你才回來的！",
+   "k": "low",
+   "e": "panic"
+  },
+  "n_low2": {
+   "t": "至少……讓你記住我。",
+   "k": "low",
+   "e": "panic"
+  },
+  "n_melee0": {
+   "t": "近戰？上次你也是這樣。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "n_melee1": {
+   "t": "你的刀路，我看過了。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "n_melee2": {
+   "t": "又想貼上來？我記得。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "n_miss0": {
+   "t": "你的動作，跟記憶裡不一樣。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "n_miss1": {
+   "t": "你什麼時候變這麼快？",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "n_miss2": {
+   "t": "怎麼會……我明明研究過你。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "n_open0": {
+   "t": "又見面了，傭兵。還記得我嗎？",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "n_open1": {
+   "t": "我回來了。這次換了新零件。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "n_open2": {
+   "t": "上次是我贏。這次也一樣。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "n_pLow0": {
+   "t": "又要倒了？跟上次一樣。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "n_pLow1": {
+   "t": "我記得你倒下的樣子。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "n_pLow2": {
+   "t": "歷史要重演了。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "n_pStag0": {
+   "t": "上次你也是這樣晃的。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "n_pStag1": {
+   "t": "你的破綻，我背起來了。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "n_pStag2": {
+   "t": "跟我記憶裡一模一樣。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "n_stag0": {
+   "t": "可惡，這不在計畫裡。",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "n_stag1": {
+   "t": "別以為這樣就能翻盤。",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "n_stag2": {
+   "t": "……我還站得起來。",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_dodge0": {
+   "t": "什麼？他躲掉了！",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge1": {
+   "t": "閃開了？怎麼可能！",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge2": {
+   "t": "太快了，跟不上！",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge3": {
+   "t": "打空了！他在哪？",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge4": {
+   "t": "可惡，又被閃過！",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge5": {
+   "t": "這傢伙是在跳舞喔？",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge6": {
+   "t": "看不清楚他的動作！",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge7": {
+   "t": "剛剛明明瞄準了！",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge8": {
+   "t": "他閃得也太誇張了！",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge9": {
+   "t": "別看呆了，繼續打！",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_down0": {
+   "t": "我不行了！",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down1": {
+   "t": "機體失控！要爆了！",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down2": {
+   "t": "脫離！我要脫離！",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down3": {
+   "t": "被擊破了……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down4": {
+   "t": "撐不住了！",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down5": {
+   "t": "我先走一步了！",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down6": {
+   "t": "彈射！彈射！",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down7": {
+   "t": "可惡……被打下來了！",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down8": {
+   "t": "系統全滅……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down9": {
+   "t": "對不起，我撐不住了……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_hitP0": {
+   "t": "打中了！打中了！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP1": {
+   "t": "命中！他受傷了！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP2": {
+   "t": "有效！繼續打！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP3": {
+   "t": "打到了，他在冒煙！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP4": {
+   "t": "中了！再補一發！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP5": {
+   "t": "漂亮，直接命中！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP6": {
+   "t": "他吃到了，別停！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP7": {
+   "t": "打穿他的裝甲了！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP8": {
+   "t": "這下有感了吧！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP9": {
+   "t": "命中確認！壓上去！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_kill0": {
+   "t": "幹掉他了！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill1": {
+   "t": "傭兵倒了！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill2": {
+   "t": "目標擊破！打贏了！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill3": {
+   "t": "他爆了！我們做到了！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill4": {
+   "t": "擊倒確認！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill5": {
+   "t": "什麼傳說傭兵，也不過如此！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill6": {
+   "t": "收工！目標沉默！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill7": {
+   "t": "他不動了！贏了！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill8": {
+   "t": "回報，目標已擊破！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill9": {
+   "t": "哈！總算解決他了！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_melee0": {
+   "t": "他砍過來了！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee1": {
+   "t": "近身了！快退開！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee2": {
+   "t": "被砍了！救我！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee3": {
+   "t": "他貼上來了！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee4": {
+   "t": "刀！他用刀！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee5": {
+   "t": "太近了，打不到！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee6": {
+   "t": "快拉開距離！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee7": {
+   "t": "他衝進來了！小心！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee8": {
+   "t": "被貼身了，誰來掩護！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee9": {
+   "t": "別讓他砍第二刀！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_pLow0": {
+   "t": "他快不行了！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow1": {
+   "t": "目標冒煙了，快收掉！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow2": {
+   "t": "再加把勁，他要倒了！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow3": {
+   "t": "他的機體撐不住了！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow4": {
+   "t": "傭兵快爆了，上啊！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow5": {
+   "t": "別讓他跑，補最後一槍！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow6": {
+   "t": "他在拖著腳走了！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow7": {
+   "t": "就是現在，全力輸出！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow8": {
+   "t": "他已經半殘了！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow9": {
+   "t": "快！趁他還沒修好！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pStag0": {
+   "t": "他站不穩了！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag1": {
+   "t": "目標失衡！快打！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag2": {
+   "t": "他停下來了，集火！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag3": {
+   "t": "機會來了，全員開火！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag4": {
+   "t": "他晃了！別放過！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag5": {
+   "t": "打得他動不了了！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag6": {
+   "t": "趁現在！趁現在！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag7": {
+   "t": "他卡住了，上！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag8": {
+   "t": "他僵住了！集中火力！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag9": {
+   "t": "他腳軟了，衝啊！",
+   "k": "shout",
+   "e": "laugh"
+  }
+ },
+ "bulwark": {
+  "h14njbgq": {
+   "t": "弟弟說得對。海浪每一次都會回來。",
+   "k": "comm"
+  },
+  "h15mwegx": {
+   "t": "艦身傾斜……穩住！還沒到棄艦的時候！",
+   "k": "comm"
+  },
+  "h16h0d5w": {
+   "t": "各艦，護盾全開。港口一寸都不讓。",
+   "k": "comm"
+  },
+  "h18si18o": {
+   "t": "上陸失敗。回去告訴卡斯特隆，這片海有人守著。",
+   "k": "comm"
+  },
+  "h194ly91": {
+   "t": "卡斯特隆的傭兵，止步。再往前一步，視同宣戰。",
+   "k": "comm"
+  },
+  "h1g84spa": {
+   "t": "發生器受損……無妨，倒了就再架起來。",
+   "k": "comm"
+  },
+  "h1hxzutq": {
+   "t": "這片海每次都會回來。那我的艦，是不是每次都沉？",
+   "k": "comm"
+  },
+  "h1lc3hlx": {
+   "t": "……沉下去的感覺，我記得。",
+   "k": "comm"
+  },
+  "h1msg1ql": {
+   "t": "這裡是 Reefhold 防衛艦隊，艦長 BULWARK。",
+   "k": "comm"
+  },
+  "h1oahkz1": {
+   "t": "護盾強化——Reefhold 的牆，不會倒！",
+   "k": "comm"
+  },
+  "h1phqqb1": {
+   "t": "UNDERTOW，港口……交給你了。",
+   "k": "comm"
+  },
+  "h1t8igbh": {
+   "t": "全艦抵近射擊。哪怕只剩這一艘，港口也還在。",
+   "k": "comm"
+  },
+  "h1ulxfc2": {
+   "t": "每次海底局要廣播之前，你都會來。",
+   "k": "comm"
+  },
+  "h3f4mtx": {
+   "t": "……棄艦。全員，退回街區。",
+   "k": "comm"
+  },
+  "h93bt2i": {
+   "t": "護盾全開。這一次，我想知道自己在守什麼。",
+   "k": "comm"
+  },
+  "hhd3cfw": {
+   "t": "又是你。……我是不是在這片海上，等過你很多次？",
+   "k": "comm"
+  },
+  "hjhcg9k": {
+   "t": "你會往哪邊閃，我好像早就知道。……還是打不中。",
+   "k": "comm"
+  },
+  "hm1mmkn": {
+   "t": "……艦體受損過重。我承認，你打得很漂亮。",
+   "k": "comm"
+  },
+  "hoc9v2n": {
+   "t": "護盾展開。傭兵，讓我看看你的砲夠不夠硬。",
+   "k": "comm"
+  },
+  "huaxp01": {
+   "t": "防衛艦 AEGIS，出航。",
+   "k": "comm"
+  },
+  "t_allyDown0": {
+   "t": "那是我的船員！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown1": {
+   "t": "一艘船，就是一個家。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown2": {
+   "t": "你擊沉的名字，我都記得。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_dodge0": {
+   "t": "好舵。可惜船不對。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge1": {
+   "t": "閃得漂亮，我承認。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge2": {
+   "t": "你的機動……值得敬禮。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_down0": {
+   "t": "全艦……棄艦……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down1": {
+   "t": "弟弟，對不起……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down2": {
+   "t": "港口……拜託了……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_far0": {
+   "t": "出了射程，也出不了港。",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far1": {
+   "t": "躲在防波堤後面嗎？",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far2": {
+   "t": "港區每一格我都標過。",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_hitP0": {
+   "t": "護盾之後，也有利齒。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP1": {
+   "t": "這是港口給你的回禮。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP2": {
+   "t": "艦砲齊射，命中確認。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hurt0": {
+   "t": "護盾還在！全艦穩住！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt1": {
+   "t": "左舷受損，不准慌！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt2": {
+   "t": "這點傷，艦橋還站得住。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_kill0": {
+   "t": "入侵者擊沉。降半旗。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill1": {
+   "t": "願你沉得安穩，傭兵。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill2": {
+   "t": "港口守住了，向你致意。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_low0": {
+   "t": "所有人退到內港！",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low1": {
+   "t": "我不會比艦先下船。",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low2": {
+   "t": "弟弟，港口交給你了。",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_melee0": {
+   "t": "登艦者，就地格殺！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee1": {
+   "t": "敢跳上我的甲板？",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee2": {
+   "t": "近身也擋，這是盾的本分。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss0": {
+   "t": "風浪太大……再修正。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss1": {
+   "t": "你這艘船倒是挺滑的。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss2": {
+   "t": "砲手，你們在瞄海鷗嗎？",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_open0": {
+   "t": "Reefhold 艦隊，AEGIS 迎戰。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open1": {
+   "t": "依禮報上名來，入侵者。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open2": {
+   "t": "港口在我身後，你過不去。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow0": {
+   "t": "收兵吧，我允許你撤退。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow1": {
+   "t": "海上不殺投降的人。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow2": {
+   "t": "你的船底已經漏水了。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pStag0": {
+   "t": "站穩，別在我的港口跌倒。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag1": {
+   "t": "腳下是海，不是你的地盤。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag2": {
+   "t": "浪頭打來了，傭兵。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_stag0": {
+   "t": "艦體傾斜，給我扶正！",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag1": {
+   "t": "輪機室！動力呢！",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag2": {
+   "t": "……失禮了，繼續。",
+   "k": "taunt",
+   "e": "panic"
+  }
+ },
+ "winch": {
+  "h15qeqlg": {
+   "t": "你們攔不住它的。……可是你，真的很拚。",
+   "k": "comm"
+  },
+  "h19hwb74": {
+   "t": "電磁鐵全開！船塢裡的東西，全給我飛起來！",
+   "k": "comm"
+  },
+  "h1d4xces": {
+   "t": "……收工了。",
+   "k": "comm"
+  },
+  "h1d922xe": {
+   "t": "閃開，小鬼。貨要上船了。",
+   "k": "comm"
+  },
+  "h1fpv8h5": {
+   "t": "纜繩……斷了？我的船塢，從沒斷過纜。",
+   "k": "comm"
+  },
+  "h1iwv5t5": {
+   "t": "擋路的貨，清掉了。起航照常。",
+   "k": "comm"
+  },
+  "h3lsxky": {
+   "t": "貨櫃雨——顧好你的頭！",
+   "k": "comm"
+  },
+  "h3qdaeb": {
+   "t": "船塢起重要塞 GANTRY，上工。",
+   "k": "comm"
+  },
+  "h5jjw7j": {
+   "t": "腳輪歪了？我修過比這爛一百倍的。",
+   "k": "comm"
+  },
+  "h7lu9yq": {
+   "t": "沒票的一律不准上。這是船塢的規矩。",
+   "k": "comm"
+  },
+  "h83t8fp": {
+   "t": "……船票？哈，這艘船從來不賣票。",
+   "k": "comm"
+  },
+  "hbbn84t": {
+   "t": "想攔船？這座船塢開了幾百年，沒人攔住過。",
+   "k": "comm"
+  },
+  "hede9gm": {
+   "t": "船塢的規矩：起航的時候，誰都不准擋道。",
+   "k": "comm"
+  },
+  "hhyfk9c": {
+   "t": "維爾威的人？想搭霸王船啊。",
+   "k": "comm"
+  },
+  "hkbw6bm": {
+   "t": "……閘門要開了。我攔不住你，你也攔不住它。",
+   "k": "comm"
+  },
+  "hlbqo6x": {
+   "t": "我們在守。……又醒了，起航照常。",
+   "k": "comm"
+  },
+  "hswp8ai": {
+   "t": "又醒了一次，就碰上搶船的。",
+   "k": "comm"
+  },
+  "huo7sh": {
+   "t": "船走了。船塢長的工作，做完了。",
+   "k": "comm"
+  },
+  "hw9dant": {
+   "t": "又醒了。……每次醒來，都是在起航前。",
+   "k": "comm"
+  },
+  "hxcrnpw": {
+   "t": "貨櫃很重的，別站在下面。",
+   "k": "comm"
+  },
+  "t_allyDown0": {
+   "t": "工班的人，你也下得了手。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown1": {
+   "t": "那小子還在學綁索啊。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown2": {
+   "t": "又少一個人手，閘門誰顧？",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_dodge0": {
+   "t": "滑頭，像個老水手。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge1": {
+   "t": "吊臂慢了一拍，嘖。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge2": {
+   "t": "嘿，你在塢裡待過吧？",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_down0": {
+   "t": "出塢……讓它出塢……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down1": {
+   "t": "鋼索……斷了啊……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down2": {
+   "t": "船塢……收工了……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_far0": {
+   "t": "躲在貨堆後面沒用。",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far1": {
+   "t": "整座塢都在我吊臂底下。",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far2": {
+   "t": "塢道就那幾條，你跑哪去？",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_hitP0": {
+   "t": "吊鉤底下，不准站人！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP1": {
+   "t": "這是船塢的規矩。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP2": {
+   "t": "鐵鍊子不長眼睛。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hurt0": {
+   "t": "我的吊臂！你賠得起嗎！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt1": {
+   "t": "起重機不是給你打的！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt2": {
+   "t": "嘖，鋼索斷了一根。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_kill0": {
+   "t": "清塢完畢，準備出航。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill1": {
+   "t": "收工。把廢鐵拖走。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill2": {
+   "t": "規矩就是規矩。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_low0": {
+   "t": "塢門……塢門還沒開……",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low1": {
+   "t": "方舟……一定要出去……",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low2": {
+   "t": "我在船塢，守了好久了。",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_melee0": {
+   "t": "近身？吊鉤也是傢伙。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee1": {
+   "t": "敢爬上我的吊臂？",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee2": {
+   "t": "工人的拳頭也硬的。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss0": {
+   "t": "這屆年輕人真難吊。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss1": {
+   "t": "……今天潮水不對。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss2": {
+   "t": "你比上次那個還滑。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_open0": {
+   "t": "船塢重地，閒人勿近。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open1": {
+   "t": "又醒了……又是你。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open2": {
+   "t": "方舟要出塢，誰都別擋。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow0": {
+   "t": "滾出塢道，還來得及。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow1": {
+   "t": "讓開吧，年輕人。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow2": {
+   "t": "別死在我的塢裡，難清。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pStag0": {
+   "t": "腳下踩穩，這不是平地。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag1": {
+   "t": "甲板滑，菜鳥都摔這。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag2": {
+   "t": "起吊！把他吊起來晾著！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_stag0": {
+   "t": "重心偏了！配重呢！",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag1": {
+   "t": "吊臂……卡住了……",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag2": {
+   "t": "老骨頭跟著散了……",
+   "k": "taunt",
+   "e": "panic"
+  }
+ },
+ "fang": {
+  "h18g1l01": {
+   "t": "……我輸過你，對吧？我就知道。",
+   "k": "comm"
+  },
+  "h199fetb": {
+   "t": "蛤？跟得上我？……好啦，有一點點厲害。",
+   "k": "comm"
+  },
+  "h1ab2v51": {
+   "t": "嘿嘿，避難船好慢喔，慢到我都想打瞌睡了！",
+   "k": "comm"
+  },
+  "h1afshm1": {
+   "t": "來比快！輸的人請喝飲料！",
+   "k": "comm"
+  },
+  "h1g0mv5j": {
+   "t": "欸？艦橋怎麼還有別人？……等等，你這台我好像追過。",
+   "k": "comm"
+  },
+  "h1h27xi1": {
+   "t": "這張空椅子維爾威要了，我先占著。",
+   "k": "comm"
+  },
+  "h1ieqer0": {
+   "t": "……船就讓它走吧。反正我本來就不想打船。",
+   "k": "comm"
+  },
+  "h1lei6er": {
+   "t": "太慢了啦！下次練快一點再來！",
+   "k": "comm"
+  },
+  "h1nagfrn": {
+   "t": "高速突擊機 VIPER，到！",
+   "k": "comm"
+  },
+  "h1p7r5ze": {
+   "t": "欸，你就是那個傭兵？來比啊，看誰先追到船！",
+   "k": "comm"
+  },
+  "h1q57x9g": {
+   "t": "不玩了，認真了！全速，連地雷一起送你！",
+   "k": "comm"
+  },
+  "h1vakatq": {
+   "t": "失速了？！不算不算，剛剛那個不算！",
+   "k": "comm"
+  },
+  "hlwnby1": {
+   "t": "想坐？先追上我再說！",
+   "k": "comm"
+  },
+  "hmfjr2m": {
+   "t": "我輸給比我慢的人？……不可能啦！",
+   "k": "comm"
+  },
+  "hwc6649": {
+   "t": "椅子讓你。反正我也坐不住。",
+   "k": "comm"
+  },
+  "hxqab2d": {
+   "t": "可惡……下次換我贏！",
+   "k": "comm"
+  },
+  "hz1e83z": {
+   "t": "進場掃射——太慢了啦！",
+   "k": "comm"
+  },
+  "t_allyDown0": {
+   "t": "那傢伙本來就跑最後。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown1": {
+   "t": "少一台陪跑的，無聊。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown2": {
+   "t": "欸，你搶我的獵物喔？",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_dodge0": {
+   "t": "欸？你剛剛怎麼閃的？",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge1": {
+   "t": "好啦，算你快一點點。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge2": {
+   "t": "哼，下一圈追上你！",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_down0": {
+   "t": "我……輸了？",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down1": {
+   "t": "不可能……比我還快……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down2": {
+   "t": "終點……在哪……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_far0": {
+   "t": "躲那麼遠，怕輸喔？",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far1": {
+   "t": "你停車了嗎？",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far2": {
+   "t": "出來跑啦，膽小鬼！",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_hitP0": {
+   "t": "太慢了啦！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP1": {
+   "t": "連擦身都閃不過喔？",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP2": {
+   "t": "一圈領先，嘻嘻！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hurt0": {
+   "t": "好痛！刮到烤漆了啦！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt1": {
+   "t": "偷跑！你偷跑啦！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt2": {
+   "t": "嘖，被追尾了！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_kill0": {
+   "t": "冠軍是我！耶！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill1": {
+   "t": "連車尾燈都沒看到吧？",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill2": {
+   "t": "下次早點起跑喔！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_low0": {
+   "t": "我、我還能加速！",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low1": {
+   "t": "最後一圈，拚了！",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low2": {
+   "t": "不准超車！不准！",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_melee0": {
+   "t": "貼這麼近，想尬車喔？",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee1": {
+   "t": "手很長嘛，追得到我？",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee2": {
+   "t": "近戰？好老派喔！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss0": {
+   "t": "奇怪，明明咬住了啊！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss1": {
+   "t": "你很會鑽欸，煩耶！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss2": {
+   "t": "再一次！這次一定！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_open0": {
+   "t": "來比一場吧，傭兵！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open1": {
+   "t": "不用起跑旗，衝了！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open2": {
+   "t": "你的速度表我看看？",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow0": {
+   "t": "終點線就在前面囉！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow1": {
+   "t": "要不要我放慢一點啊？",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow2": {
+   "t": "你快沒油了吧？",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pStag0": {
+   "t": "打滑了啦，菜鳥！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag1": {
+   "t": "在原地轉圈圈喔？",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag2": {
+   "t": "起步失敗，重來重來！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_stag0": {
+   "t": "爆胎了啦！不算不算！",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag1": {
+   "t": "失速……給我拉起來！",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag2": {
+   "t": "哇哇哇！轉不過來！",
+   "k": "taunt",
+   "e": "panic"
+  }
+ },
+ "hound": {
+  "h13y5xsy": {
+   "t": "程序……中止。",
+   "k": "comm"
+  },
+  "h16dccke": {
+   "t": "搜索程序，中止。",
+   "k": "comm"
+  },
+  "h16wpgmz": {
+   "t": "請勿抵抗。",
+   "k": "comm"
+  },
+  "h1g1wdxu": {
+   "t": "回收優先度提升。允許損傷對象。",
+   "k": "comm"
+  },
+  "h1poy0sv": {
+   "t": "對象：訊號的接收者。……反應在你身上。",
+   "k": "comm"
+  },
+  "h1tx0xeb": {
+   "t": "搜索程序，第四階段。",
+   "k": "comm"
+  },
+  "h1wvgym1": {
+   "t": "抵抗強度超出預估。……有趣。不，記錄修正。",
+   "k": "comm"
+  },
+  "h6k4ecy": {
+   "t": "對象沉默。回收程序，開始。",
+   "k": "comm"
+  },
+  "hl7nys2": {
+   "t": "……腳，斷了一條。程序繼續。",
+   "k": "comm"
+  },
+  "huq6akr": {
+   "t": "確認身分。請勿抵抗。",
+   "k": "comm"
+  },
+  "hxz9no6": {
+   "t": "我還會再找到你。這是我唯一會做的事。",
+   "k": "comm"
+  },
+  "hyor3sq": {
+   "t": "搜索程序啟動。目標鎖定。",
+   "k": "comm"
+  },
+  "hzqjorr": {
+   "t": "十字雷射。封鎖四方。",
+   "k": "comm"
+  },
+  "t_allyDown0": {
+   "t": "搜索單位減少。不影響。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown1": {
+   "t": "無人機失聯。我自己追。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown2": {
+   "t": "……隨你。我只要你。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_dodge0": {
+   "t": "……反應比紀錄快。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge1": {
+   "t": "有意思。資料上沒有這個。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge2": {
+   "t": "預測路線失效。修正。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_down0": {
+   "t": "……追不上了。",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down1": {
+   "t": "你到底……是什麼……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down2": {
+   "t": "搜索……中止……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_far0": {
+   "t": "躲起來也有熱源。",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far1": {
+   "t": "雪地會留下腳印。",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far2": {
+   "t": "距離拉開。追蹤繼續。",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_hitP0": {
+   "t": "命中。目標減速。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP1": {
+   "t": "追蹤距離縮短。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP2": {
+   "t": "逃不掉的。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hurt0": {
+   "t": "損傷。可忽略。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt1": {
+   "t": "……你會反抗。記錄。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt2": {
+   "t": "一隻腳受損。繼續追蹤。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_kill0": {
+   "t": "目標停止。準備回收。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill1": {
+   "t": "找到了。結束了。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill2": {
+   "t": "帶你回去。……就這樣。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_low0": {
+   "t": "任務……尚未完成。",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low1": {
+   "t": "失敗的話……換我被回收。",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low2": {
+   "t": "還沒找到答案。",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_melee0": {
+   "t": "主動接近？不合理。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee1": {
+   "t": "你不怕被抓？",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee2": {
+   "t": "近距離……看清楚你了。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss0": {
+   "t": "目標行為無法預測。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss1": {
+   "t": "……你為什麼要逃？",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss2": {
+   "t": "跑吧。我很有耐心。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_open0": {
+   "t": "搜索程序啟動。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open1": {
+   "t": "發現目標。開始追蹤。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open2": {
+   "t": "找到了。……原來是你。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow0": {
+   "t": "回收條件即將達成。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow1": {
+   "t": "別掙扎，損傷會增加。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow2": {
+   "t": "停下。我只要帶你回去。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pStag0": {
+   "t": "目標靜止。進入回收程序。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag1": {
+   "t": "抓住了。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag2": {
+   "t": "很好，別動。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_stag0": {
+   "t": "追蹤中斷。",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag1": {
+   "t": "失衡……重新站立。",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag2": {
+   "t": "……計算錯誤。",
+   "k": "taunt",
+   "e": "panic"
+  }
+ },
+ "salvo": {
+  "h16s2qmd": {
+   "t": "全砲齊開！今天這首軍歌，唱到最後一段！",
+   "k": "comm"
+  },
+  "h1766tc4": {
+   "t": "哈！KEEL 那傢伙讓你上甲板了？那換我來！",
+   "k": "comm"
+  },
+  "h1fy6d6s": {
+   "t": "來啊！老姑娘的嗓門大得很！",
+   "k": "comm"
+  },
+  "h1mirc3p": {
+   "t": "「砲聲響，甲板晃，砲術長不下崗」——來吧，鑰匙！",
+   "k": "comm"
+  },
+  "h1sa1i8u": {
+   "t": "全砲齊射——老姑娘，唱起來！",
+   "k": "comm"
+  },
+  "h1swl6qx": {
+   "t": "哈！上甲板的膽子給你滿分，砲術零分！",
+   "k": "comm"
+  },
+  "h1vtb6ao": {
+   "t": "哈……打得好！我服了！",
+   "k": "comm"
+  },
+  "h5qj3sd": {
+   "t": "老姑娘，醒醒！有客人上船了！",
+   "k": "comm"
+  },
+  "hborn8": {
+   "t": "主砲塔 COLOSSUS，裝填完畢！",
+   "k": "comm"
+  },
+  "hdcdmwj": {
+   "t": "……老姑娘，啞了啊。",
+   "k": "comm"
+  },
+  "hdtdwk0": {
+   "t": "KEEL，抱歉啦。這一次換我們先睡。",
+   "k": "comm"
+  },
+  "hop4892": {
+   "t": "測距儀歪了？沒差，老娘用眼睛瞄！",
+   "k": "comm"
+  },
+  "huhu5m8": {
+   "t": "哈哈哈！好樣的！老姑娘好久沒這麼熱了！",
+   "k": "comm"
+  },
+  "t_allyDown0": {
+   "t": "兄弟！你給我起來！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown1": {
+   "t": "那是我的裝填手！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown2": {
+   "t": "好，這筆帳記在砲口上！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_dodge0": {
+   "t": "哈哈！好小子，閃得好！",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge1": {
+   "t": "老姑娘，妳被甩了！",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge2": {
+   "t": "有兩下子！我喜歡！",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_down0": {
+   "t": "老姑娘……一起睡吧……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down1": {
+   "t": "KEEL……甲板……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down2": {
+   "t": "歌……還沒唱完……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_far0": {
+   "t": "老姑娘射得比你想的遠！",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far1": {
+   "t": "躲掩體？我轟了它！",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far2": {
+   "t": "哪裡都在射界裡！",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_hitP0": {
+   "t": "哈哈！老姑娘還很辣吧！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP1": {
+   "t": "好一發！唱起來！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP2": {
+   "t": "直擊！今晚加菜！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hurt0": {
+   "t": "哎唷！這下夠勁！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt1": {
+   "t": "打我可以，別碰老姑娘！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt2": {
+   "t": "好！這才叫打仗！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_kill0": {
+   "t": "勝利的歌，大家一起唱！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill1": {
+   "t": "哈哈！一發入魂！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill2": {
+   "t": "敬禮！你打得很好！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_low0": {
+   "t": "KEEL，甲板就靠你了！",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low1": {
+   "t": "唱完這一段就好……",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low2": {
+   "t": "哈……還沒唱到副歌呢……",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_melee0": {
+   "t": "貼過來？砲口下最安全喔！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee1": {
+   "t": "近身肉搏，我也會兩手！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee2": {
+   "t": "別摸老姑娘的砲管！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss0": {
+   "t": "嘖，風太大了！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss1": {
+   "t": "老姑娘今天害羞了。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss2": {
+   "t": "哈！再來再來！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_open0": {
+   "t": "老姑娘，醒醒！有客人！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open1": {
+   "t": "哈哈！總算有人來了！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open2": {
+   "t": "砲術長在此！裝填！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow0": {
+   "t": "再一發就送你回家！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow1": {
+   "t": "唱首送行曲給你聽？",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow2": {
+   "t": "撐不住就喊一聲嘛！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pStag0": {
+   "t": "哈！震暈了吧！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag1": {
+   "t": "老姑娘的脾氣不好喔！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag2": {
+   "t": "跳個舞嘛，我來伴奏！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_stag0": {
+   "t": "砲座……轉不動了！",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag1": {
+   "t": "嗚哇，耳罩都震掉了！",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag2": {
+   "t": "老姑娘，撐住啊！",
+   "k": "taunt",
+   "e": "panic"
+  }
+ },
+ "weaver": {
+  "h18rrrtv": {
+   "t": "震地！整層樓都給我晃起來！",
+   "k": "comm"
+  },
+  "h19s80r5": {
+   "t": "入侵者！來看看我改的寶貝！",
+   "k": "comm"
+  },
+  "h1acquuk": {
+   "t": "每一條腳，都是我的得意之作。",
+   "k": "comm"
+  },
+  "h1k8hizd": {
+   "t": "告訴 SPIRE，我的作品撐到最後一刻了。",
+   "k": "comm"
+  },
+  "h1m7kaf0": {
+   "t": "SPIRE 在上面，我在下面。你哪邊都過不去！",
+   "k": "comm"
+  },
+  "h1mjg7ag": {
+   "t": "好啊，改裝第九版還沒測過——就拿你來測！",
+   "k": "comm"
+  },
+  "ha6gjij": {
+   "t": "看清楚，ARACHNE 每一條腳都是我親手改的。",
+   "k": "comm"
+  },
+  "he8fnvb": {
+   "t": "入侵者清除。改裝很成功嘛。",
+   "k": "comm"
+  },
+  "hijgmmb": {
+   "t": "哎呀，平衡跑掉了……給我站起來！",
+   "k": "comm"
+  },
+  "hjyn7kk": {
+   "t": "我的家……倒了。",
+   "k": "comm"
+  },
+  "hp7zddh": {
+   "t": "入侵者！你踩到我家地板了，知道嗎？",
+   "k": "comm"
+  },
+  "htbakgc": {
+   "t": "我的作品……散架了……",
+   "k": "comm"
+  },
+  "hzvl0pj": {
+   "t": "我的腳！你知道這條腳我調了多久嗎！",
+   "k": "comm"
+  },
+  "t_allyDown0": {
+   "t": "那是我做的無人機欸！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown1": {
+   "t": "壞了，又要熬夜修。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown2": {
+   "t": "入侵者，你賠得起嗎？",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_dodge0": {
+   "t": "喂！那是我調了三天的！",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge1": {
+   "t": "哼，算你運氣好。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge2": {
+   "t": "閃這麼快，零件哪裡買的？",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_down0": {
+   "t": "我的……作品……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down1": {
+   "t": "SPIRE……對不起……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down2": {
+   "t": "還沒……改完……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_far0": {
+   "t": "躲遠？我的腳走得過去。",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far1": {
+   "t": "掩體？我直接爬過去。",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far2": {
+   "t": "在高處？蜘蛛最會爬了。",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_hitP0": {
+   "t": "看到沒？新改的砲管！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP1": {
+   "t": "這發是手工打造的喔。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP2": {
+   "t": "哈！我的作品比你的好！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hurt0": {
+   "t": "我的焊點！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt1": {
+   "t": "你知道這有多難做嗎！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt2": {
+   "t": "可惡，要重新校正了！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_kill0": {
+   "t": "拆解完成。零件歸我。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill1": {
+   "t": "入侵者處理掉了。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill2": {
+   "t": "下一個作品就用你的零件。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_low0": {
+   "t": "我的家……被你拆了……",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low1": {
+   "t": "沒關係，拆了再裝！",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low2": {
+   "t": "還有備用腳！還有！",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_melee0": {
+   "t": "別碰！漆還沒乾！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee1": {
+   "t": "鑽到我腳底下？大膽！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee2": {
+   "t": "好近……看清楚我的手藝。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss0": {
+   "t": "準星歪了……誰動我設定！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss1": {
+   "t": "哼，等我調一下。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss2": {
+   "t": "你這台怎麼這麼滑頭！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_open0": {
+   "t": "入侵者？正好試新零件。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open1": {
+   "t": "歡迎參觀我的作品！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open2": {
+   "t": "SPIRE 不在，我來招待你。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow0": {
+   "t": "你的機體快變零件了。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow1": {
+   "t": "壞成這樣，我拿去回收。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow2": {
+   "t": "嘖嘖，組裝太隨便了。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pStag0": {
+   "t": "腳軟啦？才兩條腿嘛。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag1": {
+   "t": "兩條腿真不穩，我有八條。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag2": {
+   "t": "站好，入侵者！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_stag0": {
+   "t": "第三隻腳！卡住了！",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag1": {
+   "t": "平衡器……當機？",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag2": {
+   "t": "不可能，我算過重心的！",
+   "k": "taunt",
+   "e": "panic"
+  }
+ },
+ "volta": {
+  "h1glho1q": {
+   "t": "……撤。這單算我們虧。",
+   "k": "comm"
+  },
+  "h1uiuk2v": {
+   "t": "KESTREL，掩護我！機體卡住了！",
+   "k": "comm"
+  },
+  "h31ymsa": {
+   "t": "收工。四家的錢，一毛不少。",
+   "k": "comm"
+  },
+  "h8c5tah": {
+   "t": "火力全開。尾款我不想退。",
+   "k": "comm"
+  },
+  "haaqinm": {
+   "t": "老規矩：我拉住你，她從背後咬。別說我們沒先講。",
+   "k": "comm"
+  },
+  "haxgv7p": {
+   "t": "閉嘴，專心。至少這次的錢是真的。",
+   "k": "comm"
+  },
+  "hhf96y9": {
+   "t": "……收隊。修理費又要爆了。",
+   "k": "comm"
+  },
+  "hl742k4": {
+   "t": "兩台打一台？這叫團隊合作，不叫不公平。",
+   "k": "comm"
+  },
+  "t_allyDown0": {
+   "t": "KESTREL！你這笨蛋！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown1": {
+   "t": "欸，誰准你打我們的人！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown2": {
+   "t": "人越來越少了耶。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_dodge0": {
+   "t": "欸——閃什麼啦！",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge1": {
+   "t": "討厭，好會躲。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge2": {
+   "t": "哼，算你厲害。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_down0": {
+   "t": "討厭……好丟臉……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down1": {
+   "t": "下次……換我贏……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down2": {
+   "t": "欸……我的報酬……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_far0": {
+   "t": "躲貓貓？我最會找了～",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far1": {
+   "t": "出來嘛，好無聊喔。",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far2": {
+   "t": "縮在那邊，膽小鬼～",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_hitP0": {
+   "t": "嘻嘻，打中囉～",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP1": {
+   "t": "好痛吧？活該～",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP2": {
+   "t": "這發是見面禮！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hurt0": {
+   "t": "好痛！你很沒禮貌欸！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt1": {
+   "t": "你居然敢打我？",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt2": {
+   "t": "嗚，塗裝花掉了啦。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_kill0": {
+   "t": "掰掰～傳說也不過如此。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill1": {
+   "t": "贏了～報酬我先拿走囉。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill2": {
+   "t": "KESTREL，你看！我比較厲害！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_low0": {
+   "t": "好啦，不玩了……",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low1": {
+   "t": "這筆錢，不值得欸。",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low2": {
+   "t": "我才不要倒在這裡！",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_melee0": {
+   "t": "哎呀，好粗魯喔。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee1": {
+   "t": "別碰我的機體！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee2": {
+   "t": "靠這麼近，想幹嘛啦？",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss0": {
+   "t": "欸，怎麼都打不到？",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss1": {
+   "t": "不要動啦！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss2": {
+   "t": "哼，我剛剛是故意的。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_open0": {
+   "t": "來玩吧，傳說中的傭兵～",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open1": {
+   "t": "乖乖站好，讓姐姐打一下～",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open2": {
+   "t": "KESTREL，別拖我後腿喔。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow0": {
+   "t": "快哭出來了嗎？",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow1": {
+   "t": "要不要求饒呀？",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow2": {
+   "t": "再一下下就結束囉～",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pStag0": {
+   "t": "哎呀，跌倒了？",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag1": {
+   "t": "KESTREL，快！趁現在！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag2": {
+   "t": "站都站不穩，好可愛。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_stag0": {
+   "t": "呀！別趁人家站不穩！",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag1": {
+   "t": "KESTREL，救我！",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag2": {
+   "t": "不、不算不算！",
+   "k": "taunt",
+   "e": "panic"
+  }
+ },
+ "ac_duskward": {
+  "t_allyDown0": {
+   "t": "他離席得太早了。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown1": {
+   "t": "可惜了，那位先生。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown2": {
+   "t": "您連隨從都不放過嗎？",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_dodge0": {
+   "t": "優美的閃避，我欣賞。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge1": {
+   "t": "啊，被您躲開了。真遺憾。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge2": {
+   "t": "這一步，跳得很漂亮。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_down0": {
+   "t": "……謝謝招待。",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down1": {
+   "t": "真是……美麗的結局。",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down2": {
+   "t": "請代我……向光道別。",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_far0": {
+   "t": "躲在掩體後？光線會穿過去的。",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far1": {
+   "t": "請別害羞，出來見個面。",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far2": {
+   "t": "牆壁擋不住三道光。",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_hitP0": {
+   "t": "失禮了，光線比較直接。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP1": {
+   "t": "這道光，還算精緻吧？",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP2": {
+   "t": "抱歉，弄髒你的裝甲了。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hurt0": {
+   "t": "真是粗魯的待客之道。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt1": {
+   "t": "……弄傷我的禮服了。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt2": {
+   "t": "看來您不懂禮數。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_kill0": {
+   "t": "承蒙招待，晚安。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill1": {
+   "t": "光線比您快了一步。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill2": {
+   "t": "這支舞，到此為止。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_low0": {
+   "t": "這場晚宴，似乎要散了。",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low1": {
+   "t": "真不甘心，以這副模樣退場。",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low2": {
+   "t": "至少，讓我體面地結束。",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_melee0": {
+   "t": "用刀？真是野蠻。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee1": {
+   "t": "請保持社交距離。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee2": {
+   "t": "貼身肉搏，不合我的品味。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss0": {
+   "t": "今天的光線，有點不聽話。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss1": {
+   "t": "您真是難以捉摸。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss2": {
+   "t": "連續失手，真丟臉。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_open0": {
+   "t": "初次見面，請多指教。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open1": {
+   "t": "願光線為你送行。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open2": {
+   "t": "讓我們優雅地開始吧。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow0": {
+   "t": "您看起來有些狼狽。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow1": {
+   "t": "是時候謝幕了，傭兵。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow2": {
+   "t": "容我替您結束這支舞。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pStag0": {
+   "t": "腳步亂了，不太得體呢。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag1": {
+   "t": "您失態了。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag2": {
+   "t": "站好吧，我不喜歡欺負人。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_stag0": {
+   "t": "失、失禮了……",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag1": {
+   "t": "真是難堪的姿態。",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag2": {
+   "t": "容我整理一下儀容。",
+   "k": "taunt",
+   "e": "panic"
+  }
+ },
+ "ac_piledriver": {
+  "t_allyDown0": {
+   "t": "工班少一個人了！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown1": {
+   "t": "唉，又要補人了。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown2": {
+   "t": "誰去把他拖出來！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_dodge0": {
+   "t": "欸！樁打歪了！",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge1": {
+   "t": "你這樣我很難施工欸。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge2": {
+   "t": "少年仔，閃得不錯喔。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_down0": {
+   "t": "……收工了。",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down1": {
+   "t": "工程……爛尾了……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down2": {
+   "t": "樁……打歪了……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_far0": {
+   "t": "躲那麼遠，我樁打不到啦！",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far1": {
+   "t": "施工範圍內禁止躲藏！",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far2": {
+   "t": "給我回到工地來！",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_hitP0": {
+   "t": "一、二、打！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP1": {
+   "t": "咚！打進去了！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP2": {
+   "t": "這一樁，打得紮實！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hurt0": {
+   "t": "唉唷，工傷啦！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt1": {
+   "t": "盾牌凹了，記得報帳。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt2": {
+   "t": "這下手很重喔。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_kill0": {
+   "t": "完工！收工！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill1": {
+   "t": "這根打得漂亮！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill2": {
+   "t": "驗收通過，下班！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_low0": {
+   "t": "今天……要提早收工了。",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low1": {
+   "t": "工程進度……落後了。",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low2": {
+   "t": "最後一樁，拚了！",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_melee0": {
+   "t": "近身？我這是打樁的！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee1": {
+   "t": "拿盾擋你啦！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee2": {
+   "t": "來得好，正好打樁！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss0": {
+   "t": "奇怪，今天地盤很滑。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss1": {
+   "t": "又打空了，浪費材料。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss2": {
+   "t": "你一直跑，我怎麼放樣！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_open0": {
+   "t": "開工啦！今天打一根！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open1": {
+   "t": "地基不穩，就打到穩！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open2": {
+   "t": "安全帽戴好，開工！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow0": {
+   "t": "結構快不行了喔，少年。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow1": {
+   "t": "再一樁就塌啦！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow2": {
+   "t": "這棟要拆囉！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pStag0": {
+   "t": "地基鬆了！準備打樁！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag1": {
+   "t": "對準了！別動！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag2": {
+   "t": "站不穩？剛好打下去！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_stag0": {
+   "t": "頭暈……安全帽有戴的說。",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag1": {
+   "t": "鷹架倒了！",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag2": {
+   "t": "休息一下……再開工。",
+   "k": "taunt",
+   "e": "panic"
+  }
+ },
+ "keel": {
+  "t_allyDown0": {
+   "t": "他守到了最後。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown1": {
+   "t": "願你安息，同袍。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown2": {
+   "t": "少一面盾。我補上。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_dodge0": {
+   "t": "……身手不凡。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge1": {
+   "t": "不愧是你。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge2": {
+   "t": "我的盾，追不上你。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_down0": {
+   "t": "我的守護……結束了。",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down1": {
+   "t": "去吧……按鈕在前面。",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down2": {
+   "t": "……誓言，完成。",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_far0": {
+   "t": "不必躲。我不會離開這裡。",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far1": {
+   "t": "你終究要走過我。",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far2": {
+   "t": "路只有一條。",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_hitP0": {
+   "t": "這是誓言的重量。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP1": {
+   "t": "退下，登艦者。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP2": {
+   "t": "盾的後面，是方舟。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hurt0": {
+   "t": "我的盾還在。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt1": {
+   "t": "這點傷，不足掛齒。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt2": {
+   "t": "我還能守。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_kill0": {
+   "t": "安息吧。方舟會載著你。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill1": {
+   "t": "止步於此。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill2": {
+   "t": "……又一次，守住了。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_low0": {
+   "t": "我還在守……",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low1": {
+   "t": "最後的防線，是我。",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low2": {
+   "t": "按鈕……不能讓你碰。",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_melee0": {
+   "t": "刀鋒相向，也好。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee1": {
+   "t": "我的盾，就在這裡。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee2": {
+   "t": "近戰，我奉陪。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss0": {
+   "t": "……你看得穿我的盾。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss1": {
+   "t": "不急。你會走過來的。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss2": {
+   "t": "守，不必急。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_open0": {
+   "t": "以方舟之名，攔下你。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open1": {
+   "t": "止步，鑰匙。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open2": {
+   "t": "此處，由我守護。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow0": {
+   "t": "到此為止吧。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow1": {
+   "t": "你的旅程該停了。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow2": {
+   "t": "放下武器，我不追擊。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pStag0": {
+   "t": "站不穩了。退下吧。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag1": {
+   "t": "方舟的甲板，不容你站。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag2": {
+   "t": "倒下吧，我會為你默禱。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_stag0": {
+   "t": "……盾被打偏了。",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag1": {
+   "t": "腳下……不穩。",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag2": {
+   "t": "誓言不倒。",
+   "k": "taunt",
+   "e": "panic"
+  }
+ },
+ "rust": {
+  "t_allyDown0": {
+   "t": "喂！那堆零件是我的！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown1": {
+   "t": "別浪費！那台還能拆！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown2": {
+   "t": "我的人！……好啦，零件歸我。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_dodge0": {
+   "t": "喂！誰准你閃的！",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge1": {
+   "t": "滑得跟機油一樣欸！",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge2": {
+   "t": "欸欸，我的彈藥很貴耶！",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_down0": {
+   "t": "我的……天線……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down1": {
+   "t": "虧……虧到底了……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down2": {
+   "t": "別拆我……我自己會散……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_far0": {
+   "t": "躲什麼躲，出來談價錢！",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far1": {
+   "t": "跑那麼遠，運費很貴耶！",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far2": {
+   "t": "縮在那邊，跟寄居蟹一樣！",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_hitP0": {
+   "t": "哈！叮叮噹噹，好聽！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP1": {
+   "t": "這一下少說值三千！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP2": {
+   "t": "掉螺絲了喔，我幫你撿！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hurt0": {
+   "t": "痛痛痛！我的鈑金！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt1": {
+   "t": "我才剛修好的啦！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt2": {
+   "t": "這下修理費要你賠！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_kill0": {
+   "t": "收工！今天加菜！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill1": {
+   "t": "天線的帳，兩清啦！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill2": {
+   "t": "這台拆一拆，夠我吃一個月！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_low0": {
+   "t": "不妙，這台快變廢鐵了……",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low1": {
+   "t": "虧大了，這單虧大了！",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low2": {
+   "t": "我自己也要變零件了啦！",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_melee0": {
+   "t": "近身？我的烤漆啊！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee1": {
+   "t": "用砍的？很不專業欸！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee2": {
+   "t": "離我遠一點，會刮傷啦！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss0": {
+   "t": "奇怪，準星是撿來的嗎？",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss1": {
+   "t": "算了，彈藥本來就撿來的！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss2": {
+   "t": "別動啦！讓我打一下！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_open0": {
+   "t": "喂！這片廢鐵是我先看到的！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open1": {
+   "t": "天線的帳，今天一起算！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open2": {
+   "t": "你那身零件，我估過價了！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow0": {
+   "t": "再撐一下嘛，零件會刮花！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow1": {
+   "t": "快散了快散了，我來收！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow2": {
+   "t": "別爆太碎，不好賣啦！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pStag0": {
+   "t": "站不穩？跪下來給我估價！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag1": {
+   "t": "哈哈，晃成那樣！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag2": {
+   "t": "別動，我在拆了！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_stag0": {
+   "t": "等、等一下！卡住了！",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag1": {
+   "t": "哇啊，螺絲鬆了！",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag2": {
+   "t": "暫停暫停！這次不算！",
+   "k": "taunt",
+   "e": "panic"
+  }
+ },
+ "spire": {
+  "t_allyDown0": {
+   "t": "喂！那是我的弟兄！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown1": {
+   "t": "我的人不會白死！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown2": {
+   "t": "下面的，給我撐住！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_dodge0": {
+   "t": "喔？有兩下子嘛。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge1": {
+   "t": "躲得漂亮！可惜在下面。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge2": {
+   "t": "哼，運氣好而已。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_down0": {
+   "t": "我……掉下去了……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down1": {
+   "t": "我的家……別賣掉……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down2": {
+   "t": "高度……不夠了……",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_far0": {
+   "t": "躲在下面發抖嗎？",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far1": {
+   "t": "在高處，我什麼都看得到。",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far2": {
+   "t": "掩體？從上面看一清二楚！",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_hitP0": {
+   "t": "從上面打下來，就是爽！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP1": {
+   "t": "看清楚了嗎？這叫技術！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP2": {
+   "t": "哈！高度差的威力！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hurt0": {
+   "t": "嘖！敢打我的機體！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt1": {
+   "t": "誰准你往上打的！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt2": {
+   "t": "這一下……還算可以。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_kill0": {
+   "t": "地面人，掉下去吧！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill1": {
+   "t": "這就是掘骸者的地盤！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill2": {
+   "t": "看到了嗎？技術差距！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_low0": {
+   "t": "我不會從自己家掉下去！",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low1": {
+   "t": "掘骸者……不認輸！",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low2": {
+   "t": "這座構造體……是我的……",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_melee0": {
+   "t": "爬上來了？有膽！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee1": {
+   "t": "在這種高度跟我近身？",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee2": {
+   "t": "敢在邊緣跟我砍？",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss0": {
+   "t": "風太亂了，不算！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss1": {
+   "t": "嘖，換個角度！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss2": {
+   "t": "一直跑來跑去，真難看！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_open0": {
+   "t": "哈！地面人，抬頭看我！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open1": {
+   "t": "歡迎來我家，門票是你的命！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open2": {
+   "t": "這種高度，你爬得上來嗎？",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow0": {
+   "t": "掉下去吧，底下很深喔！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow1": {
+   "t": "地面人就是撐不久。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow2": {
+   "t": "要我拉你一把嗎？才怪！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pStag0": {
+   "t": "站不穩？這裡風很大喔！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag1": {
+   "t": "哈哈！腳底沒平台了吧！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag2": {
+   "t": "跪著仰望我，剛剛好。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_stag0": {
+   "t": "什……平台塌了？",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag1": {
+   "t": "哇！差點掉下去！",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag2": {
+   "t": "可惡，踩空了！",
+   "k": "taunt",
+   "e": "panic"
+  }
+ },
+ "zenith": {
+  "t_allyDown0": {
+   "t": "他們不知道自己在守什麼。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown1": {
+   "t": "別看他們。看天空。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown2": {
+   "t": "……他們也只是被雇來的。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_dodge0": {
+   "t": "對，就是這樣飛。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge1": {
+   "t": "你學得很快。一直都是。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge2": {
+   "t": "漂亮。我以前也這樣閃。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_down0": {
+   "t": "去吧。這次……看清楚。",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down1": {
+   "t": "天空……好安靜。",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down2": {
+   "t": "終於……可以降落了。",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_far0": {
+   "t": "躲在下面，看不到天空。",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far1": {
+   "t": "掩體擋不住雲。",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far2": {
+   "t": "上來。我在等你。",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_hitP0": {
+   "t": "你飛得太低了。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP1": {
+   "t": "別只看前面。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP2": {
+   "t": "被地面拖住了吧。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hurt0": {
+   "t": "……很好。比上次重。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt1": {
+   "t": "你變強了。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt2": {
+   "t": "痛是好事，代表還醒著。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_kill0": {
+   "t": "還不是時候。睡吧。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill1": {
+   "t": "下次，飛高一點。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill2": {
+   "t": "……抱歉。再來一次吧。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_low0": {
+   "t": "夠了，我看到了。",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low1": {
+   "t": "這樣就好。……繼續往上。",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low2": {
+   "t": "我已經飛不了多久了。",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_melee0": {
+   "t": "近身？你還是老樣子。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee1": {
+   "t": "刀，比槍誠實。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee2": {
+   "t": "靠近一點，我有話說。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss0": {
+   "t": "……我老了嗎。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss1": {
+   "t": "你的軌跡，我讀不完了。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss2": {
+   "t": "高空的風變了。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_open0": {
+   "t": "上來吧。天空很大。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open1": {
+   "t": "你的飛法，我很熟。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open2": {
+   "t": "又是這條航線。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow0": {
+   "t": "不要急著上去。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow1": {
+   "t": "停下來吧，還來得及。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow2": {
+   "t": "這樣飛，到不了的。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pStag0": {
+   "t": "我也在這裡跌過。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag1": {
+   "t": "失速了。慢慢來。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag2": {
+   "t": "……站起來，你還沒到。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_stag0": {
+   "t": "失速……好久沒這樣了。",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag1": {
+   "t": "……你打得到我了。",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag2": {
+   "t": "天空晃了一下。",
+   "k": "taunt",
+   "e": "panic"
+  }
+ }
+}

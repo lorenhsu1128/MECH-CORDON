@@ -171,5 +171,6 @@ import './game/tips.js'; // 載入畫面與轉場畫面的提示
 import './game/view-tr.js'; // 視角切換的運鏡
 import './game/torus.js'; // 無邊界地圖：遊戲端的東西搬到參考點附近
 import './game/perf-rec.js'; // 遊戲內的效能紀錄（給平板等實機量卡頓）
+import './game/taunts.js'; // 敵人的垃圾話與 Boss 駕駛員的對白（docs/boss-pilot-design.md）
 
 new Game();

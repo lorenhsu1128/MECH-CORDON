@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "overcast",
+  "name": "OVERCAST",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】LEVIATHAN 的駕駛員：卡斯特隆空中艦隊的提督，傲慢，總是「從雲上看你們」。\n\n【外觀的年紀】男角一律看起來年輕（tools/charagen-refs/male_*.jpg）：臉是二十到三十出頭的動漫臉，劇本上的年紀只表現在髮色、傷疤、服裝與神情。\n【臉】冷淡輕蔑的灰色眼睛、高挺的鼻樑。\n【髮型】梳得整齊的銀色短髮。\n【服裝】黑白為底＋雲灰（#a0a8b8）：灰色的提督大衣、披風、高領、銀色肩章、勳綬。\n【姿勢】p1：大腿以上，雙手背在身後、俯視鏡頭。\n【表情】共用 8＋招牌：輕蔑、動怒。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1boy, solo, (adult:1.2), young man, male focus, silver hair, short hair, slicked hair, grey eyes, half-closed eyes, disdain, closed mouth, admiral coat, cape, high collar, silver epaulettes, sash, hands behind back, looking down at viewer, black and white color scheme, grey accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, old man, elderly, wrinkles, bald, fat, 1girl, androgynous, child, beard, long hair, blue, red, green"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "sneer",
+      "name": "輕蔑",
+      "prompt": "Make the character look down with a disdainful sneer.",
+      "tags": "disdain, smirk, looking down"
+    },
+    {
+      "id": "irritated",
+      "name": "動怒",
+      "prompt": "Make the character look irritated, brows drawn, mouth tight.",
+      "tags": "angry, frown"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_1147287511.webp",
+          "seed": 1147287511
+        },
+        {
+          "file": "p1_cand_943228247.webp",
+          "seed": 943228247
+        },
+        {
+          "file": "p1_cand_1824307489.webp",
+          "seed": 1824307489
+        },
+        {
+          "file": "p1_cand_678842105.webp",
+          "seed": 678842105
+        },
+        {
+          "file": "p1_cand_829684971.webp",
+          "seed": 829684971
+        },
+        {
+          "file": "p1_cand_1583871886.webp",
+          "seed": 1583871886
+        },
+        {
+          "file": "p1_cand_1253506123.webp",
+          "seed": 1253506123
+        },
+        {
+          "file": "p1_cand_720345212.webp",
+          "seed": 720345212
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "m",
+    "age": "劇本上四十歲",
+    "color": "#a0a8b8",
+    "note": "LEVIATHAN 的駕駛員：卡斯特隆空中艦隊的提督，傲慢，總是「從雲上看你們」。"
+  },
+  "t": 1796345801815
+}

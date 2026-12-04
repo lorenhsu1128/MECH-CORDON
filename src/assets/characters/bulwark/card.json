@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "bulwark",
+  "name": "BULWARK",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】AEGIS 的駕駛員：Reefhold 防衛艦隊的艦長、UNDERTOW 的姊姊，驕傲、軍人式的禮節。\n\n【臉】堅定的深藍色眼睛、端正的臉。\n【髮型】深藍色的長直髮。\n【服裝】黑白為底＋海藍（#3080d0）：海軍風的艦長大衣（金色鈕扣）、帽子上的珊瑚徽章、白手套、腰間的軍刀。\n【姿勢】p1：大腿以上，挺直站立、一手扶著軍刀。\n【表情】共用 8＋招牌：號令、堅守。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1girl, solo, young woman, slender, dark blue hair, long hair, straight hair, dark blue eyes, determined, closed mouth, naval captain coat, gold buttons, captain hat with coral emblem, white gloves, saber at waist, hand on saber, standing straight, black and white color scheme, sea blue accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, child, loli, cleavage, navel, (large breasts:1.3), (midriff:1.4), crop top, short hair, smile, red, yellow, green"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "command",
+      "name": "號令",
+      "prompt": "Make the character give a command: mouth open, eyes sharp.",
+      "tags": "shouting, serious"
+    },
+    {
+      "id": "resolve",
+      "name": "堅守",
+      "prompt": "Make the character look resolute with a firm closed mouth.",
+      "tags": "determined, serious"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_457994695.webp",
+          "seed": 457994695
+        },
+        {
+          "file": "p1_cand_497040957.webp",
+          "seed": 497040957
+        },
+        {
+          "file": "p1_cand_1589377456.webp",
+          "seed": 1589377456
+        },
+        {
+          "file": "p1_cand_618205903.webp",
+          "seed": 618205903
+        },
+        {
+          "file": "p1_cand_1784128544.webp",
+          "seed": 1784128544
+        },
+        {
+          "file": "p1_cand_1278775045.webp",
+          "seed": 1278775045
+        },
+        {
+          "file": "p1_cand_206390612.webp",
+          "seed": 206390612
+        },
+        {
+          "file": "p1_cand_1237695251.webp",
+          "seed": 1237695251
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "f",
+    "age": "劇本上三十歲",
+    "color": "#3080d0",
+    "note": "AEGIS 的駕駛員：Reefhold 防衛艦隊的艦長、UNDERTOW 的姊姊，驕傲、軍人式的禮節。"
+  },
+  "t": 1796345727488
+}

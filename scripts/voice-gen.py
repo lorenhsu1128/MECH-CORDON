@@ -119,6 +119,7 @@ STYLE = {
     'brief': '當面交代委託、清楚平穩',
     'shout': '大聲喊叫、急促',
     'low': '警戒、壓低聲音',
+    'taunt': '對著敵人挑釁、帶著情緒',  # 敵人的垃圾話（docs/boss-pilot-design.md）
 }
 # 表情 → 語氣指示（語音 v2：docs/cine-redesign-design.md，2026-11-12 使用者定案照表情的語氣）。表情是 lines.json 的 e
 # （voice-lines.js 以 data/line-expr.js 的 lineExpr 標上；平常 neutral 沒有 e、不加）；角色的招牌表情也在這裡

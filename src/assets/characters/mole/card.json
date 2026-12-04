@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "mole",
+  "name": "MOLE",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】SANDWORM 的駕駛員：深層鑽探駕駛員、守門人，和鑽地機神經相連太久，怕光怕吵、說話像野獸低語。\n\n【臉】蒼白的皮膚、黑眼圈、瞇著的淡金色眼睛、尖尖的犬齒。\n【髮型】亂長的灰褐色長髮、沾著泥土。\n【服裝】黑白為底＋泥褐色（#a08060）：厚重的鑽探護目鏡推在額頭、脖子與手臂接著黑色的管線、破舊的連身工作服、袖子破了、手套。\n【姿勢】p1：大腿以上，駝著背、雙手抱著自己、從瀏海下往上瞄鏡頭。\n【表情】共用 8＋招牌：畏光、尖笑。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1girl, solo, young woman, slender, pale skin, dark circles under eyes, squinting, pale yellow eyes, fang, grey-brown hair, long hair, messy hair, dirt on hair, goggles on forehead, black cables attached to neck and arms, worn coveralls, torn sleeves, gloves, hunched, hugging self, looking up, black and white color scheme, brown accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, child, loli, cleavage, navel, (large breasts:1.3), (midriff:1.4), crop top, smile, short hair, blue, green, red"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "flinch",
+      "name": "畏光",
+      "prompt": "Make the character flinch from bright light: eyes squeezed shut, teeth gritted.",
+      "tags": "closed eyes, wince, clenched teeth"
+    },
+    {
+      "id": "cackle",
+      "name": "尖笑",
+      "prompt": "Make the character cackle: wide crazed eyes, mouth wide open laughing.",
+      "tags": "crazy eyes, open mouth, laughing"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_119336146.webp",
+          "seed": 119336146
+        },
+        {
+          "file": "p1_cand_853913684.webp",
+          "seed": 853913684
+        },
+        {
+          "file": "p1_cand_1701727905.webp",
+          "seed": 1701727905
+        },
+        {
+          "file": "p1_cand_579701482.webp",
+          "seed": 579701482
+        },
+        {
+          "file": "p1_cand_1950494055.webp",
+          "seed": 1950494055
+        },
+        {
+          "file": "p1_cand_52126123.webp",
+          "seed": 52126123
+        },
+        {
+          "file": "p1_cand_197936377.webp",
+          "seed": 197936377
+        },
+        {
+          "file": "p1_cand_1148524953.webp",
+          "seed": 1148524953
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "f",
+    "age": "劇本上不明（二十多歲）",
+    "color": "#a08060",
+    "note": "SANDWORM 的駕駛員：深層鑽探駕駛員、守門人，和鑽地機神經相連太久，怕光怕吵、說話像野獸低語。"
+  },
+  "t": 1796344758853
+}

@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "ac_rain",
+  "name": "RAIN",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】具名 AC RAIN（導彈型）：憂鬱的詩人，把導彈齊射叫「下雨」。\n\n【外觀的年紀】男角一律看起來年輕（tools/charagen-refs/male_*.jpg）：臉是二十到三十出頭的動漫臉，劇本上的年紀只表現在髮色、傷疤、服裝與神情。\n【臉】憂鬱的藍色眼睛、淡淡的黑眼圈。\n【髮型】濕漉漉的深藍色中長髮。\n【服裝】黑白為底＋雨藍（#7090c0）：半透明的雨衣（深藍色）、高領、手上拿著一本小筆記本。\n【姿勢】p1：大腿以上，低頭看著攤開的手掌、像在接雨。\n【表情】共用 8＋招牌：嘆息、淡笑。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1boy, solo, (adult:1.2), young man, male focus, dark blue hair, medium hair, wet hair, blue eyes, melancholic, dark circles, raincoat, translucent raincoat, high collar, small notebook, looking at palm, black and white color scheme, blue accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, old man, elderly, wrinkles, bald, fat, 1girl, androgynous, child, beard, smile, red, yellow"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "sigh",
+      "name": "嘆息",
+      "prompt": "Make the character sigh softly with half-closed eyes.",
+      "tags": "half-closed eyes, sigh"
+    },
+    {
+      "id": "quiet_smile",
+      "name": "淡笑",
+      "prompt": "Make the character give a faint melancholy smile.",
+      "tags": "slight smile, sad"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_1959299866.webp",
+          "seed": 1959299866
+        },
+        {
+          "file": "p1_cand_574960669.webp",
+          "seed": 574960669
+        },
+        {
+          "file": "p1_cand_980403417.webp",
+          "seed": 980403417
+        },
+        {
+          "file": "p1_cand_654081661.webp",
+          "seed": 654081661
+        },
+        {
+          "file": "p1_cand_296874010.webp",
+          "seed": 296874010
+        },
+        {
+          "file": "p1_cand_1402100937.webp",
+          "seed": 1402100937
+        },
+        {
+          "file": "p1_cand_1201954315.webp",
+          "seed": 1201954315
+        },
+        {
+          "file": "p1_cand_1939057615.webp",
+          "seed": 1939057615
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "m",
+    "age": "劇本上二十八歲",
+    "color": "#7090c0",
+    "note": "具名 AC RAIN（導彈型）：憂鬱的詩人，把導彈齊射叫「下雨」。"
+  },
+  "t": 1796346913750
+}

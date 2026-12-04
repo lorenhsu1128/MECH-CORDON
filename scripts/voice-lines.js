@@ -166,6 +166,40 @@ async function main() {
           ...(BARK_EXPR[ev] ? { e: BARK_EXPR[ev] } : {}),
         }),
     );
+  // 8. Boss 駕駛員的對白（data/boss-lines.js，通訊框）與敵人的垃圾話（data/taunts.js，鍵＝t_<事件><編號>；
+  //    一般敵兵與宿敵系統的 n_<事件><編號> 收在 grunt）：docs/boss-pilot-design.md
+  const { BOSS_LINES, BOSS_TALK_EV } = await imp('data/boss-lines.js');
+  const { TAUNTS, TAUNT_EV, TAUNT_EXPR, tauntKey } = await imp('data/taunts.js');
+  const { PILOT_IDS } = await imp('data/pilots.js');
+  for (const id of PILOT_IDS) SPK.add(id);
+  for (const B of Object.values(BOSS_LINES)) {
+    const one = (L, ev) => {
+      for (const x of L || [])
+        Array.isArray(x)
+          ? add(x[0], x[1], 'comm', 'Boss 對白', { ev })
+          : add(B.pilot, x, 'comm', 'Boss 對白', { ev });
+    };
+    const evs = (o) => {
+      for (const ev of BOSS_TALK_EV) if (o && o[ev]) one(o[ev], 'boss_' + ev);
+    };
+    evs(B);
+    evs(B.free);
+    evs(B.echo);
+    for (const s of Object.values(B.sid || {})) evs(s);
+    for (const c of Object.values(B.route || {})) for (const r of Object.values(c)) evs(r);
+  }
+  for (const sp of Object.keys(TAUNTS)) {
+    const tgt = sp === 'grunt' || sp === 'nem' ? 'grunt' : sp;
+    if (tgt !== 'grunt' && !SPK.has(sp)) continue;
+    const L = (lines[tgt] = lines[tgt] || {});
+    for (const ev of Object.keys(TAUNTS[sp]))
+      TAUNTS[sp][ev].forEach((t, i) => {
+        const k =
+          TAUNT_EV[ev] && TAUNT_EV[ev].shout ? 'shout' : ev === 'low' || ev === 'down' ? 'low' : 'taunt';
+        L[tauntKey(sp, ev, i)] = { t, k, ...(TAUNT_EXPR[ev] ? { e: TAUNT_EXPR[ev] } : {}) };
+        n['垃圾話'] = (n['垃圾話'] || 0) + 1;
+      });
+  }
   // 5. 過場動畫
   const { CINES } = await imp('data/cine/index.js');
   const { CHOICES } = await imp('data/campaign.js');

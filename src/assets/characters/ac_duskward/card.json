@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "ac_duskward",
+  "name": "DUSKWARD",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】具名 AC DUSKWARD（三雷射）：優雅的貴族式傭兵，談吐講究，喜歡黃昏。\n\n【外觀的年紀】男角一律看起來年輕（tools/charagen-refs/male_*.jpg）：臉是二十到三十出頭的動漫臉，劇本上的年紀只表現在髮色、傷疤、服裝與神情。\n【臉】優雅的紫紅色眼睛、從容的微笑。\n【髮型】梳理整齊的深紫色長髮綁成低馬尾。\n【服裝】黑白為底＋黃昏紫（#c080c0）：燕尾服式的駕駛服、領巾、白手套、胸口的玫瑰胸針。\n【姿勢】p1：大腿以上，一手放在胸前行禮。\n【表情】共用 8＋招牌：行禮、不屑。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1boy, solo, (adult:1.2), young man, male focus, dark purple hair, long hair, low ponytail, magenta eyes, elegant smile, tailcoat pilot suit, cravat, white gloves, rose brooch, hand on chest, bowing slightly, black and white color scheme, purple accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, old man, elderly, wrinkles, bald, fat, 1girl, androgynous, child, beard, short hair, red, green"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "bow",
+      "name": "行禮",
+      "prompt": "Make the character close his eyes with a graceful smile, as if bowing.",
+      "tags": "closed eyes, smile"
+    },
+    {
+      "id": "disdain",
+      "name": "不屑",
+      "prompt": "Make the character look elegantly disdainful.",
+      "tags": "disdain, half-closed eyes"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_513942539.webp",
+          "seed": 513942539
+        },
+        {
+          "file": "p1_cand_1662619081.webp",
+          "seed": 1662619081
+        },
+        {
+          "file": "p1_cand_436671439.webp",
+          "seed": 436671439
+        },
+        {
+          "file": "p1_cand_617071803.webp",
+          "seed": 617071803
+        },
+        {
+          "file": "p1_cand_911373585.webp",
+          "seed": 911373585
+        },
+        {
+          "file": "p1_cand_311432704.webp",
+          "seed": 311432704
+        },
+        {
+          "file": "p1_cand_410991993.webp",
+          "seed": 410991993
+        },
+        {
+          "file": "p1_cand_908839289.webp",
+          "seed": 908839289
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "m",
+    "age": "劇本上三十歲",
+    "color": "#c080c0",
+    "note": "具名 AC DUSKWARD（三雷射）：優雅的貴族式傭兵，談吐講究，喜歡黃昏。"
+  },
+  "t": 1796347135879
+}

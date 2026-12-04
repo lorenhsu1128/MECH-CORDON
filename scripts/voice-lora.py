@@ -473,8 +473,16 @@ lora:
     t0 = time.time()
     env = {**os.environ, 'PYTHONIOENCODING': 'utf-8', 'PYTHONUTF8': '1'}
     log = open(os.path.join(out, 'train.log'), 'w', encoding='utf-8')
-    r = subprocess.run([sys.executable, os.path.join(VX, 'src', 'scripts', 'train_voxcpm_finetune.py'), '--config_path', cfg],
-                       cwd=os.path.join(VX, 'src'), env=env, stdout=log, stderr=subprocess.STDOUT)
+    # 官方原始碼（tools/voxcpm/src）沒有時改用 scripts/voice-lora-train.py：只用已安裝的 voxcpm 套件組出同樣的訓練，
+    # 吃同一份 YAML、輸出同樣格式的 LoRA（ckpt/step_<步數>/lora_weights.safetensors＋lora_config.json）
+    official = os.path.join(VX, 'src', 'scripts', 'train_voxcpm_finetune.py')
+    if os.path.exists(official):
+        script, cwd = official, os.path.join(VX, 'src')
+    else:
+        script, cwd = os.path.join(ROOT, 'scripts', 'voice-lora-train.py'), ROOT
+        print(f'  {v} 沒有官方的訓練腳本（{official}），改用 scripts/voice-lora-train.py', flush=True)
+    r = subprocess.run([sys.executable, script, '--config_path', cfg],
+                       cwd=cwd, env=env, stdout=log, stderr=subprocess.STDOUT)
     log.close()
     if r.returncode != 0:
         sys.exit(f'{v} 訓練失敗（看 {os.path.join(out, "train.log")}）')

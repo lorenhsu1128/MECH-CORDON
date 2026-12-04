@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "stoker",
+  "name": "STOKER",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】HEARTH 的駕駛員：方舟的機關長、守門人，把反應爐當成自己的心臟，溫和、疲憊。「它在跳。」\n\n【外觀的年紀】男角一律看起來年輕（tools/charagen-refs/male_*.jpg）：臉是二十到三十出頭的動漫臉，劇本上的年紀只表現在髮色、傷疤、服裝與神情。\n【臉】溫和疲憊的橙褐色眼睛、黑眼圈、臉上的煤灰。\n【髮型】深色的捲髮。\n【服裝】黑白為底＋爐火橙（#ff9060）：煤灰的機關服、厚手套、胸前掛著像心跳計的儀表、腰間的扳手。\n【姿勢】p1：大腿以上，一手按在胸前的儀表上、溫和地看鏡頭。\n【表情】共用 8＋招牌：傾聽、疲憊。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1boy, solo, (adult:1.2), young man, male focus, dark hair, curly hair, orange-brown eyes, tired eyes, dark circles, soot on face, gentle, closed mouth, engineer uniform, thick gloves, gauge on chest, hand on chest, wrench at waist, black and white color scheme, orange accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, old man, elderly, wrinkles, bald, fat, 1girl, androgynous, child, beard, long hair, blue, green"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "listen",
+      "name": "傾聽",
+      "prompt": "Make the character close his eyes, listening to a heartbeat.",
+      "tags": "closed eyes, calm"
+    },
+    {
+      "id": "weary",
+      "name": "疲憊",
+      "prompt": "Make the character smile wearily, eyes half closed.",
+      "tags": "tired, weak smile"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_312727165.webp",
+          "seed": 312727165
+        },
+        {
+          "file": "p1_cand_501272018.webp",
+          "seed": 501272018
+        },
+        {
+          "file": "p1_cand_450547499.webp",
+          "seed": 450547499
+        },
+        {
+          "file": "p1_cand_2086615542.webp",
+          "seed": 2086615542
+        },
+        {
+          "file": "p1_cand_1665730827.webp",
+          "seed": 1665730827
+        },
+        {
+          "file": "p1_cand_1692365303.webp",
+          "seed": 1692365303
+        },
+        {
+          "file": "p1_cand_1183513730.webp",
+          "seed": 1183513730
+        },
+        {
+          "file": "p1_cand_258914650.webp",
+          "seed": 258914650
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "m",
+    "age": "劇本上四十歲",
+    "color": "#ff9060",
+    "note": "HEARTH 的駕駛員：方舟的機關長、守門人，把反應爐當成自己的心臟，溫和、疲憊。「它在跳。」"
+  },
+  "t": 1796346470340
+}

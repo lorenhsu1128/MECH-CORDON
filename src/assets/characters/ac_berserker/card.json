@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "ac_berserker",
+  "name": "BERSERKER",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】具名 AC BERSERKER（突擊型）：狂笑的戰鬥狂，越打越興奮。\n\n【臉】瘋狂的紅色眼睛、臉上的傷疤、露出牙齒的狂笑。\n【髮型】亂翹的黑紅色長髮。\n【服裝】黑白為底＋血紅（#ff3030）：撕破袖子的駕駛服、繃帶纏著手臂、爪狀的手甲。\n【姿勢】p1：大腿以上，雙手張開爪子、往前撲。\n【表情】共用 8＋招牌：狂笑、咆哮。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1girl, solo, young woman, slender, black hair, red hair, long hair, messy hair, red eyes, crazy eyes, scar on face, crazy grin, teeth, torn sleeves, pilot suit, bandaged arms, claw gauntlets, lunging, black and white color scheme, red accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, child, loli, cleavage, navel, (large breasts:1.3), (midriff:1.4), crop top, short hair, blue, green"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "frenzy",
+      "name": "狂笑",
+      "prompt": "Make the character laugh maniacally, eyes wide.",
+      "tags": "crazy laugh, wide eyes"
+    },
+    {
+      "id": "snarl",
+      "name": "咆哮",
+      "prompt": "Make the character snarl with bared teeth.",
+      "tags": "angry, clenched teeth"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_1714892598.webp",
+          "seed": 1714892598
+        },
+        {
+          "file": "p1_cand_580156808.webp",
+          "seed": 580156808
+        },
+        {
+          "file": "p1_cand_2142525814.webp",
+          "seed": 2142525814
+        },
+        {
+          "file": "p1_cand_1545182978.webp",
+          "seed": 1545182978
+        },
+        {
+          "file": "p1_cand_1315067355.webp",
+          "seed": 1315067355
+        },
+        {
+          "file": "p1_cand_1209689012.webp",
+          "seed": 1209689012
+        },
+        {
+          "file": "p1_cand_589777738.webp",
+          "seed": 589777738
+        },
+        {
+          "file": "p1_cand_1216647239.webp",
+          "seed": 1216647239
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "f",
+    "age": "劇本上二十五歲",
+    "color": "#ff3030",
+    "note": "具名 AC BERSERKER（突擊型）：狂笑的戰鬥狂，越打越興奮。"
+  },
+  "t": 1796346839960
+}

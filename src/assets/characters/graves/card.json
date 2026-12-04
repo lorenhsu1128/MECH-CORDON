@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "graves",
+  "name": "GRAVES",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】BASTILLE 的駕駛員：舊時代的砲兵長、簽署者的守門人。一板一眼、講射擊諸元。「射界淨空。」\n\n【外觀的年紀】男角一律看起來年輕（tools/charagen-refs/male_*.jpg）：臉是二十到三十出頭的動漫臉，劇本上的年紀只表現在髮色、傷疤、服裝與神情。\n【臉】方正的下巴、銳利的灰色眼睛、右眼戴單眼測距鏡、眉間的皺紋（神情嚴肅，不是老臉）。\n【髮型】灰色短髮剃得很短。\n【服裝】黑白為底＋砲銅色（#b08850）：舊式的軍帽、褪色的砲兵軍服（高領、銅色鈕扣）、胸前一排舊勳章、肩上的砲兵肩章、皮手套。\n【姿勢】p1：大腿以上，立正、一手握著指揮棒、看鏡頭。\n【表情】共用 8＋招牌：敬禮、下令。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1boy, solo, (adult:1.2), young man, male focus, grey hair, very short hair, grey eyes, monocle rangefinder over right eye, stern, serious, closed mouth, military peaked cap, faded artillery officer uniform, high collar, brass buttons, row of old medals, epaulettes, leather gloves, holding baton, standing at attention, black and white color scheme, bronze accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, old man, elderly, wrinkles, bald, fat, 1girl, androgynous, child, beard, mustache, smile, long hair, blue, green"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "salute",
+      "name": "敬禮",
+      "prompt": "Make the character give a stiff military salute with a stern face.",
+      "tags": "salute, serious"
+    },
+    {
+      "id": "bark",
+      "name": "下令",
+      "prompt": "Make the character bark an order: mouth open shouting, brows furrowed.",
+      "tags": "shouting, open mouth, frown"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_1917223583.webp",
+          "seed": 1917223583
+        },
+        {
+          "file": "p1_cand_1002495173.webp",
+          "seed": 1002495173
+        },
+        {
+          "file": "p1_cand_416227234.webp",
+          "seed": 416227234
+        },
+        {
+          "file": "p1_cand_851481891.webp",
+          "seed": 851481891
+        },
+        {
+          "file": "p1_cand_185158978.webp",
+          "seed": 185158978
+        },
+        {
+          "file": "p1_cand_1591187918.webp",
+          "seed": 1591187918
+        },
+        {
+          "file": "p1_cand_750813170.webp",
+          "seed": 750813170
+        },
+        {
+          "file": "p1_cand_1865982778.webp",
+          "seed": 1865982778
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "m",
+    "age": "劇本上五十歲",
+    "color": "#b08850",
+    "note": "BASTILLE 的駕駛員：舊時代的砲兵長、簽署者的守門人。一板一眼、講射擊諸元。「射界淨空。」"
+  },
+  "t": 1796344669291
+}

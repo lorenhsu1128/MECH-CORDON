@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "ac_longshot",
+  "name": "LONGSHOT",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】具名 AC LONGSHOT（狙擊型）：冷靜的老狙擊手，數數。「一發就夠。」\n\n【外觀的年紀】男角一律看起來年輕（tools/charagen-refs/male_*.jpg）：臉是二十到三十出頭的動漫臉，劇本上的年紀只表現在髮色、傷疤、服裝與神情。\n【臉】瞇著的淡藍色眼睛、冷靜的神情、臉頰的舊彈痕疤。\n【髮型】灰藍色的短髮、狙擊兜帽。\n【服裝】黑白為底＋淡藍（#a0c0e0）：狙擊手的兜帽斗篷、吉利服的布條、望遠鏡掛在胸前、手套。\n【姿勢】p1：大腿以上，一手扶著兜帽、半張臉藏在陰影。\n【表情】共用 8＋招牌：瞄準、冷笑。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1boy, solo, (adult:1.2), young man, male focus, blue-grey hair, short hair, hood, narrowed eyes, pale blue eyes, scar on cheek, calm, closed mouth, sniper hooded cloak, ghillie strips, binoculars on chest, gloves, hand on hood, black and white color scheme, pale blue accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, old man, elderly, wrinkles, bald, fat, 1girl, androgynous, child, beard, long hair, red, green"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "aim",
+      "name": "瞄準",
+      "prompt": "Make the character close one eye as if aiming.",
+      "tags": "one eye closed, focused"
+    },
+    {
+      "id": "smirk",
+      "name": "冷笑",
+      "prompt": "Make the character smirk coldly.",
+      "tags": "smirk"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_1688668469.webp",
+          "seed": 1688668469
+        },
+        {
+          "file": "p1_cand_712180175.webp",
+          "seed": 712180175
+        },
+        {
+          "file": "p1_cand_530683042.webp",
+          "seed": 530683042
+        },
+        {
+          "file": "p1_cand_1711602087.webp",
+          "seed": 1711602087
+        },
+        {
+          "file": "p1_cand_1198100605.webp",
+          "seed": 1198100605
+        },
+        {
+          "file": "p1_cand_2045764529.webp",
+          "seed": 2045764529
+        },
+        {
+          "file": "p1_cand_1217318892.webp",
+          "seed": 1217318892
+        },
+        {
+          "file": "p1_cand_487222104.webp",
+          "seed": 487222104
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "m",
+    "age": "劇本上四十歲",
+    "color": "#a0c0e0",
+    "note": "具名 AC LONGSHOT（狙擊型）：冷靜的老狙擊手，數數。「一發就夠。」"
+  },
+  "t": 1796346765532
+}

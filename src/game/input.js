@@ -1091,6 +1091,10 @@ Object.assign(Game.prototype, {
       this.ctrl.barks = e.target.value; // 敵兵的無線電喊話（game/voice.js 的 barkPlay）
       this.saveKeys();
     };
+    document.getElementById('ctrlTaunt').onchange = (e) => {
+      this.ctrl.taunt = e.target.value; // 敵人的垃圾話（game/taunts.js）
+      this.saveKeys();
+    };
     document.getElementById('ctrlBgm').onchange = (e) => {
       this.ctrl.bgm = e.target.value; // 戰鬥配樂（game/bgm.js）
       this.saveKeys();

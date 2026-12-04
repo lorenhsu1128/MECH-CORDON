@@ -20,7 +20,7 @@
 | 期 | 內容 | 狀態 |
 | --- | --- | --- |
 | 0 | 這份文件：劇本的改法、38 位的人設、程式、立繪、語音的設計 | 完成 |
-| 0.5 | 台詞：Boss 駕駛員的對白 `src/data/boss-lines.js`、垃圾話 `src/data/taunts.js`（第 5、6 節的規格） | |
+| 0.5 | 台詞：Boss 駕駛員的對白 `src/data/boss-lines.js`、垃圾話 `src/data/taunts.js`（第 5、6 節的規格） | 完成（2026-12-04） |
 | 1 | 程式：說話者登記、Boss 對白的事件、垃圾話系統、字幕條＋小頭像、設定、多人；沒有語音時只顯示字幕。冒煙測試 `testTaunts` | |
 | 2 | 立繪：38 位，照 `docs/portrait-qa-workflow.md`（零容忍、兩個獨立複查） | |
 | 3 | 語音：LoRA 訓練腳本 → 38 個新聲音（中文專用＋日文）→ 收集台詞、翻譯日文 → 產生全部新台詞（含既有角色的垃圾話） | |
@@ -307,4 +307,38 @@
 
 ## 8. 進度紀錄
 
-（每一期完成時補上：做了什麼、數量、踩到的坑。）
+### 第 0.5 期：台詞（2026-12-04）
+
+- 檔案：
+  - Boss 對白：`src/data/boss-lines-a.js`（前半 15 種）、`boss-lines-b.js`（後半 13 種＋8 隻機獸），由 `boss-lines.js` 合併並依出擊／抉擇／周目挑句子（`bossLines`）。
+  - 垃圾話：`taunts-boss-a.js`、`taunts-boss-b.js`（Boss 駕駛員與 CURATOR）、`taunts-ace.js`（宿敵 14＋KESTREL & BRANT）、`taunts-ac.js`（具名 AC、`grunt`、`nem`），由 `taunts.js` 合併。
+- 數量：垃圾話 56 位、2,380 句；Boss 對白（含覆寫的版本）584 句。台詞收集（`node scripts/voice-lines.js`）之後全部 4,904 句。
+- 決定：
+  - TRIAD 的三句依序是 α 狂暴／β 冷靜／γ 溫和的語氣，句子前面不加記號（語音會唸出來）。
+  - 宿敵系統升格的敵人叫玩家「傭兵」（`nemesis.js` 舊的 `NEM_LINES` 叫 KEYSTONE，沒改）。
+  - 守門人「記得你」的伏筆只到「又是你」「你好像來過」的程度；CURATOR 從第 1 章到第 7 章逐漸露出「不傷駕駛艙」。
+  - 雙機小隊的 `pilot` 寫 `iguazu`，台詞一律 `['iguazu'|'volta', …]` 兩人輪流；SOVEREIGN 的對白有霍斯特（`castron`）插話；CURATOR 第一次出現（c1b）有 ECHO 插話。
+
+### 第 1 期：程式（2026-12-04）
+
+- `src/data/pilots.js`：新說話者 38 位（併進 `SPEAKERS`）、Boss 種類 → 駕駛員、`pilotOf(e)`：
+  - 以名稱認宿敵、具名 AC、雙機小隊；`boss3Key` 認 Boss；`nemId`＝宿敵系統；有腳的雜兵＝敵兵。
+- `src/game/taunts.js`：
+  - `tauntTick`（主迴圈的 `aiDirectorTick` 之後，房主／單機）每格看玩家與敵人的狀態；`tauntSay` 決定誰講與頻率。
+  - `tauntPlay`（`SFX.barkSrc` 收到含「|」的鍵時）播放與字幕。
+  - Boss 對白：`bossTalkTick`／`bossTalk`（通訊框的佇列，播放中不講垃圾話），客機收 `btalk` 事件。
+- 掛勾：`MechEntity.takeDamage`（玩家的近戰 → `melee`）、`pqbCheck`（完美 QB → `dodge`）；`clearMission` 清 Boss 對白的狀態；字幕條 `subBar` 多一個指定名字的參數（宿敵系統的名字）。
+- 設定「敵人的垃圾話」`ctrl.taunt`（設定畫面的語音，敵兵的無線電喊話下面）。
+- `NET_VERSION` 11.69。
+- 語音工具：`scripts/voice-lines.js` 收 Boss 對白（`comm`）與垃圾話（`shout`／`low`／`taunt`），`voice-gen.py` 的語氣多一個 `taunt`。
+- 新角色在有語音之前只顯示字幕：`tauntPlay` 看 `voiceFolder`，不在 `CAST_IDS` 的不載入語音包。第 3 期產生語音後，把 38 位加進 `data/voice.js` 的 `CAST_IDS`。
+
+### 第 2 期：立繪（進行中）
+
+- 批次腳本 `scripts/pilot-portraits/`：
+  - `looks.mjs`：38 位的外觀設定卡、Danbooru 標籤、招牌表情。
+  - `stage-a.mjs`：建立角色卡、主圖候選 8 張、總表。
+  - `stage-b.mjs`：照 `picks.txt` 設主圖 → `auto --restart-comfy` → `qa`。
+  - `picks.txt`：Claude 挑的主圖編號。
+- RTX 4070：主圖 8 張約 75 秒。
+- 這台只有 Windows 內建的 PowerShell 5.1：`scripts/comfy-restart.ps1` 改成有 BOM 的 UTF-8，5.1 才讀得懂中文註解（自動完成的 `--restart-comfy` 用它）。`scripts/comfy-start.js` 在 See-through 的模型下載過時設 `HF_HUB_OFFLINE=1`。

@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "ac_volker",
+  "name": "VOLKER",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】具名 AC VOLKER（重砲台）：嚴謹的砲兵工程師，講規格與數據。\n\n【外觀的年紀】男角一律看起來年輕（tools/charagen-refs/male_*.jpg）：臉是二十到三十出頭的動漫臉，劇本上的年紀只表現在髮色、傷疤、服裝與神情。\n【臉】嚴謹的藍灰色眼睛、方框的工程眼鏡。\n【髮型】整齊的金色短髮、旁分。\n【服裝】黑白為底＋鋼藍（#6080a0）：工程師的連身服、口袋插著筆、手持寫字板、手套。\n【姿勢】p1：大腿以上，一手拿寫字板、一手推眼鏡。\n【表情】共用 8＋招牌：計算、滿意。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1boy, solo, (adult:1.2), young man, male focus, blonde hair, short hair, side-parted hair, blue-grey eyes, square glasses, serious, closed mouth, engineer coveralls, pens in pocket, holding clipboard, pushing up glasses, gloves, black and white color scheme, steel blue accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, old man, elderly, wrinkles, bald, fat, 1girl, androgynous, child, beard, long hair, red, green"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "calc",
+      "name": "計算",
+      "prompt": "Make the character frown in concentration, looking at a clipboard.",
+      "tags": "looking down, frown"
+    },
+    {
+      "id": "satisfied",
+      "name": "滿意",
+      "prompt": "Make the character nod with a small satisfied smile.",
+      "tags": "slight smile, closed eyes"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_548390695.webp",
+          "seed": 548390695
+        },
+        {
+          "file": "p1_cand_1077656577.webp",
+          "seed": 1077656577
+        },
+        {
+          "file": "p1_cand_10024896.webp",
+          "seed": 10024896
+        },
+        {
+          "file": "p1_cand_1386065956.webp",
+          "seed": 1386065956
+        },
+        {
+          "file": "p1_cand_1677280099.webp",
+          "seed": 1677280099
+        },
+        {
+          "file": "p1_cand_1118473959.webp",
+          "seed": 1118473959
+        },
+        {
+          "file": "p1_cand_941673266.webp",
+          "seed": 941673266
+        },
+        {
+          "file": "p1_cand_1308243310.webp",
+          "seed": 1308243310
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "m",
+    "age": "劇本上三十五歲",
+    "color": "#6080a0",
+    "note": "具名 AC VOLKER（重砲台）：嚴謹的砲兵工程師，講規格與數據。"
+  },
+  "t": 1796347357373
+}

@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "rook",
+  "name": "ROOK",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】HELIOS 的駕駛員：獨立的空中運輸傭兵艦長，誰付錢就替誰飛，油腔滑調但重承諾。「載貨不問貨。」\n\n【外觀的年紀】男角一律看起來年輕（tools/charagen-refs/male_*.jpg）：臉是二十到三十出頭的動漫臉，劇本上的年紀只表現在髮色、傷疤、服裝與神情。\n【臉】慵懶的金褐色眼睛、下巴的鬍渣、嘴角叼著一根沒點的菸。\n【髮型】亂翹的棕色頭髮、頭頂歪戴艦長帽。\n【服裝】黑白為底＋琥珀色（#e0a040）：舊的飛行夾克（毛領、琥珀色臂章）、墨鏡掛在領口、手套、皮帶上的鑰匙串。\n【姿勢】p1：大腿以上，一手插口袋、一手把帽子往上推、斜眼笑。\n【表情】共用 8＋招牌：奸笑、談價。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1boy, solo, (adult:1.2), young man, male focus, brown hair, messy hair, captain hat, tilted hat, amber eyes, half-closed eyes, stubble, unlit cigarette in mouth, smirk, aviator jacket, fur collar, amber armband, sunglasses hanging on collar, gloves, hand in pocket, black and white color scheme, amber accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, old man, elderly, wrinkles, bald, fat, 1girl, androgynous, child, beard, long hair, blue, green"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "grin",
+      "name": "奸笑",
+      "prompt": "Make the character grin slyly with the cigarette between his teeth.",
+      "tags": "grin, sly"
+    },
+    {
+      "id": "deal",
+      "name": "談價",
+      "prompt": "Make the character raise one eyebrow as if haggling, a crooked smile.",
+      "tags": "raised eyebrow, smirk"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_1707031748.webp",
+          "seed": 1707031748
+        },
+        {
+          "file": "p1_cand_873552028.webp",
+          "seed": 873552028
+        },
+        {
+          "file": "p1_cand_1645345127.webp",
+          "seed": 1645345127
+        },
+        {
+          "file": "p1_cand_300450959.webp",
+          "seed": 300450959
+        },
+        {
+          "file": "p1_cand_2031618837.webp",
+          "seed": 2031618837
+        },
+        {
+          "file": "p1_cand_306013429.webp",
+          "seed": 306013429
+        },
+        {
+          "file": "p1_cand_1446681466.webp",
+          "seed": 1446681466
+        },
+        {
+          "file": "p1_cand_86496898.webp",
+          "seed": 86496898
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "m",
+    "age": "劇本上四十歲",
+    "color": "#e0a040",
+    "note": "HELIOS 的駕駛員：獨立的空中運輸傭兵艦長，誰付錢就替誰飛，油腔滑調但重承諾。「載貨不問貨。」"
+  },
+  "t": 1796344906974
+}

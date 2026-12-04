@@ -1,0 +1,86 @@
+[08:36:26] graves：開始
+[08:37:49] graves：主圖候選完成（82 秒）
+[08:37:49] 第一段全部完成
+[08:38:04] graves：已經有候選，略過
+[08:38:04] mole：開始
+[08:39:18] mole：主圖候選完成（74 秒）
+[08:39:18] vane：開始
+[08:40:32] vane：主圖候選完成（74 秒）
+[08:40:32] rook：開始
+[08:41:46] rook：主圖候選完成（74 秒）
+[08:41:46] trench：開始
+[08:43:01] trench：主圖候選完成（74 秒）
+[08:43:01] dispatch：開始
+[08:44:16] dispatch：主圖候選完成（74 秒）
+[08:44:16] soot：開始
+[08:45:31] soot：主圖候選完成（75 秒）
+[08:45:31] hound：開始
+[08:46:45] hound：主圖候選完成（74 秒）
+[08:46:45] glass：開始
+[08:47:59] glass：主圖候選完成（74 秒）
+[08:47:59] halo：開始
+[08:49:14] halo：主圖候選完成（74 秒）
+[08:49:14] weaver：開始
+[08:50:29] weaver：主圖候選完成（75 秒）
+[08:50:29] triad：開始
+[08:51:43] triad：主圖候選完成（74 秒）
+[08:51:43] snare：開始
+[08:52:58] snare：主圖候選完成（75 秒）
+[08:52:58] verdict：開始
+[08:54:13] verdict：主圖候選完成（74 秒）
+[08:54:13] bulwark：開始
+[08:55:27] bulwark：主圖候選完成（74 秒）
+[08:55:27] overcast：開始
+[08:56:41] overcast：主圖候選完成（74 秒）
+[08:56:41] fang：開始
+[08:57:56] fang：主圖候選完成（74 秒）
+[08:57:56] choir：開始
+[08:59:10] choir：主圖候選完成（74 秒）
+[08:59:10] r07b：開始
+[09:00:24] r07b：主圖候選完成（74 秒）
+[09:00:24] sentinel：開始
+[09:01:39] sentinel：主圖候選完成（74 秒）
+[09:01:39] temper：開始
+[09:02:53] temper：主圖候選完成（74 秒）
+[09:02:53] scald：開始
+[09:04:07] scald：主圖候選完成（74 秒）
+[09:04:07] winch：開始
+[09:05:22] winch：主圖候選完成（74 秒）
+[09:05:22] salvo：開始
+[09:06:36] salvo：主圖候選完成（74 秒）
+[09:06:36] stoker：開始
+[09:07:50] stoker：主圖候選完成（74 秒）
+[09:07:50] aldous：開始
+[09:09:04] aldous：主圖候選完成（74 秒）
+[09:09:04] khan：開始
+[09:10:17] khan：主圖候選完成（73 秒）
+[09:10:17] curator：開始
+[09:11:31] curator：主圖候選完成（74 秒）
+[09:11:31] ac_longshot：開始
+[09:12:45] ac_longshot：主圖候選完成（74 秒）
+[09:12:45] ac_berserker：開始
+[09:13:59] ac_berserker：主圖候選完成（74 秒）
+[09:13:59] ac_rain：開始
+[09:15:13] ac_rain：主圖候選完成（74 秒）
+[09:15:13] ac_bastion：開始
+[09:16:27] ac_bastion：主圖候選完成（74 秒）
+[09:16:27] ac_gravel：開始
+[09:17:41] ac_gravel：主圖候選完成（74 秒）
+[09:17:41] ac_duskward：開始
+[09:18:55] ac_duskward：主圖候選完成（74 秒）
+[09:18:55] ac_hornet：開始
+[09:20:09] ac_hornet：主圖候選完成（74 秒）
+[09:20:09] ac_piledriver：開始
+[09:20:10]   失敗：char ac_piledriver look
+/api/chars/ac_piledriver：EPERM: operation not permitted, rename 'C:\Users\LOREN\Documents\_projects\MECH-CORDON\src\assets\characters\ac_piledriver\card.json.tmp46364' -> 'C:\Users\LOREN\Documents\_projects\MECH-CORDON\src\assets\characters\ac_piledriver\card.json'
+Assertion failed: !(handle->flags & UV_HANDLE_CLOSING), file src\win\async.c, line 76
+
+[09:21:23] ac_piledriver：主圖候選完成（73 秒）
+[09:21:23] ac_volker：開始
+[09:22:37] ac_volker：主圖候選完成（74 秒）
+[09:22:37] ac_duelist：開始
+[09:23:51] ac_duelist：主圖候選完成（74 秒）
+[09:23:51] 第一段全部完成
+[09:25:09] ac_piledriver：開始
+[09:26:23] ac_piledriver：主圖候選完成（74 秒）
+[09:26:23] 第一段全部完成

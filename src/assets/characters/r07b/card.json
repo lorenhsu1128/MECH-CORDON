@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "r07b",
+  "name": "R-07B",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】DOPPEL 的駕駛員：薩奇的複製品實驗、你的複製品，羨慕你有名字。主角不露臉，所以一律戴全罩式頭盔。\n\n【外觀的年紀】男角一律看起來年輕（tools/charagen-refs/male_*.jpg）：臉是二十到三十出頭的動漫臉，劇本上的年紀只表現在髮色、傷疤、服裝與神情。\n【臉】全罩式頭盔（臉完全看不到）、橫向一條發光的面罩縫（灰藍色的光）。\n【髮型】（頭盔蓋住）。\n【服裝】黑白為底＋灰藍（#8090a0）：灰白色的駕駛服、胸口印著「R-07B」的小牌子（不要寫字，畫成金屬名牌）、手套、肩上的編號條紋。\n【姿勢】p1：大腿以上，雙手垂著、正面站著看鏡頭。\n【表情】共用 8＋招牌：面罩發亮、歪頭。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1boy, solo, (adult:1.2), young man, male focus, full-face helmet, faceless, glowing visor slit, grey-blue light, grey and white pilot suit, metal name plate on chest, gloves, shoulder stripes, standing, facing viewer, black and white color scheme, grey-blue accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, old man, elderly, wrinkles, bald, fat, 1girl, androgynous, child, face, eyes, mouth, hair, 1girl, smile, red, yellow, green"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "glow",
+      "name": "面罩發亮",
+      "prompt": "Make the helmet visor glow brighter, as if the pilot is agitated.",
+      "tags": "glowing visor"
+    },
+    {
+      "id": "tilt",
+      "name": "歪頭",
+      "prompt": "Make the helmeted figure tilt its head slightly, curious.",
+      "tags": "head tilt"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_1405726306.webp",
+          "seed": 1405726306
+        },
+        {
+          "file": "p1_cand_1971220119.webp",
+          "seed": 1971220119
+        },
+        {
+          "file": "p1_cand_152853855.webp",
+          "seed": 152853855
+        },
+        {
+          "file": "p1_cand_222933474.webp",
+          "seed": 222933474
+        },
+        {
+          "file": "p1_cand_1044811636.webp",
+          "seed": 1044811636
+        },
+        {
+          "file": "p1_cand_2039254165.webp",
+          "seed": 2039254165
+        },
+        {
+          "file": "p1_cand_2082471287.webp",
+          "seed": 2082471287
+        },
+        {
+          "file": "p1_cand_972519288.webp",
+          "seed": 972519288
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "m",
+    "age": "外表和你一樣（看不到臉）",
+    "color": "#8090a0",
+    "note": "DOPPEL 的駕駛員：薩奇的複製品實驗、你的複製品，羨慕你有名字。主角不露臉，所以一律戴全罩式頭盔。"
+  },
+  "t": 1796346024928
+}

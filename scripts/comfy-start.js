@@ -34,5 +34,13 @@ const args = [
   'none',
 ];
 console.log(`ComfyUI：http://127.0.0.1:${port}/`);
-const p = spawn(PY, args, { cwd: COMFY, stdio: 'inherit' });
+// 素材一律用原本那一版的模型（2026-12-03 使用者定案，docs/sfx-gen-design.md 的坑）：See-through 等節點的模型在
+// Hugging Face 的快取裡，下載過就離線，不讓它自動換成新版（要更新模型時另外設 HF_HUB_OFFLINE=0）
+const env = { ...process.env };
+const hub = path.join(env.HF_HOME || path.join(require('os').homedir(), '.cache', 'huggingface'), 'hub');
+if (fs.existsSync(path.join(hub, 'models--layerdifforg--seethroughv0.0.2_layerdiff3d'))) {
+  if (env.HF_HUB_OFFLINE === undefined) env.HF_HUB_OFFLINE = '1';
+  if (env.TRANSFORMERS_OFFLINE === undefined) env.TRANSFORMERS_OFFLINE = '1';
+}
+const p = spawn(PY, args, { cwd: COMFY, stdio: 'inherit', env });
 p.on('exit', (c) => process.exit(c ?? 0));

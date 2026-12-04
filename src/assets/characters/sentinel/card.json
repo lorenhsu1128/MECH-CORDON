@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "sentinel",
+  "name": "SENTINEL",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】ARCHON 的駕駛員：守在軌道站中樞空王座前的老衛兵、守門人，忠誠到可悲。\n\n【外觀的年紀】男角一律看起來年輕（tools/charagen-refs/male_*.jpg）：臉是二十到三十出頭的動漫臉，劇本上的年紀只表現在髮色、傷疤、服裝與神情。\n【臉】疲憊的金色眼睛、深陷的眼窩、臉頰的舊疤。\n【髮型】白色的長髮綁在後面。\n【服裝】黑白為底＋古金（#d0b060）：舊時代的儀仗兵裝甲（金色紋飾）、破損的披風、胸前長槍造型的徽章。\n【姿勢】p1：大腿以上，雙手拄著一把儀仗長槍、站得筆直。\n【表情】共用 8＋招牌：守夜、悲哀。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1boy, solo, (adult:1.2), young man, male focus, white hair, long hair, tied hair, golden eyes, tired eyes, scar on cheek, serious, closed mouth, ceremonial guard armor, gold ornaments, tattered cape, spear emblem, holding ceremonial spear, standing straight, black and white color scheme, gold accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, old man, elderly, wrinkles, bald, fat, 1girl, androgynous, child, beard, smile, short hair, blue, red"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "vigil",
+      "name": "守夜",
+      "prompt": "Make the character close his eyes in solemn vigil.",
+      "tags": "closed eyes, solemn"
+    },
+    {
+      "id": "grief",
+      "name": "悲哀",
+      "prompt": "Make the character look sorrowful, brows raised, eyes wet.",
+      "tags": "sad, tears"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_659098657.webp",
+          "seed": 659098657
+        },
+        {
+          "file": "p1_cand_1899639940.webp",
+          "seed": 1899639940
+        },
+        {
+          "file": "p1_cand_53378986.webp",
+          "seed": 53378986
+        },
+        {
+          "file": "p1_cand_653627305.webp",
+          "seed": 653627305
+        },
+        {
+          "file": "p1_cand_431201144.webp",
+          "seed": 431201144
+        },
+        {
+          "file": "p1_cand_885481751.webp",
+          "seed": 885481751
+        },
+        {
+          "file": "p1_cand_1018348835.webp",
+          "seed": 1018348835
+        },
+        {
+          "file": "p1_cand_948050785.webp",
+          "seed": 948050785
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "m",
+    "age": "劇本上很老（看起來年輕）",
+    "color": "#d0b060",
+    "note": "ARCHON 的駕駛員：守在軌道站中樞空王座前的老衛兵、守門人，忠誠到可悲。"
+  },
+  "t": 1796346099083
+}

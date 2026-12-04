@@ -1700,6 +1700,7 @@ export class MechEntity {
     const g = this.game;
     this.pqbT = PQB_BUFF;
     this.pqbCD = 0.6;
+    g.tauntHit(from, 'dodge', this); // 被閃過的敵人講垃圾話（game/taunts.js）
     if (from.tierCounterOn) from.tierCounterOn(this); // Boss 改版的 M：Boss 身上出現反擊點（mech-boss-tier.js）
     if (!g.net) g.fx.hitStop = Math.max(g.fx.hitStop, PQB_SLOW);
     this.tutE('pqb', {});
@@ -2372,6 +2373,8 @@ export class MechEntity {
     if (this.ai === 'colossus') return; // 大型兵器的本體打不動：打部位與動力核心（mech-colossus.js）
     if (from && from.name) this.lastHitBy = from.name; // 主線失敗時的通訊用
     if (from && from.team && from !== this) this.lastHitEnt = from; // 宿敵（game/nemesis.js）
+    if (melee && from && from.pilotEnt && from.pilotEnt() && this.team === 'enemy')
+      this.game.tauntHit(this, 'melee', from); // 垃圾話（game/taunts.js）
     // 委託板的「一擊必殺」：玩家打的、打玩家的傷害 ×5（game/board.js）
     if (
       this.game.camp &&

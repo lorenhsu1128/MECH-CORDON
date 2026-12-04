@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "verdict",
+  "name": "VERDICT",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】JUDGEMENT 的駕駛員：維爾威的衛星砲執行官，把燒掉外圍說成「宣判」，滿口程序正義，官腔十足。\n\n【外觀的年紀】男角一律看起來年輕（tools/charagen-refs/male_*.jpg）：臉是二十到三十出頭的動漫臉，劇本上的年紀只表現在髮色、傷疤、服裝與神情。\n【臉】傲慢的金色眼睛、無框眼鏡、端正的臉。\n【髮型】整齊梳向一邊的金色短髮。\n【服裝】黑白為底＋金（#ffd040）：維爾威的西裝式制服、金色領帶夾、白襯衫、手持平板。\n【姿勢】p1：大腿以上，一手拿平板、一手推眼鏡。\n【表情】共用 8＋招牌：宣判、不耐。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1boy, solo, (adult:1.2), young man, male focus, blonde hair, short hair, side-parted hair, golden eyes, rimless glasses, arrogant, closed mouth, suit uniform, gold tie clip, white shirt, holding tablet, pushing up glasses, black and white color scheme, gold accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, old man, elderly, wrinkles, bald, fat, 1girl, androgynous, child, beard, long hair, blue, red, green"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "sentence",
+      "name": "宣判",
+      "prompt": "Make the character announce coldly with his chin raised, mouth open mid-sentence.",
+      "tags": "open mouth, chin raised, arrogant"
+    },
+    {
+      "id": "annoyed",
+      "name": "不耐",
+      "prompt": "Make the character look annoyed, brows furrowed, mouth tight.",
+      "tags": "annoyed, frown"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_358020346.webp",
+          "seed": 358020346
+        },
+        {
+          "file": "p1_cand_1691742749.webp",
+          "seed": 1691742749
+        },
+        {
+          "file": "p1_cand_135337715.webp",
+          "seed": 135337715
+        },
+        {
+          "file": "p1_cand_1038456738.webp",
+          "seed": 1038456738
+        },
+        {
+          "file": "p1_cand_1738173860.webp",
+          "seed": 1738173860
+        },
+        {
+          "file": "p1_cand_342639004.webp",
+          "seed": 342639004
+        },
+        {
+          "file": "p1_cand_171625715.webp",
+          "seed": 171625715
+        },
+        {
+          "file": "p1_cand_2023065037.webp",
+          "seed": 2023065037
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "m",
+    "age": "劇本上三十歲",
+    "color": "#ffd040",
+    "note": "JUDGEMENT 的駕駛員：維爾威的衛星砲執行官，把燒掉外圍說成「宣判」，滿口程序正義，官腔十足。"
+  },
+  "t": 1796345653459
+}

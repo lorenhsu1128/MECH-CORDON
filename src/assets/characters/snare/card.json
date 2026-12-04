@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "snare",
+  "name": "SNARE",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】NULLIFIER 的駕駛員：守門人裡的獵手，獵捕「不該存在的訊號」，冷酷專業，把 EMP 封鎖叫「上套」。\n\n【外觀的年紀】男角一律看起來年輕（tools/charagen-refs/male_*.jpg）：臉是二十到三十出頭的動漫臉，劇本上的年紀只表現在髮色、傷疤、服裝與神情。\n【臉】冷靜的青綠色眼睛、額頭戴著綠色的電子護目鏡、薄唇。\n【髮型】銀灰色長髮綁成低馬尾。\n【服裝】黑白為底＋青綠（#40e0c0）：獵人風的長外套、皮帶上的線圈與陷阱裝置、手套上的電極。\n【姿勢】p1：大腿以上，一手握著線圈、冷冷地斜眼看鏡頭。\n【表情】共用 8＋招牌：獵人、冷笑。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1boy, solo, (adult:1.2), young man, male focus, silver hair, grey hair, long hair, low ponytail, teal eyes, electronic goggles on forehead, cold, closed mouth, hunter long coat, coils on belt, trap devices, gloves with electrodes, holding coil, looking at viewer, black and white color scheme, teal accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, old man, elderly, wrinkles, bald, fat, 1girl, androgynous, child, beard, smile, short hair, red, yellow"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "hunt",
+      "name": "獵人",
+      "prompt": "Make the character narrow his eyes like a hunter spotting prey.",
+      "tags": "narrowed eyes, focused"
+    },
+    {
+      "id": "cold_smile",
+      "name": "冷笑",
+      "prompt": "Make the character give a thin cold smile.",
+      "tags": "smirk, cold"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_656812338.webp",
+          "seed": 656812338
+        },
+        {
+          "file": "p1_cand_1270271312.webp",
+          "seed": 1270271312
+        },
+        {
+          "file": "p1_cand_404376809.webp",
+          "seed": 404376809
+        },
+        {
+          "file": "p1_cand_1292544317.webp",
+          "seed": 1292544317
+        },
+        {
+          "file": "p1_cand_1276515890.webp",
+          "seed": 1276515890
+        },
+        {
+          "file": "p1_cand_2094965243.webp",
+          "seed": 2094965243
+        },
+        {
+          "file": "p1_cand_558682147.webp",
+          "seed": 558682147
+        },
+        {
+          "file": "p1_cand_292217497.webp",
+          "seed": 292217497
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "m",
+    "age": "劇本上三十五歲",
+    "color": "#40e0c0",
+    "note": "NULLIFIER 的駕駛員：守門人裡的獵手，獵捕「不該存在的訊號」，冷酷專業，把 EMP 封鎖叫「上套」。"
+  },
+  "t": 1796345578824
+}

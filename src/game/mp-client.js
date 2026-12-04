@@ -472,6 +472,9 @@ Object.assign(Game.prototype, {
         if (typeof e.x === 'string')
           this.commSay('enemy', e.x.slice(0, 200), '宿敵 ' + String(e.n || '').slice(0, 40));
         break;
+      case 'btalk': // Boss 駕駛員的對白（房主的 bossTalk，game/taunts.js）
+        this.bossTalkClient(e);
+        break;
       case 'bossDown': {
         this.fx.hitStop = Math.max(this.fx.hitStop, 0.5);
         this.tierClientRank(e.r); // Boss 改版：擊破速度的評價（房主的計時）

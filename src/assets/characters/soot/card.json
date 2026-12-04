@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "soot",
+  "name": "SOOT",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】CINDER 的駕駛員：卡斯特隆的清理班長，麻木、哼歌，把燒東西說成「打掃」。\n\n【外觀的年紀】男角一律看起來年輕（tools/charagen-refs/male_*.jpg）：臉是二十到三十出頭的動漫臉，劇本上的年紀只表現在髮色、傷疤、服裝與神情。\n【臉】空洞的橘色眼睛、半閉、滿臉煤灰。\n【髮型】亂糟糟的黑色短髮、髮尾焦黃。\n【服裝】黑白為底＋火橘色（#ff8040）：焦黑的工作服、防火面罩掛在脖子、厚手套、手裡轉著打火機。\n【姿勢】p1：大腿以上，懶散地站著、手指間轉著打火機。\n【表情】共用 8＋招牌：哼歌、空洞。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1boy, solo, (adult:1.2), young man, male focus, black hair, messy hair, short hair, singed hair, orange eyes, half-closed eyes, empty eyes, soot on face, expressionless, scorched work uniform, gas mask around neck, thick gloves, holding lighter, slouching, black and white color scheme, orange accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, old man, elderly, wrinkles, bald, fat, 1girl, androgynous, child, smile, long hair, blue, green, fire"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "hum",
+      "name": "哼歌",
+      "prompt": "Make the character hum absently: eyes half closed, lips pursed.",
+      "tags": "half-closed eyes, closed mouth, humming"
+    },
+    {
+      "id": "blank",
+      "name": "空洞",
+      "prompt": "Make the character stare blankly with dull eyes.",
+      "tags": "empty eyes, expressionless"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_335420153.webp",
+          "seed": 335420153
+        },
+        {
+          "file": "p1_cand_1918465487.webp",
+          "seed": 1918465487
+        },
+        {
+          "file": "p1_cand_1085248322.webp",
+          "seed": 1085248322
+        },
+        {
+          "file": "p1_cand_823910151.webp",
+          "seed": 823910151
+        },
+        {
+          "file": "p1_cand_332040132.webp",
+          "seed": 332040132
+        },
+        {
+          "file": "p1_cand_1011712317.webp",
+          "seed": 1011712317
+        },
+        {
+          "file": "p1_cand_1871419264.webp",
+          "seed": 1871419264
+        },
+        {
+          "file": "p1_cand_555045605.webp",
+          "seed": 555045605
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "m",
+    "age": "劇本上三十歲",
+    "color": "#ff8040",
+    "note": "CINDER 的駕駛員：卡斯特隆的清理班長，麻木、哼歌，把燒東西說成「打掃」。"
+  },
+  "t": 1796345131047
+}

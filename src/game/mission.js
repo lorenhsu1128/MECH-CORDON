@@ -1047,6 +1047,9 @@ Object.assign(Game.prototype, {
     this.afLeaders = []; // 詞綴的指揮（game/affix.js）
     this.lavaTold = false; // 熔岩的提示（lava.js）
     this.afSeen = null;
+    this.btDone = {}; // Boss 駕駛員的對白：每個事件一場一次（game/taunts.js）
+    this.btWin = false;
+    this.btalkUntil = 0;
     this.setChanged = null; // 任務中改的設定（settings.js 的 settingsApplyMission）
     this.setPendView = this.setPendLm = false;
     // 機甲庫的維修演出（hangar.js）：記下這次出擊的損傷

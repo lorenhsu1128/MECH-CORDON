@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "scald",
+  "name": "SCALD",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】SALAMANDER 的駕駛員：艾瑟立克的耐熱試驗駕駛員，看過上一個週期你的戰鬥紀錄，是你的狂熱粉絲兼觀察者。\n\n【臉】興奮發亮的紅色眼睛、臉頰泛紅、大大的笑容。\n【髮型】紅色的雙馬尾。\n【服裝】黑白為底＋熔岩紅（#ff4020）：耐熱駕駛服、手臂上貼滿資料標籤、燒焦的白袍披在肩上、手套。\n【姿勢】p1：大腿以上，雙手握拳在胸前、興奮地往前湊。\n【表情】共用 8＋招牌：興奮、嘟嘴。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1girl, solo, young woman, slender, red hair, twintails, red eyes, sparkling eyes, blush, big smile, heat-resistant pilot suit, data tags on arms, scorched white lab coat over shoulders, gloves, fists clenched, leaning forward, excited, black and white color scheme, red accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, child, loli, cleavage, navel, (large breasts:1.3), (midriff:1.4), crop top, short hair, blue, green"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "fangirl",
+      "name": "興奮",
+      "prompt": "Make the character squeal with delight, sparkling eyes, open smile.",
+      "tags": "sparkling eyes, open mouth, excited"
+    },
+    {
+      "id": "pout",
+      "name": "嘟嘴",
+      "prompt": "Make the character pout with puffed cheeks.",
+      "tags": "pout, puffed cheeks"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_1315030954.webp",
+          "seed": 1315030954
+        },
+        {
+          "file": "p1_cand_1786321167.webp",
+          "seed": 1786321167
+        },
+        {
+          "file": "p1_cand_1282570960.webp",
+          "seed": 1282570960
+        },
+        {
+          "file": "p1_cand_936371235.webp",
+          "seed": 936371235
+        },
+        {
+          "file": "p1_cand_1659835698.webp",
+          "seed": 1659835698
+        },
+        {
+          "file": "p1_cand_160062905.webp",
+          "seed": 160062905
+        },
+        {
+          "file": "p1_cand_1372670069.webp",
+          "seed": 1372670069
+        },
+        {
+          "file": "p1_cand_673922784.webp",
+          "seed": 673922784
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "f",
+    "age": "劇本上十九歲",
+    "color": "#ff4020",
+    "note": "SALAMANDER 的駕駛員：艾瑟立克的耐熱試驗駕駛員，看過上一個週期你的戰鬥紀錄，是你的狂熱粉絲兼觀察者。"
+  },
+  "t": 1796346247673
+}

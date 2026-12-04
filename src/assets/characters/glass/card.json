@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "glass",
+  "name": "GLASS",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】MIRAGE 的駕駛員：研究所的電子戰駕駛員，愛玩心理戰、輕聲細語、會模仿別人的語氣。\n\n【外觀的年紀】男角一律看起來年輕（tools/charagen-refs/male_*.jpg）：臉是二十到三十出頭的動漫臉，劇本上的年紀只表現在髮色、傷疤、服裝與神情。\n【臉】中性的美形臉、細長的紫色眼睛、半透明的面罩掛在下巴、淡淡的微笑。\n【髮型】銀白色的中長髮、一邊遮眼。\n【服裝】黑白為底＋紫色（#b090ff）：光學迷彩的披風（邊緣淡紫色的折射）、合身的黑色駕駛服、細長手指戴著薄手套。\n【姿勢】p1：大腿以上，一手食指抵在唇前、側身看鏡頭。\n【表情】共用 8＋招牌：耳語、嘲弄。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1boy, solo, (adult:1.2), young man, male focus, silver hair, medium hair, hair over one eye, purple eyes, narrowed eyes, slight smile, translucent visor around chin, optical camouflage cloak, purple shimmering edges, black fitted pilot suit, thin gloves, finger to lips, black and white color scheme, purple accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, old man, elderly, wrinkles, bald, fat, 1girl, androgynous, child, beard, 1girl, breasts, red, yellow, green"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "whisper",
+      "name": "耳語",
+      "prompt": "Make the character whisper with a sly half-smile, eyes half closed.",
+      "tags": "half-closed eyes, smirk, finger to lips"
+    },
+    {
+      "id": "mock",
+      "name": "嘲弄",
+      "prompt": "Make the character smirk mockingly with one eye narrowed.",
+      "tags": "smirk, one eye narrowed"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_1696675343.webp",
+          "seed": 1696675343
+        },
+        {
+          "file": "p1_cand_448105335.webp",
+          "seed": 448105335
+        },
+        {
+          "file": "p1_cand_1856736546.webp",
+          "seed": 1856736546
+        },
+        {
+          "file": "p1_cand_1026571922.webp",
+          "seed": 1026571922
+        },
+        {
+          "file": "p1_cand_1967565901.webp",
+          "seed": 1967565901
+        },
+        {
+          "file": "p1_cand_1005701607.webp",
+          "seed": 1005701607
+        },
+        {
+          "file": "p1_cand_1123880216.webp",
+          "seed": 1123880216
+        },
+        {
+          "file": "p1_cand_1271157605.webp",
+          "seed": 1271157605
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "m",
+    "age": "劇本上二十六歲",
+    "color": "#b090ff",
+    "note": "MIRAGE 的駕駛員：研究所的電子戰駕駛員，愛玩心理戰、輕聲細語、會模仿別人的語氣。"
+  },
+  "t": 1796345279877
+}

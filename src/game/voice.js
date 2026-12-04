@@ -79,13 +79,13 @@ Object.assign(Game.prototype, {
   },
   // 畫面下方中央的字幕條（系統提示、敵兵喊話）：最多兩行，各自顯示到唸完；who＝echo／grunt；
   // ex＝表情（有立繪的角色在名字前面放小頭像，game/portrait-ui.js 的 ptFaceUrl）
-  subBar(text, who, dur, ex) {
+  subBar(text, who, dur, ex, name) {
     if (this.subLang() === 'off' || !text) return;
     const el = document.getElementById('subBar');
     if (!el) return;
     const now = performance.now();
     const rows = (this.subRows = (this.subRows || []).filter((r) => r.until > now && r.text !== text));
-    rows.push({ text, who, ex, until: now + (dur + 0.4) * 1000 });
+    rows.push({ text, who, ex, name, until: now + (dur + 0.4) * 1000 });
     if (rows.length > 2) rows.shift();
     const draw = () => {
       const t = performance.now();
@@ -95,7 +95,8 @@ Object.assign(Game.prototype, {
           // 敵兵（grunt1～3＝三個聲音、各自的立繪）：名字一律「敵兵」、紅色
           const grunt = /^grunt/.test(r.who);
           const S = grunt ? { name: '敵兵', color: '#ff6b6b' } : SPEAKERS[r.who] || SPEAKERS.echo;
-          const nm = r.who === 'echo' ? 'ECHO' : this.subName(grunt ? 'grunt' : r.who, S.name);
+          // name＝指定的名字（宿敵系統升格的敵人：game/taunts.js）
+          const nm = r.name || (r.who === 'echo' ? 'ECHO' : this.subName(grunt ? 'grunt' : r.who, S.name));
           const face = r.who !== 'grunt' && this.ptFaceUrl ? this.ptFaceUrl(r.who, r.ex, 28) : null;
           return `<p>${face ? `<img class="sbFace" src="${face}" alt="">` : ''}<b style="color:${S.color}">${escHtml(nm)}</b>${escHtml(r.text)}</p>`;
         })
@@ -450,6 +451,7 @@ Object.assign(Game.prototype, {
   },
   // SFX.barkSrc：載入那個敵兵的聲音、解碼後在位置上播（設定 ctrl.barks 'off'＝不播）
   async barkPlay(key, pos) {
+    if (key.includes('|')) return this.tauntPlay(key, pos); // 垃圾話（game/taunts.js）
     if ((this.ctrl && this.ctrl.barks === 'off') || !SFX.ctx || !SFX.on) return;
     const [folder, k] = key.split('/');
     const b = await this.voiceBuf(k, folder + this.voiceSuf());

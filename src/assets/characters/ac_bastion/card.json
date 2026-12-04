@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "ac_bastion",
+  "name": "BASTION",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】具名 AC BASTION（重裝戰車）：頑固的老兵。「我不會退。」\n\n【外觀的年紀】男角一律看起來年輕（tools/charagen-refs/male_*.jpg）：臉是二十到三十出頭的動漫臉，劇本上的年紀只表現在髮色、傷疤、服裝與神情。\n【臉】固執的橄欖色眼睛、方正的臉、額頭的舊疤。\n【髮型】橄欖灰的平頭。\n【服裝】黑白為底＋橄欖灰（#8a8a70）：厚重的戰車兵服、防彈背心、戰車帽掛在脖子、寬大的手套。\n【姿勢】p1：大腿以上，雙臂交叉、像一堵牆站著。\n【表情】共用 8＋招牌：不動、低吼。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1boy, solo, (adult:1.2), young man, male focus, grey hair, buzz cut, olive eyes, square jaw, scar on forehead, stern, closed mouth, heavy tanker uniform, bulletproof vest, tanker helmet around neck, large gloves, crossed arms, broad shoulders, black and white color scheme, olive accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, old man, elderly, wrinkles, bald, fat, 1girl, androgynous, child, beard, long hair, blue, red"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "immovable",
+      "name": "不動",
+      "prompt": "Make the character set his jaw firmly, unmoving.",
+      "tags": "serious, determined"
+    },
+    {
+      "id": "grunt",
+      "name": "低吼",
+      "prompt": "Make the character grunt angrily, teeth clenched.",
+      "tags": "clenched teeth, frown"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_798621158.webp",
+          "seed": 798621158
+        },
+        {
+          "file": "p1_cand_634256118.webp",
+          "seed": 634256118
+        },
+        {
+          "file": "p1_cand_1062627946.webp",
+          "seed": 1062627946
+        },
+        {
+          "file": "p1_cand_1781976033.webp",
+          "seed": 1781976033
+        },
+        {
+          "file": "p1_cand_2049254494.webp",
+          "seed": 2049254494
+        },
+        {
+          "file": "p1_cand_885657673.webp",
+          "seed": 885657673
+        },
+        {
+          "file": "p1_cand_63394458.webp",
+          "seed": 63394458
+        },
+        {
+          "file": "p1_cand_147902591.webp",
+          "seed": 147902591
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "m",
+    "age": "劇本上五十歲",
+    "color": "#8a8a70",
+    "note": "具名 AC BASTION（重裝戰車）：頑固的老兵。「我不會退。」"
+  },
+  "t": 1796346987567
+}

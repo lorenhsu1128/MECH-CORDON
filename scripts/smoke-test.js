@@ -21070,6 +21070,155 @@ async function testGunAudio(browser, base) {
   );
   await ctx.close();
 }
+// 敵人的垃圾話與 Boss 駕駛員的對白（docs/boss-pilot-design.md 第 4.4 節）
+async function testTaunts(browser, base) {
+  console.log('敵人的垃圾話與 Boss 駕駛員的對白');
+  // 資料：每個說話者 14 種事件 × 3 句（敵兵 7 種 × 10 句）、Boss 對白 28 種＋8 隻機獸都有 intro／down
+  const { pathToFileURL } = require('url');
+  const imp = (p) => import(pathToFileURL(path.join(__dirname, '..', 'src', 'data', p)).href);
+  const { TAUNTS, TAUNT_EVS, GRUNT_TAUNT_EVS } = await imp('taunts.js');
+  const { BOSS_LINES, bossLines } = await imp('boss-lines.js');
+  const { PILOT_IDS, BOSS_PILOT } = await imp('pilots.js');
+  const { SPEAKERS } = await imp('story.js');
+  const bad = [];
+  for (const [sp, o] of Object.entries(TAUNTS))
+    for (const ev of sp === 'grunt' ? GRUNT_TAUNT_EVS : TAUNT_EVS)
+      if (!o[ev] || o[ev].length !== (sp === 'grunt' ? 10 : 3)) bad.push(sp + '.' + ev);
+  check(
+    !bad.length && Object.keys(TAUNTS).length >= 56,
+    `垃圾話的台詞齊全（${Object.keys(TAUNTS).length} 位）${bad.slice(0, 5)}`,
+  );
+  const kinds = [
+    ...Object.keys(BOSS_PILOT),
+    'duo',
+    ...['scorpion', 'turtle', 'tiger', 'gorilla', 'raptor', 'mantis', 'bear', 'lion'].map(
+      (b) => 'beast_' + b,
+    ),
+  ];
+  const noBl = kinds.filter((k) => !bossLines(k, 'intro').length || !bossLines(k, 'down').length);
+  check(
+    !noBl.length && Object.keys(BOSS_LINES).length === kinds.length,
+    `Boss 對白 ${kinds.length} 種都有登場與擊破 ${noBl}`,
+  );
+  const noSp = PILOT_IDS.filter((id) => !SPEAKERS[id]);
+  check(!noSp.length, `新的說話者都登記了（${PILOT_IDS.length} 位）${noSp}`);
+  check(
+    bossLines('heli', 'intro', { sid: 'c2s2', picks: { c2: 'aetheric' } }).length > 0 &&
+      bossLines('railgun', 'intro', { echo: true })[0][1] !== bossLines('railgun', 'intro')[0][1],
+    '依抉擇與殘響版的覆寫',
+  );
+
+  const { ctx, page } = await newPage(browser, 'taunts');
+  await page.goto(base + '?test');
+  await waitVisible(page, 'title');
+  await freezeLoop(page);
+  const r = await page.evaluate(() => {
+    const g = window.__game;
+    const S = window.__sfx;
+    const out = {};
+    g.simSeen = () => ({ bossT: { artillery: 2 } });
+    g.simStart('boss', 'artillery');
+    g.state = 'taunt-test';
+    const pl = g.player;
+    pl.die = function () {
+      this.hp = this.maxHp;
+    };
+    const b = g.bosses.find((e) => e.isBoss && !e.dead);
+    const calls = [];
+    S.bark = (k) => calls.push(k);
+    // 測試環境預設不講
+    g.time = 100;
+    out.offInTest = g.tauntSay(b, 'hitP', pl);
+    g.tauntTest = true;
+    g.bossTalkTest = true;
+    g.ctrl.taunt = 'many';
+    out.say1 = g.tauntSay(b, 'hitP', pl);
+    out.key1 = calls[0] || '';
+    out.gap = g.tauntSay(b, 'hurt'); // 全場 4 秒內不講第二句
+    g.time = 103;
+    out.priGap = g.tauntSay(b, 'stag'); // 優先事件：間隔減半（2 秒）可以，但同一個說話者 10 秒內不行
+    // 一般敵兵：有腳的 MT＝grunt、無人機＝不講
+    g.spawnType('mt', 1, 1, pl.pos.clone().add(new THREE.Vector3(20, 0, 0)), 1);
+    g.spawnType('drone', 1, 1, pl.pos.clone().add(new THREE.Vector3(-20, 0, 0)), 1);
+    const mt = g.enemies.find((e) => e.etype === 'mt');
+    const dr = g.enemies.find((e) => e.etype === 'drone');
+    out.gruntSp = mt && window.__pilotOf ? window.__pilotOf(mt) : null;
+    g.time = 110;
+    calls.length = 0;
+    out.gruntSay = mt ? g.tauntSay(mt, 'pStag', pl) : false;
+    out.gruntKey = calls[0] || '';
+    g.time = 120;
+    out.droneSay = dr ? g.tauntSay(dr, 'pStag', pl) : null;
+    out.gruntOpen = mt ? g.tauntSay(mt, 'open') : null; // 一般敵兵沒有 open（喊話 BARKS 的 spot 負責）
+    // 「少」：只有優先事件
+    g.ctrl.taunt = 'few';
+    g.time = 140;
+    out.fewHurt = g.tauntSay(b, 'hurt');
+    out.fewStag = g.tauntSay(b, 'stag');
+    g.ctrl.taunt = 'off';
+    g.time = 170;
+    out.offSay = g.tauntSay(b, 'kill', pl);
+    g.ctrl.taunt = 'many';
+    // 字幕條：名字與顏色
+    g.time = 200;
+    g.tauntPlay(`graves/t_kill0|graves|-1|`, b.center());
+    const sb = document.getElementById('subBar');
+    out.sub = sb ? sb.textContent : '';
+    out.subColor = sb && sb.querySelector('b') ? sb.querySelector('b').style.color : '';
+    // 每格的判斷：玩家被打痛 → 最後打他的敵人講 hitP
+    calls.length = 0;
+    g.time = 230;
+    pl.lastHitEnt = b;
+    pl.tnHp = pl.hp;
+    pl.hp -= pl.maxHp * 0.2;
+    g.tauntTick(0.016);
+    out.tickHit = calls.some((k) => /t_hitP\d\|graves/.test(k));
+    pl.hp = pl.maxHp;
+    // Boss 對白：登場（橫幅之後 1.5 秒）、剩一半、擊破，每個一次
+    g.commQ = [];
+    g.btDone = {};
+    b.introShown = true;
+    g.time = 300;
+    g.bossTalkTick();
+    g.time = 302;
+    g.bossTalkTick();
+    out.intro = (g.commQ || []).concat(g.commCur ? [g.commCur] : []).some((l) => l[0] === 'graves');
+    out.introN = Object.keys(g.btDone).filter((k) => /:intro$/.test(k)).length;
+    g.bossTalkTick();
+    out.introOnce = Object.keys(g.btDone).length;
+    b.hp = b.maxHp * 0.4;
+    g.bossTalkTick();
+    out.half = !!g.btDone['artillery:half'];
+    out.blocked = g.tauntSay(b, 'dodge', pl); // 對白播放中不講垃圾話
+    b.hp = 0;
+    b.dead = true;
+    g.bossTalkTick();
+    out.down = !!g.btDone['artillery:down'];
+    // 客機收到 btalk
+    g.commQ = [];
+    g.bossTalkClient({ k: 'beast_lion', e: 'intro', c: {} });
+    out.client = (g.commQ || []).concat(g.commCur ? [g.commCur] : []).some((l) => l[0] === 'curator');
+    return out;
+  });
+  check(r.offInTest === false, '冒煙測試的環境預設不講');
+  check(r.say1 && /^graves\/t_hitP\d\|graves\|-1\|$/.test(r.key1), `Boss 的駕駛員講垃圾話（${r.key1}）`);
+  check(r.gap === false, '全場的間隔內不講第二句');
+  check(r.priGap === false, '同一個說話者的間隔內不講（優先事件也一樣）');
+  check(
+    r.gruntSay && /^grunt\d\/t_pStag\d\|grunt\|/.test(r.gruntKey),
+    `一般敵兵用敵兵的聲音（${r.gruntKey}）`,
+  );
+  check(r.droneSay === false && r.gruntOpen === false, '無人機不講、一般敵兵沒有開打的挑釁');
+  check(r.fewHurt === false && r.fewStag === true, '「少」只講優先事件');
+  check(r.offSay === false, '「關閉」不講');
+  check(/GRAVES/.test(r.sub) && !!r.subColor, `字幕條顯示名字與代表色（${r.sub.slice(0, 30)}）`);
+  check(r.tickHit, '每格的判斷：玩家被打痛 → 打的人講 hitP');
+  check(r.intro && r.introN === 1 && r.introOnce === 1, 'Boss 登場的對白（一場一次）');
+  check(r.half && r.blocked === false, 'Boss 剩一半的對白、對白播放中不講垃圾話');
+  check(r.down, 'Boss 擊破的對白');
+  check(r.client, '客機收到 btalk 播 Boss 的對白（機獸＝CURATOR）');
+  await ctx.close();
+}
 async function testLegend(browser, base) {
   console.log('傳說模組：取得條件、共鳴、各傳說的規則、從傳說降成一般模組的 lg*（2026-11-10 改版）');
   const { ctx, page } = await newPage(browser, 'legend');
@@ -39400,6 +39549,7 @@ const STEPS = [
   ['testLegend', (c) => testLegend(c.browser, c.base)],
   ['testLegendCombo', (c) => testLegendCombo(c.browser, c.base)],
   ['testGunAudio', (c) => testGunAudio(c.browser, c.base)],
+  ['testTaunts', (c) => testTaunts(c.browser, c.base)],
   ['testWing', (c) => testWing(c.browser, c.base)],
   ['testNemesis', (c) => testNemesis(c.browser, c.base)],
   ['testBoard', (c) => testBoard(c.browser, c.base)],

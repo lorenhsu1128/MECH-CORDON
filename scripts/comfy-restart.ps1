@@ -1,4 +1,4 @@
-# 重開 ComfyUI（隱藏視窗；docs/portrait-qa-workflow.md）：長時間產圖時每個角色重開一次，避免顯示卡記憶體越吃越多。
+﻿# 重開 ComfyUI（隱藏視窗；docs/portrait-qa-workflow.md）：長時間產圖時每個角色重開一次，避免顯示卡記憶體越吃越多。
 # 只關掉執行 ComfyUI main.py 的 python 與 scripts/comfy-start.js，不碰其他 python（例如語音的程序）。
 #   powershell -ExecutionPolicy Bypass -File scripts/comfy-restart.ps1
 $proj = Split-Path -Parent $PSScriptRoot

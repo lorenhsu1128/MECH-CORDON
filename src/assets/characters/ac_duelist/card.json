@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "ac_duelist",
+  "name": "DUELIST",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】具名 AC DUELIST（雙刀）：講究禮儀的劍士，對決前行禮。\n\n【臉】凜然的銀灰色眼睛、端正的臉。\n【髮型】銀白色的長髮綁成高馬尾。\n【服裝】黑白為底＋銀白（#e0e0e0）：劍士風的長外套、腰帶上兩把刀的刀鞘、手套。\n【姿勢】p1：大腿以上，雙手握著兩把收在鞘裡的刀、行禮。\n【表情】共用 8＋招牌：決鬥、致意。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1girl, solo, young woman, slender, silver hair, long hair, high ponytail, grey eyes, sharp eyes, serious, closed mouth, swordswoman long coat, two sword sheaths at waist, gloves, hands on sword hilts, bowing, black and white color scheme, silver accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, child, loli, cleavage, navel, (large breasts:1.3), (midriff:1.4), crop top, short hair, red, blue, green"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "duel",
+      "name": "決鬥",
+      "prompt": "Make the character narrow her eyes, ready to duel.",
+      "tags": "narrowed eyes, serious"
+    },
+    {
+      "id": "respect",
+      "name": "致意",
+      "prompt": "Make the character close her eyes with a faint respectful smile.",
+      "tags": "closed eyes, slight smile"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_509657632.webp",
+          "seed": 509657632
+        },
+        {
+          "file": "p1_cand_1722666346.webp",
+          "seed": 1722666346
+        },
+        {
+          "file": "p1_cand_1398922071.webp",
+          "seed": 1398922071
+        },
+        {
+          "file": "p1_cand_1774604216.webp",
+          "seed": 1774604216
+        },
+        {
+          "file": "p1_cand_1202922234.webp",
+          "seed": 1202922234
+        },
+        {
+          "file": "p1_cand_220204102.webp",
+          "seed": 220204102
+        },
+        {
+          "file": "p1_cand_94177950.webp",
+          "seed": 94177950
+        },
+        {
+          "file": "p1_cand_723719495.webp",
+          "seed": 723719495
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "f",
+    "age": "劇本上二十六歲",
+    "color": "#e0e0e0",
+    "note": "具名 AC DUELIST（雙刀）：講究禮儀的劍士，對決前行禮。"
+  },
+  "t": 1796347431483
+}

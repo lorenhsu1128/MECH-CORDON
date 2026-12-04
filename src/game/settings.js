@@ -414,6 +414,7 @@ Object.assign(Game.prototype, {
     $('ctrlVoiceLang').value = this.ctrl.voiceLang === 'ja' ? 'ja' : 'zh';
     $('ctrlVoiceCast').value = this.ctrl.voiceCast === 'off' ? 'off' : 'on';
     $('ctrlBarks').value = this.ctrl.barks === 'off' ? 'off' : 'on';
+    $('ctrlTaunt').value = ['many', 'mid', 'few', 'off'].includes(this.ctrl.taunt) ? this.ctrl.taunt : 'many';
     $('ctrlBgm').value = this.ctrl.bgm || 'on';
     this.renderVolSettings();
     $('ctrlExec').value = this.ctrl.exec || 'on';

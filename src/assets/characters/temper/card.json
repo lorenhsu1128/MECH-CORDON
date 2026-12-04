@@ -1,0 +1,79 @@
+{
+  "v": 1,
+  "id": "temper",
+  "name": "TEMPER",
+  "status": "draft",
+  "look": {
+    "zh": "【人設】ANVIL 的駕駛員：卡斯特隆熔爐的鍛造師傅、KILN 的師父，把機甲當作品。「鐵不會說謊。」\n\n【外觀的年紀】男角一律看起來年輕（tools/charagen-refs/male_*.jpg）：臉是二十到三十出頭的動漫臉，劇本上的年紀只表現在髮色、傷疤、服裝與神情。\n【臉】溫實的橘褐色眼睛、眼角的燙傷疤、豪爽的神情。\n【髮型】短的紅褐色頭髮、額頭綁著白毛巾。\n【服裝】黑白為底＋鍛鐵橘（#ff6020）：皮圍裙、背心、粗壯的手臂、手腕的護套、肩上扛著鍛造錘。\n【姿勢】p1：大腿以上，鍛造錘扛在肩上、咧嘴笑。\n【表情】共用 8＋招牌：打量、大笑。\n【不要出現】文字、浮水印。\n\n【定稿紀錄】2026-12-04：docs/boss-pilot-design.md 第 3 節；外觀交給 Claude 挑。",
+    "prompt": "1boy, solo, (adult:1.2), young man, male focus, red-brown hair, short hair, headband towel, orange-brown eyes, burn scar near eye, grin, leather apron, tank top, muscular arms, wrist guards, forging hammer on shoulder, black and white color scheme, orange accents",
+    "neg": "text, letters, watermark, signature, logo, dark background, gradient background, halo, mascot, mecha, robot, old man, elderly, wrinkles, bald, fat, 1girl, androgynous, child, beard, long hair, blue, green"
+  },
+  "refs": [],
+  "extraExprs": [
+    {
+      "id": "appraise",
+      "name": "打量",
+      "prompt": "Make the character squint appraisingly, one eyebrow raised.",
+      "tags": "squinting, raised eyebrow"
+    },
+    {
+      "id": "roar_laugh",
+      "name": "大笑",
+      "prompt": "Make the character laugh heartily, head tilted back.",
+      "tags": "laughing, open mouth"
+    }
+  ],
+  "poses": [
+    {
+      "id": "p1",
+      "name": "平常",
+      "prompt": "cowboy shot, standing, looking at viewer, white background, simple background",
+      "refine": 0.25,
+      "cands": [
+        {
+          "file": "p1_cand_1304243492.webp",
+          "seed": 1304243492
+        },
+        {
+          "file": "p1_cand_1761483543.webp",
+          "seed": 1761483543
+        },
+        {
+          "file": "p1_cand_863587628.webp",
+          "seed": 863587628
+        },
+        {
+          "file": "p1_cand_127899576.webp",
+          "seed": 127899576
+        },
+        {
+          "file": "p1_cand_268717641.webp",
+          "seed": 268717641
+        },
+        {
+          "file": "p1_cand_492664597.webp",
+          "seed": 492664597
+        },
+        {
+          "file": "p1_cand_915711863.webp",
+          "seed": 915711863
+        },
+        {
+          "file": "p1_cand_636448284.webp",
+          "seed": 636448284
+        }
+      ],
+      "master": null,
+      "seed": 0,
+      "boxes": {},
+      "ex": {}
+    }
+  ],
+  "info": {
+    "sex": "m",
+    "age": "劇本上五十歲",
+    "color": "#ff6020",
+    "note": "ANVIL 的駕駛員：卡斯特隆熔爐的鍛造師傅、KILN 的師父，把機甲當作品。「鐵不會說謊。」"
+  },
+  "t": 1796346173147
+}
