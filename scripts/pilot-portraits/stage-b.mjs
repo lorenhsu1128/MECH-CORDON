@@ -1,6 +1,7 @@
 /* global process, console */
 // 立繪第二段：照 picks.txt（「<id> <主圖編號>」一行一位）設主圖 → 自動完成（表情、眨眼、嘴型、發佈）→ 量測
-// node scripts/pilot-portraits/stage-b.mjs（做完的角色記在 tools/charwork/_pilots-stageB.done，停掉再跑會接著做；picks.txt 可以邊跑邊加）
+// node scripts/pilot-portraits/stage-b.mjs（做完的角色記在 tools/charwork/_pilots-stageB.done，失敗兩次的記在 .failed；
+// 停掉再跑會接著做；picks.txt 可以邊跑邊加，全部挑完時放一個 picks.final）
 import { spawnSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
@@ -9,6 +10,7 @@ import { fileURLToPath } from 'url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DONE = path.join(ROOT, 'tools/charwork/_pilots-stageB.done');
+const FAILED = path.join(ROOT, 'tools/charwork/_pilots-stageB.failed');
 const LOG = path.join(ROOT, 'tools/charwork/_pilots-stageB.log');
 const log = (s) => {
   const line = `[${new Date().toTimeString().slice(0, 8)}] ${s}`;
@@ -23,10 +25,44 @@ const run = (args, tail = 800) => {
   });
   const out = (r.stdout || '') + (r.stderr || '');
   fs.appendFileSync(LOG, out.slice(-tail) + '\n');
-  return r.status === 0;
+  return r.status === 0 && !/fetch failed|沒有在執行/.test(out);
 };
+const nap = (s) => spawnSync(process.execPath, ['-e', `setTimeout(() => {}, ${s * 1000})`]);
+const comfyUp = () =>
+  /system/.test(
+    spawnSync('curl', ['-s', '-m', '3', 'http://127.0.0.1:8188/system_stats'], { encoding: 'utf8' }).stdout ||
+      '',
+  );
+// 每個角色開始前重開 ComfyUI（顯示卡記憶體不會越吃越多）：先關掉、等埠真的關了再啟動、連續三次回應才算好。
+// 不用自動完成的 --restart-comfy：comfy-restart.ps1 在舊的程序還沒完全結束時就判斷「已啟動」，
+// 接著舊的程序死掉，自動完成的第一個請求就 fetch failed（2026-12-04）
+const KILL =
+  "Get-CimInstance Win32_Process | Where-Object { $_.Name -like 'python*' -and $_.CommandLine -like '*ComfyUI*main.py*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }; " +
+  "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'node.exe' -and $_.CommandLine -like '*comfy-start.js*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }";
+function restartComfy() {
+  spawnSync('powershell', ['-NoProfile', '-Command', KILL], { stdio: 'ignore', windowsHide: true });
+  for (let i = 0; i < 60 && comfyUp(); i++) nap(2);
+  spawnSync(
+    'powershell',
+    ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'scripts/comfy-restart.ps1'],
+    {
+      cwd: ROOT,
+      stdio: 'ignore',
+      windowsHide: true,
+      timeout: 8 * 60 * 1000,
+    },
+  );
+  let ok = 0;
+  for (let i = 0; i < 90 && ok < 3; i++) {
+    ok = comfyUp() ? ok + 1 : 0;
+    nap(3);
+  }
+  log(ok >= 3 ? 'ComfyUI 重開好了' : 'ComfyUI 重開失敗');
+  return ok >= 3;
+}
+const listOf = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split(/\s+/).filter(Boolean) : []);
 for (;;) {
-  const done = new Set(fs.existsSync(DONE) ? fs.readFileSync(DONE, 'utf8').split(/\s+/).filter(Boolean) : []);
+  const done = new Set([...listOf(DONE), ...listOf(FAILED)]);
   const picks = fs
     .readFileSync(path.join(HERE, 'picks.txt'), 'utf8')
     .split(/\r?\n/)
@@ -34,30 +70,44 @@ for (;;) {
     .filter((x) => x.length === 2 && !done.has(x[0]));
   if (!picks.length) {
     if (fs.existsSync(path.join(HERE, 'picks.final'))) break; // 全部挑完、全部做完
-    spawnSync(process.execPath, ['-e', 'setTimeout(()=>{},60000)']); // 等新的挑選
+    nap(60); // 等新的挑選
     continue;
   }
-  const [id, n] = picks[0];
+  // 框（boxes.txt：「<id> 臉 眼睛 嘴 [flag 的參數…]」；這台電腦沒有自動標框的偵測模型）：還沒量的先跳過、等量好
+  const boxes = Object.fromEntries(
+    fs
+      .readFileSync(path.join(HERE, 'boxes.txt'), 'utf8')
+      .split(/\r?\n/)
+      .filter((l) => l.trim() && !l.startsWith('#'))
+      .map((l) => l.trim().split(/\s+/))
+      .map((x) => [x[0], x.slice(1)]),
+  );
+  const next = picks.find((x) => boxes[x[0]]);
+  if (!next) {
+    nap(60);
+    continue;
+  }
+  const [id, n] = next;
   log(`${id}：主圖 ${n}，開始自動完成`);
   const t0 = Date.now();
   const card = JSON.parse(fs.readFileSync(path.join(ROOT, 'src/assets/characters', id, 'card.json'), 'utf8'));
   const hasMaster = card.poses && card.poses[0] && card.poses[0].master;
   if (!hasMaster && !run(['char', id, 'master', `--n=${n}`])) {
     log(`${id}：設主圖失敗，略過`);
-    fs.appendFileSync(DONE, id + '\n');
+    fs.appendFileSync(FAILED, id + '\n');
     continue;
   }
-  // ComfyUI 沒在跑時先啟動（自動完成的 --restart-comfy 只在它已經在跑時重開）
-  const up = spawnSync('curl', ['-s', '-m', '3', 'http://127.0.0.1:8188/system_stats'], { encoding: 'utf8' });
-  if (!/system/.test(up.stdout || '')) {
-    log('ComfyUI 沒在跑，先啟動');
-    spawnSync('powershell', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', 'scripts/comfy-restart.ps1'], { cwd: ROOT, stdio: 'ignore', windowsHide: true, timeout: 8 * 60 * 1000 });
+  const [face, eyes, mouth, ...flags] = boxes[id];
+  run(['char', id, 'box', `--face=${face}`, `--eyes=${eyes}`, `--mouth=${mouth}`]);
+  if (flags.length) run(['char', id, 'flag', ...flags]);
+  let ok = false;
+  for (let k = 0; k < 2 && !ok; k++) {
+    if (!restartComfy()) continue;
+    ok = run(['char', id, 'auto'], 3000); // 停掉再跑會接著做
+    if (!ok) log(`${id}：自動完成出錯（第 ${k + 1} 次）`);
   }
-  const ok = run(['char', id, 'auto', '--restart-comfy'], 3000);
   run(['char', id, 'qa']);
-  log(
-    `${id}：自動完成${ok ? '' : '（有錯誤，看上面的紀錄）'}，${((Date.now() - t0) / 60000).toFixed(0)} 分鐘`,
-  );
-  fs.appendFileSync(DONE, id + '\n');
+  log(`${id}：自動完成${ok ? '' : '失敗兩次，略過'}，${((Date.now() - t0) / 60000).toFixed(0)} 分鐘`);
+  fs.appendFileSync(ok ? DONE : FAILED, id + '\n');
 }
 log('第二段全部完成');
