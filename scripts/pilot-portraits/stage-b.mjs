@@ -13,7 +13,7 @@ const DONE = path.join(ROOT, 'tools/charwork/_pilots-stageB.done');
 const FAILED = path.join(ROOT, 'tools/charwork/_pilots-stageB.failed');
 const LOG = path.join(ROOT, 'tools/charwork/_pilots-stageB.log');
 // ComfyUI 的主記憶體上限（scripts/comfy-start.js 的 COMFY_EXTRA_ARGS）：32 GB 的電腦不設時 Qwen＋NoobAI 吃到 17.8 GB 而掛掉
-if (!process.env.COMFY_EXTRA_ARGS) process.env.COMFY_EXTRA_ARGS = '--cache-ram 6 8 --disable-pinned-memory';
+if (!process.env.COMFY_EXTRA_ARGS) process.env.COMFY_EXTRA_ARGS = '--cache-none --disable-pinned-memory';
 const log = (s) => {
   const line = `[${new Date().toTimeString().slice(0, 8)}] ${s}`;
   console.log(line);
