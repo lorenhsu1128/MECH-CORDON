@@ -342,3 +342,9 @@
   - `picks.txt`：Claude 挑的主圖編號。
 - RTX 4070：主圖 8 張約 75 秒。
 - 這台只有 Windows 內建的 PowerShell 5.1：`scripts/comfy-restart.ps1` 改成有 BOM 的 UTF-8，5.1 才讀得懂中文註解（自動完成的 `--restart-comfy` 用它）。`scripts/comfy-start.js` 在 See-through 的模型下載過時設 `HF_HUB_OFFLINE=1`。
+
+### 第 3 期：語音的準備（2026-12-04）
+
+- `scripts/voice-lora-train.py` 在 RTX 4070（12 GB）試跑：霍斯特現有的 40 句、30 步、batch 2×累加 2，9.5 分鐘；顯示卡用到 11.9 GB（第 5 步之後每步約 17～22 秒，溢到共用記憶體），loss 0.79～0.85，存出 384 個 LoRA 權重；`tools/voxcpm/test/load_test.py` 照 `voice-gen.py` 的方式讀進來、產生得出聲音（4.6 秒）。試跑的資料與腳本在 gitignore 的 `tools/voxcpm/test/`（`prep.py` 產生）。
+- 原本的設定（600 步、batch 4×累加 4）在 12 GB 的卡上一位要 7 小時左右，38 位不可行；既有角色的比較（`tools/voice-lora/zh/*/eval.json`）顯示 LoRA 對平均聲紋相似度幾乎沒差（KILN 0.8915 → 0.8922），主要是把最差的句子拉高。所以這台用 `voice-lora.py --batch=1 --accum=8 --iters=150`（約 1,200 個樣本、十幾個 epoch），新增的參數預設照舊（32 GB 的卡）。
+- 新台詞的日文：`tools/voice-ja-todo/`（四批的原文與譯文、`merge.mjs` 合併進 `lines-ja.json`，順便改的：BRANT 的「她從背後咬」→「他」、ECHO 的「どの企業の回線」→「どの勢力の回線」、WINCH 的船塢用語讀音）。

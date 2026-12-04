@@ -16,7 +16,6 @@ bulwark 1
 overcast 2
 fang 3
 choir 3
-r07b 5
 sentinel 7
 temper 2
 scald 2
@@ -36,3 +35,4 @@ ac_hornet 6
 ac_piledriver 2
 ac_volker 6
 ac_duelist 2
+# r07b 5（全罩頭盔沒有臉：不跑自動完成，另外只做主圖＋招牌表情）

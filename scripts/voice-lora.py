@@ -424,7 +424,7 @@ def model_dir():
     return snapshot_download('openbmb/VoxCPM2')
 
 
-def step_train(v, iters):
+def step_train(v, iters, batch=4, accum=4):
     d = os.path.join(DATA, v)
     out = os.path.join(LORA, v)
     os.makedirs(out, exist_ok=True)
@@ -443,8 +443,8 @@ train_manifest: {man.replace(chr(92), '/')}
 val_manifest: ""
 sample_rate: 16000
 out_sample_rate: 48000
-batch_size: 4
-grad_accum_steps: 4
+batch_size: {batch}
+grad_accum_steps: {accum}
 num_workers: 0
 num_iters: {iters}
 log_interval: 20
@@ -452,7 +452,7 @@ valid_interval: 100000
 save_interval: {iters}
 learning_rate: 0.0001
 weight_decay: 0.01
-warmup_steps: 50
+warmup_steps: {min(50, max(5, iters // 10))}
 max_steps: {iters}
 max_batch_tokens: 8192
 max_grad_norm: 1.0
@@ -561,6 +561,9 @@ def main():
     ap.add_argument('--voice', required=True, help='逗號分隔；all＝全部')
     ap.add_argument('--steps', default='design,data,train,eval')
     ap.add_argument('--iters', type=int, default=600)
+    # 顯示卡 12 GB（RTX 4070）時：--batch=1 --accum=8 --iters=150（docs/boss-pilot-design.md 第 7.1 節；預設是 32 GB 的卡）
+    ap.add_argument('--batch', type=int, default=4)
+    ap.add_argument('--accum', type=int, default=4)
     ap.add_argument('--force', action='store_true')
     ap.add_argument('--stable', action='store_true', help='聲音設計時另外量每個候選的克隆穩定度（比較慢）')
     ap.add_argument('--zh', action='store_true', help='中文專用的聲音（voice_cast.json 的 zh）')
@@ -595,7 +598,7 @@ def main():
             del model, asr
             release()
         if need_train:
-            step_train(v, a.iters)
+            step_train(v, a.iters, a.batch, a.accum)
         if need_eval:
             model = load_model()
             asr = vg.load_asr()
