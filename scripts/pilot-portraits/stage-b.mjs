@@ -2,7 +2,7 @@
 // 立繪第二段：照 picks.txt（「<id> <主圖編號>」一行一位）設主圖 → 自動完成（表情、眨眼、嘴型、發佈）→ 量測
 // node scripts/pilot-portraits/stage-b.mjs（做完的角色記在 tools/charwork/_pilots-stageB.done，失敗兩次的記在 .failed；
 // 停掉再跑會接著做；picks.txt 可以邊跑邊加，全部挑完時放一個 picks.final）
-import { spawnSync } from 'child_process';
+import { spawn, spawnSync } from 'child_process';
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
@@ -13,7 +13,7 @@ const DONE = path.join(ROOT, 'tools/charwork/_pilots-stageB.done');
 const FAILED = path.join(ROOT, 'tools/charwork/_pilots-stageB.failed');
 const LOG = path.join(ROOT, 'tools/charwork/_pilots-stageB.log');
 // ComfyUI 的主記憶體上限（scripts/comfy-start.js 的 COMFY_EXTRA_ARGS）：32 GB 的電腦不設時 Qwen＋NoobAI 吃到 17.8 GB 而掛掉
-if (!process.env.COMFY_EXTRA_ARGS) process.env.COMFY_EXTRA_ARGS = '--cache-ram 6 8 --disable-pinned-memory --fast-disk';
+if (!process.env.COMFY_EXTRA_ARGS) process.env.COMFY_EXTRA_ARGS = '--cache-ram 6 8 --disable-pinned-memory';
 const log = (s) => {
   const line = `[${new Date().toTimeString().slice(0, 8)}] ${s}`;
   console.log(line);
@@ -62,6 +62,12 @@ function restartComfy() {
   log(ok >= 3 ? 'ComfyUI 重開好了' : 'ComfyUI 重開失敗');
   return ok >= 3;
 }
+// 記憶體看守（mem-guard.mjs）：主記憶體快用光時清 ComfyUI 的快取或關掉它，不讓整台電腦卡死
+spawn(process.execPath, [path.join(HERE, 'mem-guard.mjs'), String(process.pid)], {
+  cwd: ROOT,
+  stdio: 'ignore',
+  windowsHide: true,
+}).unref();
 const listOf = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split(/\s+/).filter(Boolean) : []);
 for (;;) {
   const done = new Set([...listOf(DONE), ...listOf(FAILED)]);
@@ -111,8 +117,20 @@ for (;;) {
     if (!ok) {
       log(`${id}：自動完成出錯（第 ${k + 1} 次）`);
       const ce = path.join(process.env.TEMP || '', 'comfy.err.log');
-      if (fs.existsSync(ce))
-        fs.appendFileSync(LOG, fs.readFileSync(ce, 'utf8').split(/\r?\n/).slice(-25).join('\n') + '\n');
+      if (fs.existsSync(ce)) {
+        // 整份留在 test-results/（gitignore）：錯誤的開頭（Windows fatal exception…）在很前面
+        const keep = path.join(ROOT, 'test-results', `comfy-crash-${id}-${Date.now()}.log`);
+        fs.mkdirSync(path.dirname(keep), { recursive: true });
+        fs.copyFileSync(ce, keep);
+        const L = fs.readFileSync(ce, 'utf8').split(/\r?\n/);
+        const i = L.findIndex(
+          (l) => /fatal|Fatal|Error|error:/.test(l) && !/Failed to remove temp|triton/.test(l),
+        );
+        fs.appendFileSync(
+          LOG,
+          (i >= 0 ? L.slice(i, i + 6) : L.slice(-8)).join('\n') + `\n（全文：${keep}）\n`,
+        );
+      }
     }
   }
   run(['char', id, 'qa']);
