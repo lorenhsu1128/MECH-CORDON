@@ -341,6 +341,9 @@
   - `stage-b.mjs`：照 `picks.txt` 設主圖 → `auto --restart-comfy` → `qa`。
   - `picks.txt`：Claude 挑的主圖編號。
 - RTX 4070：主圖 8 張約 75 秒。
+- **這台沒有自動標框的偵測模型**（立繪工房的 `MCFaceBoxes` 第一次用到時從 Hugging Face 下載 deepghs 的 YOLO；舊的立繪在別台做，這台從沒下載過；不下載新模型）：臉、眼睛、嘴的框照 `char <id> sheet grid` 的格線圖人工量，寫在 `scripts/pilot-portraits/boxes.txt`（第 5 欄起是 `char <id> flag` 的參數：眼鏡、張嘴的底圖、不眨眼、保留區），`stage-b.mjs` 在自動完成之前以 `char <id> box` 寫進角色卡（有框時自動完成不再自動標框）。
+- 自動完成的 `--restart-comfy` 在這台會 fetch failed（`comfy-restart.ps1` 在舊的 ComfyUI 還沒完全結束時就判斷已啟動），`stage-b.mjs` 改成自己關掉、等埠關了再啟動、連續三次回應才開始。
+- 特例：R-07B 戴全罩頭盔沒有臉，不跑自動完成；CHOIR 一直閉著眼睛（招牌表情「睜眼」以外不眨眼）；SCALD、SALVO、BERSERKER、HORNET 的主圖是張著嘴（`--open=neutral`）。
 - 這台只有 Windows 內建的 PowerShell 5.1：`scripts/comfy-restart.ps1` 改成有 BOM 的 UTF-8，5.1 才讀得懂中文註解（自動完成的 `--restart-comfy` 用它）。`scripts/comfy-start.js` 在 See-through 的模型下載過時設 `HF_HUB_OFFLINE=1`。
 
 ### 第 3 期：語音的準備（2026-12-04）

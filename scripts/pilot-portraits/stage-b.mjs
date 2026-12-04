@@ -101,13 +101,20 @@ for (;;) {
   run(['char', id, 'box', `--face=${face}`, `--eyes=${eyes}`, `--mouth=${mouth}`]);
   if (flags.length) run(['char', id, 'flag', ...flags]);
   let ok = false;
-  for (let k = 0; k < 2 && !ok; k++) {
+  // 每格的候選 2 張（預設 3）：RTX 4070 一張 Qwen 改圖約 1 分鐘，3 張時一位約 3 小時；量測都不合格時自動完成會加強指示再一輪
+  // 出錯時接著做（自動完成停掉再跑會接著做），最多 4 次；ComfyUI 的錯誤紀錄（重開時會被覆蓋）先抄到批次的紀錄
+  for (let k = 0; k < 4 && !ok; k++) {
     if (!restartComfy()) continue;
-    ok = run(['char', id, 'auto'], 3000); // 停掉再跑會接著做
-    if (!ok) log(`${id}：自動完成出錯（第 ${k + 1} 次）`);
+    ok = run(['char', id, 'auto', '--n=2'], 3000);
+    if (!ok) {
+      log(`${id}：自動完成出錯（第 ${k + 1} 次）`);
+      const ce = path.join(process.env.TEMP || '', 'comfy.err.log');
+      if (fs.existsSync(ce))
+        fs.appendFileSync(LOG, fs.readFileSync(ce, 'utf8').split(/\r?\n/).slice(-25).join('\n') + '\n');
+    }
   }
   run(['char', id, 'qa']);
-  log(`${id}：自動完成${ok ? '' : '失敗兩次，略過'}，${((Date.now() - t0) / 60000).toFixed(0)} 分鐘`);
+  log(`${id}：自動完成${ok ? '' : '失敗四次，略過'}，${((Date.now() - t0) / 60000).toFixed(0)} 分鐘`);
   fs.appendFileSync(ok ? DONE : FAILED, id + '\n');
 }
 log('第二段全部完成');
