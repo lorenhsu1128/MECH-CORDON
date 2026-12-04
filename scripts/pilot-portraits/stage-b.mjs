@@ -68,6 +68,11 @@ spawn(process.execPath, [path.join(HERE, 'mem-guard.mjs'), String(process.pid)],
   stdio: 'ignore',
   windowsHide: true,
 }).unref();
+// 標框、自動完成要透過遊戲的區網伺服器寫檔（開發模式的 server.js）：重開機後沒開時 fetch failed，先等它
+const serverUp = () =>
+  /ok|true|\{/.test(
+    spawnSync('curl', ['-s', '-m', '3', 'http://127.0.0.1:80/health'], { encoding: 'utf8' }).stdout || '',
+  );
 const listOf = (f) => (fs.existsSync(f) ? fs.readFileSync(f, 'utf8').split(/\s+/).filter(Boolean) : []);
 for (;;) {
   const done = new Set([...listOf(DONE), ...listOf(FAILED)]);
@@ -94,6 +99,10 @@ for (;;) {
   if (!next) {
     nap(60);
     continue;
+  }
+  if (!serverUp()) {
+    log('遊戲伺服器（server.js）沒有在執行，等它開');
+    while (!serverUp()) nap(30);
   }
   const [id, n] = next;
   log(`${id}：主圖 ${n}，開始自動完成`);
