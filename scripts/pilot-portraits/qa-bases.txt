@@ -29,3 +29,8 @@ khan laugh_big 8
 ac_hornet pout 8
 graves salute 6
 temper roar_laugh 3
+vane angry 6
+vane calc 6
+vane sad 8
+vane smug 6
+vane surprised 6

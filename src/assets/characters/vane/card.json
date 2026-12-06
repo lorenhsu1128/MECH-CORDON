@@ -133,7 +133,13 @@
         "angry": {
           "cands": [
             "p1_angry_1347523929.webp",
-            "p1_angry_1403044547.webp"
+            "p1_angry_1403044547.webp",
+            "p1_angry_1439244484.webp",
+            "p1_angry_1421148242.webp",
+            "p1_angry_1153801867.webp",
+            "p1_angry_57654767.webp",
+            "p1_angry_1884539314.webp",
+            "p1_angry_1878593081.webp"
           ],
           "pick": "p1_angry_1347523929.webp",
           "auto": {
@@ -152,7 +158,13 @@
         "surprised": {
           "cands": [
             "p1_surprised_1514375091.webp",
-            "p1_surprised_472877355.webp"
+            "p1_surprised_472877355.webp",
+            "p1_surprised_318445726.webp",
+            "p1_surprised_1091679988.webp",
+            "p1_surprised_217335998.webp",
+            "p1_surprised_1017013906.webp",
+            "p1_surprised_587113804.webp",
+            "p1_surprised_1229386158.webp"
           ],
           "pick": "p1_surprised_1514375091.webp",
           "auto": {
@@ -171,7 +183,13 @@
         "sad": {
           "cands": [
             "p1_sad_15355789.webp",
-            "p1_sad_1124571839.webp"
+            "p1_sad_1124571839.webp",
+            "p1_sad_646879147.webp",
+            "p1_sad_1135102611.webp",
+            "p1_sad_655546756.webp",
+            "p1_sad_1053691100.webp",
+            "p1_sad_792241081.webp",
+            "p1_sad_164008752.webp"
           ],
           "pick": "p1_sad_1124571839.webp",
           "auto": {
@@ -209,7 +227,13 @@
         "smug": {
           "cands": [
             "p1_smug_1687761089.webp",
-            "p1_smug_1574962445.webp"
+            "p1_smug_1574962445.webp",
+            "p1_smug_63330766.webp",
+            "p1_smug_1952735137.webp",
+            "p1_smug_701385660.webp",
+            "p1_smug_291439471.webp",
+            "p1_smug_1304169898.webp",
+            "p1_smug_941193673.webp"
           ],
           "pick": "p1_smug_1574962445.webp",
           "auto": {
@@ -247,7 +271,13 @@
         "calc": {
           "cands": [
             "p1_calc_992014923.webp",
-            "p1_calc_257278285.webp"
+            "p1_calc_257278285.webp",
+            "p1_calc_1594502814.webp",
+            "p1_calc_1608411016.webp",
+            "p1_calc_750812504.webp",
+            "p1_calc_670383216.webp",
+            "p1_calc_497915819.webp",
+            "p1_calc_1296854510.webp"
           ],
           "pick": "p1_calc_257278285.webp",
           "auto": {
@@ -1307,7 +1337,7 @@
         }
       },
       "fv": 2,
-      "keepAll": "A glowing blue targeting eyepiece with concentric rings covers the eye on the left side of the image; keep it exactly as now, same shape, size, color and glow. The other eye has no eyepiece.",
+      "keepAll": "A flat light-blue targeting eyepiece plate with a printed concentric-ring pattern covers the eye on the left side of the image; keep it exactly as now: same flat shape, size, color and pattern, it does not glow or emit light, no halo, no hologram. The other eye has no eyepiece.",
       "noBlink": [
         "sad"
       ]
@@ -1319,7 +1349,7 @@
     "color": "#60a8ff",
     "note": "HALBERD 的駕駛員：卡斯特隆的長程砲手，冷靜、計算精準到偏執。「誤差零點三。」"
   },
-  "t": 1796367377785,
+  "t": 1796574466223,
   "pub": {
     "t": 1796367359364,
     "poses": [
