@@ -4,26 +4,26 @@
 
 ## 0. 定案
 
-| 項目 | 決定 |
-| --- | --- |
-| Boss 駕駛員 | **28 隻 Boss 全部有駕駛員**：KESTREL & BRANT 已有，新增 27 位。劇本裡寫成「舊時代自律兵器、被訊號吵醒」的也改成有人駕駛（第 2 節的說法） |
-| 機獸 8 隻 | 維持**無人的清掃單位**（`docs/beast-script.md` 不動），新增一位遠端說話的「簽署者的監控者」CURATOR |
-| 具名 AC 10 台 | LONGSHOT、BERSERKER、RAIN、BASTION、GRAVEL、DUSKWARD、HORNET、PILEDRIVER、VOLKER、DUELIST：**人設、聲音、立繪全做** |
-| 垃圾話 | 所有敵方駕駛員：一般敵兵三種聲音、宿敵 14 位、KESTREL & BRANT、Boss 駕駛員 27 位、CURATOR、具名 AC 10 位、宿敵系統升格的敵人（敵兵的聲音）。字幕條＋小頭像＋語音，**預設頻率「多」**，設定可以調整或關閉 |
-| 語音 LoRA | 這台電腦沒有 `tools/voxcpm/src`（VoxCPM 原始碼裡的訓練腳本）：**自己寫訓練腳本**（conda 環境 `rubicon-voice` 的 voxcpm 2.0.3 內建 `voxcpm.training` 模組），每個新角色都訓練 |
-| 產生環境 | 立繪：ComfyUI（`tools/comfyui/runtime`，NoobAI-XL＋絕區零 LoRA、Qwen-Image-Edit 2511、See-through、BiRefNet）；語音：`C:\Users\LOREN\miniconda3\envs\rubicon-voice`（VoxCPM2、faster-whisper、WavLM 都在 `~/.cache/huggingface`）。一律 `HF_HUB_OFFLINE=1` |
+| 項目          | 決定                                                                                                                                                                                                                                                       |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Boss 駕駛員   | **28 隻 Boss 全部有駕駛員**：KESTREL & BRANT 已有，新增 27 位。劇本裡寫成「舊時代自律兵器、被訊號吵醒」的也改成有人駕駛（第 2 節的說法）                                                                                                                   |
+| 機獸 8 隻     | 維持**無人的清掃單位**（`docs/beast-script.md` 不動），新增一位遠端說話的「簽署者的監控者」CURATOR                                                                                                                                                         |
+| 具名 AC 10 台 | LONGSHOT、BERSERKER、RAIN、BASTION、GRAVEL、DUSKWARD、HORNET、PILEDRIVER、VOLKER、DUELIST：**人設、聲音、立繪全做**                                                                                                                                        |
+| 垃圾話        | 所有敵方駕駛員：一般敵兵三種聲音、宿敵 14 位、KESTREL & BRANT、Boss 駕駛員 27 位、CURATOR、具名 AC 10 位、宿敵系統升格的敵人（敵兵的聲音）。字幕條＋小頭像＋語音，**預設頻率「多」**，設定可以調整或關閉                                                   |
+| 語音 LoRA     | 這台電腦沒有 `tools/voxcpm/src`（VoxCPM 原始碼裡的訓練腳本）：**自己寫訓練腳本**（conda 環境 `rubicon-voice` 的 voxcpm 2.0.3 內建 `voxcpm.training` 模組），每個新角色都訓練                                                                               |
+| 產生環境      | 立繪：ComfyUI（`tools/comfyui/runtime`，NoobAI-XL＋絕區零 LoRA、Qwen-Image-Edit 2511、See-through、BiRefNet）；語音：`C:\Users\LOREN\miniconda3\envs\rubicon-voice`（VoxCPM2、faster-whisper、WavLM 都在 `~/.cache/huggingface`）。一律 `HF_HUB_OFFLINE=1` |
 
 新角色共 **38 位**（Boss 駕駛員 27＋CURATOR 1＋具名 AC 10）。
 
 ## 1. 分期
 
-| 期 | 內容 | 狀態 |
-| --- | --- | --- |
-| 0 | 這份文件：劇本的改法、38 位的人設、程式、立繪、語音的設計 | 完成 |
-| 0.5 | 台詞：Boss 駕駛員的對白 `src/data/boss-lines.js`、垃圾話 `src/data/taunts.js`（第 5、6 節的規格） | 完成（2026-12-04） |
-| 1 | 程式：說話者登記、Boss 對白的事件、垃圾話系統、字幕條＋小頭像、設定、多人；沒有語音時只顯示字幕。冒煙測試 `testTaunts` | |
-| 2 | 立繪：38 位，照 `docs/portrait-qa-workflow.md`（零容忍、兩個獨立複查） | |
-| 3 | 語音：LoRA 訓練腳本 → 38 個新聲音（中文專用＋日文）→ 收集台詞、翻譯日文 → 產生全部新台詞（含既有角色的垃圾話） | |
+| 期  | 內容                                                                                                                   | 狀態               |
+| --- | ---------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| 0   | 這份文件：劇本的改法、38 位的人設、程式、立繪、語音的設計                                                              | 完成               |
+| 0.5 | 台詞：Boss 駕駛員的對白 `src/data/boss-lines.js`、垃圾話 `src/data/taunts.js`（第 5、6 節的規格）                      | 完成（2026-12-04） |
+| 1   | 程式：說話者登記、Boss 對白的事件、垃圾話系統、字幕條＋小頭像、設定、多人；沒有語音時只顯示字幕。冒煙測試 `testTaunts` |                    |
+| 2   | 立繪：38 位，照 `docs/portrait-qa-workflow.md`（零容忍、兩個獨立複查）                                                 |                    |
+| 3   | 語音：LoRA 訓練腳本 → 38 個新聲音（中文專用＋日文）→ 收集台詞、翻譯日文 → 產生全部新台詞（含既有角色的垃圾話）         |                    |
 
 每一期做完都 `npm run build`、相關的冒煙測試（`SMOKE_ONLY`、`SMOKE_JOBS=2`）、commit、pull、push。產圖、產語音、測試不同時跑；長的工作用脫離的程序（PowerShell `Start-Process` 執行 Git 的 `bash.exe`），Claude Code 的背景殼層在記憶體不足時會被停掉。
 
@@ -55,35 +55,35 @@
 
 ### 3.1 Boss 駕駛員（27 位）
 
-| 說話者 id | 名字 | 機體（Boss） | 出擊 | 來歷 | 性別 | 代表色 |
-| --- | --- | --- | --- | --- | --- | --- |
-| `graves` | GRAVES | BASTILLE 砲兵陣地 | c1s1、c1y | 守門人：舊時代的砲兵長 | 男 | #b08850 |
-| `mole` | MOLE | SANDWORM 巨型鑽地蟲 | c1s2 | 守門人：深層鑽探駕駛員 | 女 | #a08060 |
-| `vane` | VANE | HALBERD 電磁砲台 | c2s1、c4x、c2y | 卡斯特隆的長程砲手 | 女 | #60a8ff |
-| `rook` | ROOK | HELIOS 母艦直升機 | c2s2、c3x | 獨立的空中運輸傭兵艦長 | 男 | #e0a040 |
-| `trench` | TRENCH | BEHEMOTH 推土要塞 | c2s3a | 艾瑟立克的工兵隊長 | 女 | #d0c040 |
-| `dispatch` | DISPATCH | IRON CITADEL 武裝列車 | c2s3b | 卡斯特隆的列車長 | 男 | #c05030 |
-| `soot` | SOOT | CINDER 熔爐清掃機 | c2x | 卡斯特隆的清理班長 | 男 | #ff8040 |
-| `hound` | HOUND | TETRARCH 巡邏用超大型四足 | c3s1 | 研究所的追捕者 | 女 | #90b0c8 |
-| `glass` | GLASS | MIRAGE 光學迷彩電戰機 | c3s2、c7x、c3y | 研究所的電子戰駕駛員 | 男 | #b090ff |
-| `halo` | HALO | PULSAR 脈衝刃翼 | c3s3、c6x | 研究所的高速試驗駕駛員 | 女 | #f0f0ff |
-| `weaver` | WEAVER | ARACHNE 多足要塞 | c4s1 | 掘骸者的工匠、SPIRE 的副手 | 女 | #c0a030 |
-| `triad` | TRIAD | CERBERUS 三機合體 | c4s2 | 一個意識接三台機體的改造駕駛員 | 男 | #ff4060 |
-| `snare` | SNARE | NULLIFIER 電磁狩獵機 | c4s3a、c5x | 守門人：獵捕「不該存在的訊號」的獵手 | 男 | #40e0c0 |
-| `verdict` | VERDICT | JUDGEMENT 衛星砲導引塔 | c4s3b、c4y | 維爾威的衛星砲執行官 | 男 | #ffd040 |
-| `bulwark` | BULWARK | AEGIS 護盾指揮艦 | c5s1、c5y | Reefhold 防衛艦隊的艦長 | 女 | #3080d0 |
-| `overcast` | OVERCAST | LEVIATHAN 空中要塞 | c5s2a | 卡斯特隆空中艦隊的提督 | 男 | #a0a8b8 |
-| `fang` | FANG | VIPER 高速突擊機 | c5s2b、c8x | 維爾威的王牌突擊駕駛 | 女 | #40ff80 |
-| `choir` | CHOIR | SERAPHIM 浮游砲指揮機 | c6s1 | 守門人：軌道站外環的守衛 | 女 | #e8e0ff |
-| `r07b` | R-07B | DOPPEL 複製機甲 | c6s2、c6y | 你的複製品（薩奇的實驗） | 男 | #8090a0 |
-| `sentinel` | SENTINEL | ARCHON 自律型艦載機動兵器 | c6s3 | 守門人：守著空王座的老衛兵 | 男 | #d0b060 |
-| `temper` | TEMPER | ANVIL 鍛造巨人 | c7s1、c7y | 卡斯特隆熔爐的鍛造師傅（KILN 的師父） | 男 | #ff6020 |
-| `scald` | SCALD | SALAMANDER 熔岩潛龍 | c7s2 | 艾瑟立克的耐熱試驗駕駛員 | 女 | #ff4020 |
-| `winch` | WINCH | GANTRY 船塢起重要塞 | c7s3 | 守門人：方舟的船塢長 | 男 | #e0c060 |
-| `salvo` | SALVO | COLOSSUS 主砲塔 | c8s1 | 守門人：方舟的砲術長（KEEL 的同袍） | 女 | #ff6050 |
-| `stoker` | STOKER | HEARTH 機關心臟 | c8s2、c8y | 守門人：方舟的機關長 | 男 | #ff9060 |
-| `aldous` | ALDOUS | SOVEREIGN 方舟的主權者 | c8s3 | 守門人：霍斯特的父親 | 男 | #f0d080 |
-| `khan` | KHAN | MONOLITH 戰略級移動要塞 | c1x | 荒野遊牧集團的首領 | 男 | #c08040 |
+| 說話者 id  | 名字     | 機體（Boss）              | 出擊           | 來歷                                  | 性別 | 代表色  |
+| ---------- | -------- | ------------------------- | -------------- | ------------------------------------- | ---- | ------- |
+| `graves`   | GRAVES   | BASTILLE 砲兵陣地         | c1s1、c1y      | 守門人：舊時代的砲兵長                | 男   | #b08850 |
+| `mole`     | MOLE     | SANDWORM 巨型鑽地蟲       | c1s2           | 守門人：深層鑽探駕駛員                | 女   | #a08060 |
+| `vane`     | VANE     | HALBERD 電磁砲台          | c2s1、c4x、c2y | 卡斯特隆的長程砲手                    | 女   | #60a8ff |
+| `rook`     | ROOK     | HELIOS 母艦直升機         | c2s2、c3x      | 獨立的空中運輸傭兵艦長                | 男   | #e0a040 |
+| `trench`   | TRENCH   | BEHEMOTH 推土要塞         | c2s3a          | 艾瑟立克的工兵隊長                    | 女   | #d0c040 |
+| `dispatch` | DISPATCH | IRON CITADEL 武裝列車     | c2s3b          | 卡斯特隆的列車長                      | 男   | #c05030 |
+| `soot`     | SOOT     | CINDER 熔爐清掃機         | c2x            | 卡斯特隆的清理班長                    | 男   | #ff8040 |
+| `hound`    | HOUND    | TETRARCH 巡邏用超大型四足 | c3s1           | 研究所的追捕者                        | 女   | #90b0c8 |
+| `glass`    | GLASS    | MIRAGE 光學迷彩電戰機     | c3s2、c7x、c3y | 研究所的電子戰駕駛員                  | 男   | #b090ff |
+| `halo`     | HALO     | PULSAR 脈衝刃翼           | c3s3、c6x      | 研究所的高速試驗駕駛員                | 女   | #f0f0ff |
+| `weaver`   | WEAVER   | ARACHNE 多足要塞          | c4s1           | 掘骸者的工匠、SPIRE 的副手            | 女   | #c0a030 |
+| `triad`    | TRIAD    | CERBERUS 三機合體         | c4s2           | 一個意識接三台機體的改造駕駛員        | 男   | #ff4060 |
+| `snare`    | SNARE    | NULLIFIER 電磁狩獵機      | c4s3a、c5x     | 守門人：獵捕「不該存在的訊號」的獵手  | 男   | #40e0c0 |
+| `verdict`  | VERDICT  | JUDGEMENT 衛星砲導引塔    | c4s3b、c4y     | 維爾威的衛星砲執行官                  | 男   | #ffd040 |
+| `bulwark`  | BULWARK  | AEGIS 護盾指揮艦          | c5s1、c5y      | Reefhold 防衛艦隊的艦長               | 女   | #3080d0 |
+| `overcast` | OVERCAST | LEVIATHAN 空中要塞        | c5s2a          | 卡斯特隆空中艦隊的提督                | 男   | #a0a8b8 |
+| `fang`     | FANG     | VIPER 高速突擊機          | c5s2b、c8x     | 維爾威的王牌突擊駕駛                  | 女   | #40ff80 |
+| `choir`    | CHOIR    | SERAPHIM 浮游砲指揮機     | c6s1           | 守門人：軌道站外環的守衛              | 女   | #e8e0ff |
+| `r07b`     | R-07B    | DOPPEL 複製機甲           | c6s2、c6y      | 你的複製品（薩奇的實驗）              | 男   | #8090a0 |
+| `sentinel` | SENTINEL | ARCHON 自律型艦載機動兵器 | c6s3           | 守門人：守著空王座的老衛兵            | 男   | #d0b060 |
+| `temper`   | TEMPER   | ANVIL 鍛造巨人            | c7s1、c7y      | 卡斯特隆熔爐的鍛造師傅（KILN 的師父） | 男   | #ff6020 |
+| `scald`    | SCALD    | SALAMANDER 熔岩潛龍       | c7s2           | 艾瑟立克的耐熱試驗駕駛員              | 女   | #ff4020 |
+| `winch`    | WINCH    | GANTRY 船塢起重要塞       | c7s3           | 守門人：方舟的船塢長                  | 男   | #e0c060 |
+| `salvo`    | SALVO    | COLOSSUS 主砲塔           | c8s1           | 守門人：方舟的砲術長（KEEL 的同袍）   | 女   | #ff6050 |
+| `stoker`   | STOKER   | HEARTH 機關心臟           | c8s2、c8y      | 守門人：方舟的機關長                  | 男   | #ff9060 |
+| `aldous`   | ALDOUS   | SOVEREIGN 方舟的主權者    | c8s3           | 守門人：霍斯特的父親                  | 男   | #f0d080 |
+| `khan`     | KHAN     | MONOLITH 戰略級移動要塞   | c1x            | 荒野遊牧集團的首領                    | 男   | #c08040 |
 
 每一位的個性、說話方式、外觀、聲線：
 
@@ -180,18 +180,18 @@
 
 `AC_ROSTER` 的 10 台（自由出擊與主線等級 4 起的具名 AC），說話者 id 加 `ac_` 前綴：
 
-| 說話者 id | 名字 | 打法 | 人設 | 性別 | 代表色 |
-| --- | --- | --- | --- | --- | --- |
-| `ac_longshot` | LONGSHOT | 狙擊型 | 冷靜的老狙擊手，數數、「一發就夠。」 | 男 | #a0c0e0 |
-| `ac_berserker` | BERSERKER | 突擊型 | 狂笑的戰鬥狂，越打越興奮 | 女 | #ff3030 |
-| `ac_rain` | RAIN | 導彈型 | 憂鬱的詩人，把導彈齊射叫「下雨」 | 男 | #7090c0 |
-| `ac_bastion` | BASTION | 重裝戰車 | 頑固的老兵，「我不會退。」 | 男 | #8a8a70 |
-| `ac_gravel` | GRAVEL | 雙霰彈 | 粗魯的近距打手，喜歡貼臉 | 女 | #b0a080 |
-| `ac_duskward` | DUSKWARD | 三雷射 | 優雅的貴族式傭兵，談吐講究 | 男 | #c080c0 |
-| `ac_hornet` | HORNET | 高機動騷擾 | 吵鬧的小鬼，嗡嗡嗡、愛挑釁 | 女 | #ffd020 |
-| `ac_piledriver` | PILEDRIVER | 打樁機＋盾 | 工地大叔，喊打樁口號 | 男 | #e08030 |
-| `ac_volker` | VOLKER | 重砲台 | 嚴謹的砲兵工程師，講規格與數據 | 男 | #6080a0 |
-| `ac_duelist` | DUELIST | 雙刀 | 講究禮儀的劍士，對決前行禮 | 女 | #e0e0e0 |
+| 說話者 id       | 名字       | 打法       | 人設                                 | 性別 | 代表色  |
+| --------------- | ---------- | ---------- | ------------------------------------ | ---- | ------- |
+| `ac_longshot`   | LONGSHOT   | 狙擊型     | 冷靜的老狙擊手，數數、「一發就夠。」 | 男   | #a0c0e0 |
+| `ac_berserker`  | BERSERKER  | 突擊型     | 狂笑的戰鬥狂，越打越興奮             | 女   | #ff3030 |
+| `ac_rain`       | RAIN       | 導彈型     | 憂鬱的詩人，把導彈齊射叫「下雨」     | 男   | #7090c0 |
+| `ac_bastion`    | BASTION    | 重裝戰車   | 頑固的老兵，「我不會退。」           | 男   | #8a8a70 |
+| `ac_gravel`     | GRAVEL     | 雙霰彈     | 粗魯的近距打手，喜歡貼臉             | 女   | #b0a080 |
+| `ac_duskward`   | DUSKWARD   | 三雷射     | 優雅的貴族式傭兵，談吐講究           | 男   | #c080c0 |
+| `ac_hornet`     | HORNET     | 高機動騷擾 | 吵鬧的小鬼，嗡嗡嗡、愛挑釁           | 女   | #ffd020 |
+| `ac_piledriver` | PILEDRIVER | 打樁機＋盾 | 工地大叔，喊打樁口號                 | 男   | #e08030 |
+| `ac_volker`     | VOLKER     | 重砲台     | 嚴謹的砲兵工程師，講規格與數據       | 男   | #6080a0 |
+| `ac_duelist`    | DUELIST    | 雙刀       | 講究禮儀的劍士，對決前行禮           | 女   | #e0e0e0 |
 
 外觀：照打法的駕駛服＋代表色（LONGSHOT 的狙擊兜帽、BERSERKER 的亂髮與傷疤、RAIN 的雨衣、BASTION 的厚重戰車兵服、GRAVEL 的拳套、DUSKWARD 的燕尾服式駕駛服、HORNET 的條紋連身服、PILEDRIVER 的工地安全帽、VOLKER 的工程眼鏡、DUELIST 的劍士外套）。聲線照人設（第 7 節寫進 `voice_cast.json`）。
 
@@ -230,34 +230,35 @@
   - 宿敵系統升格的敵人用 `TAUNTS.nem`（敵兵的聲音，句子不帶名字）。
 - 事件（14 種）：
 
-| 事件 | 時機 | 說的人 |
-| --- | --- | --- |
-| `open` | 第一次進入交戰（`senseHit`／察覺量表滿，Boss＝開打後 6 秒） | 自己 |
-| `hitP` | 打中玩家、一下超過玩家最大 AP 的 8% | 打的人 |
-| `pLow` | 玩家的 AP 第一次掉到 30% 以下 | 最近的有駕駛員的敵人 |
-| `pStag` | 玩家被打出失衡 | 打的人 |
-| `dodge` | 玩家完美 QB 閃過、或閃過它的大招 | 被閃的人 |
-| `hurt` | 自己一下被打掉最大 AP 的 12% 以上 | 自己 |
-| `stag` | 自己被打出失衡 | 自己 |
-| `low` | 自己的 AP 第一次掉到 30% 以下 | 自己 |
-| `allyDown` | 玩家擊破了它的同伴（40 m 內） | 最近的 |
-| `melee` | 玩家的近戰打中它 | 自己 |
-| `far` | 玩家離開它的射程或躲在掩體後 6 秒以上 | 自己 |
-| `miss` | 它連續 8 發沒打中 | 自己 |
-| `kill` | 擊倒玩家 | 打的人 |
-| `down` | 被擊破（遺言，很短） | 自己 |
+| 事件       | 時機                                                        | 說的人               |
+| ---------- | ----------------------------------------------------------- | -------------------- |
+| `open`     | 第一次進入交戰（`senseHit`／察覺量表滿，Boss＝開打後 6 秒） | 自己                 |
+| `hitP`     | 打中玩家、一下超過玩家最大 AP 的 8%                         | 打的人               |
+| `pLow`     | 玩家的 AP 第一次掉到 30% 以下                               | 最近的有駕駛員的敵人 |
+| `pStag`    | 玩家被打出失衡                                              | 打的人               |
+| `dodge`    | 玩家完美 QB 閃過、或閃過它的大招                            | 被閃的人             |
+| `hurt`     | 自己一下被打掉最大 AP 的 12% 以上                           | 自己                 |
+| `stag`     | 自己被打出失衡                                              | 自己                 |
+| `low`      | 自己的 AP 第一次掉到 30% 以下                               | 自己                 |
+| `allyDown` | 玩家擊破了它的同伴（40 m 內）                               | 最近的               |
+| `melee`    | 玩家的近戰打中它                                            | 自己                 |
+| `far`      | 玩家離開它的射程或躲在掩體後 6 秒以上                       | 自己                 |
+| `miss`     | 它連續 8 發沒打中                                           | 自己                 |
+| `kill`     | 擊倒玩家                                                    | 打的人               |
+| `down`     | 被擊破（遺言，很短）                                        | 自己                 |
 
 - 一般敵兵的事件：原本的 `BARKS`（spot、search、attack、hurt、allyDown、cmdDown）照舊，再加 `hitP`、`pLow`、`pStag`、`dodge`、`melee`、`kill`、`down`（`TAUNTS.grunt`，每個 10 句）。
 - **頻率**（設定「敵人的垃圾話」`ctrl.taunt`：`many` 多＝預設／`mid` 中／`few` 少／`off` 關閉）：
 
-| 設定 | 全場的間隔 | 同一個說話者 | 說明 |
-| --- | --- | --- | --- |
-| many | 4 秒 | 10 秒 | 預設 |
-| mid | 8 秒 | 15 秒 | |
-| few | 只有優先事件（`kill`、`pStag`、`dodge`、`stag`、`down`、`open` 的 Boss） | 20 秒 | |
-| off | 不講（一般敵兵的 `BARKS` 照設定「敵兵的喊話」） | | |
+| 設定 | 全場的間隔                                                               | 同一個說話者 | 說明 |
+| ---- | ------------------------------------------------------------------------ | ------------ | ---- |
+| many | 4 秒                                                                     | 10 秒        | 預設 |
+| mid  | 8 秒                                                                     | 15 秒        |      |
+| few  | 只有優先事件（`kill`、`pStag`、`dodge`、`stag`、`down`、`open` 的 Boss） | 20 秒        |      |
+| off  | 不講（一般敵兵的 `BARKS` 照設定「敵兵的喊話」）                          |              |      |
 
-  優先事件（`kill`、`down`、`stag`、`pStag`）可以插隊（全場間隔減半）；同一個時間只有一個人在講（字幕條一次一句）。Boss 的對白（4.2）播放中不講垃圾話。
+優先事件（`kill`、`down`、`stag`、`pStag`）可以插隊（全場間隔減半）；同一個時間只有一個人在講（字幕條一次一句）。Boss 的對白（4.2）播放中不講垃圾話。
+
 - 顯示：系統提示與敵兵喊話共用的字幕條 `#subBar`，加上說話者的小頭像（`render/portraits.js` 的立繪縮成頭像；還沒有立繪的角色用代表色的徽章＋名字縮寫 `mark`）、名字顏色＝代表色。
 - 語音：鍵＝`<說話者>/t_<事件><編號>`（一般敵兵 `grunt<n>/t_<事件><編號>`），在說話者的位置播（`SFX.bark` 的 NET_FNS 機制：房主決定，客機照自己的距離重播並顯示字幕）。沒有語音檔時只顯示字幕（字數 × 0.13 秒，最少 1.6 秒）。Boss、具名 AC、宿敵的垃圾話不受距離限制（他們是用無線電對你喊的）。
 - 多人：垃圾話針對「被打的玩家」的事件（`hitP`、`pLow`、`pStag`、`dodge`、`kill`、`melee`）只在那位玩家的畫面顯示（事件帶目標 slot），其他事件全員都看得到。
@@ -344,6 +345,14 @@
 - **這台沒有自動標框的偵測模型**（立繪工房的 `MCFaceBoxes` 第一次用到時從 Hugging Face 下載 deepghs 的 YOLO；舊的立繪在別台做，這台從沒下載過；不下載新模型）：臉、眼睛、嘴的框照 `char <id> sheet grid` 的格線圖人工量，寫在 `scripts/pilot-portraits/boxes.txt`（第 5 欄起是 `char <id> flag` 的參數：眼鏡、張嘴的底圖、不眨眼、保留區），`stage-b.mjs` 在自動完成之前以 `char <id> box` 寫進角色卡（有框時自動完成不再自動標框）。
 - 自動完成的 `--restart-comfy` 在這台會 fetch failed（`comfy-restart.ps1` 在舊的 ComfyUI 還沒完全結束時就判斷已啟動），`stage-b.mjs` 改成自己關掉、等埠關了再啟動、連續三次回應才開始。
 - **記憶體**（32 GB 的電腦）：Qwen-Image-Edit（Q4 約 12 GB）＋文字編碼器（約 8 GB）＋NoobAI 放不進 12 GB 的顯示卡，ComfyUI 吃到約 18 GB 主記憶體；這台不開 ComfyUI 時可用約 19 GB（系統的提交量本來就有約 90 GB），所以產圖時可用只剩 1 GB 左右，第一次產表情時 ComfyUI 掛過一次。`stage-b.mjs` 預設以 `COMFY_EXTRA_ARGS="--cache-none --disable-pinned-memory"`（顯示卡記憶體：每一位做到約 70% 時會 `OutOfMemoryError` 一次（SOOT 68%、HOUND 77%、GLASS 70%、HALO 77%；爆的當下 ComfyUI 自己只佔 7.5～9.3 GB），是每張圖重新載入模型時留下沒還的顯示卡記憶體、約 45 張累積到上限；試過 `--reserve-vram 1`／`2.5` 都沒用、只是變慢，所以不保留，交給批次的重試：重開 ComfyUI、自動完成從進度接著做，一位只多約 1 分鐘） 啟動 ComfyUI（`scripts/comfy-start.js`；`--fast-disk` 試過會讓 KSampler 直接當掉，拿掉了；`--cache-none`＝節點的結果用完就丟，文字編碼器不會一直和 Qwen 一起留在主記憶體，代價是每張圖從磁碟重讀模型）。2026-12-04 做到第 6 位時整台電腦卡死一次（之前用 `--cache-ram 6 8`，可用記憶體長時間只剩約 1 GB），所以 `stage-b.mjs` 另外開記憶體看守 `mem-guard.mjs`：可用記憶體低於 2500 MB 叫 ComfyUI 清快取（`/free`）、連續 60 秒低於 600 MB 或連續兩次低於 150 MB 直接關掉 ComfyUI（批次重開、自動完成從進度接著做；紀錄 `tools/charwork/_memguard.log`）。每張圖開始、模型初始化時有幾秒會掉到 300～500 MB，撐得過去，所以看持續的時間。另外標框與自動完成要透過遊戲的區網伺服器寫檔：重開機後要先開 `node server.js`（批次沒看到 `/health` 時會等）。產圖時不要跑其他重的東西。
+- **第二段完成**（2026-12-06）：37 位的表情、眨眼、嘴型全部做完並發佈；R-07B 只有主圖＋招牌表情「面罩發亮」（共用表情與影格 `baseExprs`／`frames` 是空的；「歪頭」三輪都在面罩下長出臉或頭髮，拿掉）。
+- **第三段：品管後重做**（`scripts/pilot-portraits/stage-c.mjs`、`qa-plan.json`、`qa-redo.txt`）：自動完成的量測 1613 格都說合格，但放大總表給兩個獨立複查看（每組 9～10 位、順序與倒序各一個）列出 381 格（聯集）。系統性的根源與修法：
+  - 底圖本來就閉眼的表情（vigil、flinch、hum、bow、respect、heave…）的半閉眼反而睜開、虹膜變色 → `noBlink`；帶眼淚的 sad／grief 閉眼時淚會被抹掉 → 也 `noBlink`。
+  - GRAVES 的單眼鏡被當成眼鏡（`card.glasses`），閉眼時兩眼都畫上鏡框；VANE 的瞄準目鏡、TRIAD 的異色瞳、ROOK 的菸、KHAN 的彩繪在表情或影格裡不見 → 立繪工房多一個整個角色都帶的保留指示 `pose.keepAll`（表情底圖與影格都帶），GRAVES 的 `glasses` 改成 false。
+  - CHOIR（一直閉眼）的生氣、驚訝等表情底圖睜開眼 → 只給那張表情底圖的指示 `ex[表情].keepBase`；大笑類（KHAN laugh_big、TEMPER roar_laugh、CHOIR laugh）整張臉移位、框對不上 → `keepBase` 要求頭的位置不變，重產。
+  - HALO、TRIAD、WEAVER 的張嘴超出表情的嘴框、邊緣切成方塊 → 嘴框放大（`mbWide`）。
+  - 「m3 比 m2 小」不是瑕疵：m3 是圓口，自動完成依改變量排 m1 最小、m2 最大、m3 中間。
+  - 流程：`flags` → `bases`（35 張表情底圖各產 3 張候選，看過再選，寫 `qa-bases.txt`）→ `frames`（拿掉不合格格子的選定、自動完成重做）→ 重做的格子再給兩個複查看，還不行就略過。
 - 特例：R-07B 戴全罩頭盔沒有臉，不跑自動完成；CHOIR 一直閉著眼睛（招牌表情「睜眼」以外不眨眼）；SCALD、SALVO、BERSERKER、HORNET 的主圖是張著嘴（`--open=neutral`）。
 - 這台只有 Windows 內建的 PowerShell 5.1：`scripts/comfy-restart.ps1` 改成有 BOM 的 UTF-8，5.1 才讀得懂中文註解（自動完成的 `--restart-comfy` 用它）。`scripts/comfy-start.js` 在 See-through 的模型下載過時設 `HF_HUB_OFFLINE=1`。
 
