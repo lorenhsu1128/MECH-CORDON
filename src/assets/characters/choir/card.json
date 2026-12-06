@@ -128,7 +128,8 @@
             184,
             85
           ],
-          "mbDone": true
+          "mbDone": true,
+          "keepBase": "Both eyes stay closed exactly as now (calm closed-eye lines with lashes, no iris visible); show the emotion only with the eyebrows and the mouth. Keep the head at exactly the same position, size and angle as now; only the face changes."
         },
         "angry": {
           "cands": [
@@ -147,7 +148,8 @@
             184,
             85
           ],
-          "mbDone": true
+          "mbDone": true,
+          "keepBase": "Both eyes stay closed exactly as now (calm closed-eye lines with lashes, no iris visible); show the emotion only with the eyebrows and the mouth."
         },
         "surprised": {
           "cands": [
@@ -166,7 +168,8 @@
             184,
             85
           ],
-          "mbDone": true
+          "mbDone": true,
+          "keepBase": "Both eyes stay closed exactly as now (calm closed-eye lines with lashes, no iris visible); show the emotion only with the eyebrows and the mouth."
         },
         "sad": {
           "cands": [
@@ -185,7 +188,8 @@
             184,
             85
           ],
-          "mbDone": true
+          "mbDone": true,
+          "keepBase": "Both eyes stay closed exactly as now (calm closed-eye lines with lashes, no iris visible); show the emotion only with the eyebrows and the mouth."
         },
         "think": {
           "cands": [
@@ -204,7 +208,8 @@
             184,
             85
           ],
-          "mbDone": true
+          "mbDone": true,
+          "keepBase": "Both eyes stay closed exactly as now (calm closed-eye lines with lashes, no iris visible); show the emotion only with the eyebrows and the mouth."
         },
         "smug": {
           "cands": [
@@ -223,7 +228,8 @@
             184,
             85
           ],
-          "mbDone": true
+          "mbDone": true,
+          "keepBase": "Both eyes stay closed exactly as now (calm closed-eye lines with lashes, no iris visible); show the emotion only with the eyebrows and the mouth."
         },
         "pray": {
           "cands": [

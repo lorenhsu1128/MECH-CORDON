@@ -15,12 +15,6 @@
       "name": "面罩發亮",
       "prompt": "Make the helmet visor glow brighter, as if the pilot is agitated.",
       "tags": "glowing visor"
-    },
-    {
-      "id": "tilt",
-      "name": "歪頭",
-      "prompt": "Make the helmeted figure tilt its head slightly, curious.",
-      "tags": "head tilt"
     }
   ],
   "poses": [
@@ -63,10 +57,42 @@
           "seed": 972519288
         }
       ],
-      "master": null,
-      "seed": 0,
-      "boxes": {},
-      "ex": {}
+      "master": "p1_cand_1044811636.webp",
+      "seed": 1044811636,
+      "boxes": {
+        "face": [
+          240,
+          20,
+          340,
+          370
+        ],
+        "eyes": [
+          295,
+          180,
+          215,
+          120
+        ],
+        "mouth": [
+          380,
+          280,
+          100,
+          80
+        ]
+      },
+      "ex": {
+        "glow": {
+          "cands": [
+            "p1_glow_262884481.webp",
+            "p1_glow_1660462800.webp",
+            "p1_glow_1943621693.webp",
+            "p1_glow_1443799216.webp",
+            "p1_glow_1942688079.webp",
+            "p1_glow_1041969719.webp"
+          ],
+          "pick": "p1_glow_1443799216.webp",
+          "v2": true
+        }
+      }
     }
   ],
   "info": {
@@ -75,5 +101,46 @@
     "color": "#8090a0",
     "note": "DOPPEL 的駕駛員：薩奇的複製品實驗、你的複製品，羨慕你有名字。主角不露臉，所以一律戴全罩式頭盔。"
   },
-  "t": 1796346024928
+  "t": 1796566203472,
+  "baseExprs": [],
+  "frames": [],
+  "pub": {
+    "t": 1796566196678,
+    "poses": [
+      {
+        "id": "p1",
+        "name": "平常",
+        "img": "p1.webp",
+        "boxes": {
+          "face": [
+            240,
+            20,
+            340,
+            370
+          ],
+          "eyes": [
+            295,
+            180,
+            215,
+            120
+          ],
+          "mouth": [
+            380,
+            280,
+            100,
+            80
+          ]
+        },
+        "src": "p1_cand_1044811636.webp",
+        "ex": {
+          "neutral": {},
+          "glow": {
+            "f": "p1_glow_f.webp"
+          }
+        },
+        "w": 832,
+        "h": 1216
+      }
+    ]
+  }
 }

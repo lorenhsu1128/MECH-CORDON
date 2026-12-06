@@ -104,12 +104,13 @@
             "alien": 0
           },
           "mb": [
-            376,
-            337,
-            102,
-            66
+            356,
+            326,
+            143,
+            89
           ],
-          "mbDone": true
+          "mbDone": true,
+          "mbWide": true
         },
         "laugh": {
           "cands": [
@@ -123,12 +124,13 @@
             "alien": 0
           },
           "mb": [
-            357,
-            326,
-            130,
-            85
+            331,
+            311,
+            182,
+            115
           ],
-          "mbDone": true
+          "mbDone": true,
+          "mbWide": true
         },
         "angry": {
           "cands": [
@@ -243,7 +245,14 @@
             "chg": 0.211,
             "alien": 0
           },
-          "mbDone": true
+          "mbDone": true,
+          "mb": [
+            358,
+            326,
+            139,
+            89
+          ],
+          "mbWide": true
         },
         "neutral.e1": {
           "cands": [
@@ -1257,7 +1266,8 @@
           }
         }
       },
-      "fv": 2
+      "fv": 2,
+      "keepAll": "Heterochromia: the iris of the eye on the left side of the image is blue and the iris of the eye on the right side of the image is red; keep exactly these iris colors."
     }
   ],
   "info": {

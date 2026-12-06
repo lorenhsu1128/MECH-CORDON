@@ -1310,7 +1310,8 @@
           }
         }
       },
-      "fv": 2
+      "fv": 2,
+      "keepAll": "The character wears a single round monocle with a thin dark rim over the eye on the left side of the image only; keep that monocle exactly as now, same size and position. There is no lens or frame over the other eye: never draw glasses or a second frame."
     }
   ],
   "info": {
@@ -1320,7 +1321,7 @@
     "note": "BASTILLE 的駕駛員：舊時代的砲兵長、簽署者的守門人。一板一眼、講射擊諸元。「射界淨空。」"
   },
   "t": 1796356089165,
-  "glasses": true,
+  "glasses": false,
   "pub": {
     "t": 1796356070056,
     "poses": [

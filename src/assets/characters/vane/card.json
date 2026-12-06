@@ -1306,7 +1306,11 @@
           }
         }
       },
-      "fv": 2
+      "fv": 2,
+      "keepAll": "A glowing blue targeting eyepiece with concentric rings covers the eye on the left side of the image; keep it exactly as now, same shape, size, color and glow. The other eye has no eyepiece.",
+      "noBlink": [
+        "sad"
+      ]
     }
   ],
   "info": {

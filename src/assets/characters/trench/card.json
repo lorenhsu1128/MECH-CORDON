@@ -1255,7 +1255,11 @@
           }
         }
       },
-      "fv": 2
+      "fv": 2,
+      "keepAll": "Keep the mud smudges on the face and chin and the scar on the nose exactly as now.",
+      "noBlink": [
+        "sad"
+      ]
     }
   ],
   "info": {

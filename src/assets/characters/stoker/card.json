@@ -1298,7 +1298,11 @@
           }
         }
       },
-      "fv": 2
+      "fv": 2,
+      "noBlink": [
+        "listen",
+        "weary"
+      ]
     }
   ],
   "info": {

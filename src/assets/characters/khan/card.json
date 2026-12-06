@@ -242,7 +242,8 @@
             255,
             137
           ],
-          "mbDone": true
+          "mbDone": true,
+          "keepBase": "Keep the head at exactly the same position, size and angle as now; only the face changes."
         },
         "stern": {
           "cands": [
@@ -1298,7 +1299,8 @@
           }
         }
       },
-      "fv": 2
+      "fv": 2,
+      "keepAll": "Keep the red tribal face paint (the mark on the forehead and the stripes on the cheeks) exactly as now."
     }
   ],
   "info": {

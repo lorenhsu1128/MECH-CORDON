@@ -1255,7 +1255,11 @@
           }
         }
       },
-      "fv": 2
+      "fv": 2,
+      "keepAll": "An unlit cigarette is held in the mouth corner on the left side of the image; keep the cigarette attached to the lips.",
+      "noBlink": [
+        "sad"
+      ]
     }
   ],
   "info": {

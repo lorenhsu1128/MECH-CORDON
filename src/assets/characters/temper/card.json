@@ -261,7 +261,8 @@
             200,
             107
           ],
-          "mbDone": true
+          "mbDone": true,
+          "keepBase": "Keep the head at exactly the same position, size and angle as now; only the face changes."
         },
         "neutral.e1": {
           "cands": [
@@ -1259,7 +1260,10 @@
           }
         }
       },
-      "fv": 2
+      "fv": 2,
+      "noBlink": [
+        "sad"
+      ]
     }
   ],
   "info": {

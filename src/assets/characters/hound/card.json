@@ -1298,7 +1298,8 @@
           }
         }
       },
-      "fv": 2
+      "fv": 2,
+      "keepAll": "Do not add, move or redraw any hair; the bangs stay exactly as now."
     }
   ],
   "info": {

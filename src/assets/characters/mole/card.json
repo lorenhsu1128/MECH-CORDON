@@ -1294,7 +1294,12 @@
           }
         }
       },
-      "fv": 2
+      "fv": 2,
+      "noBlink": [
+        "flinch",
+        "smile",
+        "sad"
+      ]
     }
   ],
   "info": {

@@ -104,12 +104,13 @@
             "alien": 0
           },
           "mb": [
-            409,
-            402,
-            97,
-            53
+            390,
+            393,
+            136,
+            72
           ],
-          "mbDone": true
+          "mbDone": true,
+          "mbWide": true
         },
         "laugh": {
           "cands": [
@@ -123,12 +124,13 @@
             "alien": 0
           },
           "mb": [
-            409,
-            400,
-            111,
-            65
+            387,
+            389,
+            155,
+            88
           ],
-          "mbDone": true
+          "mbDone": true,
+          "mbWide": true
         },
         "angry": {
           "cands": [
@@ -142,12 +144,13 @@
             "alien": 0
           },
           "mb": [
-            409,
-            402,
-            104,
-            53
+            388,
+            393,
+            146,
+            72
           ],
-          "mbDone": true
+          "mbDone": true,
+          "mbWide": true
         },
         "surprised": {
           "cands": [
@@ -161,12 +164,13 @@
             "alien": 0
           },
           "mb": [
-            409,
-            402,
-            94,
-            59
+            390,
+            392,
+            132,
+            80
           ],
-          "mbDone": true
+          "mbDone": true,
+          "mbWide": true
         },
         "sad": {
           "cands": [
@@ -180,12 +184,13 @@
             "alien": 0
           },
           "mb": [
-            409,
-            400,
-            94,
-            55
+            390,
+            391,
+            132,
+            74
           ],
-          "mbDone": true
+          "mbDone": true,
+          "mbWide": true
         },
         "think": {
           "cands": [
@@ -199,12 +204,13 @@
             "alien": 0
           },
           "mb": [
-            409,
-            400,
-            94,
-            55
+            390,
+            391,
+            132,
+            74
           ],
-          "mbDone": true
+          "mbDone": true,
+          "mbWide": true
         },
         "smug": {
           "cands": [
@@ -218,12 +224,13 @@
             "alien": 0
           },
           "mb": [
-            409,
-            400,
-            125,
-            55
+            384,
+            391,
+            175,
+            74
           ],
-          "mbDone": true
+          "mbDone": true,
+          "mbWide": true
         },
         "fanatic": {
           "cands": [
@@ -237,12 +244,13 @@
             "alien": 0
           },
           "mb": [
-            409,
-            400,
-            112,
-            69
+            387,
+            388,
+            157,
+            93
           ],
-          "mbDone": true
+          "mbDone": true,
+          "mbWide": true
         },
         "scorn": {
           "cands": [
@@ -256,12 +264,13 @@
             "alien": 0
           },
           "mb": [
-            409,
-            400,
-            97,
-            62
+            390,
+            389,
+            136,
+            84
           ],
-          "mbDone": true
+          "mbDone": true,
+          "mbWide": true
         },
         "neutral.e1": {
           "cands": [
@@ -1297,6 +1306,16 @@
             "bad": [],
             "t": 1796408246221
           }
+        },
+        "neutral": {
+          "mb": [
+            390,
+            393,
+            132,
+            72
+          ],
+          "mbWide": true,
+          "mbDone": true
         }
       },
       "fv": 2

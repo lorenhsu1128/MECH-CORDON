@@ -1272,7 +1272,11 @@
           }
         }
       },
-      "fv": 2
+      "fv": 2,
+      "noBlink": [
+        "heave",
+        "thumbs"
+      ]
     }
   ],
   "info": {

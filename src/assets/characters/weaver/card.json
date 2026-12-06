@@ -123,12 +123,13 @@
             "alien": 0
           },
           "mb": [
-            387,
-            306,
-            187,
-            101
+            350,
+            289,
+            262,
+            136
           ],
-          "mbDone": true
+          "mbDone": true,
+          "mbWide": true
         },
         "angry": {
           "cands": [
@@ -256,12 +257,13 @@
             "alien": 0
           },
           "mb": [
-            387,
-            306,
-            187,
-            106
+            350,
+            288,
+            262,
+            143
           ],
-          "mbDone": true
+          "mbDone": true,
+          "mbWide": true
         },
         "neutral.e1": {
           "cands": [
