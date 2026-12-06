@@ -114,7 +114,10 @@
         "laugh": {
           "cands": [
             "p1_laugh_1697430619.webp",
-            "p1_laugh_1871989728.webp"
+            "p1_laugh_1871989728.webp",
+            "p1_laugh_1492525731.webp",
+            "p1_laugh_257939889.webp",
+            "p1_laugh_648772834.webp"
           ],
           "pick": "p1_laugh_1871989728.webp",
           "auto": {
@@ -134,7 +137,10 @@
         "angry": {
           "cands": [
             "p1_angry_900980350.webp",
-            "p1_angry_1126154290.webp"
+            "p1_angry_1126154290.webp",
+            "p1_angry_771777506.webp",
+            "p1_angry_696817914.webp",
+            "p1_angry_1804771032.webp"
           ],
           "pick": "p1_angry_900980350.webp",
           "auto": {
@@ -154,7 +160,10 @@
         "surprised": {
           "cands": [
             "p1_surprised_1053330320.webp",
-            "p1_surprised_635544496.webp"
+            "p1_surprised_635544496.webp",
+            "p1_surprised_825987138.webp",
+            "p1_surprised_974106236.webp",
+            "p1_surprised_1556435375.webp"
           ],
           "pick": "p1_surprised_635544496.webp",
           "auto": {
@@ -174,7 +183,10 @@
         "sad": {
           "cands": [
             "p1_sad_1628636916.webp",
-            "p1_sad_1159650051.webp"
+            "p1_sad_1159650051.webp",
+            "p1_sad_2084745596.webp",
+            "p1_sad_2059826906.webp",
+            "p1_sad_1073483890.webp"
           ],
           "pick": "p1_sad_1628636916.webp",
           "auto": {
@@ -194,7 +206,10 @@
         "think": {
           "cands": [
             "p1_think_1381962732.webp",
-            "p1_think_1884592078.webp"
+            "p1_think_1884592078.webp",
+            "p1_think_231375830.webp",
+            "p1_think_102535342.webp",
+            "p1_think_251856137.webp"
           ],
           "pick": "p1_think_1381962732.webp",
           "auto": {
@@ -214,7 +229,10 @@
         "smug": {
           "cands": [
             "p1_smug_1703944591.webp",
-            "p1_smug_74823203.webp"
+            "p1_smug_74823203.webp",
+            "p1_smug_530443957.webp",
+            "p1_smug_625332490.webp",
+            "p1_smug_896383775.webp"
           ],
           "pick": "p1_smug_74823203.webp",
           "auto": {
@@ -963,7 +981,7 @@
     "color": "#e8e0ff",
     "note": "SERAPHIM 的駕駛員：軌道站外環的守門人，把浮游砲叫「孩子們」，像修女一樣溫柔又冰冷，說話像祈禱。"
   },
-  "t": 1796453138161,
+  "t": 1796568090428,
   "pub": {
     "t": 1796453126571,
     "poses": [

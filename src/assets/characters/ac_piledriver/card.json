@@ -228,7 +228,10 @@
         "heave": {
           "cands": [
             "p1_heave_1945110448.webp",
-            "p1_heave_356706862.webp"
+            "p1_heave_356706862.webp",
+            "p1_heave_1109571504.webp",
+            "p1_heave_2133068970.webp",
+            "p1_heave_107142518.webp"
           ],
           "pick": "p1_heave_356706862.webp",
           "auto": {
@@ -1285,7 +1288,7 @@
     "color": "#e08030",
     "note": "具名 AC PILEDRIVER（打樁機＋盾）：工地大叔，喊打樁口號。"
   },
-  "t": 1796555001619,
+  "t": 1796567002545,
   "pub": {
     "t": 1796554987994,
     "poses": [

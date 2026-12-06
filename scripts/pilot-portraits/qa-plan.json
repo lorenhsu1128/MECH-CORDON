@@ -1,15 +1,17 @@
 {
   "_說明": "立繪第三段（品管後重做，2026-12-06）：兩個獨立複查 ×4 組的聯集。flags＝角色卡的旗標與保留指示；bases＝重產的表情底圖（先產候選、看過再選）；frames＝stage-c.mjs 從 test-results 的聯集清單讀，這裡只列例外",
   "keepAll": {
-    "graves": "The character wears a single round monocle with a thin dark rim over the eye on the left side of the image only; keep that monocle exactly as now, same size and position. There is no lens or frame over the other eye: never draw glasses or a second frame.",
-    "vane": "A glowing blue targeting eyepiece with concentric rings covers the eye on the left side of the image; keep it exactly as now, same shape, size, color and glow. The other eye has no eyepiece.",
+    "graves": "The character wears a single round monocle with a thin dark rim and a clear transparent lens over the eye on the left side of the image only; the eye is fully visible through the lens (it is not an eyepatch, the lens is not dark). Keep that monocle exactly as now, same size and position. There is no lens or frame over the other eye: never draw glasses or a second frame.",
+    "vane": "A flat light-blue targeting eyepiece plate with a printed concentric-ring pattern covers the eye on the left side of the image; keep it exactly as now: same flat shape, size, color and pattern, it does not glow or emit light, no halo, no hologram. The other eye has no eyepiece.",
     "triad": "Heterochromia: the iris of the eye on the left side of the image is blue and the iris of the eye on the right side of the image is red; keep exactly these iris colors.",
     "rook": "An unlit cigarette is held in the mouth corner on the left side of the image; keep the cigarette attached to the lips.",
     "khan": "Keep the red tribal face paint (the mark on the forehead and the stripes on the cheeks) exactly as now.",
     "trench": "Keep the mud smudges on the face and chin and the scar on the nose exactly as now.",
     "hound": "Do not add, move or redraw any hair; the bangs stay exactly as now."
   },
-  "glasses": { "graves": false },
+  "glasses": {
+    "graves": false
+  },
   "noBlink": {
     "sentinel": ["vigil", "grief"],
     "mole": ["flinch", "smile", "sad"],
@@ -41,9 +43,15 @@
       "smug": "CLOSED",
       "laugh": "CLOSED HEAD"
     },
-    "khan": { "laugh_big": "HEAD" },
-    "temper": { "roar_laugh": "HEAD" },
-    "dispatch": { "fury": "The character wears black rectangular glasses; keep them on, same shape." }
+    "khan": {
+      "laugh_big": "HEAD"
+    },
+    "temper": {
+      "roar_laugh": "HEAD"
+    },
+    "dispatch": {
+      "fury": "The character wears black rectangular glasses; keep them on, same shape."
+    }
   },
   "_keepBase 代號": {
     "CLOSED": "Both eyes stay closed exactly as now (calm closed-eye lines with lashes, no iris visible); show the emotion only with the eyebrows and the mouth.",

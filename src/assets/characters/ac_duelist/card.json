@@ -133,7 +133,10 @@
         "angry": {
           "cands": [
             "p1_angry_1638064875.webp",
-            "p1_angry_874518148.webp"
+            "p1_angry_874518148.webp",
+            "p1_angry_456458902.webp",
+            "p1_angry_1760236396.webp",
+            "p1_angry_601624224.webp"
           ],
           "pick": "p1_angry_874518148.webp",
           "auto": {
@@ -1309,7 +1312,7 @@
     "color": "#e0e0e0",
     "note": "具名 AC DUELIST（雙刀）：講究禮儀的劍士，對決前行禮。"
   },
-  "t": 1796565373272,
+  "t": 1796566594530,
   "pub": {
     "t": 1796565358687,
     "poses": [

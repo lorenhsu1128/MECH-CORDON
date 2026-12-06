@@ -526,7 +526,7 @@ export const LOOKS = [
         'Make the character squint appraisingly, one eyebrow raised.',
         'squinting, raised eyebrow',
       ),
-      X('roar_laugh', '大笑', 'Make the character laugh heartily, head tilted back.', 'laughing, open mouth'),
+      X('roar_laugh', '大笑', 'Make the character laugh heartily with a wide open mouth and the eyes squeezed shut; the head stays in exactly the same position, size and angle (not tilted back).', 'laughing, open mouth'),
     ],
   ],
   [
@@ -663,7 +663,7 @@ export const LOOKS = [
     'black hair, long hair, braids, brown eyes, face paint, tribal markings, big grin, fur mantle, patchwork armor, amulets on belt, cloth wraps on arms, hands on hips, black and white color scheme, brown accents',
     'beard, short hair, blue, green',
     [
-      X('laugh_big', '豪笑', 'Make the character laugh heartily, head thrown back.', 'laughing, open mouth'),
+      X('laugh_big', '豪笑', 'Make the character laugh heartily with a wide open mouth and the eyes squeezed shut; the head stays in exactly the same position, size and angle (not thrown back).', 'laughing, open mouth'),
       X('stern', '荒野的規矩', 'Make the character look stern and serious.', 'serious, frown'),
     ],
   ],
@@ -818,7 +818,7 @@ export const LOOKS = [
     'long hair, blue, red, (loli:1.2)',
     [
       X('mock', '扮鬼臉', 'Make the character pull a mocking face with tongue out.', 'akanbe, tongue out'),
-      X('pout', '生氣', 'Make the character pout angrily with puffed cheeks.', 'pout, angry'),
+      X('pout', '生氣', 'Make the character pout angrily: pursed lips pushed forward and frowning eyebrows. The cheeks are not puffed: the face outline and cheeks stay exactly as now.', 'pout, angry'),
     ],
   ],
   [

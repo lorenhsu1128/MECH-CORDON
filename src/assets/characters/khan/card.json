@@ -13,7 +13,7 @@
     {
       "id": "laugh_big",
       "name": "豪笑",
-      "prompt": "Make the character laugh heartily, head thrown back.",
+      "prompt": "Make the character laugh heartily with a wide open mouth and the eyes squeezed shut; the head stays in exactly the same position, size and angle (not thrown back).",
       "tags": "laughing, open mouth"
     },
     {
@@ -228,7 +228,13 @@
         "laugh_big": {
           "cands": [
             "p1_laugh_big_835073646.webp",
-            "p1_laugh_big_460012262.webp"
+            "p1_laugh_big_460012262.webp",
+            "p1_laugh_big_1994933762.webp",
+            "p1_laugh_big_300090244.webp",
+            "p1_laugh_big_607163526.webp",
+            "p1_laugh_big_702006797.webp",
+            "p1_laugh_big_1467165672.webp",
+            "p1_laugh_big_693297071.webp"
           ],
           "pick": "p1_laugh_big_835073646.webp",
           "auto": {
@@ -1309,7 +1315,7 @@
     "color": "#c08040",
     "note": "MONOLITH 的駕駛員：荒野遊牧集團的首領，移動要塞是他們的家；豪邁、講義氣、講荒野的規矩。"
   },
-  "t": 1796503263296,
+  "t": 1796573457937,
   "pub": {
     "t": 1796503244033,
     "poses": [

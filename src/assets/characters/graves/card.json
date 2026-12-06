@@ -136,7 +136,10 @@
           "cands": [
             "p1_angry_1774472161.webp",
             "p1_angry_792384284.webp",
-            "p1_angry_849566440.webp"
+            "p1_angry_849566440.webp",
+            "p1_angry_1413395652.webp",
+            "p1_angry_628849034.webp",
+            "p1_angry_1304723833.webp"
           ],
           "pick": "p1_angry_792384284.webp",
           "auto": {
@@ -156,7 +159,10 @@
           "cands": [
             "p1_surprised_796990308.webp",
             "p1_surprised_1897592024.webp",
-            "p1_surprised_371008145.webp"
+            "p1_surprised_371008145.webp",
+            "p1_surprised_1399842655.webp",
+            "p1_surprised_867175465.webp",
+            "p1_surprised_1903654947.webp"
           ],
           "pick": "p1_surprised_371008145.webp",
           "auto": {
@@ -214,7 +220,10 @@
         "smug": {
           "cands": [
             "p1_smug_395595998.webp",
-            "p1_smug_1050776229.webp"
+            "p1_smug_1050776229.webp",
+            "p1_smug_1962534622.webp",
+            "p1_smug_146531900.webp",
+            "p1_smug_1948155152.webp"
           ],
           "pick": "p1_smug_1050776229.webp",
           "auto": {
@@ -233,7 +242,13 @@
         "salute": {
           "cands": [
             "p1_salute_1556031907.webp",
-            "p1_salute_367608604.webp"
+            "p1_salute_367608604.webp",
+            "p1_salute_12467203.webp",
+            "p1_salute_2040270786.webp",
+            "p1_salute_1646124342.webp",
+            "p1_salute_1888517818.webp",
+            "p1_salute_707606254.webp",
+            "p1_salute_1348533013.webp"
           ],
           "pick": "p1_salute_1556031907.webp",
           "auto": {
@@ -252,7 +267,10 @@
         "bark": {
           "cands": [
             "p1_bark_766738889.webp",
-            "p1_bark_219365994.webp"
+            "p1_bark_219365994.webp",
+            "p1_bark_1382300789.webp",
+            "p1_bark_421610253.webp",
+            "p1_bark_406512806.webp"
           ],
           "pick": "p1_bark_766738889.webp",
           "auto": {
@@ -1311,7 +1329,7 @@
         }
       },
       "fv": 2,
-      "keepAll": "The character wears a single round monocle with a thin dark rim over the eye on the left side of the image only; keep that monocle exactly as now, same size and position. There is no lens or frame over the other eye: never draw glasses or a second frame."
+      "keepAll": "The character wears a single round monocle with a thin dark rim and a clear transparent lens over the eye on the left side of the image only; the eye is fully visible through the lens (it is not an eyepatch, the lens is not dark). Keep that monocle exactly as now, same size and position. There is no lens or frame over the other eye: never draw glasses or a second frame."
     }
   ],
   "info": {
@@ -1320,7 +1338,7 @@
     "color": "#b08850",
     "note": "BASTILLE 的駕駛員：舊時代的砲兵長、簽署者的守門人。一板一眼、講射擊諸元。「射界淨空。」"
   },
-  "t": 1796356089165,
+  "t": 1796573458545,
   "glasses": false,
   "pub": {
     "t": 1796356070056,

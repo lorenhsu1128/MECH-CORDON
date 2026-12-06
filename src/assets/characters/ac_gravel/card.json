@@ -228,7 +228,10 @@
         "smash": {
           "cands": [
             "p1_smash_220352028.webp",
-            "p1_smash_1010088477.webp"
+            "p1_smash_1010088477.webp",
+            "p1_smash_695483236.webp",
+            "p1_smash_626319073.webp",
+            "p1_smash_1050640229.webp"
           ],
           "pick": "p1_smash_1010088477.webp",
           "auto": {
@@ -1301,7 +1304,7 @@
     "color": "#b0a080",
     "note": "具名 AC GRAVEL（雙霰彈）：粗魯的近距打手，喜歡貼臉。"
   },
-  "t": 1796538210263,
+  "t": 1796566594809,
   "pub": {
     "t": 1796538196423,
     "poses": [

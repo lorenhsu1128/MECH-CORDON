@@ -95,7 +95,10 @@
         "smile": {
           "cands": [
             "p1_smile_1961547676.webp",
-            "p1_smile_1543231417.webp"
+            "p1_smile_1543231417.webp",
+            "p1_smile_1433930735.webp",
+            "p1_smile_1902182758.webp",
+            "p1_smile_1320913365.webp"
           ],
           "pick": "p1_smile_1543231417.webp",
           "auto": {
@@ -114,7 +117,10 @@
         "laugh": {
           "cands": [
             "p1_laugh_1053693731.webp",
-            "p1_laugh_97710017.webp"
+            "p1_laugh_97710017.webp",
+            "p1_laugh_1549668067.webp",
+            "p1_laugh_1692190825.webp",
+            "p1_laugh_387542111.webp"
           ],
           "pick": "p1_laugh_1053693731.webp",
           "auto": {
@@ -152,7 +158,10 @@
         "surprised": {
           "cands": [
             "p1_surprised_137020307.webp",
-            "p1_surprised_1774307752.webp"
+            "p1_surprised_1774307752.webp",
+            "p1_surprised_1202937937.webp",
+            "p1_surprised_1202712724.webp",
+            "p1_surprised_1625371073.webp"
           ],
           "pick": "p1_surprised_137020307.webp",
           "auto": {
@@ -171,7 +180,10 @@
         "sad": {
           "cands": [
             "p1_sad_178839510.webp",
-            "p1_sad_1144495950.webp"
+            "p1_sad_1144495950.webp",
+            "p1_sad_897146509.webp",
+            "p1_sad_898352687.webp",
+            "p1_sad_390050607.webp"
           ],
           "pick": "p1_sad_178839510.webp",
           "auto": {
@@ -190,7 +202,10 @@
         "think": {
           "cands": [
             "p1_think_1270126602.webp",
-            "p1_think_289419581.webp"
+            "p1_think_289419581.webp",
+            "p1_think_801974289.webp",
+            "p1_think_987591659.webp",
+            "p1_think_879286082.webp"
           ],
           "pick": "p1_think_1270126602.webp",
           "auto": {
@@ -209,7 +224,10 @@
         "smug": {
           "cands": [
             "p1_smug_1725095544.webp",
-            "p1_smug_903741828.webp"
+            "p1_smug_903741828.webp",
+            "p1_smug_1469996240.webp",
+            "p1_smug_623036536.webp",
+            "p1_smug_1243156849.webp"
           ],
           "pick": "p1_smug_1725095544.webp",
           "auto": {
@@ -1268,7 +1286,7 @@
     "color": "#e0a040",
     "note": "HELIOS 的駕駛員：獨立的空中運輸傭兵艦長，誰付錢就替誰飛，油腔滑調但重承諾。「載貨不問貨。」"
   },
-  "t": 1796373573956,
+  "t": 1796570489552,
   "pub": {
     "t": 1796373555607,
     "poses": [

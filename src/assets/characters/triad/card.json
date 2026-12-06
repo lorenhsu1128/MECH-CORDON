@@ -135,7 +135,10 @@
         "angry": {
           "cands": [
             "p1_angry_525478311.webp",
-            "p1_angry_1853842842.webp"
+            "p1_angry_1853842842.webp",
+            "p1_angry_919257840.webp",
+            "p1_angry_525599181.webp",
+            "p1_angry_165501248.webp"
           ],
           "pick": "p1_angry_1853842842.webp",
           "auto": {
@@ -154,7 +157,10 @@
         "surprised": {
           "cands": [
             "p1_surprised_266951677.webp",
-            "p1_surprised_7406019.webp"
+            "p1_surprised_7406019.webp",
+            "p1_surprised_116697028.webp",
+            "p1_surprised_1857200406.webp",
+            "p1_surprised_22016978.webp"
           ],
           "pick": "p1_surprised_266951677.webp",
           "auto": {
@@ -167,7 +173,10 @@
         "sad": {
           "cands": [
             "p1_sad_886243702.webp",
-            "p1_sad_259683191.webp"
+            "p1_sad_259683191.webp",
+            "p1_sad_1018495699.webp",
+            "p1_sad_127143451.webp",
+            "p1_sad_1667974320.webp"
           ],
           "pick": "p1_sad_259683191.webp",
           "auto": {
@@ -186,7 +195,10 @@
         "think": {
           "cands": [
             "p1_think_588218673.webp",
-            "p1_think_544493080.webp"
+            "p1_think_544493080.webp",
+            "p1_think_1354466430.webp",
+            "p1_think_1523875606.webp",
+            "p1_think_1732395738.webp"
           ],
           "pick": "p1_think_588218673.webp",
           "auto": {
@@ -218,7 +230,10 @@
         "rage": {
           "cands": [
             "p1_rage_728296764.webp",
-            "p1_rage_971464624.webp"
+            "p1_rage_971464624.webp",
+            "p1_rage_369430785.webp",
+            "p1_rage_1677034488.webp",
+            "p1_rage_915781766.webp"
           ],
           "pick": "p1_rage_728296764.webp",
           "auto": {
@@ -1276,7 +1291,7 @@
     "color": "#ff4060",
     "note": "CERBERUS 的駕駛員：一個意識同時接三台機體的改造駕駛員，自稱「我們」，三種語氣交替。"
   },
-  "t": 1796419272045,
+  "t": 1796571819559,
   "pub": {
     "t": 1796419256288,
     "poses": [

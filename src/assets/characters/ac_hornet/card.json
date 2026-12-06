@@ -19,7 +19,7 @@
     {
       "id": "pout",
       "name": "生氣",
-      "prompt": "Make the character pout angrily with puffed cheeks.",
+      "prompt": "Make the character pout angrily: pursed lips pushed forward and frowning eyebrows. The cheeks are not puffed: the face outline and cheeks stay exactly as now.",
       "tags": "pout, angry"
     }
   ],
@@ -250,7 +250,13 @@
         "pout": {
           "cands": [
             "p1_pout_1033502566.webp",
-            "p1_pout_1905996302.webp"
+            "p1_pout_1905996302.webp",
+            "p1_pout_1930391467.webp",
+            "p1_pout_738197495.webp",
+            "p1_pout_1391005972.webp",
+            "p1_pout_1664154986.webp",
+            "p1_pout_187757969.webp",
+            "p1_pout_583987605.webp"
           ],
           "pick": "p1_pout_1033502566.webp",
           "auto": {
@@ -1271,7 +1277,7 @@
     "color": "#ffd020",
     "note": "具名 AC HORNET（高機動騷擾）：吵鬧的小鬼，嗡嗡嗡、愛挑釁。"
   },
-  "t": 1796549363587,
+  "t": 1796573458213,
   "pub": {
     "t": 1796549349236,
     "poses": [

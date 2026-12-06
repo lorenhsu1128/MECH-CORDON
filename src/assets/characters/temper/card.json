@@ -19,7 +19,7 @@
     {
       "id": "roar_laugh",
       "name": "大笑",
-      "prompt": "Make the character laugh heartily, head tilted back.",
+      "prompt": "Make the character laugh heartily with a wide open mouth and the eyes squeezed shut; the head stays in exactly the same position, size and angle (not tilted back).",
       "tags": "laughing, open mouth"
     }
   ],
@@ -247,7 +247,13 @@
         "roar_laugh": {
           "cands": [
             "p1_roar_laugh_1864191693.webp",
-            "p1_roar_laugh_833662856.webp"
+            "p1_roar_laugh_833662856.webp",
+            "p1_roar_laugh_1465803632.webp",
+            "p1_roar_laugh_1216195442.webp",
+            "p1_roar_laugh_1118385083.webp",
+            "p1_roar_laugh_1812025173.webp",
+            "p1_roar_laugh_1525873342.webp",
+            "p1_roar_laugh_641798945.webp"
           ],
           "pick": "p1_roar_laugh_833662856.webp",
           "auto": {
@@ -1272,7 +1278,7 @@
     "color": "#ff6020",
     "note": "ANVIL 的駕駛員：卡斯特隆熔爐的鍛造師傅、KILN 的師父，把機甲當作品。「鐵不會說謊。」"
   },
-  "t": 1796463925595,
+  "t": 1796573479898,
   "pub": {
     "t": 1796463910845,
     "poses": [
