@@ -9,6 +9,7 @@ import { TAUNTS, TAUNT_EV, TAUNT_FREQ, GRUNT_TAUNT_EVS, TAUNT_EXPR, tauntKey } f
 import { bossLines } from '../data/boss-lines.js';
 import { pilotOf, bossKindOf } from '../data/pilots.js';
 import { lineExpr } from '../data/line-expr.js';
+import { TAUNTS_WING, WING_TAUNT_EV, WING_TAUNT_EXPR, wingTauntKey } from '../data/taunts-ext.js';
 
 const GRUNTS = ['grunt1', 'grunt2', 'grunt3'];
 if (typeof location !== 'undefined' && /[?&]test(&|=|$)/.test(location.search)) window.__pilotOf = pilotOf; // 冒煙測試 testTaunts
@@ -72,8 +73,9 @@ Object.assign(Game.prototype, {
     const me = this.player;
     if (+slot >= 0 && me && me.slot !== undefined && me.slot !== +slot) return; // 針對別的玩家的
     const [folder, k] = vk.split('/');
-    const m = /^[tn]_([a-zA-Z]+)(\d+)$/.exec(k);
-    const text = m && TAUNTS[sp] && TAUNTS[sp][m[1]] && TAUNTS[sp][m[1]][+m[2]];
+    const m = /^([tnw])_([a-zA-Z]+)(\d+)$/.exec(k);
+    const T = m && (m[1] === 'w' ? TAUNTS_WING : TAUNTS); // w_＝僚機（data/taunts-ext.js）
+    const text = m && T[sp] && T[sp][m[2]] && T[sp][m[2]][+m[3]];
     if (!text) return;
     const radio = sp !== 'grunt' && sp !== 'nem';
     let b = null;
@@ -93,7 +95,7 @@ Object.assign(Game.prototype, {
       this.subText(text, subSp, k),
       radio ? sp : folder,
       dur,
-      TAUNT_EXPR[m[1]],
+      (m[1] === 'w' ? WING_TAUNT_EXPR : TAUNT_EXPR)[m[2]],
       sp === 'nem' ? nm : null,
     );
   },
@@ -164,7 +166,76 @@ Object.assign(Game.prototype, {
         }
       }
     }
+    this.wingTauntTick(players);
     this.bossTalkTick();
+  },
+  // ---------- 僚機的對戰喊話（BASALT／WREN，站在玩家這邊；data/taunts-ext.js）----------
+  wingSay(a, ev) {
+    if (!a || !a.wing || a.wingDowned || this.isClient || !this.tauntOn()) return false;
+    const sp = a.wing;
+    const pool = TAUNTS_WING[sp] && TAUNTS_WING[sp][ev];
+    const E = WING_TAUNT_EV[ev];
+    if (!pool || !pool.length || !E) return false;
+    const F = this.tauntFreq();
+    if (F.priOnly && !E.pri) return false;
+    const now = this.time || 0;
+    if ((this.btalkUntil || 0) > now) return false;
+    const st = (this.tnSt = this.tnSt || { all: -99, sp: {}, ev: {} });
+    if (now - st.all < (E.pri ? F.all * 0.5 : F.all)) return false;
+    if (now - (st.sp[sp] || -99) < F.one) return false;
+    const ek = 'w:' + sp + ':' + ev;
+    if (now - (st.ev[ek] || -99) < E.cd) return false;
+    st.all = st.sp[sp] = st.ev[ek] = now;
+    const n = this.bagPick('wtaunt:' + sp + ':' + ev, pool.length);
+    SFX.bark(`${sp}/${wingTauntKey(ev, n)}|${sp}|-1|`, a.center ? a.center() : a.pos);
+    if (this.tauntLog) this.tauntLog.push({ sp, ev, n, id: a.id, wing: 1 });
+    return true;
+  },
+  wingKillSay(e) {
+    const a = this.wing;
+    if (!a || a.dead || a.wingDowned) return;
+    const by = e.lastHitEnt;
+    if (by === a) this.wingSay(a, 'kill');
+    else if (by && by.team === 'player' && a.pos.distanceTo(e.pos) < 60 * (a.dk || 1))
+      this.wingSay(a, 'pKill');
+  },
+  wingTauntTick(players) {
+    const a = this.wing;
+    if (!a || a.dead || !this.camp) return;
+    if (a.tnHp === undefined) a.tnHp = a.hp;
+    const drop = a.tnHp - a.hp;
+    a.tnHp = a.hp;
+    if (a.wingDowned) return;
+    const en = (this.enemies || []).some((e) => !e.dead && (e.isBoss || (e.sn && e.sn.st === 2)));
+    if (en && !a.tnOpen) a.tnOpen = this.wingSay(a, 'open');
+    if (drop > a.maxHp * 0.12) this.wingSay(a, 'hurt');
+    const stag = a.staggerT > 0;
+    if (stag && !a.tnStag) this.wingSay(a, 'stag');
+    a.tnStag = stag;
+    if (a.hp < a.maxHp * 0.3 && !a.tnLow) a.tnLow = this.wingSay(a, 'low');
+    // 僚機打出的大傷害：敵人這一格被扣的量（最後打它的是僚機）
+    for (const e of this.enemies || []) {
+      if (e.dead) {
+        if (!e.wnDead) this.wingKillSay(e);
+        e.wnDead = true;
+        continue;
+      }
+      if (e.wnHp === undefined) e.wnHp = e.hp;
+      const d = e.wnHp - e.hp;
+      e.wnHp = e.hp;
+      if (d > 0 && e.lastHitEnt === a && d > Math.max(e.maxHp * 0.15, 200)) this.wingSay(a, 'hitE');
+      if (e.isBoss) {
+        const bs = e.staggerT > 0;
+        if (bs && !e.wnStag && e.lastHitEnt && e.lastHitEnt.team === 'player') this.wingSay(a, 'bStag');
+        e.wnStag = bs;
+      }
+    }
+    for (const p of players) {
+      const low = p.hp < p.maxHp * 0.3 && !p.dead;
+      if (low && !p.wnLow) this.wingSay(a, 'pLow');
+      if (!low && p.hp > p.maxHp * 0.5) p.wnLow = false;
+      else if (low) p.wnLow = true;
+    }
   },
   // 附近有駕駛員的敵人（最近的一台；skip＝排除自己）
   tauntNear(pos, skip, maxD = 120) {

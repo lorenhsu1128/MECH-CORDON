@@ -85,6 +85,7 @@ for (const k of Object.keys(ACES)) BY_NAME[ACES[k].name] = k;
 for (const k of Object.keys(AC_ROSTER)) BY_NAME[AC_ROSTER[k].name] = 'ac_' + k;
 BY_NAME.KESTREL = 'iguazu';
 BY_NAME.BRANT = 'volta';
+BY_NAME.INSTRUCTOR = 'instructor'; // 模擬器的考核（data/taunts-ext.js）
 
 // Boss 的種類鍵（部位看本體）；不是 Boss＝null
 export function bossKindOf(e) {

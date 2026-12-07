@@ -200,6 +200,17 @@ async function main() {
         n['垃圾話'] = (n['垃圾話'] || 0) + 1;
       });
   }
+  // 僚機的對戰喊話（data/taunts-ext.js，鍵＝w_<事件><編號>）
+  const { TAUNTS_WING, WING_TAUNT_EV, WING_TAUNT_EXPR, wingTauntKey } = await imp('data/taunts-ext.js');
+  for (const sp of Object.keys(TAUNTS_WING)) {
+    const L = (lines[sp] = lines[sp] || {});
+    for (const ev of Object.keys(TAUNTS_WING[sp]))
+      TAUNTS_WING[sp][ev].forEach((t, i) => {
+        const k = WING_TAUNT_EV[ev] && WING_TAUNT_EV[ev].shout ? 'shout' : ev === 'low' ? 'low' : 'taunt';
+        L[wingTauntKey(ev, i)] = { t, k, ...(WING_TAUNT_EXPR[ev] ? { e: WING_TAUNT_EXPR[ev] } : {}) };
+        n['垃圾話'] = (n['垃圾話'] || 0) + 1;
+      });
+  }
   // 5. 過場動畫
   const { CINES } = await imp('data/cine/index.js');
   const { CHOICES } = await imp('data/campaign.js');

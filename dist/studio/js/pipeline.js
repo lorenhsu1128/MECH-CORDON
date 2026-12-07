@@ -229,7 +229,9 @@ export class Pipeline {
       const def = exprList(card).find((e) => e.id === exId);
       if (!def || !def.prompt) throw new Error('這個表情不用產生：' + exId);
       if (!B.face) throw new Error('先標出臉的範圍');
-      prompt = `${def.prompt} ${extra} ${KEEP}`;
+      // pose.keepAll：整個角色都要保留的配件與特徵（單眼鏡、目鏡、異色瞳、彩繪…；表情與影格都帶）；
+      // pose.ex[表情].keepBase：只給這個表情底圖的指示（例如一直閉眼的角色的生氣表情也要閉眼）
+      prompt = `${def.prompt} ${extra} ${pose.keepAll || ''} ${pose.ex[exId]?.keepBase || ''} ${KEEP}`;
       box = B.face;
       feather = 14;
     } else {
@@ -253,7 +255,7 @@ export class Pipeline {
           (exd0 && SMILE_RE.test(`${exd0.id} ${exd0.tags || ''} ${exd0.prompt || ''}`)));
       const fp = open ? OPEN_MOUTH_FRAMES[fid] : smiling ? SMILE_MOUTH_FRAMES[fid] : f.prompt;
       // pose.ex[表情].keep：只有這個表情才有、要保留的東西（例如哭的淚）；別寫進共用的指示，提到就會被畫到別的表情上
-      prompt = `${fp} ${eye ? '' : MOUTH_STYLE} ${glasses ? (pose.glassesNog ? NO_GLASSES : KEEP_GLASSES) : ''} ${extra} ${pose.ex[exId]?.keep || ''} ${eye ? KEEP_MOUTH : KEEP_EYES} ${KEEP}`;
+      prompt = `${fp} ${eye ? '' : MOUTH_STYLE} ${glasses ? (pose.glassesNog ? NO_GLASSES : KEEP_GLASSES) : ''} ${extra} ${pose.keepAll || ''} ${pose.ex[exId]?.keep || ''} ${eye ? KEEP_MOUTH : KEEP_EYES} ${KEEP}`;
       feather = 10;
     }
     const base = await this.uploadWork(card, this.baseOf(pose, key));

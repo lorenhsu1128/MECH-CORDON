@@ -264,6 +264,16 @@
 - 多人：垃圾話針對「被打的玩家」的事件（`hitP`、`pLow`、`pStag`、`dodge`、`kill`、`melee`）只在那位玩家的畫面顯示（事件帶目標 slot），其他事件全員都看得到。
 - 不講的時候：PvP、模擬器以外的練習（實驗室、靶場、教學）、過場、地圖預覽器；測試環境預設 `taunt: 'off'`（`testTaunts` 打開）。
 
+### 4.5 既有角色的對戰台詞（2026-12-07）
+
+使用者要求既有的 31 個聲音也有對戰時的垃圾話與語音。對照之後：
+
+- 已經有的：宿敵 16 位（OXIDE、SIROCCO…、KESTREL＝iguazu、BRANT＝volta）、一般敵兵（grunt1～3 唸 `TAUNTS.grunt`、宿敵系統的 `nem`）。
+- **教官 INSTRUCTOR**：模擬器的考核裡是敵人 → `pilotOf` 認名字 `INSTRUCTOR`，一般的 14 種事件（`data/taunts-ext.js` 的 `TAUNTS_EXT`，併進 `TAUNTS`），口吻是考官（被打中也是指導、擊破玩家＝不合格、被擊破＝合格）。
+- **僚機 BASALT／WREN**：站在玩家這邊，另一組事件 `WING_TAUNT_EV`（open 開打、kill 僚機擊破、hitE 僚機打出大傷害、pKill 玩家擊破、hurt、stag、low、pLow 玩家 AP 見底、bStag 玩家把 Boss 打出失衡），台詞 `TAUNTS_WING`，鍵＝`w_<事件><編號>`（`game/taunts.js` 的 `wingSay`／`wingTauntTick`／`wingKillSay`，在 `tauntTick` 結尾；倒地時不講；頻率與間隔和敵人的共用）。
+- 委託方（霍斯特、薩奇、派克、諾拉、米拉）、ECHO 的兩個聲音、旁白、軌道站不上場打，沒有對戰台詞。
+- 日文：`tools/voice-ja-todo/batch5`（`merge.mjs` 合併）。語音由第 3 期的批次最後一步產生（既有聲音沒有 mp3 的句子）。
+
 ### 4.4 冒煙測試 `testTaunts`
 
 - 每種事件都觸發得到、選到正確的說話者（Boss→駕駛員、宿敵、具名 AC、一般敵兵、宿敵系統、無人機不講）。

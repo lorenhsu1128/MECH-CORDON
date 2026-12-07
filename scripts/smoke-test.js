@@ -21102,6 +21102,17 @@ async function testTaunts(browser, base) {
   );
   const noSp = PILOT_IDS.filter((id) => !SPEAKERS[id]);
   check(!noSp.length, `新的說話者都登記了（${PILOT_IDS.length} 位）${noSp}`);
+  // 既有角色的對戰台詞（data/taunts-ext.js）：教官在考核裡是敵人、僚機 9 種事件 × 3 句
+  const { TAUNTS_WING, WING_TAUNT_EV } = await imp('taunts-ext.js');
+  const { pilotOf } = await imp('pilots.js');
+  const wBad = [];
+  for (const [sp, o] of Object.entries(TAUNTS_WING))
+    for (const ev of Object.keys(WING_TAUNT_EV)) if (!o[ev] || o[ev].length !== 3) wBad.push(sp + '.' + ev);
+  check(
+    !wBad.length && TAUNTS_WING.basalt && TAUNTS_WING.wren && SPEAKERS.instructor,
+    `僚機的對戰喊話齊全 ${wBad.slice(0, 5)}`,
+  );
+  check(pilotOf({ team: 'enemy', name: 'INSTRUCTOR', opts: {} }) === 'instructor', '教官的考核講垃圾話');
   check(
     bossLines('heli', 'intro', { sid: 'c2s2', picks: { c2: 'aetheric' } }).length > 0 &&
       bossLines('railgun', 'intro', { echo: true })[0][1] !== bossLines('railgun', 'intro')[0][1],
@@ -21165,6 +21176,17 @@ async function testTaunts(browser, base) {
     const sb = document.getElementById('subBar');
     out.sub = sb ? sb.textContent : '';
     out.subColor = sb && sb.querySelector('b') ? sb.querySelector('b').style.color : '';
+    // 僚機的對戰喊話（w_ 的鍵）：送出 → 播放端查 TAUNTS_WING、字幕條是僚機的名字（關掉語音，不等載入）
+    calls.length = 0;
+    g.time = 215;
+    const wa = { wing: 'wren', pos: pl.pos.clone(), center: () => pl.pos.clone() };
+    out.wingSay = g.wingSay(wa, 'kill');
+    out.wingKey = calls[0] || '';
+    const vc = g.ctrl.voiceCast;
+    g.ctrl.voiceCast = 'off';
+    g.tauntPlay(out.wingKey, pl.pos.clone());
+    g.ctrl.voiceCast = vc;
+    out.wingSub = sb ? sb.textContent : '';
     // 每格的判斷：玩家被打痛 → 最後打他的敵人講 hitP
     calls.length = 0;
     g.time = 230;
@@ -21212,6 +21234,10 @@ async function testTaunts(browser, base) {
   check(r.fewHurt === false && r.fewStag === true, '「少」只講優先事件');
   check(r.offSay === false, '「關閉」不講');
   check(/GRAVES/.test(r.sub) && !!r.subColor, `字幕條顯示名字與代表色（${r.sub.slice(0, 30)}）`);
+  check(
+    r.wingSay && /^wren\/w_kill\d\|wren\|-1\|$/.test(r.wingKey) && /WREN/.test(r.wingSub),
+    `僚機的對戰喊話（${r.wingKey}／${(r.wingSub || '').slice(0, 24)}）`,
+  );
   check(r.tickHit, '每格的判斷：玩家被打痛 → 打的人講 hitP');
   check(r.intro && r.introN === 1 && r.introOnce === 1, 'Boss 登場的對白（一場一次）');
   check(r.half && r.blocked === false, 'Boss 剩一半的對白、對白播放中不講垃圾話');

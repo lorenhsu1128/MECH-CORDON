@@ -20,7 +20,7 @@ const FIX = [
 const YOMI = { 船渠: 'せんきょ', 出渠: 'しゅっきょ', 渠門: 'きょもん', 閘門: 'こうもん' };
 let n = 0,
   skip = 0;
-for (let i = 1; i <= 4; i++) {
+for (let i = 1; i <= 9; i++) {
   const f = path.join(D, `batch${i}.ja.json`);
   if (!fs.existsSync(f)) continue;
   const B = JSON.parse(fs.readFileSync(f, 'utf8'));

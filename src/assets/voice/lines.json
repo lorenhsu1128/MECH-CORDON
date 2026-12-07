@@ -2857,6 +2857,141 @@
   "hy9ypea": {
    "t": "用 Z 鍵告訴我怎麼打。不說的話，我就打你鎖定的那台。",
    "k": "comm"
+  },
+  "w_bStag0": {
+   "t": "大傢伙倒了！全力打！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "w_bStag1": {
+   "t": "就是現在，把火力都倒進去！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "w_bStag2": {
+   "t": "機會來了，別手軟！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "w_hitE0": {
+   "t": "這一發夠你受的。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "w_hitE1": {
+   "t": "打中要害了，追上去！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "w_hitE2": {
+   "t": "吃我這一下吧。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "w_hurt0": {
+   "t": "嘖，被咬了一口。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "w_hurt1": {
+   "t": "這點傷不算什麼。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "w_hurt2": {
+   "t": "小子們，換我回敬了。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "w_kill0": {
+   "t": "一台。下一個。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "w_kill1": {
+   "t": "收掉了。別擋我的路。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "w_kill2": {
+   "t": "這種程度，還差得遠。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "w_low0": {
+   "t": "AP 見底了，我先退一點。",
+   "k": "low",
+   "e": "panic"
+  },
+  "w_low1": {
+   "t": "再挨幾下就撐不住了。",
+   "k": "low",
+   "e": "panic"
+  },
+  "w_low2": {
+   "t": "老骨頭不中用了……",
+   "k": "low",
+   "e": "panic"
+  },
+  "w_open0": {
+   "t": "開工了。後面交給我。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "w_open1": {
+   "t": "好，照老規矩來。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "w_open2": {
+   "t": "來吧，讓他們見識一下。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "w_pKill0": {
+   "t": "漂亮。不愧是你。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "w_pKill1": {
+   "t": "好手法，我記下了。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "w_pKill2": {
+   "t": "幹得好，繼續。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "w_pLow0": {
+   "t": "你的 AP 不妙，先退！我頂著。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "w_pLow1": {
+   "t": "別逞強，我掩護你。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "w_pLow2": {
+   "t": "傷得不輕，拉開距離！",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "w_stag0": {
+   "t": "機體失衡……掩護我一下！",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "w_stag1": {
+   "t": "可惡，動不了，撐一下！",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "w_stag2": {
+   "t": "晃得厲害……馬上恢復。",
+   "k": "taunt",
+   "e": "panic"
   }
  },
  "bulwark": {
@@ -13281,6 +13416,216 @@
   "hzc5n0p": {
    "t": "打中就會停一下。一般的敵人都是這樣，機甲停得很短，Boss 不會停。",
    "k": "comm"
+  },
+  "t_allyDown0": {
+   "t": "擊破得乾淨。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown1": {
+   "t": "雜兵處理得不錯。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_allyDown2": {
+   "t": "好，下一個。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_dodge0": {
+   "t": "好閃。就是這個時機。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge1": {
+   "t": "不錯，看得到預兆了。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_dodge2": {
+   "t": "很好，這一下我記分。",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "t_down0": {
+   "t": "……合格。打得漂亮。",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down1": {
+   "t": "我沒什麼好教你的了。",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_down2": {
+   "t": "過關。你可以上戰場了。",
+   "k": "low",
+   "e": "sad"
+  },
+  "t_far0": {
+   "t": "躲著也過不了考核。",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far1": {
+   "t": "拉開距離是對的，但要回來。",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_far2": {
+   "t": "別一直躲，主動一點。",
+   "k": "taunt",
+   "e": "think"
+  },
+  "t_hitP0": {
+   "t": "太慢了。這就是破綻。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP1": {
+   "t": "看清楚，這一下你該躲的。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hitP2": {
+   "t": "腳步停了，就會挨打。",
+   "k": "shout",
+   "e": "smile"
+  },
+  "t_hurt0": {
+   "t": "打得好。再來。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt1": {
+   "t": "嗯，這一下有教過。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_hurt2": {
+   "t": "不錯，抓到我的空檔了。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_kill0": {
+   "t": "不合格。回去再練。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill1": {
+   "t": "今天就到這裡。檢討一下。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_kill2": {
+   "t": "實戰的話，你已經死了。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_low0": {
+   "t": "很好，再一步就及格了。",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low1": {
+   "t": "最後一段了，別鬆懈。",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_low2": {
+   "t": "我還沒倒。收尾要穩。",
+   "k": "low",
+   "e": "panic"
+  },
+  "t_melee0": {
+   "t": "近身？判斷要快。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee1": {
+   "t": "這一刀的時機還可以。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_melee2": {
+   "t": "貼上來，就要打得完。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss0": {
+   "t": "……你的移動比我想的好。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss1": {
+   "t": "我打不中你？有長進。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_miss2": {
+   "t": "嗯，閃避的基本功過關了。",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "t_open0": {
+   "t": "考核開始。拿出你學過的全部。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open1": {
+   "t": "別緊張，我不會手下留情。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_open2": {
+   "t": "讓我看看你練了多少。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow0": {
+   "t": "AP 剩這樣，你打算怎麼辦？",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow1": {
+   "t": "撐住。實戰不會給你重來。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pLow2": {
+   "t": "冷靜，先拉開距離。",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "t_pStag0": {
+   "t": "失衡了。這就是硬碰硬的代價。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag1": {
+   "t": "晃什麼？站穩。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_pStag2": {
+   "t": "平衡也要管理，記住。",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "t_stag0": {
+   "t": "……打出失衡了。快追擊！",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag1": {
+   "t": "好，現在不打更待何時？",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "t_stag2": {
+   "t": "機會來了，別發呆。",
+   "k": "taunt",
+   "e": "panic"
   }
  },
  "keel": {
@@ -23391,6 +23736,141 @@
    "t": "芮恩就位！這次我有好好保養機體了。",
    "k": "comm",
    "e": "resolve"
+  },
+  "w_bStag0": {
+   "t": "它倒下了！快打！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "w_bStag1": {
+   "t": "就是現在，一起上！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "w_bStag2": {
+   "t": "大的失衡了，衝啊！",
+   "k": "shout",
+   "e": "laugh"
+  },
+  "w_hitE0": {
+   "t": "命中！很有效！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "w_hitE1": {
+   "t": "打中了，就是這裡！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "w_hitE2": {
+   "t": "好，這一下很痛吧！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "w_hurt0": {
+   "t": "好痛……我還能打！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "w_hurt1": {
+   "t": "被打中了，可是我不會退！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "w_hurt2": {
+   "t": "嗚……沒事，我沒事！",
+   "k": "taunt",
+   "e": "angry"
+  },
+  "w_kill0": {
+   "t": "打、打倒了！我做到了！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "w_kill1": {
+   "t": "一台！你有看到嗎？",
+   "k": "shout",
+   "e": "smile"
+  },
+  "w_kill2": {
+   "t": "成功了……下一個！",
+   "k": "shout",
+   "e": "smile"
+  },
+  "w_low0": {
+   "t": "AP 好少……我好怕。",
+   "k": "low",
+   "e": "panic"
+  },
+  "w_low1": {
+   "t": "我快撐不住了……",
+   "k": "low",
+   "e": "panic"
+  },
+  "w_low2": {
+   "t": "不行，我不能在這裡倒下！",
+   "k": "low",
+   "e": "panic"
+  },
+  "w_open0": {
+   "t": "芮恩，開始交戰！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "w_open1": {
+   "t": "我、我準備好了！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "w_open2": {
+   "t": "跟在你後面，我會努力的！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "w_pKill0": {
+   "t": "好厲害……我也要加油！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "w_pKill1": {
+   "t": "太帥了，教教我！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "w_pKill2": {
+   "t": "不愧是你！",
+   "k": "taunt",
+   "e": "smile"
+  },
+  "w_pLow0": {
+   "t": "你受傷了！先退，我來擋！",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "w_pLow1": {
+   "t": "不要死啊，快拉開距離！",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "w_pLow2": {
+   "t": "換我保護你了！",
+   "k": "taunt",
+   "e": "surprised"
+  },
+  "w_stag0": {
+   "t": "機體不聽使喚了……！",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "w_stag1": {
+   "t": "動不了，等我一下！",
+   "k": "taunt",
+   "e": "panic"
+  },
+  "w_stag2": {
+   "t": "對不起，我失衡了！",
+   "k": "taunt",
+   "e": "panic"
   }
  },
  "zenith": {

@@ -5,8 +5,9 @@ import { TAUNTS_AC } from './taunts-ac.js';
 import { TAUNTS_ACE } from './taunts-ace.js';
 import { TAUNTS_BOSS_A } from './taunts-boss-a.js';
 import { TAUNTS_BOSS_B } from './taunts-boss-b.js';
+import { TAUNTS_EXT } from './taunts-ext.js';
 
-export const TAUNTS = { ...TAUNTS_BOSS_A, ...TAUNTS_BOSS_B, ...TAUNTS_ACE, ...TAUNTS_AC };
+export const TAUNTS = { ...TAUNTS_BOSS_A, ...TAUNTS_BOSS_B, ...TAUNTS_ACE, ...TAUNTS_AC, ...TAUNTS_EXT };
 
 // 事件：cd＝同一個說話者這個事件的冷卻（秒）；pri＝優先事件（可以插隊、「少」也講）；
 // tgt＝針對被打的玩家（多人時只在那位玩家的畫面）；shout＝喊的（語音的語氣）
