@@ -283,25 +283,28 @@
         "neutral.e2": {
           "cands": [
             "p1_neutral_e2_111239311.webp",
-            "p1_neutral_e2_1682411912.webp"
+            "p1_neutral_e2_1682411912.webp",
+            "p1_neutral_e2_1443539914.webp",
+            "p1_neutral_e2_246793863.webp"
           ],
-          "pick": "p1_neutral_e2_1682411912.webp",
-          "v2": true,
+          "pick": "p1_neutral_e2_1443539914.webp",
           "auto": {
             "n": 2
           },
           "qm": {
-            "out": 0.00026038185347983884,
-            "chg": 0.4512406947890819,
+            "out": 0.00025439606374467013,
+            "chg": 0.4483870967741935,
             "alien": 0,
             "resid": 0,
-            "side": 0.7940356744704571,
-            "iris": 0.11529126213592233,
-            "pick": "p1_neutral_e2_1682411912.webp",
-            "sideMed": 0.8188794096218477,
+            "side": 0.8228652081863091,
+            "iris": 0.5473574045002616,
+            "pick": "p1_neutral_e2_1443539914.webp",
+            "sideMed": 0.8228652081863091,
             "bad": [],
-            "t": 1796379704183
-          }
+            "t": 1796606422980
+          },
+          "v2": true,
+          "skip": true
         },
         "neutral.m1": {
           "cands": [
@@ -322,7 +325,7 @@
             "resid": 1302,
             "pick": "p1_neutral_m3_1601778523.webp",
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "neutral.m2": {
@@ -342,7 +345,7 @@
             "resid": 1112,
             "pick": "p1_neutral_m2_1533615481.webp",
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "neutral.m3": {
@@ -364,30 +367,32 @@
             "resid": 1395,
             "pick": "p1_neutral_m1_1627563271.webp",
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "smile.e1": {
           "cands": [
             "p1_smile_e1_1410557765.webp",
-            "p1_smile_e1_1876544201.webp"
+            "p1_smile_e1_1876544201.webp",
+            "p1_smile_e1_848290260.webp",
+            "p1_smile_e1_778143524.webp"
           ],
-          "pick": "p1_smile_e1_1876544201.webp",
-          "v2": true,
+          "pick": "p1_smile_e1_848290260.webp",
           "auto": {
             "n": 2
           },
           "qm": {
-            "out": 0,
-            "chg": 0.3930521091811414,
+            "out": 9.976316225281182e-7,
+            "chg": 0.3947890818858561,
             "alien": 0,
             "resid": 0,
-            "side": 0.8543450740933799,
-            "iris": 0.6151202749140894,
-            "pick": "p1_smile_e1_1876544201.webp",
+            "side": 0.8039633496697209,
+            "iris": 0.4518900343642612,
+            "pick": "p1_smile_e1_848290260.webp",
             "bad": [],
-            "t": 1796379704183
-          }
+            "t": 1796606422980
+          },
+          "v2": true
         },
         "smile.e2": {
           "cands": [
@@ -407,9 +412,9 @@
             "side": 0.795316377171216,
             "iris": 0,
             "pick": "p1_smile_e2_1789285282.webp",
-            "sideMed": 0.8188794096218477,
+            "sideMed": 0.8228652081863091,
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "smile.m1": {
@@ -431,7 +436,7 @@
             "resid": 3616,
             "pick": "p1_smile_m3_562866484.webp",
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "smile.m2": {
@@ -451,7 +456,7 @@
             "resid": 3045,
             "pick": "p1_smile_m2_512825684.webp",
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "smile.m3": {
@@ -472,7 +477,7 @@
             "resid": 3607,
             "pick": "p1_smile_m3_1289665255.webp",
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "laugh.m1": {
@@ -494,7 +499,7 @@
             "resid": 3710,
             "pick": "p1_laugh_m2_167756727.webp",
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "laugh.m2": {
@@ -516,7 +521,7 @@
             "resid": 3304,
             "pick": "p1_laugh_m1_724736317.webp",
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "laugh.m3": {
@@ -538,7 +543,7 @@
             "resid": 3528,
             "pick": "p1_laugh_m2_1692770956.webp",
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "angry.e1": {
@@ -576,9 +581,9 @@
             "side": 0.8807769077230154,
             "iris": 1.2175470008952551,
             "pick": "p1_angry_e2_1062307421.webp",
-            "sideMed": 0.8188794096218477,
+            "sideMed": 0.8228652081863091,
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "angry.m1": {
@@ -600,7 +605,7 @@
             "resid": 3662,
             "pick": "p1_angry_m3_354117226.webp",
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "angry.m2": {
@@ -620,7 +625,7 @@
             "resid": 3249,
             "pick": "p1_angry_m2_1409854866.webp",
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "angry.m3": {
@@ -641,7 +646,7 @@
             "resid": 3645,
             "pick": "p1_angry_m3_1633456104.webp",
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "surprised.e1": {
@@ -679,75 +684,87 @@
             "side": 0.8212045169385195,
             "iris": 0.023494860499265784,
             "pick": "p1_surprised_e2_2104480702.webp",
-            "sideMed": 0.8188794096218477,
+            "sideMed": 0.8228652081863091,
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "surprised.m1": {
           "cands": [
             "p1_surprised_m1_1606238190.webp",
             "p1_surprised_m1_1374575471.webp",
-            "p1_surprised_m3_985857781.webp"
+            "p1_surprised_m3_985857781.webp",
+            "p1_surprised_m1_1985701333.webp",
+            "p1_surprised_m1_1202982207.webp",
+            "p1_surprised_m3_1043123050.webp"
           ],
-          "pick": "p1_surprised_m3_985857781.webp",
-          "v2": true,
+          "pick": "p1_surprised_m3_1043123050.webp",
           "auto": {
             "n": 2,
             "reorder": true
           },
           "qm": {
             "out": 0,
-            "chg": 0.062414500683994525,
+            "chg": 0.09704172366621067,
             "alien": 0,
-            "resid": 3370,
-            "pick": "p1_surprised_m3_985857781.webp",
+            "resid": 2960,
+            "pick": "p1_surprised_m3_1043123050.webp",
             "bad": [],
-            "t": 1796379704183
-          }
+            "t": 1796606422980
+          },
+          "v2": true,
+          "skip": true
         },
         "surprised.m2": {
           "cands": [
             "p1_surprised_m2_79798805.webp",
             "p1_surprised_m2_394723205.webp",
-            "p1_surprised_m1_1606238190.webp"
+            "p1_surprised_m1_1606238190.webp",
+            "p1_surprised_m2_734813236.webp",
+            "p1_surprised_m2_2041687083.webp",
+            "p1_surprised_m3_1929323585.webp"
           ],
-          "pick": "p1_surprised_m1_1606238190.webp",
-          "v2": true,
+          "pick": "p1_surprised_m3_1929323585.webp",
           "auto": {
             "n": 2,
             "reorder": true
           },
           "qm": {
             "out": 0,
-            "chg": 0.14945280437756497,
+            "chg": 0.22999316005471956,
             "alien": 0,
-            "resid": 3225,
-            "pick": "p1_surprised_m1_1606238190.webp",
+            "resid": 2096,
+            "pick": "p1_surprised_m3_1929323585.webp",
             "bad": [],
-            "t": 1796379704183
-          }
+            "t": 1796606422980
+          },
+          "v2": true,
+          "skip": true
         },
         "surprised.m3": {
           "cands": [
             "p1_surprised_m3_1469508489.webp",
-            "p1_surprised_m3_985857781.webp"
+            "p1_surprised_m3_985857781.webp",
+            "p1_surprised_m3_1929323585.webp",
+            "p1_surprised_m3_1043123050.webp",
+            "p1_surprised_m2_734813236.webp"
           ],
-          "pick": "p1_surprised_m3_1469508489.webp",
-          "v2": true,
+          "pick": "p1_surprised_m2_734813236.webp",
           "auto": {
             "n": 2,
             "reorder": true
           },
           "qm": {
             "out": 0,
-            "chg": 0.09105677154582763,
+            "chg": 0.18100205198358413,
             "alien": 0,
-            "resid": 3230,
-            "pick": "p1_surprised_m3_1469508489.webp",
+            "resid": 2502,
+            "pick": "p1_surprised_m2_734813236.webp",
             "bad": [],
-            "t": 1796379704183
-          }
+            "t": 1796606422980
+          },
+          "v2": true,
+          "skip": true
         },
         "sad.e1": {
           "cands": [
@@ -808,7 +825,7 @@
             "resid": 3611,
             "pick": "p1_sad_m3_786539286.webp",
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "sad.m2": {
@@ -828,7 +845,7 @@
             "resid": 3206,
             "pick": "p1_sad_m2_1561438742.webp",
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "sad.m3": {
@@ -850,7 +867,7 @@
             "resid": 3611,
             "pick": "p1_sad_m1_146455558.webp",
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "think.e1": {
@@ -888,9 +905,9 @@
             "side": 0.5697227741508185,
             "iris": 0.6968954248366013,
             "pick": "p1_think_e2_663390243.webp",
-            "sideMed": 0.8188794096218477,
+            "sideMed": 0.8228652081863091,
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "think.m1": {
@@ -910,28 +927,31 @@
             "resid": 3734,
             "pick": "p1_think_m1_803756908.webp",
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "think.m2": {
           "cands": [
             "p1_think_m2_541454435.webp",
-            "p1_think_m2_1893866238.webp"
+            "p1_think_m2_1893866238.webp",
+            "p1_think_m2_193534094.webp",
+            "p1_think_m2_366178368.webp"
           ],
-          "pick": "p1_think_m2_541454435.webp",
-          "v2": true,
+          "pick": "p1_think_m2_366178368.webp",
           "auto": {
             "n": 2
           },
           "qm": {
-            "out": 0,
-            "chg": 0.12363201094391245,
+            "out": 0.0000010013538303786719,
+            "chg": 0.25624145006839943,
             "alien": 0,
-            "resid": 3261,
-            "pick": "p1_think_m2_541454435.webp",
+            "resid": 2374,
+            "pick": "p1_think_m2_366178368.webp",
             "bad": [],
-            "t": 1796379704183
-          }
+            "t": 1796606422980
+          },
+          "v2": true,
+          "skip": true
         },
         "think.m3": {
           "cands": [
@@ -950,7 +970,7 @@
             "resid": 3734,
             "pick": "p1_think_m3_394667891.webp",
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "smug.e1": {
@@ -973,25 +993,28 @@
         "smug.e2": {
           "cands": [
             "p1_smug_e2_652789830.webp",
-            "p1_smug_e2_466300320.webp"
+            "p1_smug_e2_466300320.webp",
+            "p1_smug_e2_1902409950.webp",
+            "p1_smug_e2_153159131.webp"
           ],
-          "pick": "p1_smug_e2_466300320.webp",
-          "v2": true,
+          "pick": "p1_smug_e2_1902409950.webp",
           "auto": {
             "n": 2
           },
           "qm": {
             "out": 9.976316225281182e-7,
-            "chg": 0.36501240694789083,
+            "chg": 0.3728287841191067,
             "alien": 0,
             "resid": 0,
-            "side": 0.9497052116357974,
-            "iris": 1.067975388221506,
-            "pick": "p1_smug_e2_466300320.webp",
-            "sideMed": 0.8188794096218477,
+            "side": 0.9545270245364851,
+            "iris": 1.1284606866002216,
+            "pick": "p1_smug_e2_1902409950.webp",
+            "sideMed": 0.8228652081863091,
             "bad": [],
-            "t": 1796379704183
-          }
+            "t": 1796606422980
+          },
+          "v2": true,
+          "skip": true
         },
         "smug.m1": {
           "cands": [
@@ -1010,7 +1033,7 @@
             "resid": 3766,
             "pick": "p1_smug_m1_662467380.webp",
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "smug.m2": {
@@ -1030,7 +1053,7 @@
             "resid": 3308,
             "pick": "p1_smug_m2_619464821.webp",
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "smug.m3": {
@@ -1050,7 +1073,7 @@
             "resid": 3611,
             "pick": "p1_smug_m3_1343305798.webp",
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "laugh_big.e1": {
@@ -1073,45 +1096,51 @@
         "laugh_big.e2": {
           "cands": [
             "p1_laugh_big_e2_672848116.webp",
-            "p1_laugh_big_e2_1554036008.webp"
+            "p1_laugh_big_e2_1554036008.webp",
+            "p1_laugh_big_e2_490006730.webp",
+            "p1_laugh_big_e2_1847684084.webp"
           ],
-          "pick": "p1_laugh_big_e2_1554036008.webp",
-          "v2": true,
+          "pick": "p1_laugh_big_e2_490006730.webp",
           "auto": {
             "n": 2
           },
           "qm": {
             "out": 0,
-            "chg": 0.1988833746898263,
+            "chg": 0.2532258064516129,
             "alien": 0,
             "resid": 0,
-            "side": 0.5085440874914559,
-            "iris": 1.0735266604303086,
-            "pick": "p1_laugh_big_e2_1554036008.webp",
-            "sideMed": 0.8188794096218477,
+            "side": 0.5412397628756468,
+            "iris": 1.059664972708451,
+            "pick": "p1_laugh_big_e2_490006730.webp",
+            "sideMed": 0.8228652081863091,
             "bad": [],
-            "t": 1796379704183
-          }
+            "t": 1796606422980
+          },
+          "v2": true,
+          "skip": true
         },
         "laugh_big.m1": {
           "cands": [
             "p1_laugh_big_m1_1993369092.webp",
-            "p1_laugh_big_m1_1641937559.webp"
+            "p1_laugh_big_m1_1641937559.webp",
+            "p1_laugh_big_m1_1677056289.webp",
+            "p1_laugh_big_m1_1587218854.webp"
           ],
-          "pick": "p1_laugh_big_m1_1993369092.webp",
-          "v2": true,
+          "pick": "p1_laugh_big_m1_1587218854.webp",
           "auto": {
             "n": 2
           },
           "qm": {
             "out": 0,
-            "chg": 0.05292407660738714,
+            "chg": 0.19425444596443228,
             "alien": 0,
-            "resid": 4315,
-            "pick": "p1_laugh_big_m1_1993369092.webp",
+            "resid": 3071,
+            "pick": "p1_laugh_big_m1_1587218854.webp",
             "bad": [],
-            "t": 1796379704183
-          }
+            "t": 1796606422980
+          },
+          "v2": true,
+          "skip": true
         },
         "laugh_big.m2": {
           "cands": [
@@ -1130,29 +1159,31 @@
             "resid": 4154,
             "pick": "p1_laugh_big_m2_415122975.webp",
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "laugh_big.m3": {
           "cands": [
             "p1_laugh_big_m3_1694192014.webp",
-            "p1_laugh_big_m3_44658618.webp"
+            "p1_laugh_big_m3_44658618.webp",
+            "p1_laugh_big_m3_1086494971.webp",
+            "p1_laugh_big_m3_684965485.webp"
           ],
-          "pick": "p1_laugh_big_m3_44658618.webp",
-          "v2": true,
+          "pick": "p1_laugh_big_m3_1086494971.webp",
           "auto": {
-            "n": 2,
-            "reorder": true
+            "n": 2
           },
           "qm": {
             "out": 0,
-            "chg": 0.08584131326949385,
+            "chg": 0.13397742818057456,
             "alien": 0,
-            "resid": 4462,
-            "pick": "p1_laugh_big_m3_44658618.webp",
+            "resid": 3805,
+            "pick": "p1_laugh_big_m3_1086494971.webp",
             "bad": [],
-            "t": 1796379704183
-          }
+            "t": 1796606422980
+          },
+          "v2": true,
+          "skip": true
         },
         "ram.e1": {
           "cands": [
@@ -1174,25 +1205,28 @@
         "ram.e2": {
           "cands": [
             "p1_ram_e2_1192909072.webp",
-            "p1_ram_e2_1207166648.webp"
+            "p1_ram_e2_1207166648.webp",
+            "p1_ram_e2_853841589.webp",
+            "p1_ram_e2_2055839937.webp"
           ],
-          "pick": "p1_ram_e2_1192909072.webp",
-          "v2": true,
+          "pick": "p1_ram_e2_853841589.webp",
           "auto": {
             "n": 2
           },
           "qm": {
             "out": 0,
-            "chg": 0.40310173697270474,
+            "chg": 0.42047146401985114,
             "alien": 0,
             "resid": 0,
-            "side": 0.8188794096218477,
-            "iris": 1.0496754163138584,
-            "pick": "p1_ram_e2_1192909072.webp",
-            "sideMed": 0.8188794096218477,
+            "side": 0.8365650380575753,
+            "iris": 1.025407005426739,
+            "pick": "p1_ram_e2_853841589.webp",
+            "sideMed": 0.8228652081863091,
             "bad": [],
-            "t": 1796379704183
-          }
+            "t": 1796606422980
+          },
+          "v2": true,
+          "skip": true
         },
         "ram.m1": {
           "cands": [
@@ -1211,7 +1245,7 @@
             "resid": 2497,
             "pick": "p1_ram_m1_2128312471.webp",
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "ram.m2": {
@@ -1231,35 +1265,39 @@
             "resid": 1800,
             "pick": "p1_ram_m2_542278232.webp",
             "bad": [],
-            "t": 1796379704183
+            "t": 1796606422980
           }
         },
         "ram.m3": {
           "cands": [
             "p1_ram_m3_915232760.webp",
-            "p1_ram_m3_697024509.webp"
+            "p1_ram_m3_697024509.webp",
+            "p1_ram_m3_1783959620.webp",
+            "p1_ram_m3_1607303582.webp"
           ],
-          "pick": "p1_ram_m3_915232760.webp",
-          "v2": true,
+          "pick": "p1_ram_m3_1607303582.webp",
           "auto": {
             "n": 2
           },
           "qm": {
             "out": 0.0000010013538303786719,
-            "chg": 0.24410054719562244,
+            "chg": 0.306344049247606,
             "alien": 0,
-            "resid": 2108,
-            "pick": "p1_ram_m3_915232760.webp",
+            "resid": 1741,
+            "pick": "p1_ram_m3_1607303582.webp",
             "bad": [],
-            "t": 1796379704183
-          }
+            "t": 1796606422980
+          },
+          "v2": true,
+          "skip": true
         }
       },
       "fv": 2,
       "keepAll": "Keep the mud smudges on the face and chin and the scar on the nose exactly as now.",
       "noBlink": [
         "sad"
-      ]
+      ],
+      "stageC": 1796574488793
     }
   ],
   "info": {
@@ -1268,9 +1306,9 @@
     "color": "#d0c040",
     "note": "BEHEMOTH 的駕駛員：艾瑟立克的工兵隊長，豪邁、話少、先撞再說，把推土要塞叫「大傢伙」。"
   },
-  "t": 1796379705635,
+  "t": 1796619585704,
   "pub": {
-    "t": 1796379687524,
+    "t": 1796619578366,
     "poses": [
       {
         "id": "p1",
@@ -1305,7 +1343,6 @@
         "src": "p1_cand_663712081.webp",
         "ex": {
           "neutral": {
-            "e2": "p1_neutral_e2.webp",
             "m1": "p1_neutral_m1.webp",
             "m2": "p1_neutral_m2.webp",
             "m3": "p1_neutral_m3.webp"
@@ -1357,14 +1394,10 @@
               266,
               136,
               86
-            ],
-            "m1": "p1_surprised_m1.webp",
-            "m2": "p1_surprised_m2.webp",
-            "m3": "p1_surprised_m3.webp"
+            ]
           },
           "sad": {
             "f": "p1_sad_f.webp",
-            "e2": "p1_sad_e2.webp",
             "mb": [
               365,
               266,
@@ -1385,12 +1418,10 @@
               86
             ],
             "m1": "p1_think_m1.webp",
-            "m2": "p1_think_m2.webp",
             "m3": "p1_think_m3.webp"
           },
           "smug": {
             "f": "p1_smug_f.webp",
-            "e2": "p1_smug_e2.webp",
             "mb": [
               365,
               266,
@@ -1403,20 +1434,16 @@
           },
           "laugh_big": {
             "f": "p1_laugh_big_f.webp",
-            "e2": "p1_laugh_big_e2.webp",
             "mb": [
               365,
               266,
               136,
               86
             ],
-            "m1": "p1_laugh_big_m1.webp",
-            "m2": "p1_laugh_big_m2.webp",
-            "m3": "p1_laugh_big_m3.webp"
+            "m2": "p1_laugh_big_m2.webp"
           },
           "ram": {
             "f": "p1_ram_f.webp",
-            "e2": "p1_ram_e2.webp",
             "mb": [
               365,
               266,
@@ -1424,8 +1451,7 @@
               86
             ],
             "m1": "p1_ram_m1.webp",
-            "m2": "p1_ram_m2.webp",
-            "m3": "p1_ram_m3.webp"
+            "m2": "p1_ram_m2.webp"
           }
         },
         "w": 832,

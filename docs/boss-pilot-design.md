@@ -363,6 +363,8 @@
   - HALO、TRIAD、WEAVER 的張嘴超出表情的嘴框、邊緣切成方塊 → 嘴框放大（`mbWide`）。
   - 「m3 比 m2 小」不是瑕疵：m3 是圓口，自動完成依改變量排 m1 最小、m2 最大、m3 中間。
   - 流程：`flags` → `bases`（35 張表情底圖各產 3 張候選，看過再選，寫 `qa-bases.txt`）→ `frames`（拿掉不合格格子的選定、自動完成重做）→ 重做的格子再給兩個複查看，還不行就略過。
+  - **第三段完成**（2026-12-07）：重做的格子分 4 組給兩個複查看，略過 242 格；複查說不合格的新底圖 7 張（GRAVEL smash 的脖子紅痕、DISPATCH fury 臉上的裂紋、GRAVES bark 的嘴糊與 salute 的黑鏡片、CHOIR surprised 的灰點、ROOK surprised 的菸浮在嘴外、TRIAD sad 的寫實亮光唇）在 `keepBase` 補上指示後重產（`qa-bases.txt` 最後 7 行），影格重做、再複查，又略過 22 格。略過的格子全部列在 `scripts/pilot-portraits/qa2-skip.txt`（共 264 格；略過的影格在遊戲裡退回底圖，不眨眼或不換嘴型）。37 位重新發佈，`lib/portraits` 第一次包含新角色。
+  - 這一輪看到的規律（之後產新角色時先在 `keepAll`／`keepBase` 寫好）：Qwen 補閉眼時常留下原本眼白的白色弧線殘影（e2 最多）、補嘴時常長出寫實的亮光唇或多一排牙、帶泥漬的臉（TRENCH）每張嘴型都多長泥點、單眼鏡與目鏡片容易被換成別的圖案。
 - 特例：R-07B 戴全罩頭盔沒有臉，不跑自動完成；CHOIR 一直閉著眼睛（招牌表情「睜眼」以外不眨眼）；SCALD、SALVO、BERSERKER、HORNET 的主圖是張著嘴（`--open=neutral`）。
 - 這台只有 Windows 內建的 PowerShell 5.1：`scripts/comfy-restart.ps1` 改成有 BOM 的 UTF-8，5.1 才讀得懂中文註解（自動完成的 `--restart-comfy` 用它）。`scripts/comfy-start.js` 在 See-through 的模型下載過時設 `HF_HUB_OFFLINE=1`。
 

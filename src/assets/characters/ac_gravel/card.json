@@ -231,14 +231,19 @@
             "p1_smash_1010088477.webp",
             "p1_smash_695483236.webp",
             "p1_smash_626319073.webp",
-            "p1_smash_1050640229.webp"
+            "p1_smash_1050640229.webp",
+            "p1_smash_1675583926.webp",
+            "p1_smash_605047052.webp",
+            "p1_smash_1286020886.webp"
           ],
-          "pick": "p1_smash_1010088477.webp",
+          "pick": "p1_smash_1675583926.webp",
           "auto": {
             "weak": false,
             "chg": 0.292,
             "alien": 0
           },
+          "v2": true,
+          "keepBase": "The light grey adhesive bandage across the nose stays exactly as now (same light grey color and shape). Keep the chin outline and the neck exactly as now: clean black outline, no red or other color marks on the neck.",
           "mb": [
             378,
             306,
@@ -303,7 +308,7 @@
             "pick": "p1_neutral_e2_448667842.webp",
             "sideMed": 0.7587064676616915,
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "neutral.m1": {
@@ -325,28 +330,30 @@
             "resid": 2834,
             "pick": "p1_neutral_m3_1297574829.webp",
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "neutral.m2": {
           "cands": [
             "p1_neutral_m2_588981870.webp",
-            "p1_neutral_m2_2052810548.webp"
+            "p1_neutral_m2_2052810548.webp",
+            "p1_neutral_m2_756700751.webp",
+            "p1_neutral_m2_1715941928.webp"
           ],
-          "pick": "p1_neutral_m2_2052810548.webp",
-          "v2": true,
+          "pick": "p1_neutral_m2_756700751.webp",
           "auto": {
             "n": 2
           },
           "qm": {
             "out": 0.000002006839308362901,
-            "chg": 0.12169312169312169,
+            "chg": 0.12228101116990006,
             "alien": 0,
             "resid": 2834,
-            "pick": "p1_neutral_m2_2052810548.webp",
+            "pick": "p1_neutral_m2_756700751.webp",
             "bad": [],
-            "t": 1796538208980
-          }
+            "t": 1796616636678
+          },
+          "v2": true
         },
         "neutral.m3": {
           "cands": [
@@ -367,7 +374,7 @@
             "resid": 2834,
             "pick": "p1_neutral_m1_1127466013.webp",
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "smile.e1": {
@@ -389,7 +396,7 @@
             "iris": 0.6799444187123669,
             "pick": "p1_smile_e1_1464885495.webp",
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "smile.e2": {
@@ -412,7 +419,7 @@
             "pick": "p1_smile_e2_657885656.webp",
             "sideMed": 0.7587064676616915,
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "smile.m1": {
@@ -432,7 +439,7 @@
             "resid": 4726,
             "pick": "p1_smile_m1_1963033542.webp",
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "smile.m2": {
@@ -452,7 +459,7 @@
             "resid": 4726,
             "pick": "p1_smile_m2_794294895.webp",
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "smile.m3": {
@@ -474,7 +481,7 @@
             "resid": 4726,
             "pick": "p1_smile_m1_802777559.webp",
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "laugh.m1": {
@@ -496,7 +503,7 @@
             "resid": 7738,
             "pick": "p1_laugh_m3_1202946669.webp",
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "laugh.m2": {
@@ -518,7 +525,7 @@
             "resid": 6781,
             "pick": "p1_laugh_m1_794951364.webp",
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "laugh.m3": {
@@ -542,7 +549,7 @@
             "resid": 7034,
             "pick": "p1_laugh_m2_1653324546.webp",
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "angry.e1": {
@@ -565,25 +572,28 @@
         "angry.e2": {
           "cands": [
             "p1_angry_e2_1868082063.webp",
-            "p1_angry_e2_1846972349.webp"
+            "p1_angry_e2_1846972349.webp",
+            "p1_angry_e2_233565069.webp",
+            "p1_angry_e2_1945155120.webp"
           ],
-          "pick": "p1_angry_e2_1846972349.webp",
-          "v2": true,
+          "pick": "p1_angry_e2_1945155120.webp",
           "auto": {
             "n": 2
           },
           "qm": {
             "out": 0,
-            "chg": 0.29122872872872874,
+            "chg": 0.22328578578578578,
             "alien": 0,
             "resid": 0,
-            "side": 0.7437848807711821,
-            "iris": 0.5994444444444444,
-            "pick": "p1_angry_e2_1846972349.webp",
-            "sideMed": 0.7587064676616915,
+            "side": 0.7297136038186158,
+            "iris": 0.6594444444444445,
+            "pick": "p1_angry_e2_1945155120.webp",
+            "sideMed": 0.7571684587813621,
             "bad": [],
-            "t": 1796538208980
-          }
+            "t": 1796577715550
+          },
+          "v2": true,
+          "skip": true
         },
         "angry.m1": {
           "cands": [
@@ -604,7 +614,7 @@
             "resid": 4702,
             "pick": "p1_angry_m3_1574141822.webp",
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "angry.m2": {
@@ -624,7 +634,7 @@
             "resid": 4120,
             "pick": "p1_angry_m2_1962860969.webp",
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "angry.m3": {
@@ -646,7 +656,7 @@
             "resid": 4702,
             "pick": "p1_angry_m1_362961722.webp",
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "surprised.e1": {
@@ -667,31 +677,34 @@
             "side": 0.6992896606156275,
             "pick": "p1_surprised_e1_146833030.webp",
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "surprised.e2": {
           "cands": [
             "p1_surprised_e2_1140404674.webp",
-            "p1_surprised_e2_31605545.webp"
+            "p1_surprised_e2_31605545.webp",
+            "p1_surprised_e2_1453969233.webp",
+            "p1_surprised_e2_2061521855.webp"
           ],
-          "pick": "p1_surprised_e2_31605545.webp",
-          "v2": true,
+          "pick": "p1_surprised_e2_1453969233.webp",
           "auto": {
             "n": 2
           },
           "qm": {
             "out": 0,
-            "chg": 0.3636761761761762,
+            "chg": 0.3833833833833834,
             "alien": 0,
             "resid": 0,
-            "side": 0.8272225012556504,
-            "iris": 0.5847119224187107,
-            "pick": "p1_surprised_e2_31605545.webp",
-            "sideMed": 0.7587064676616915,
+            "side": 0.7571684587813621,
+            "iris": 0.5881346263548203,
+            "pick": "p1_surprised_e2_1453969233.webp",
+            "sideMed": 0.7571684587813621,
             "bad": [],
-            "t": 1796538208980
-          }
+            "t": 1796577715550
+          },
+          "v2": true,
+          "skip": true
         },
         "surprised.m1": {
           "cands": [
@@ -712,30 +725,31 @@
             "resid": 4695,
             "pick": "p1_surprised_m2_906369573.webp",
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "surprised.m2": {
           "cands": [
             "p1_surprised_m2_906369573.webp",
             "p1_surprised_m2_71436843.webp",
-            "p1_surprised_m1_55853610.webp"
+            "p1_surprised_m1_55853610.webp",
+            "p1_surprised_m2_1038598179.webp",
+            "p1_surprised_m2_349519527.webp"
           ],
-          "pick": "p1_surprised_m1_55853610.webp",
-          "v2": true,
+          "pick": "p1_surprised_m2_1038598179.webp",
           "auto": {
-            "n": 2,
-            "reorder": true
+            "n": 2
           },
           "qm": {
             "out": 0,
-            "chg": 0.19057291666666668,
+            "chg": 0.08473958333333333,
             "alien": 0,
-            "resid": 3424,
-            "pick": "p1_surprised_m1_55853610.webp",
+            "resid": 4695,
+            "pick": "p1_surprised_m2_1038598179.webp",
             "bad": [],
-            "t": 1796538208980
-          }
+            "t": 1796616636678
+          },
+          "v2": true
         },
         "surprised.m3": {
           "cands": [
@@ -754,7 +768,7 @@
             "resid": 4695,
             "pick": "p1_surprised_m3_1999040906.webp",
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "sad.e1": {
@@ -823,28 +837,30 @@
             "resid": 4571,
             "pick": "p1_sad_m3_913844592.webp",
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "sad.m2": {
           "cands": [
             "p1_sad_m2_1449366133.webp",
-            "p1_sad_m2_294346248.webp"
+            "p1_sad_m2_294346248.webp",
+            "p1_sad_m2_2015580066.webp",
+            "p1_sad_m2_905715122.webp"
           ],
-          "pick": "p1_sad_m2_1449366133.webp",
-          "v2": true,
+          "pick": "p1_sad_m2_2015580066.webp",
           "auto": {
             "n": 2
           },
           "qm": {
             "out": 0,
-            "chg": 0.26373684210526316,
+            "chg": 0.10478947368421053,
             "alien": 0,
-            "resid": 3468,
-            "pick": "p1_sad_m2_1449366133.webp",
+            "resid": 4571,
+            "pick": "p1_sad_m2_2015580066.webp",
             "bad": [],
-            "t": 1796538208980
-          }
+            "t": 1796616636678
+          },
+          "v2": true
         },
         "sad.m3": {
           "cands": [
@@ -864,7 +880,7 @@
             "resid": 4571,
             "pick": "p1_sad_m3_535967408.webp",
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "think.e1": {
@@ -890,7 +906,7 @@
             "iris": 0.6132361870066788,
             "pick": "p1_think_e1_1814048937.webp",
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "think.e2": {
@@ -913,7 +929,7 @@
             "pick": "p1_think_e2_1226763418.webp",
             "sideMed": 0.7587064676616915,
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "think.m1": {
@@ -935,7 +951,7 @@
             "resid": 4708,
             "pick": "p1_think_m3_177377108.webp",
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "think.m2": {
@@ -955,7 +971,7 @@
             "resid": 4415,
             "pick": "p1_think_m2_1908563187.webp",
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "think.m3": {
@@ -977,7 +993,7 @@
             "resid": 4708,
             "pick": "p1_think_m1_1837277826.webp",
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "smug.e1": {
@@ -1017,7 +1033,7 @@
             "pick": "p1_smug_e2_1417495241.webp",
             "sideMed": 0.7587064676616915,
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "smug.m1": {
@@ -1037,7 +1053,7 @@
             "resid": 4590,
             "pick": "p1_smug_m1_801303859.webp",
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "smug.m2": {
@@ -1057,7 +1073,7 @@
             "resid": 4590,
             "pick": "p1_smug_m2_1924556414.webp",
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "smug.m3": {
@@ -1077,107 +1093,7 @@
             "resid": 4590,
             "pick": "p1_smug_m3_148789451.webp",
             "bad": [],
-            "t": 1796538208980
-          }
-        },
-        "smash.e1": {
-          "cands": [
-            "p1_smash_e1_1829240841.webp",
-            "p1_smash_e1_1889275897.webp",
-            "p1_smash_e1_1215376555.webp",
-            "p1_smash_e1_1651151541.webp"
-          ],
-          "pick": null,
-          "v2": true,
-          "skip": true,
-          "auto": {
-            "n": 4,
-            "why": [
-              "half"
-            ]
-          }
-        },
-        "smash.e2": {
-          "cands": [
-            "p1_smash_e2_1926470577.webp",
-            "p1_smash_e2_3816993.webp"
-          ],
-          "pick": "p1_smash_e2_3816993.webp",
-          "v2": true,
-          "auto": {
-            "n": 2
-          },
-          "qm": {
-            "out": 0,
-            "chg": 0.30574324324324326,
-            "alien": 0,
-            "resid": 0,
-            "side": 0.7519417475728155,
-            "iris": 0.6486378205128205,
-            "pick": "p1_smash_e2_3816993.webp",
-            "sideMed": 0.7587064676616915,
-            "bad": [],
-            "t": 1796538208980
-          }
-        },
-        "smash.m1": {
-          "cands": [
-            "p1_smash_m1_131427818.webp",
-            "p1_smash_m1_1447271587.webp"
-          ],
-          "pick": "p1_smash_m1_1447271587.webp",
-          "v2": true,
-          "auto": {
-            "n": 2
-          },
-          "qm": {
-            "out": 0,
-            "chg": 0.17333333333333334,
-            "alien": 0,
-            "resid": 3828,
-            "pick": "p1_smash_m1_1447271587.webp",
-            "bad": [],
-            "t": 1796538208980
-          }
-        },
-        "smash.m2": {
-          "cands": [
-            "p1_smash_m2_1676522084.webp",
-            "p1_smash_m2_682256186.webp"
-          ],
-          "pick": "p1_smash_m2_682256186.webp",
-          "v2": true,
-          "auto": {
-            "n": 2
-          },
-          "qm": {
-            "out": 0,
-            "chg": 0.26109375,
-            "alien": 0,
-            "resid": 3362,
-            "pick": "p1_smash_m2_682256186.webp",
-            "bad": [],
-            "t": 1796538208980
-          }
-        },
-        "smash.m3": {
-          "cands": [
-            "p1_smash_m3_1179998490.webp",
-            "p1_smash_m3_1885629245.webp"
-          ],
-          "pick": "p1_smash_m3_1179998490.webp",
-          "v2": true,
-          "auto": {
-            "n": 2
-          },
-          "qm": {
-            "out": 0,
-            "chg": 0.19526041666666666,
-            "alien": 0,
-            "resid": 3728,
-            "pick": "p1_smash_m3_1179998490.webp",
-            "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "cocky.e1": {
@@ -1217,7 +1133,7 @@
             "pick": "p1_cocky_e2_2070518649.webp",
             "sideMed": 0.7587064676616915,
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "cocky.m1": {
@@ -1239,7 +1155,7 @@
             "resid": 4638,
             "pick": "p1_cocky_m3_2005755345.webp",
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "cocky.m2": {
@@ -1259,7 +1175,7 @@
             "resid": 4638,
             "pick": "p1_cocky_m2_311129745.webp",
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
           }
         },
         "cocky.m3": {
@@ -1280,7 +1196,110 @@
             "resid": 4638,
             "pick": "p1_cocky_m3_306443984.webp",
             "bad": [],
-            "t": 1796538208980
+            "t": 1796616636678
+          }
+        },
+        "smash.e1": {
+          "cands": [
+            "p1_smash_e1_1776296102.webp",
+            "p1_smash_e1_1071880834.webp",
+            "p1_smash_e1_1306801719.webp",
+            "p1_smash_e1_635496367.webp"
+          ],
+          "pick": null,
+          "v2": true,
+          "skip": true,
+          "auto": {
+            "n": 4,
+            "why": [
+              "half"
+            ]
+          }
+        },
+        "smash.e2": {
+          "cands": [
+            "p1_smash_e2_831350963.webp",
+            "p1_smash_e2_1451908741.webp"
+          ],
+          "pick": "p1_smash_e2_1451908741.webp",
+          "v2": true,
+          "auto": {
+            "n": 2
+          },
+          "qm": {
+            "out": 0,
+            "chg": 0.25006256256256254,
+            "alien": 0,
+            "resid": 0,
+            "side": 0.7124419204956117,
+            "iris": 0.7039522744220731,
+            "pick": "p1_smash_e2_1451908741.webp",
+            "sideMed": 0.7587064676616915,
+            "bad": [],
+            "t": 1796616636678
+          },
+          "skip": true
+        },
+        "smash.m1": {
+          "cands": [
+            "p1_smash_m1_23933132.webp",
+            "p1_smash_m1_1038033876.webp"
+          ],
+          "pick": "p1_smash_m1_1038033876.webp",
+          "v2": true,
+          "auto": {
+            "n": 2
+          },
+          "qm": {
+            "out": 0,
+            "chg": 0.12057291666666667,
+            "alien": 0,
+            "resid": 5276,
+            "pick": "p1_smash_m1_1038033876.webp",
+            "bad": [],
+            "t": 1796616636678
+          },
+          "skip": true
+        },
+        "smash.m2": {
+          "cands": [
+            "p1_smash_m2_2105264515.webp",
+            "p1_smash_m2_1594660671.webp"
+          ],
+          "pick": "p1_smash_m2_1594660671.webp",
+          "v2": true,
+          "auto": {
+            "n": 2
+          },
+          "qm": {
+            "out": 0,
+            "chg": 0.19078125,
+            "alien": 0,
+            "resid": 4675,
+            "pick": "p1_smash_m2_1594660671.webp",
+            "bad": [],
+            "t": 1796616636678
+          }
+        },
+        "smash.m3": {
+          "cands": [
+            "p1_smash_m3_2035105974.webp",
+            "p1_smash_m3_99898183.webp"
+          ],
+          "pick": "p1_smash_m3_99898183.webp",
+          "v2": true,
+          "auto": {
+            "n": 2,
+            "reorder": true
+          },
+          "qm": {
+            "out": 0,
+            "chg": 0.13239583333333332,
+            "alien": 0,
+            "resid": 5276,
+            "pick": "p1_smash_m3_99898183.webp",
+            "bad": [],
+            "t": 1796616636678
           }
         }
       },
@@ -1295,7 +1314,8 @@
       "fv": 2,
       "noBlink": [
         "sad"
-      ]
+      ],
+      "stageC": 1796574486594
     }
   ],
   "info": {
@@ -1304,9 +1324,9 @@
     "color": "#b0a080",
     "note": "具名 AC GRAVEL（雙霰彈）：粗魯的近距打手，喜歡貼臉。"
   },
-  "t": 1796566594809,
+  "t": 1796619383077,
   "pub": {
-    "t": 1796538196423,
+    "t": 1796619375564,
     "poses": [
       {
         "id": "p1",
@@ -1374,7 +1394,6 @@
           },
           "angry": {
             "f": "p1_angry_f.webp",
-            "e2": "p1_angry_e2.webp",
             "mb": [
               378,
               306,
@@ -1388,7 +1407,6 @@
           "surprised": {
             "f": "p1_surprised_f.webp",
             "e1": "p1_surprised_e1.webp",
-            "e2": "p1_surprised_e2.webp",
             "mb": [
               378,
               306,
@@ -1401,8 +1419,6 @@
           },
           "sad": {
             "f": "p1_sad_f.webp",
-            "e1": "p1_sad_e1.webp",
-            "e2": "p1_sad_e2.webp",
             "mb": [
               378,
               306,
@@ -1442,14 +1458,12 @@
           },
           "smash": {
             "f": "p1_smash_f.webp",
-            "e2": "p1_smash_e2.webp",
             "mb": [
               378,
               306,
               200,
               96
             ],
-            "m1": "p1_smash_m1.webp",
             "m2": "p1_smash_m2.webp",
             "m3": "p1_smash_m3.webp"
           },

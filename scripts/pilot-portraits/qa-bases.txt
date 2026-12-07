@@ -34,3 +34,10 @@ vane calc 6
 vane sad 8
 vane smug 6
 vane surprised 6
+ac_gravel smash 6
+dispatch fury 6
+graves bark 7
+graves salute 10
+choir surprised 6
+rook surprised 6
+triad sad 7

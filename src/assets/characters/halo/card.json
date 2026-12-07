@@ -291,31 +291,34 @@
             "iris": 0.3350683148991542,
             "pick": "p1_neutral_e1_1563674718.webp",
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "neutral.e2": {
           "cands": [
             "p1_neutral_e2_504691945.webp",
-            "p1_neutral_e2_1694567065.webp"
+            "p1_neutral_e2_1694567065.webp",
+            "p1_neutral_e2_1127520277.webp",
+            "p1_neutral_e2_364986291.webp"
           ],
-          "pick": "p1_neutral_e2_1694567065.webp",
-          "v2": true,
+          "pick": "p1_neutral_e2_1127520277.webp",
           "auto": {
             "n": 2
           },
           "qm": {
-            "out": 0.00006880599340676687,
-            "chg": 0.2767906976744186,
+            "out": 0.00005767561212037811,
+            "chg": 0.2804651162790698,
             "alien": 0,
             "resid": 0,
-            "side": 0.7077941735316282,
+            "side": 0.7448537464598055,
             "iris": 0,
-            "pick": "p1_neutral_e2_1694567065.webp",
+            "pick": "p1_neutral_e2_1127520277.webp",
             "sideMed": 0.8129058793958367,
             "bad": [],
-            "t": 1796408246221
-          }
+            "t": 1796591387965
+          },
+          "v2": true,
+          "skip": true
         },
         "neutral.m1": {
           "cands": [
@@ -330,13 +333,13 @@
             "reorder": true
           },
           "qm": {
-            "out": 0.0000626359598016329,
-            "chg": 0.08992372541148133,
+            "out": 0.00006294033256472863,
+            "chg": 0.04713804713804714,
             "alien": 0,
             "resid": 0,
             "pick": "p1_neutral_m3_250433235.webp",
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "neutral.m2": {
@@ -350,36 +353,37 @@
             "n": 2
           },
           "qm": {
-            "out": 0.0000626359598016329,
-            "chg": 0.293054997992774,
+            "out": 0.00006294033256472863,
+            "chg": 0.15361952861952863,
             "alien": 0,
             "resid": 0,
             "pick": "p1_neutral_m2_1713383247.webp",
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "neutral.m3": {
           "cands": [
             "p1_neutral_m3_19273089.webp",
             "p1_neutral_m3_250433235.webp",
-            "p1_neutral_m1_1951494430.webp"
+            "p1_neutral_m1_1951494430.webp",
+            "p1_neutral_m3_426663327.webp",
+            "p1_neutral_m3_575476573.webp"
           ],
-          "pick": "p1_neutral_m1_1951494430.webp",
-          "v2": true,
+          "pick": "p1_neutral_m3_575476573.webp",
           "auto": {
-            "n": 2,
-            "reorder": true
+            "n": 2
           },
           "qm": {
-            "out": 0.0000626359598016329,
-            "chg": 0.20855078281814532,
+            "out": 0.00006294033256472863,
+            "chg": 0.04040404040404041,
             "alien": 0,
             "resid": 0,
-            "pick": "p1_neutral_m1_1951494430.webp",
+            "pick": "p1_neutral_m3_575476573.webp",
             "bad": [],
-            "t": 1796408246221
-          }
+            "t": 1796591387965
+          },
+          "v2": true
         },
         "smile.e1": {
           "cands": [
@@ -400,7 +404,7 @@
             "iris": 0.5169139465875371,
             "pick": "p1_smile_e1_1478062511.webp",
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "smile.e2": {
@@ -423,7 +427,7 @@
             "pick": "p1_smile_e2_900016875.webp",
             "sideMed": 0.8129058793958367,
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "smile.m1": {
@@ -438,33 +442,35 @@
           },
           "qm": {
             "out": 0,
-            "chg": 0.11087337093950593,
+            "chg": 0.05821078431372549,
             "alien": 0,
             "resid": 0,
             "pick": "p1_smile_m1_467638802.webp",
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "smile.m2": {
           "cands": [
             "p1_smile_m2_1125035263.webp",
-            "p1_smile_m2_1841797994.webp"
+            "p1_smile_m2_1841797994.webp",
+            "p1_smile_m2_1769152932.webp",
+            "p1_smile_m2_116533659.webp"
           ],
-          "pick": "p1_smile_m2_1125035263.webp",
-          "v2": true,
+          "pick": "p1_smile_m2_116533659.webp",
           "auto": {
             "n": 2
           },
           "qm": {
             "out": 0,
-            "chg": 0.523633534331842,
+            "chg": 0.3500816993464052,
             "alien": 0,
             "resid": 0,
-            "pick": "p1_smile_m2_1125035263.webp",
+            "pick": "p1_smile_m2_116533659.webp",
             "bad": [],
-            "t": 1796408246221
-          }
+            "t": 1796591387965
+          },
+          "v2": true
         },
         "smile.m3": {
           "cands": [
@@ -478,12 +484,12 @@
           },
           "qm": {
             "out": 0,
-            "chg": 0.1596965570900603,
+            "chg": 0.083843954248366,
             "alien": 0,
             "resid": 0,
             "pick": "p1_smile_m3_1261469888.webp",
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "laugh.m1": {
@@ -500,35 +506,37 @@
           },
           "qm": {
             "out": 0,
-            "chg": 0.03451143451143451,
+            "chg": 0.018255131964809383,
             "alien": 0,
-            "resid": 2062,
+            "resid": 3473,
             "pick": "p1_laugh_m2_54622814.webp",
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "laugh.m2": {
           "cands": [
             "p1_laugh_m2_1526014986.webp",
             "p1_laugh_m2_54622814.webp",
-            "p1_laugh_m1_1989277481.webp"
+            "p1_laugh_m1_1989277481.webp",
+            "p1_laugh_m2_1177143635.webp",
+            "p1_laugh_m2_1052286204.webp"
           ],
-          "pick": "p1_laugh_m1_1989277481.webp",
-          "v2": true,
+          "pick": "p1_laugh_m2_1052286204.webp",
           "auto": {
-            "n": 2,
-            "reorder": true
+            "n": 2
           },
           "qm": {
             "out": 0,
-            "chg": 0.2182952182952183,
+            "chg": 0.055645161290322584,
             "alien": 0,
-            "resid": 1407,
-            "pick": "p1_laugh_m1_1989277481.webp",
+            "resid": 3134,
+            "pick": "p1_laugh_m2_1052286204.webp",
             "bad": [],
-            "t": 1796408246221
-          }
+            "t": 1796591387965
+          },
+          "v2": true,
+          "skip": true
         },
         "laugh.m3": {
           "cands": [
@@ -542,12 +550,12 @@
           },
           "qm": {
             "out": 0,
-            "chg": 0.13125433125433125,
+            "chg": 0.06942815249266862,
             "alien": 0,
-            "resid": 1456,
+            "resid": 2377,
             "pick": "p1_laugh_m3_556778062.webp",
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "angry.e1": {
@@ -569,7 +577,7 @@
             "iris": 0.55,
             "pick": "p1_angry_e1_174165187.webp",
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "angry.e2": {
@@ -592,7 +600,7 @@
             "pick": "p1_angry_e2_989440722.webp",
             "sideMed": 0.8129058793958367,
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "angry.m1": {
@@ -609,33 +617,35 @@
           },
           "qm": {
             "out": 0,
-            "chg": 0.1398766328011611,
+            "chg": 0.0733447488584475,
             "alien": 0,
             "resid": 0,
             "pick": "p1_angry_m3_2080635351.webp",
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "angry.m2": {
           "cands": [
             "p1_angry_m2_1351679086.webp",
-            "p1_angry_m2_1197647107.webp"
+            "p1_angry_m2_1197647107.webp",
+            "p1_angry_m2_540838577.webp",
+            "p1_angry_m2_1297913511.webp"
           ],
-          "pick": "p1_angry_m2_1351679086.webp",
-          "v2": true,
+          "pick": "p1_angry_m2_1297913511.webp",
           "auto": {
             "n": 2
           },
           "qm": {
             "out": 0,
-            "chg": 0.46335268505079824,
+            "chg": 0.22640791476407915,
             "alien": 0,
             "resid": 0,
-            "pick": "p1_angry_m2_1351679086.webp",
+            "pick": "p1_angry_m2_1297913511.webp",
             "bad": [],
-            "t": 1796408246221
-          }
+            "t": 1796591387965
+          },
+          "v2": true
         },
         "angry.m3": {
           "cands": [
@@ -651,12 +661,12 @@
           },
           "qm": {
             "out": 0,
-            "chg": 0.1761611030478955,
+            "chg": 0.09237062404870625,
             "alien": 0,
             "resid": 0,
             "pick": "p1_angry_m1_1908345637.webp",
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "surprised.e1": {
@@ -678,75 +688,81 @@
             "iris": 0.5600882028665931,
             "pick": "p1_surprised_e1_978733451.webp",
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "surprised.e2": {
           "cands": [
             "p1_surprised_e2_635387686.webp",
-            "p1_surprised_e2_1188575711.webp"
+            "p1_surprised_e2_1188575711.webp",
+            "p1_surprised_e2_338131442.webp",
+            "p1_surprised_e2_2043554625.webp"
           ],
-          "pick": "p1_surprised_e2_1188575711.webp",
-          "v2": true,
+          "pick": "p1_surprised_e2_2043554625.webp",
           "auto": {
             "n": 2
           },
           "qm": {
             "out": 0,
-            "chg": 0.3452093023255814,
+            "chg": 0.3103720930232558,
             "alien": 0,
             "resid": 0,
-            "side": 0.8082921417493886,
+            "side": 0.7625652255367765,
             "iris": 0,
-            "pick": "p1_surprised_e2_1188575711.webp",
+            "pick": "p1_surprised_e2_2043554625.webp",
             "sideMed": 0.8129058793958367,
             "bad": [],
-            "t": 1796408246221
-          }
+            "t": 1796591387965
+          },
+          "v2": true
         },
         "surprised.m1": {
           "cands": [
             "p1_surprised_m1_1618384134.webp",
             "p1_surprised_m1_1147953093.webp",
-            "p1_surprised_m3_306755301.webp"
+            "p1_surprised_m3_306755301.webp",
+            "p1_surprised_m1_607825043.webp",
+            "p1_surprised_m1_97850544.webp"
           ],
-          "pick": "p1_surprised_m3_306755301.webp",
-          "v2": true,
+          "pick": "p1_surprised_m1_97850544.webp",
           "auto": {
-            "n": 2,
-            "reorder": true
+            "n": 2
           },
           "qm": {
             "out": 0,
-            "chg": 0.1577713667508114,
+            "chg": 0.2556818181818182,
             "alien": 0,
             "resid": 0,
-            "pick": "p1_surprised_m3_306755301.webp",
+            "pick": "p1_surprised_m1_97850544.webp",
             "bad": [],
-            "t": 1796408246221
-          }
+            "t": 1796591387965
+          },
+          "v2": true,
+          "skip": true
         },
         "surprised.m2": {
           "cands": [
             "p1_surprised_m2_1254450909.webp",
             "p1_surprised_m2_644823889.webp",
-            "p1_surprised_m1_1147953093.webp"
+            "p1_surprised_m1_1147953093.webp",
+            "p1_surprised_m2_89844297.webp",
+            "p1_surprised_m2_220664603.webp"
           ],
-          "pick": "p1_surprised_m1_1147953093.webp",
-          "v2": true,
+          "pick": "p1_surprised_m2_89844297.webp",
           "auto": {
-            "n": 2,
-            "reorder": true
+            "n": 2
           },
           "qm": {
             "out": 0,
-            "chg": 0.46213487197980524,
+            "chg": 0.11619318181818182,
             "alien": 0,
             "resid": 0,
-            "pick": "p1_surprised_m1_1147953093.webp",
+            "pick": "p1_surprised_m2_89844297.webp",
             "bad": [],
-            "t": 1796408246221
-          }
+            "t": 1796591387965
+          },
+          "v2": true,
+          "skip": true
         },
         "surprised.m3": {
           "cands": [
@@ -762,12 +778,12 @@
           },
           "qm": {
             "out": 0,
-            "chg": 0.19401370357014064,
+            "chg": 0.1018939393939394,
             "alien": 0,
             "resid": 0,
             "pick": "p1_surprised_m2_644823889.webp",
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "sad.e1": {
@@ -789,7 +805,7 @@
             "iris": 0.6215005599104143,
             "pick": "p1_sad_e1_2143032301.webp",
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "sad.e2": {
@@ -812,48 +828,53 @@
             "pick": "p1_sad_e2_1986728564.webp",
             "sideMed": 0.8129058793958367,
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "sad.m1": {
           "cands": [
             "p1_sad_m1_1716355141.webp",
-            "p1_sad_m1_239832757.webp"
+            "p1_sad_m1_239832757.webp",
+            "p1_sad_m1_1676938199.webp",
+            "p1_sad_m1_638335633.webp"
           ],
-          "pick": "p1_sad_m1_1716355141.webp",
-          "v2": true,
+          "pick": "p1_sad_m1_638335633.webp",
           "auto": {
             "n": 2
           },
           "qm": {
             "out": 0,
-            "chg": 0.09400386847195358,
+            "chg": 0.057125307125307126,
             "alien": 0,
             "resid": 0,
-            "pick": "p1_sad_m1_1716355141.webp",
+            "pick": "p1_sad_m1_638335633.webp",
             "bad": [],
-            "t": 1796408246221
-          }
+            "t": 1796591387965
+          },
+          "v2": true,
+          "skip": true
         },
         "sad.m2": {
           "cands": [
             "p1_sad_m2_24626130.webp",
-            "p1_sad_m2_1576436901.webp"
+            "p1_sad_m2_1576436901.webp",
+            "p1_sad_m2_462879676.webp",
+            "p1_sad_m2_966992904.webp"
           ],
-          "pick": "p1_sad_m2_24626130.webp",
-          "v2": true,
+          "pick": "p1_sad_m2_462879676.webp",
           "auto": {
             "n": 2
           },
           "qm": {
             "out": 0,
-            "chg": 0.32901353965183755,
+            "chg": 0.22256347256347256,
             "alien": 0,
             "resid": 0,
-            "pick": "p1_sad_m2_24626130.webp",
+            "pick": "p1_sad_m2_462879676.webp",
             "bad": [],
-            "t": 1796408246221
-          }
+            "t": 1796591387965
+          },
+          "v2": true
         },
         "sad.m3": {
           "cands": [
@@ -868,12 +889,12 @@
           },
           "qm": {
             "out": 0,
-            "chg": 0.13075435203094776,
+            "chg": 0.06920556920556921,
             "alien": 0,
             "resid": 0,
             "pick": "p1_sad_m3_775038693.webp",
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "think.e1": {
@@ -895,31 +916,34 @@
             "iris": 0.4711729622266402,
             "pick": "p1_think_e1_713031503.webp",
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "think.e2": {
           "cands": [
             "p1_think_e2_453486414.webp",
-            "p1_think_e2_1333588100.webp"
+            "p1_think_e2_1333588100.webp",
+            "p1_think_e2_1176875464.webp",
+            "p1_think_e2_2028149774.webp"
           ],
-          "pick": "p1_think_e2_1333588100.webp",
-          "v2": true,
+          "pick": "p1_think_e2_2028149774.webp",
           "auto": {
             "n": 2
           },
           "qm": {
             "out": 0,
-            "chg": 0.34613953488372096,
+            "chg": 0.36041860465116277,
             "alien": 0,
             "resid": 0,
-            "side": 0.8969739633022424,
+            "side": 0.9960352804374181,
             "iris": 0,
-            "pick": "p1_think_e2_1333588100.webp",
+            "pick": "p1_think_e2_2028149774.webp",
             "sideMed": 0.8129058793958367,
             "bad": [],
-            "t": 1796408246221
-          }
+            "t": 1796591387965
+          },
+          "v2": true,
+          "skip": true
         },
         "think.m1": {
           "cands": [
@@ -933,33 +957,35 @@
           },
           "qm": {
             "out": 0,
-            "chg": 0.06247582205029013,
+            "chg": 0.03306715806715807,
             "alien": 0,
             "resid": 0,
             "pick": "p1_think_m1_339596679.webp",
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "think.m2": {
           "cands": [
             "p1_think_m2_256592391.webp",
-            "p1_think_m2_699384421.webp"
+            "p1_think_m2_699384421.webp",
+            "p1_think_m2_1754052268.webp",
+            "p1_think_m2_1300014522.webp"
           ],
-          "pick": "p1_think_m2_699384421.webp",
-          "v2": true,
+          "pick": "p1_think_m2_1754052268.webp",
           "auto": {
             "n": 2
           },
           "qm": {
             "out": 0,
-            "chg": 0.2810444874274661,
+            "chg": 0.16943079443079442,
             "alien": 0,
             "resid": 0,
-            "pick": "p1_think_m2_699384421.webp",
+            "pick": "p1_think_m2_1754052268.webp",
             "bad": [],
-            "t": 1796408246221
-          }
+            "t": 1796591387965
+          },
+          "v2": true
         },
         "think.m3": {
           "cands": [
@@ -974,12 +1000,12 @@
           },
           "qm": {
             "out": 0,
-            "chg": 0.17176015473887815,
+            "chg": 0.09090909090909091,
             "alien": 0,
             "resid": 0,
             "pick": "p1_think_m3_1294074327.webp",
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "smug.e1": {
@@ -1019,7 +1045,7 @@
             "pick": "p1_smug_e2_27543842.webp",
             "sideMed": 0.8129058793958367,
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "smug.m1": {
@@ -1036,33 +1062,35 @@
           },
           "qm": {
             "out": 0,
-            "chg": 0.1778909090909091,
+            "chg": 0.09444015444015444,
             "alien": 0,
             "resid": 0,
             "pick": "p1_smug_m3_853519752.webp",
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "smug.m2": {
           "cands": [
             "p1_smug_m2_1274973178.webp",
-            "p1_smug_m2_260086577.webp"
+            "p1_smug_m2_260086577.webp",
+            "p1_smug_m2_743713043.webp",
+            "p1_smug_m2_1110448966.webp"
           ],
-          "pick": "p1_smug_m2_260086577.webp",
-          "v2": true,
+          "pick": "p1_smug_m2_743713043.webp",
           "auto": {
             "n": 2
           },
           "qm": {
             "out": 0,
-            "chg": 0.5589818181818181,
+            "chg": 0.38803088803088803,
             "alien": 0,
             "resid": 0,
-            "pick": "p1_smug_m2_260086577.webp",
+            "pick": "p1_smug_m2_743713043.webp",
             "bad": [],
-            "t": 1796408246221
-          }
+            "t": 1796591387965
+          },
+          "v2": true
         },
         "smug.m3": {
           "cands": [
@@ -1078,12 +1106,12 @@
           },
           "qm": {
             "out": 0,
-            "chg": 0.1904,
+            "chg": 0.10108108108108108,
             "alien": 0,
             "resid": 0,
             "pick": "p1_smug_m1_1785421790.webp",
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "fanatic.e1": {
@@ -1091,12 +1119,18 @@
             "p1_fanatic_e1_425004965.webp",
             "p1_fanatic_e1_1726392218.webp",
             "p1_fanatic_e1_1845625635.webp",
-            "p1_fanatic_e1_197226502.webp"
+            "p1_fanatic_e1_197226502.webp",
+            "p1_fanatic_e1_1347441788.webp",
+            "p1_fanatic_e1_713751921.webp",
+            "p1_fanatic_e1_1616182069.webp",
+            "p1_fanatic_e1_28411030.webp"
           ],
-          "pick": "p1_fanatic_e1_197226502.webp",
-          "v2": true,
+          "pick": null,
           "auto": {
-            "n": 4
+            "n": 4,
+            "why": [
+              "half"
+            ]
           },
           "qm": {
             "out": 0,
@@ -1108,7 +1142,9 @@
             "pick": "p1_fanatic_e1_197226502.webp",
             "bad": [],
             "t": 1796408246221
-          }
+          },
+          "v2": true,
+          "skip": true
         },
         "fanatic.e2": {
           "cands": [
@@ -1130,30 +1166,31 @@
             "pick": "p1_fanatic_e2_1290394194.webp",
             "sideMed": 0.8129058793958367,
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "fanatic.m1": {
           "cands": [
             "p1_fanatic_m1_1849507528.webp",
             "p1_fanatic_m1_1302703306.webp",
-            "p1_fanatic_m2_902156.webp"
+            "p1_fanatic_m2_902156.webp",
+            "p1_fanatic_m1_1546281851.webp",
+            "p1_fanatic_m1_1138033468.webp"
           ],
-          "pick": "p1_fanatic_m2_902156.webp",
-          "v2": true,
+          "pick": "p1_fanatic_m1_1546281851.webp",
           "auto": {
-            "n": 2,
-            "reorder": true
+            "n": 2
           },
           "qm": {
             "out": 0,
-            "chg": 0.2947722567287785,
+            "chg": 0.18389151427984385,
             "alien": 0,
-            "resid": 222,
-            "pick": "p1_fanatic_m2_902156.webp",
+            "resid": 0,
+            "pick": "p1_fanatic_m1_1546281851.webp",
             "bad": [],
-            "t": 1796408246221
-          }
+            "t": 1796591387965
+          },
+          "v2": true
         },
         "fanatic.m2": {
           "cands": [
@@ -1169,12 +1206,12 @@
           },
           "qm": {
             "out": 0,
-            "chg": 0.36904761904761907,
+            "chg": 0.19532908704883228,
             "alien": 0,
             "resid": 0,
             "pick": "p1_fanatic_m1_1849507528.webp",
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "fanatic.m3": {
@@ -1190,12 +1227,12 @@
           },
           "qm": {
             "out": 0,
-            "chg": 0.34601449275362317,
+            "chg": 0.18313814122320388,
             "alien": 0,
             "resid": 0,
             "pick": "p1_fanatic_m3_1609529384.webp",
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "scorn.e1": {
@@ -1217,7 +1254,7 @@
             "iris": 0.6676136363636364,
             "pick": "p1_scorn_e1_19949388.webp",
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "scorn.e2": {
@@ -1240,7 +1277,7 @@
             "pick": "p1_scorn_e2_1388313404.webp",
             "sideMed": 0.8129058793958367,
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "scorn.m1": {
@@ -1257,33 +1294,35 @@
           },
           "qm": {
             "out": 0,
-            "chg": 0.06617891586298637,
+            "chg": 0.03483893557422969,
             "alien": 0,
-            "resid": 55,
+            "resid": 54,
             "pick": "p1_scorn_m3_1382228496.webp",
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "scorn.m2": {
           "cands": [
             "p1_scorn_m2_1472125485.webp",
-            "p1_scorn_m2_233077629.webp"
+            "p1_scorn_m2_233077629.webp",
+            "p1_scorn_m2_1626293246.webp",
+            "p1_scorn_m2_1685139086.webp"
           ],
-          "pick": "p1_scorn_m2_233077629.webp",
-          "v2": true,
+          "pick": "p1_scorn_m2_1685139086.webp",
           "auto": {
             "n": 2
           },
           "qm": {
             "out": 0,
-            "chg": 0.2936481543066179,
+            "chg": 0.15134803921568626,
             "alien": 0,
-            "resid": 55,
-            "pick": "p1_scorn_m2_233077629.webp",
+            "resid": 54,
+            "pick": "p1_scorn_m2_1685139086.webp",
             "bad": [],
-            "t": 1796408246221
-          }
+            "t": 1796591387965
+          },
+          "v2": true
         },
         "scorn.m3": {
           "cands": [
@@ -1299,12 +1338,12 @@
           },
           "qm": {
             "out": 0,
-            "chg": 0.10808114399733953,
+            "chg": 0.056897759103641456,
             "alien": 0,
-            "resid": 55,
+            "resid": 54,
             "pick": "p1_scorn_m1_636984530.webp",
             "bad": [],
-            "t": 1796408246221
+            "t": 1796591387965
           }
         },
         "neutral": {
@@ -1318,7 +1357,8 @@
           "mbDone": true
         }
       },
-      "fv": 2
+      "fv": 2,
+      "stageC": 1796574487943
     }
   ],
   "info": {
@@ -1327,9 +1367,9 @@
     "color": "#f0f0ff",
     "note": "PULSAR 的駕駛員：研究所的高速試驗駕駛員、SPECIMEN 的同期，對「核心」有宗教般的狂熱。"
   },
-  "t": 1796408247641,
+  "t": 1796619487233,
   "pub": {
-    "t": 1796408233286,
+    "t": 1796619479542,
     "poses": [
       {
         "id": "p1",
@@ -1365,7 +1405,12 @@
         "ex": {
           "neutral": {
             "e1": "p1_neutral_e1.webp",
-            "e2": "p1_neutral_e2.webp",
+            "mb": [
+              390,
+              393,
+              132,
+              72
+            ],
             "m1": "p1_neutral_m1.webp",
             "m2": "p1_neutral_m2.webp",
             "m3": "p1_neutral_m3.webp"
@@ -1375,10 +1420,10 @@
             "e1": "p1_smile_e1.webp",
             "e2": "p1_smile_e2.webp",
             "mb": [
-              409,
-              402,
-              97,
-              53
+              390,
+              393,
+              136,
+              72
             ],
             "m1": "p1_smile_m1.webp",
             "m2": "p1_smile_m2.webp",
@@ -1387,13 +1432,12 @@
           "laugh": {
             "f": "p1_laugh_f.webp",
             "mb": [
-              409,
-              400,
-              111,
-              65
+              387,
+              389,
+              155,
+              88
             ],
             "m1": "p1_laugh_m1.webp",
-            "m2": "p1_laugh_m2.webp",
             "m3": "p1_laugh_m3.webp"
           },
           "angry": {
@@ -1401,10 +1445,10 @@
             "e1": "p1_angry_e1.webp",
             "e2": "p1_angry_e2.webp",
             "mb": [
-              409,
-              402,
-              104,
-              53
+              388,
+              393,
+              146,
+              72
             ],
             "m1": "p1_angry_m1.webp",
             "m2": "p1_angry_m2.webp",
@@ -1415,13 +1459,11 @@
             "e1": "p1_surprised_e1.webp",
             "e2": "p1_surprised_e2.webp",
             "mb": [
-              409,
-              402,
-              94,
-              59
+              390,
+              392,
+              132,
+              80
             ],
-            "m1": "p1_surprised_m1.webp",
-            "m2": "p1_surprised_m2.webp",
             "m3": "p1_surprised_m3.webp"
           },
           "sad": {
@@ -1429,24 +1471,22 @@
             "e1": "p1_sad_e1.webp",
             "e2": "p1_sad_e2.webp",
             "mb": [
-              409,
-              400,
-              94,
-              55
+              390,
+              391,
+              132,
+              74
             ],
-            "m1": "p1_sad_m1.webp",
             "m2": "p1_sad_m2.webp",
             "m3": "p1_sad_m3.webp"
           },
           "think": {
             "f": "p1_think_f.webp",
             "e1": "p1_think_e1.webp",
-            "e2": "p1_think_e2.webp",
             "mb": [
-              409,
-              400,
-              94,
-              55
+              390,
+              391,
+              132,
+              74
             ],
             "m1": "p1_think_m1.webp",
             "m2": "p1_think_m2.webp",
@@ -1456,10 +1496,10 @@
             "f": "p1_smug_f.webp",
             "e2": "p1_smug_e2.webp",
             "mb": [
-              409,
-              400,
-              125,
-              55
+              384,
+              391,
+              175,
+              74
             ],
             "m1": "p1_smug_m1.webp",
             "m2": "p1_smug_m2.webp",
@@ -1467,13 +1507,12 @@
           },
           "fanatic": {
             "f": "p1_fanatic_f.webp",
-            "e1": "p1_fanatic_e1.webp",
             "e2": "p1_fanatic_e2.webp",
             "mb": [
-              409,
-              400,
-              112,
-              69
+              387,
+              388,
+              157,
+              93
             ],
             "m1": "p1_fanatic_m1.webp",
             "m2": "p1_fanatic_m2.webp",
@@ -1484,10 +1523,10 @@
             "e1": "p1_scorn_e1.webp",
             "e2": "p1_scorn_e2.webp",
             "mb": [
-              409,
-              400,
-              97,
-              62
+              390,
+              389,
+              136,
+              84
             ],
             "m1": "p1_scorn_m1.webp",
             "m2": "p1_scorn_m2.webp",
