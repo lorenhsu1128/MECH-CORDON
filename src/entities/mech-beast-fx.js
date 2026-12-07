@@ -309,12 +309,36 @@ Object.assign(MechEntity.prototype, {
       if (si !== S.si) {
         S.si = si;
         const L = an.legs[(si * (an.legs.length > 4 ? 3 : 1)) % an.legs.length];
-        const lx = L.d ? L.gx + L.d[0] * L.R : L.gx,
-          lz = L.d ? L.gz + L.d[1] * L.R : L.gz || 0;
+        // 這隻腳在機獸座標的地面位置（L.d 是腿平面上的目標點，不是方向，不能拿來算位置）
+        const lx = L.gx || 0,
+          lz = L.gz || 0;
         const cy = Math.cos(this.yaw),
           sy = Math.sin(this.yaw);
         const p = V(this.pos.x + (lx * cy + lz * sy) * sc, 0, this.pos.z + (-lx * sy + lz * cy) * sc);
         p.y = w.groundAt(p.x, p.z, this.pos.y + 1.2 * MS);
+        if (!Number.isFinite(p.x + p.y + p.z)) {
+          // 腳步的位置算不出來（完整遊玩測試在主線的機獸戰遇過）：測試模式記一次當時的數值，這一步不揚塵、不出聲
+          if (window.__sfx && !window.__beastStepNaN) {
+            window.__beastStepNaN = 1;
+            console.warn(
+              '機獸腳步的位置不是有限值',
+              JSON.stringify({
+                kind: rig.kind,
+                gx: L.gx,
+                gz: L.gz,
+                d: L.d,
+                R: L.R,
+                sc,
+                yaw: this.yaw,
+                pos: [this.pos.x, this.pos.y, this.pos.z],
+                p: [p.x, p.y, p.z],
+                v: F.v,
+              }),
+            );
+          }
+          if (Number.isFinite(p.x + p.z)) p.y = this.pos.y;
+          else return;
+        }
         const run = clamp(Math.abs(F.v) / ((B.run || 60) * 0.8), 0.3, 1);
         fx.dust(p, (this.radius * 0.16 * (0.6 + run * 0.6)) / K, run > 0.7 ? 6 : 4);
         const sv = (0.25 + 0.5 * wt) * (0.6 + 0.4 * run);

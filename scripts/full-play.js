@@ -118,10 +118,21 @@ async function openPage() {
   page.on('pageerror', (e) => recordErr('pageerror', e.message, e.stack));
   page.on('console', (m) => {
     if (m.type() === 'error') recordErr('console.error', m.text());
+    else if (m.type() === 'warning' && /機獸腳步/.test(m.text())) recordErr('console.warn', m.text());
   });
   page.on('crash', () => recordErr('crash', '分頁當掉', ''));
-  await page.goto(URL);
-  await page.waitForFunction(() => window.__game, null, { timeout: 90000 });
+  // 載入失敗（例如剛好在重新建置 dist、HTML 寫到一半）：重試幾次
+  for (let i = 0; ; i++) {
+    try {
+      await page.goto(URL);
+      await page.waitForFunction(() => window.__game, null, { timeout: 90000 });
+      break;
+    } catch (e) {
+      if (i >= 3) throw e;
+      note(`載入遊戲失敗，重試（${String(e.message).slice(0, 80)}）`);
+      await sleep(20000);
+    }
+  }
   await sleep(1500);
   // 任務中玩家被設成 null（不是清掉任務）時記下呼叫的位置（第 1 周目 c8s3 空戰區段卡住的調查）
   await page.evaluate(() => {
@@ -499,8 +510,25 @@ async function runSortie(sid, opt = {}) {
             c = g.camp;
           // 還有敵人活著（第一次強制清除時正好無敵：潛航、拉回虛空的無敵時間…）：再強制一次
           if (c && !c.cleared && g.enemies.some((e) => !e.dead && e.team !== 'player')) window.__botForce();
+          // 空域：機體一直以巡航速度飛，傳送過去下一格就飛走了（自動玩家不會懸停）→ 直接走進出口
+          if (c && c.exits && c.exits.length && g.airMode && g.player) {
+            g.campLeave(c.exits[window.__bot.exit || 0] || c.exits[0]);
+            return;
+          }
           if (c && c.exits && c.exits.length) {
-            const e = c.exits[window.__bot.exit || 0] || c.exits[0];
+            // 同一個出口傳送 3 次還沒離開（出口在障礙物裡、被推出去）：換下一個出口，記下來
+            const B = window.__bot;
+            B.exTry = (B.exTry || 0) + 1;
+            if (B.exTry % 3 === 0 && c.exits.length > 1) {
+              const e0 = c.exits[B.exit || 0];
+              const p = g.player;
+              if (p && e0)
+                (window.__exBad = window.__exBad || []).push(
+                  `${g.world.themeKey} 出口 ${B.exit || 0}：玩家在水平 ${Math.round(Math.hypot(p.pos.x - e0.pos.x, p.pos.z - e0.pos.z))} m、高低差 ${Math.round(p.pos.y - e0.pos.y)} m（出口 y ${Math.round(e0.pos.y)}、地面 ${Math.round(g.world.groundAt ? g.world.groundAt(e0.pos.x, e0.pos.z, e0.pos.y + 30) : NaN)}${g.world.isVoid && g.world.isVoid(e0.pos.x, e0.pos.z) ? '、虛空' : ''}）`,
+                );
+              B.exit = ((B.exit || 0) + 1) % c.exits.length;
+            }
+            const e = c.exits[B.exit || 0] || c.exits[0];
             if (g.player) g.player.pos.set(e.pos.x, e.pos.y + 0.5, e.pos.z);
           } else if (c && !c.cleared) g.campCleared();
           else if (g.lv && !g.lv.ending) {
@@ -547,6 +575,7 @@ async function runSortie(sid, opt = {}) {
             hs: g.fx && g.fx.hitStop,
             pumpDt: g.pumpDt,
             pnull: (window.__pnull || []).slice(-2),
+            exBad: (window.__exBad || []).slice(-3),
             segType: g.campSegType && g.campSegType(),
             nSegs: c && g.campSortie().segs.length,
             seg: c && c.seg,
@@ -565,13 +594,54 @@ async function runSortie(sid, opt = {}) {
             })(),
           };
         }).catch((e) => ({ err: String(e) }));
+        // 主迴圈裡實際的 campStand：記下最近幾次的參數（手動跑一格會動、主迴圈卻不動的調查）
+        await ev(() => {
+          const g = window.__game;
+          window.__cs = [];
+          const orig = g.campStand;
+          g.campStand = function (o, dt, r, reset) {
+            const p = this.player;
+            const ret = orig.call(this, o, dt, r, reset);
+            if (window.__cs.length < 400 && o && o.group && this.camp && this.camp.exits.includes(o))
+              window.__cs.push(
+                [
+                  this.camp.exits.indexOf(o),
+                  +dt.toFixed(3),
+                  ret ? 1 : 0,
+                  +(o.t || 0).toFixed(2),
+                  Math.round(p.pos.x - o.pos.x),
+                  Math.round(p.pos.y - o.pos.y),
+                  Math.round(p.pos.z - o.pos.z),
+                ].join(' '),
+              );
+            return ret;
+          };
+          window.__csRestore = () => (g.campStand = orig);
+        }).catch(() => {});
         await sleep(1500);
         const dg2 = await ev(() => {
           const g = window.__game;
-          return { ctime: g.camp && +g.camp.time.toFixed(1), mt: +(g.missionT || 0).toFixed(1) };
-        }).catch(() => ({}));
+          const r = {
+            ctime: g.camp && +g.camp.time.toFixed(1),
+            mt: +(g.missionT || 0).toFixed(1),
+            cs: (window.__cs || []).length,
+            csLast: (window.__cs || []).slice(-6),
+          };
+          if (window.__csRestore) window.__csRestore();
+          // 最後的手段：直接走進出口（記在報告的發現清單）
+          const c = g.camp;
+          if (c && c.exits && c.exits.length && g.player) {
+            g.campLeave(c.exits[window.__bot.exit || 0] || c.exits[0]);
+            r.forcedLeave = true;
+          }
+          return r;
+        }).catch((e) => ({ err: String(e) }));
         dg.after = dg2;
         note(`${sid} 段 ${seg + 1}：強制清除後 2 分鐘還離不開（${endSt}）${JSON.stringify(dg)}`);
+        if (dg.after && dg.after.forcedLeave) {
+          endSt = await gstate();
+          if (endSt !== 'play') break;
+        }
         break;
       }
     }
@@ -579,7 +649,10 @@ async function runSortie(sid, opt = {}) {
       tp: window.__bot.tp,
       forced: window.__bot.forced,
       log: window.__bot.log.slice(-5),
+      exBad: (window.__exBad || []).splice(0),
     })).catch(() => ({}));
+    if (b.exBad && b.exBad.length)
+      note(`${sid} 段 ${seg + 1}：站不進的出口（被推出去）：${b.exBad.join('；')}`);
     rec.segs.push({
       seg: seg + 1,
       theme: meta.theme,

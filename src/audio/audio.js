@@ -581,6 +581,9 @@ export const SFX = {
   // bus：'ui' 不受壓低與變悶、'voice' 語音；delay：延遲秒數（分層的尾音）
   // o：{ pr 類別權重（自機 3、威脅 1.6、一般 1）, hp 高通 Hz, send 反射的送出量, vr 音量隨機（dB）, max 同鍵上限 }
   play(k, vol = 1, rate = 1, detune = 0.06, minGap = 0.03, pos = null, bus = null, delay = 0, o = null) {
+    // 位置、音量、音高不是有限值時不播（設定 AudioParam 會丟例外，例如機獸的腳步位置算出 NaN）
+    if (pos && !Number.isFinite(pos.x + pos.y + pos.z)) return;
+    if (!Number.isFinite(vol) || !Number.isFinite(rate)) return;
     if (pos && this.mirror && !this.netDepth) this.mirror(k, vol, rate, pos);
     if (!this.ctx || !this.on) return;
     // 舊素材的鍵：對應的 AI 音效已經載入時改播 AI 音效（sfx-alias.js；AI 音效照遊戲要的音高做，不套用給舊素材的移調）
