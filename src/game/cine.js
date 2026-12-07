@@ -71,6 +71,26 @@ const $ = (id) => document.getElementById(id);
 const V = (a) => new THREE.Vector3(a[0], a[1], a[2]);
 const smooth = (x) => x * x * (3 - 2 * x);
 const D2R = Math.PI / 180;
+// live 的演出要放回的任務欄位（cineStage 與地圖的鏡頭會改的；cineKeepMission）
+const CINE_KEEP = [
+  'world',
+  'worldTheme',
+  'worldSeed',
+  'player',
+  'players',
+  'enemies',
+  'allies',
+  'waves',
+  'bosses',
+  'boss',
+  'isBossLevel',
+  'missionT',
+  'scaleHp',
+  'scaleDmg',
+  'bountyPops',
+  'mpStats',
+  'isClient',
+];
 // 新建的室內場景（room 的 kind）：[建模, 每格]
 const ROOMS = {
   castron: [buildCastronOffice, tickCastronOffice],
@@ -168,6 +188,9 @@ Object.assign(Game.prototype, {
       P: { ...this.styleP },
       cam0: { fov: this.camera.fov, near: this.camera.near, far: this.camera.far },
     });
+    // live 的演出裡也有別的地圖的鏡頭（最後的抉擇 x_c6_pre 的方舟）：那一鏡的 cineStage 會換掉戰場、清掉玩家，
+    // 所以先記下目前的戰場，回到 live 的鏡頭與播完時放回去（不然播完玩家是 null、站不進出口）
+    if (c.live) c.keep = this.cineKeepMission();
     this.state = 'cine';
     this.showScreen('cineScr');
     this.cineUi(true);
@@ -287,6 +310,7 @@ Object.assign(Game.prototype, {
     if (!c.live) SFX.stopLoops();
     this.cineClearSet(c);
     this.cineSetsDispose(c); // 常駐的場景（game/cine-prep.js）
+    if (c.live) this.cineBackMission(c); // 目前的戰場放回去（live 的演出裡有別的地圖的鏡頭時）
     this.cineUi(false);
     this.cine2dClear();
     const cam = this.camera;
@@ -440,6 +464,7 @@ Object.assign(Game.prototype, {
     const cam = this.camera;
     if (S.k === 'live') {
       // 目前的戰場：原點＝玩家，玩家是演員 'player'（不受劇本控制、播完不移除）
+      this.cineBackMission(c); // 前面有別的地圖的鏡頭：放回目前的戰場
       const p = this.player;
       if (p) {
         set.anchor.copy(p.pos);
@@ -516,6 +541,23 @@ Object.assign(Game.prototype, {
     cam.updateProjectionMatrix();
     this.stylePipe.rebase();
     this.stylePipe.resetHistory();
+  },
+  // live 的演出：記下／放回目前的戰場（cineStage 會改的欄位＋地圖）
+  cineKeepMission() {
+    const k = {};
+    for (const f of CINE_KEEP) k[f] = this[f];
+    k.spawnReg = this.net && this.net.spawnReg;
+    return k;
+  },
+  cineBackMission(c) {
+    const k = c.keep;
+    if (!k || (this.world === k.world && this.player === k.player)) return;
+    for (const f of CINE_KEEP) this[f] = k[f];
+    if (this.net) this.net.spawnReg = k.spawnReg;
+    if (this.world) {
+      this.world.applyLight(this);
+      this.audioScene();
+    }
   },
   // 演員要用的任務狀態（和實驗室相同的最小集合）
   cineStage() {

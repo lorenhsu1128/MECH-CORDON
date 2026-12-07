@@ -85,8 +85,14 @@ function botInstall(cfg) {
         // 優先沒打過的區段類型（每一段的類型由出口決定）
         let bi = 0,
           bs = Infinity;
+        // 抉擇出口：照 B.want（{ 抉擇 id: 選項 }，scripts/full-play.js 設定）
+        const chId = g.campSortie().segs[c.seg].choice;
+        const wk = chId && B.want && B.want[chId];
         c.exits.forEach((ex, i) => {
-          const s = (B.seen[ex.type] || 0) * 1000 + hyp(ex.pos, p.pos) * 0.01;
+          const s =
+            (wk && ex.choice ? (ex.choice === wk ? -1e6 : 1e6) : 0) +
+            (B.seen[ex.type] || 0) * 1000 +
+            hyp(ex.pos, p.pos) * 0.01;
           if (s < bs) {
             bs = s;
             bi = i;
@@ -803,36 +809,41 @@ function report(all) {
   return L.join('\n') + '\n';
 }
 
-(async () => {
-  const { SORTIES } = await import(
-    require('url').pathToFileURL(path.join(ROOT, 'src/data/campaign.js')).href
-  );
-  // 第 2、3 周目的委託（c1x～c8x、c1y～c8y）標在簡報的 cycle（data/story.js 的 BRIEFINGS），出擊本身沒有標
-  const { BRIEFINGS } = await import(require('url').pathToFileURL(path.join(ROOT, 'src/data/story.js')).href);
-  let ids = Object.keys(SORTIES).filter(
-    (k) => args.all || !(SORTIES[k].cycle || (BRIEFINGS[k] && BRIEFINGS[k].cycle > 1)),
-  );
-  if (args.ch) ids = ids.filter((k) => String(SORTIES[k].chapter) === String(args.ch));
-  if (args.only) ids = String(args.only).split(',');
-  fs.mkdirSync(OUTD, { recursive: true });
-  const JF = path.join(OUTD, `${TAG}.json`);
-  PARTIAL_JF = JF;
-  const all = args.resume && fs.existsSync(JF) ? JSON.parse(fs.readFileSync(JF, 'utf8')) : {};
-  const seen = {};
-  const browser = await launch();
-  try {
-    for (const sid of ids) {
-      if (all[sid] && !all[sid].error) continue;
-      console.log(`== ${sid} ${SORTIES[sid].name}`);
-      await runSortie(browser, sid, all, seen);
-      fs.writeFileSync(JF, JSON.stringify(all, null, 1));
-      fs.writeFileSync(path.join(OUTD, `${TAG}.md`), report(all));
+// 被別的腳本 require 時（scripts/full-play.js）只匯出自動操作的玩家，不跑量測
+module.exports = { botInstall, botForce };
+if (require.main === module)
+  (async () => {
+    const { SORTIES } = await import(
+      require('url').pathToFileURL(path.join(ROOT, 'src/data/campaign.js')).href
+    );
+    // 第 2、3 周目的委託（c1x～c8x、c1y～c8y）標在簡報的 cycle（data/story.js 的 BRIEFINGS），出擊本身沒有標
+    const { BRIEFINGS } = await import(
+      require('url').pathToFileURL(path.join(ROOT, 'src/data/story.js')).href
+    );
+    let ids = Object.keys(SORTIES).filter(
+      (k) => args.all || !(SORTIES[k].cycle || (BRIEFINGS[k] && BRIEFINGS[k].cycle > 1)),
+    );
+    if (args.ch) ids = ids.filter((k) => String(SORTIES[k].chapter) === String(args.ch));
+    if (args.only) ids = String(args.only).split(',');
+    fs.mkdirSync(OUTD, { recursive: true });
+    const JF = path.join(OUTD, `${TAG}.json`);
+    PARTIAL_JF = JF;
+    const all = args.resume && fs.existsSync(JF) ? JSON.parse(fs.readFileSync(JF, 'utf8')) : {};
+    const seen = {};
+    const browser = await launch();
+    try {
+      for (const sid of ids) {
+        if (all[sid] && !all[sid].error) continue;
+        console.log(`== ${sid} ${SORTIES[sid].name}`);
+        await runSortie(browser, sid, all, seen);
+        fs.writeFileSync(JF, JSON.stringify(all, null, 1));
+        fs.writeFileSync(path.join(OUTD, `${TAG}.md`), report(all));
+      }
+    } finally {
+      await browser.close();
     }
-  } finally {
-    await browser.close();
-  }
-  console.log(`\n報告：${path.join(OUTD, TAG + '.md')}`);
-})().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+    console.log(`\n報告：${path.join(OUTD, TAG + '.md')}`);
+  })().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
