@@ -18,16 +18,8 @@ import { FOE_CATALOG } from './foe-models.js';
 import { PARTS, START_ASM } from '../data/parts.js';
 import { BEAST_SCALE } from '../data/beasts.js';
 import { PALETTES, mechMats } from './materials.js';
-import {
-  PIECE_NAMES,
-  SIDE_NAMES,
-  buildMech,
-  buildPiece,
-  mechPieces,
-  partPieces,
-  procPrimPiece,
-} from './mech-model.js';
-import { PROC_TEMP } from './proc/index.js';
+import { PIECE_NAMES, SIDE_NAMES, buildMech, buildPiece, partPieces, procPrimPiece } from './mech-model.js';
+import { PROC_SHELLS } from './proc/index.js';
 import { animateBeast, clipDur } from './beast-anim.js';
 import {
   LION_POSES,
@@ -638,41 +630,23 @@ for (const [key, label, st] of [
   });
 }
 
-// ---------- 暫時：整台 GLB 切成區塊再重建的機型（PROC_TEMP；等使用者檢查，還沒有登記成零件）----------
-// 以現有的零件當骨架（只借它的區塊結構與動作），每個區塊換成重建的清單、連接點用這台自己的；背包推進器不顯示（機體自己有背包）。
-// 區塊的鍵：頭 head、核心 core、襠部 pelvis、其他＝<左右>_<區塊>
-const tempKey = (info) => (info.key ? `${info.key}_${info.kind}` : info.kind);
+// ---------- 暫時：整台的外殼（PROC_SHELLS：整台 GLB 切成區塊再重建的機型）的各區塊與空手、持武器的整台 ----------
+// 整台以現有的零件當骨架（buildMech 的 opts.shell）；變成敵人的配色與武器在「完整機甲」的量產敵機
 for (const [key, label, carrier] of [
   ['heavy2', '重裝機型（第二台）', { head: 'h_hv', core: 'c_hv', arms: 'a_hv', legs: 'l_hv' }],
 ]) {
-  const T = PROC_TEMP[key];
-  const mk = (id, name, note, asm) => {
-    // 連接點：這台的設定換成骨架零件的槽位
-    const joints = {};
-    for (const info of mechPieces(asm))
-      if (T.joints[tempKey(info)]) joints[info.slot] = T.joints[tempKey(info)];
+  const T = PROC_SHELLS[key];
+  const mk = (id, name, note, asm) =>
     add({
       id: `temp/${key}_${id}`,
       cat: 'temp',
       name: `${label}・${name}`,
-      note: '暫時：使用者提供的整台 GLB 重建的程式模型，' + note,
+      note: '使用者提供的整台 GLB 重建的程式模型，' + note,
       spec: 'mech',
       noGlb: true,
       asm,
-      build: (k) => {
-        const M = mechMats(pal(k));
-        const rig = buildMech(asm, pal(k), 1, {
-          source: { model: () => null, joints },
-          piece: (info) => {
-            const pr = T.prims[tempKey(info)];
-            if (pr) return procPrimPiece(pr, M, 'temp/' + key);
-            return info.kind === 'booster' ? new THREE.Group() : null;
-          },
-        });
-        return wholeRig(rig, 1);
-      },
+      build: (k) => wholeRig(buildMech(asm, pal(k), 1, { shell: key }), 1),
     });
-  };
   // 各區塊（右側與中央的；左側是右側的鏡像）
   const PN = {
     pelvis: '襠部',
@@ -690,12 +664,12 @@ for (const [key, label, carrier] of [
       id: `temp/${key}_${pk}`,
       cat: 'temp',
       name: `${label}・${pk.startsWith('r_') ? '右' : ''}${PN[pk.replace(/^r_/, '')]}`,
-      note: '暫時：重建的區塊（原點＝旋轉中心）',
+      note: '重建的區塊（原點＝旋轉中心）',
       spec: SPEC[pk] || 'piece',
       noGlb: true,
       build: (k) => {
         const wrap = new THREE.Group();
-        wrap.add(procPrimPiece(T.prims[pk], mechMats(pal(k)), 'temp/' + key));
+        wrap.add(procPrimPiece(T.prims[pk], mechMats(pal(k)), 'shell/' + key));
         return { obj: wrap, scaleNode: wrap, scale: v3(1), rig: null };
       },
     });
@@ -719,7 +693,7 @@ for (const [key, label, carrier] of [
 }
 
 // ---------- 完整機甲 ----------
-const addMech = (key, name, asm, palKey, scale, note = '', boss = false) =>
+const addMech = (key, name, asm, palKey, scale, note = '', boss = false, shell = null) =>
   add({
     id: `mech/${key}`,
     cat: 'mech',
@@ -730,7 +704,7 @@ const addMech = (key, name, asm, palKey, scale, note = '', boss = false) =>
     gameScale: scale,
     spec: boss ? 'mech-boss' : 'mech',
     noGlb: true,
-    build: (k) => wholeRig(buildMech(asm, pal(k), 1), scale),
+    build: (k) => wholeRig(buildMech(asm, pal(k), 1, shell ? { shell } : {}), scale),
   });
 addMech('player', 'KEYSTONE（玩家初始機）', START_ASM, 'player', 1);
 for (const [key, r] of Object.entries(AC_ROSTER)) {
@@ -757,7 +731,7 @@ BOSS_DEFS.forEach((b) => {
 Object.entries(ENEMY_TYPES).forEach(([key, d], i) => {
   if (d.roster || d.modelKind || !d.gen) return;
   const asm = withRng(1000 + i, () => d.gen());
-  addMech('enemy_' + key, d.name, asm, d.pal, d.scale, '量產敵機');
+  addMech('enemy_' + key, d.name, asm, d.pal, d.scale, '量產敵機', false, d.shell || null);
 });
 
 // ---------- 非機甲敵人／載具 ----------

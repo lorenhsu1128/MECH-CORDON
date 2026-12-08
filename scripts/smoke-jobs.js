@@ -37,6 +37,7 @@ const DEFAULT_TIMES = {
   'testMpBosses:halberd': 15312,
   testFile: 6611,
   testSolo: 14984,
+  testMauler: 16000,
   testMaps: 40443,
   testSaves: 5648,
   testPilot: 4838,

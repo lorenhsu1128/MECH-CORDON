@@ -255,10 +255,12 @@ for (const k in WEAPONS) {
   }
 }
 
-// 暫時（等使用者檢查，還沒有登記成零件）：整台、單一網格的 GLB 切成區塊再重建的機型（scripts/glb-split-mech.mjs，
-// docs/glb-to-proc.md 的「整台單一網格的 GLB」）。鍵＝機型，prims＝區塊（頭／核心／襠部＋左右的 上臂／前臂／手／大腿／小腿／腳掌；
-// 左側＝右側的鏡像）→ 清單，joints＝各區塊的連接點。模型庫的暫時分類（model-catalog.js）以現有的零件當骨架組成整台。
-const tempMech = (central, right, joints) => {
+// 整台的外殼（PROC_SHELLS）：整台、單一網格的 GLB 切成區塊再重建的機型（scripts/glb-split-mech.mjs，
+// docs/glb-to-proc.md 第 10 節）。不是零件：機甲以現有的零件當骨架（數值、區塊結構、動作），buildMech 的 opts.shell
+// 把每個區塊的外觀換成這裡的清單、連接點用這台自己的（render/mech-model.js）。鍵＝外殼，prims＝區塊（頭 head／核心 core／
+// 襠部 pelvis＋<左右>_<上臂 upper／前臂 fore／手 hand／大腿 thigh／小腿 shin／腳掌 foot>；左側＝右側的鏡像）→ 清單，
+// joints＝各區塊的連接點。目前只給敵人用（data/enemies.js 的 shell）
+const shell = (central, right, joints) => {
   const prims = { ...central };
   for (const k in right) {
     prims['r_' + k] = right[k];
@@ -266,9 +268,9 @@ const tempMech = (central, right, joints) => {
   }
   return { prims, joints };
 };
-export const PROC_TEMP = {
-  // 重裝機型第二台（tools/mech-src/heavy2）
-  heavy2: tempMech(
+export const PROC_SHELLS = {
+  // 重裝機型第二台（tools/mech-src/heavy2）：敵人「MAULER」
+  heavy2: shell(
     { pelvis: p_tmp_heavy2_pelvisPrims, core: p_tmp_heavy2_corePrims, head: p_tmp_heavy2_headPrims },
     {
       upper: p_tmp_heavy2_r_upperPrims,

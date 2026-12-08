@@ -17,6 +17,7 @@ Object.assign(Game.prototype, {
   // 編成分成 3～5 波：第一波直接生成，其餘由 waveTick 依序派出；敵對 AC（小頭目）在最後一波
   // idle：第一波在原地待機（發現玩家才交戰；突破區段、模擬器一開始就交戰）
   spawnComp(comp, np, scaleHp, scaleDmg, idle = true) {
+    comp = this.shellMix(comp); // 每一關混進重裝機甲 MAULER（mission.js）
     // 邊緣進場的地圖：開場的敵人分成幾群放在地圖各處（game/encounters.js）
     this.encGroups = null;
     this.encCaches = null;

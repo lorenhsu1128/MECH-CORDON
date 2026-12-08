@@ -3282,6 +3282,171 @@ async function testSolo(browser, base) {
 // 著色器的非同步預熱（docs/perf-threejs-upgrade.md 第 2 期）：自動化測試預設同步，這裡以 window.__warmAsync 走非同步：
 // 模型的來源（設定 ctrl.modelSrc，game/local-lib.js 的 procOnly）：預設是程式模型（不讀內建的 GLB、戰車腳有會動的零件）、
 // 設定裡改成「伺服器模型組」之後出擊用內建預設機甲的 GLB、改回來又是程式模型
+// 重裝機甲 MAULER（使用者提供的整台 GLB 重建的外殼 heavy2 接成敵人：data/enemies.js 的 mauler_*、
+// render/mech-model.js 的 opts.shell、game/mission.js 的 shellMix）：每一關的編成、五種變化型的外觀、配色與武器
+async function testMauler(browser, base) {
+  console.log('重裝機甲 MAULER：每一關的編成、五種變化型的外殼、配色與武器');
+  const { ctx, page } = await newPage(browser, 'mauler');
+  await page.goto(base + '?test');
+  check(await waitVisible(page, 'title'), '標題畫面顯示');
+  await newCareer(page);
+  await page.waitForFunction(() => window.__game.state === 'garage');
+  const V = ['mauler_a', 'mauler_b', 'mauler_c', 'mauler_d', 'mauler_e'];
+  const mix = await page.evaluate((V) => {
+    const g = window.__game;
+    g.save.level = 2;
+    const base = ['mt', 'mt', 'mth', 'drone', 'mt_cmd', 'ac'];
+    const off = g.shellMix(base); // 自動化測試預設不放（其他測試的編成照舊）
+    g.shellForce = true;
+    const seen = new Set();
+    let bad = 0;
+    for (let i = 0; i < 60; i++) {
+      const c = g.shellMix(base);
+      const m = c.filter((t) => V.includes(t));
+      m.forEach((t) => seen.add(t));
+      // 至少一台、總數不變、敵對機甲照舊在最後、支援類（指揮官）沒有被換掉
+      if (m.length < 1 || c.length !== base.length || c[c.length - 1] !== 'ac' || !c.includes('mt_cmd'))
+        bad++;
+    }
+    let pool = 0;
+    for (let i = 0; i < 40; i++) pool += g.rollComp(6, 1).filter((t) => t.startsWith('mauler')).length;
+    g.isBossLevel = true;
+    const boss = g.shellMix(base);
+    g.isBossLevel = false;
+    return {
+      off: off.filter((t) => V.includes(t)).length,
+      seen: seen.size,
+      bad,
+      pool,
+      boss: boss.filter((t) => V.includes(t)).length,
+    };
+  }, V);
+  check(mix.off === 0, `自動化測試預設不放（要 g.shellForce）：${mix.off} 台`);
+  check(
+    mix.bad === 0 && mix.seen >= 4,
+    `打開之後每一關的編成至少換進一台、總數不變、敵對機甲在最後（60 次裡不合的 ${mix.bad} 次，抽到 ${mix.seen} 種變化型）`,
+  );
+  check(mix.pool === 0 && mix.boss === 0, `一般的抽選不會抽到它、Boss 關不放（${mix.pool}／${mix.boss}）`);
+  // 出擊：這一關的敵人（場上＋還沒派出的增援＋遠處的敵群）裡有它
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.save.level = 2; // 等級 3 是 Boss 關（不放）
+    g.startMission();
+  });
+  await page.waitForFunction(() => {
+    const g = window.__game;
+    return g.state === 'play' && g.player && g.warmWorld === g.world && !g.warmBusy;
+  });
+  await freezeLoop(page);
+  const sortie = await page.evaluate((V) => {
+    const g = window.__game;
+    const all = [
+      ...g.enemies.map((e) => e.etype),
+      ...(g.waves || []).flatMap((w) => (Array.isArray(w) ? w : w.list || [])),
+      ...(g.encGroups || []).flatMap((q) => q.pend || []),
+    ];
+    return all.filter((t) => V.includes(t));
+  }, V);
+  check(sortie.length >= 1, `出擊後這一關的敵人裡有重裝機甲 MAULER（${sortie.join('、')}）`);
+  // 五種變化型各生成一台
+  const v = await page.evaluate((V) => {
+    const g = window.__game;
+    for (const e of g.enemies) e.cleanup();
+    g.enemies = [];
+    g.waves = [];
+    g.wavePend = null;
+    g.encGroups = null;
+    g.guardPend = null;
+    const p = g.player;
+    p.hp = p.maxHp = 1e7;
+    const tris = (root) => {
+      let n = 0;
+      root.traverse((o) => {
+        if (!o.isMesh || !o.visible || o.userData.shadowOnly || o.userData.helper || o.userData.slotHid)
+          return;
+        n += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+      });
+      return Math.round(n);
+    };
+    const out = V.map((t, i) => {
+      const at = p.pos.clone().add(new THREE.Vector3((i - 2) * 14, 0, -17 + Math.abs(i - 2) * 2));
+      at.y = g.world.groundAt(at.x, at.z, 999);
+      const e = g.spawnType(t, 1, 1, at, 1);
+      e.pos.copy(at);
+      e.mesh.position.copy(at);
+      e.yaw = Math.PI;
+      e.mesh.rotation.y = Math.PI;
+      e.mesh.updateMatrixWorld(true);
+      const bx = new THREE.Box3().setFromObject(e.mesh);
+      const rec = g.net && g.net.spawnReg ? g.net.spawnReg[e.id] : null;
+      return {
+        t: e.etype,
+        name: e.name,
+        shell: e.opts.shell,
+        pal: e.opts.palKey,
+        col: e.pal.main,
+        w: ['rarm', 'larm', 'rback', 'lback'].map((k) =>
+          e.weapons[k] && e.weapons[k].def ? e.weapons[k].def.id : '',
+        ),
+        tris: tris(e.mesh),
+        hb: (e.model.hb || []).length,
+        h: +(bx.max.y - at.y).toFixed(1),
+        foot: +(bx.min.y - at.y).toFixed(2),
+        wide: +(bx.max.x - bx.min.x).toFixed(1),
+        sh: rec ? rec.sh : undefined,
+        gr: !!e.opts.grunt,
+      };
+    });
+    const any = g.spawnType('mauler', 1, 1, p.pos.clone().add(new THREE.Vector3(0, 0, -40)), 1);
+    out.push({ any: any.etype });
+    window.__ms = g.enemies.slice();
+    return out;
+  }, V);
+  const vs = v.slice(0, 5);
+  check(
+    vs.every((x, i) => x.t === V[i] && x.shell === 'heavy2' && x.sh === 'heavy2'),
+    `五種變化型都用整台的外殼（生成紀錄也帶，客機才建得出一樣的外觀）：${vs.map((x) => x.shell + '/' + x.sh).join('、')}`,
+  );
+  check(
+    new Set(vs.map((x) => x.pal)).size === 5 && new Set(vs.map((x) => x.col)).size === 5,
+    `五種各自的配色（${vs.map((x) => x.pal).join('、')}）`,
+  );
+  check(
+    new Set(vs.map((x) => x.w.join('+'))).size === 5 && new Set(vs.map((x) => x.name)).size === 5,
+    `五種各自的武器與名稱（${vs.map((x) => x.name + '：' + x.w.filter((k) => k && !/none|fist/.test(k)).join('＋')).join('；')}）`,
+  );
+  check(
+    vs.every(
+      (x) => x.tris > 15000 && x.hb >= 15 && x.h > 9 && x.h < 12.5 && x.wide > 6 && Math.abs(x.foot) < 0.4,
+    ),
+    `外觀是重建的外殼（不是骨架零件的程式模型）：網格的三角形（含描邊與武器）${vs.map((x) => x.tris).join('／')}、高 ${vs[0].h} m、寬 ${vs[0].wide} m、腳底離地 ${vs.map((x) => x.foot).join('／')} m、部位外框 ${vs[0].hb} 個`,
+  );
+  check(V.includes(v[5].any), `類型 mauler（自訂關卡、模擬器用）＝隨機的一種變化型（${v[5].any}）`);
+  await page.evaluate(() => window.__pump(0.3));
+  await page.screenshot({ path: 'test-results/mauler.png' });
+  // 打 6 秒：會移動、會開火（玩家受傷）、沒有例外；擊破其中一台
+  const fight = await page.evaluate(() => {
+    const g = window.__game,
+      p = g.player;
+    const p0 = window.__ms.map((e) => e.pos.clone());
+    const hp0 = p.hp;
+    window.__pump(6);
+    const moved = window.__ms.filter((e, i) => e.pos.distanceTo(p0[i]) > 3).length;
+    const ok = window.__ms.every((e) => [e.pos.x, e.pos.y, e.pos.z, e.yaw].every(Number.isFinite));
+    const e = window.__ms.find((x) => !x.dead);
+    e.takeDamage(1e9, 0, p, e.pos.clone());
+    window.__pump(2);
+    return { moved, ok, dmg: Math.round(hp0 - p.hp), dead: e.dead };
+  });
+  check(
+    fight.ok && fight.moved >= 3 && fight.dmg > 0,
+    `交戰 6 秒：${fight.moved} 台移動了、玩家受到 ${fight.dmg} 傷害`,
+  );
+  check(fight.dead, '擊破一台');
+  await thawLoop(page);
+  await ctx.close();
+}
+
 async function testModelSrc(browser, base) {
   console.log('模型的來源：預設程式模型、設定切換成模型組');
   const { ctx, page } = await newPage(browser, 'modelsrc', { realDefaults: true });
@@ -39436,6 +39601,7 @@ const STEPS = [
   ['testWarmAsync', (c) => testWarmAsync(c.browser, c.base)], // 著色器的非同步預熱（docs/perf-threejs-upgrade.md）
   ['testTips', (c) => testTips(c.browser, c.base)], // 載入提示（game/tips.js）
   ['testModelSrc', (c) => testModelSrc(c.browser, c.base)], // 模型的來源（預設程式模型／模型組）
+  ['testMauler', (c) => testMauler(c.browser, c.base)], // 重裝機甲 MAULER（整台 GLB 重建的外殼接成敵人）
   ['testViewTr', (c) => testViewTr(c.browser, c.base)], // 視角切換（game/view-tr.js）
   ['testMaps', (c) => testMaps(c.browser, c.base + '?test')],
   ['testDestruct', (c) => testDestruct(c.browser, c.base + '?test')],

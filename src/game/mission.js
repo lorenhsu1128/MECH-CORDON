@@ -13,6 +13,7 @@ import {
   DUO_BOSS,
   ENEMY_TYPES,
   FOE_HP_K,
+  MAULER_VARIANTS,
   bossForLevel,
   bossIndexForLevel,
   enemyScale,
@@ -615,7 +616,10 @@ Object.assign(Game.prototype, {
     this.paceSync();
     let pts = (6 + L * 2.2) * np * pv('eCount'); // 節奏調整室的數量倍率（調整室以外＝1）
     const comp = [];
-    const types = Object.keys(ENEMY_TYPES).filter((k) => !(k === 'ac' || ENEMY_TYPES[k].roster));
+    // 重裝機甲 MAULER（variants／variantOf）不在一般的抽選裡：每一關固定混進幾台（shellMix）
+    const types = Object.keys(ENEMY_TYPES).filter(
+      (k) => !(k === 'ac' || ENEMY_TYPES[k].roster || ENEMY_TYPES[k].variants || ENEMY_TYPES[k].variantOf),
+    );
     let guard = 0;
     while (pts > 0.9 && guard++ < 80) {
       const cand = types.filter(
@@ -635,6 +639,30 @@ Object.assign(Game.prototype, {
       if (np > 1 && L >= 8) comp.push('ac');
     }
     return comp;
+  },
+  // 重裝機甲 MAULER（2026-12-08 使用者要求：每一關隨機出現、不同的配色與武器）：每一關的主要編成（waves.js 的
+  // spawnComp；據點的守衛與零星的增援不放）換進 1 台（等級 6 起有機會 2 台、多人再加 1 台），每台隨機抽一種變化型
+  // （這裡就決定，增援的預先建模才知道要建哪一種）。換掉的是一般的雜兵（總數不變），敵對 AC 照舊排在最後；
+  // Boss 關與空域不放。自動化測試只在 g.shellForce 時放（其他測試的編成照舊）
+  shellMix(comp) {
+    if (!comp.length || this.isBossLevel || this.airMode) return comp;
+    if (navigator.webdriver && !this.shellForce) return comp;
+    const L = (this.camp ? this.campLevel() : this.save.level) || 1;
+    const np = this.net && this.net.role ? Math.max(1, (this.players || []).length) : 1;
+    const n = 1 + (L >= 6 && Math.random() < 0.5 ? 1 : 0) + (np > 1 ? 1 : 0);
+    const out = comp.slice();
+    const keep = (t) => {
+      const d = ENEMY_TYPES[t] || {};
+      return t === 'ac' || d.roster || d.variantOf || d.support;
+    };
+    for (let k = 0; k < n; k++) {
+      // 換掉一台不是敵對 AC、不是支援類、也還不是 MAULER 的；沒有可以換的就插在最前面
+      const idx = out.map((t, i) => i).filter((i) => !keep(out[i]));
+      const v = pick(MAULER_VARIANTS);
+      if (idx.length > 1) out[pick(idx)] = v;
+      else out.unshift(v);
+    }
+    return out;
   },
   // at：指定生成位置（運輸機投放）；count：覆寫編隊數量
   // 主題專屬敵人混進編成（約 35%）：主線依主題與深度；自由出擊只放主線遇過的（onlySeen）
@@ -668,13 +696,17 @@ Object.assign(Game.prototype, {
     if (this.airMode) t = this.airType(t); // 空域：地面的敵人換成無人機（game/air.js）
     // waveEdgePoint／spawnPoint 回傳的是 { x, z }：換成貼地的向量（撤離的增援傳的是這種）
     if (at && !at.isVector3) at = new THREE.Vector3(at.x, this.world.groundAt(at.x, at.z, 999), at.z);
+    // 有變化型的類型（重裝機甲 MAULER）：每次隨機抽一種（配色、武器、打法各不相同）
+    if ((ENEMY_TYPES[t] || {}).variants) t = pick(ENEMY_TYPES[t].variants);
     const d = ENEMY_TYPES[t] || FOES[t];
     if (FOES[t] && this.simMark && !this.sim && !this.lv && !this.airMode && !this.mapv)
       this.simMark('foes', t); // 遇過的專屬敵人（模擬器、自由出擊）
-    // 新類型第一次出現：提示打法
+    // 新類型第一次出現：提示打法（變化型以家族為單位：每一場只說明第一次遇到的那一種）
     if (d.intro && !d.roster && !this.airMode) {
       if (!this.introSeen) this.introSeen = new Set();
-      if (!this.introSeen.has(t)) {
+      const ik = d.variantOf || t;
+      if (!this.introSeen.has(ik) && !this.introSeen.has(t)) {
+        this.introSeen.add(ik);
         this.introSeen.add(t);
         this.alertAll(d.intro);
       }
@@ -725,6 +757,7 @@ Object.assign(Game.prototype, {
         hoverH: d.hoverH,
         modelKind: d.modelKind,
         vehKey: d.vehKey,
+        shell: d.shell, // 整台的外殼（重裝機甲 MAULER）
         cargo: d.cargo,
         radius: d.radius,
         turnRate: d.turnRate,
@@ -790,7 +823,12 @@ Object.assign(Game.prototype, {
         if (d && !d.modelKind && d.gen && (this.encLazy !== false || (this.waves || []).length)) {
           try {
             const src = this.mechSource ? this.mechSource({ grunt: true }) : null;
-            const rig = buildMech(d.gen(), PALETTES[d.pal], ((d.scale || 1) * MS) / MB, { source: src });
+            const rig = buildMech(
+              d.gen(),
+              PALETTES[d.pal],
+              ((d.scale || 1) * MS) / MB,
+              d.shell ? { shell: d.shell } : { source: src },
+            );
             mergeRig(rig);
             g.add(rig.group);
           } catch (e) {

@@ -921,6 +921,36 @@ export const PART_DEFS = {
     asm: { ...PART_ASM, rback: 'bw_gr' },
   },
 };
+// ---- 重裝機甲 MAULER 的共用數值與變化型（ENEMY_TYPES 的 mauler_*）----
+const MAULER = { cost: 3, hpMul: 0.9, dmgMul: 0.55, stabMul: 1.25, speedMul: 0.9 };
+export const MAULER_VARIANTS = ['mauler_a', 'mauler_b', 'mauler_c', 'mauler_d', 'mauler_e'];
+// 一種變化型：名稱、配色、AI、想保持的距離、火控、[右手, 左手, 右肩, 左肩] 的武器、其他要覆寫的欄位
+const maulerType = (name, pal, ai, wantDist, fcs, [rarm, larm, rback, lback], over = {}) => ({
+  ...MAULER,
+  res: [0.2, 0, -0.25], // 抗實彈、怕能量
+  name,
+  pal,
+  scale: 1.0,
+  radius: 1.8,
+  ai,
+  wantDist,
+  shell: 'heavy2', // 整台的外殼（render/proc/index.js 的 PROC_SHELLS）
+  variantOf: 'mauler',
+  gen: () => ({
+    head: 'h_hv',
+    core: 'c_hv',
+    arms: 'a_hv',
+    legs: 'l_hv',
+    booster: 'b_hi',
+    generator: 'g_std',
+    fcs,
+    rarm,
+    larm,
+    rback,
+    lback,
+  }),
+  ...over,
+});
 // ---- 固定名字與配色的敵對 AC ----
 export const AC_ROSTER = {
   longshot: {
@@ -1744,6 +1774,67 @@ export const ENEMY_TYPES = {
       lback: 'bw_none',
     }),
   },
+  // --- 重裝機甲 MAULER（2026-12-08 使用者提供的整台 GLB 重建的外殼 heavy2：shell；骨架借 HAWK 重裝的零件）---
+  // mauler＝隨機的一種（variants）；每一關的編成固定混進幾台（game/mission.js 的 shellMix），不在一般的抽選裡。
+  // 五種變化型各自的配色、武器與打法；variantOf＝屬於哪個家族（第一次出現的說明每個家族一次）
+  mauler: {
+    cost: MAULER.cost,
+    name: '重裝機甲 MAULER',
+    pal: 'mauler_a',
+    scale: 1.0,
+    variants: MAULER_VARIANTS,
+  },
+  mauler_a: maulerType(
+    '突擊型 MAULER',
+    'mauler_a',
+    'mt',
+    16,
+    'f_near',
+    ['w_mg', 'w_sg', 'bw_none', 'bw_none'],
+    {
+      intro: '重裝機甲 MAULER — 厚重但轉身慢，繞到側面與背後打；能量武器有效',
+    },
+  ),
+  mauler_b: maulerType('砲擊型 MAULER', 'mauler_b', 'mt', 36, 'f_far', ['w_bz', 'w_gl', 'bw_gr', 'bw_none'], {
+    speedMul: 0.8,
+    intro: '砲擊型 MAULER — 火箭筒與榴彈砲，落點圈出現就離開；貼近它反而安全',
+  }),
+  mauler_c: maulerType(
+    '格鬥型 MAULER',
+    'mauler_c',
+    'rusher',
+    5,
+    'f_near',
+    ['w_pile', 'w_claw', 'bw_none', 'bw_none'],
+    {
+      speedMul: 1.15,
+      hpMul: 0.8,
+      intro: '格鬥型 MAULER — 會衝過來用打樁機與破碎爪近戰，保持距離、QB 閃開再反擊',
+    },
+  ),
+  mauler_d: maulerType(
+    '光束型 MAULER',
+    'mauler_d',
+    'mt',
+    30,
+    'f_std',
+    ['w_lr', 'w_lsg', 'bw_none', 'bw_lc'],
+    {
+      intro: '光束型 MAULER — 蓄力雷射前有瞄準線，躲到掩體後面就打不到',
+    },
+  ),
+  mauler_e: maulerType(
+    '導彈型 MAULER',
+    'mauler_e',
+    'mt',
+    40,
+    'f_far',
+    ['w_rifle', 'w_none', 'bw_ms8', 'bw_ms'],
+    {
+      speedMul: 0.85,
+      intro: '導彈型 MAULER — 兩肩的導彈齊射，QB 甩掉或拉近距離打斷',
+    },
+  ),
   // --- 固定名字的敵對 AC ---
   ac_longshot: { cost: 4.5, roster: 'longshot', pal: 'longshot', scale: 1.0 },
   ac_berserker: { cost: 4.5, roster: 'berserker', pal: 'berserker', scale: 1.0 },

@@ -62,7 +62,20 @@ export const TOKEN_MAX = 3;
 export const TOKEN_BUDGET = [1.5, 4]; // 壓力最高／最低時
 export const TOKEN_HOLD = [4, 7]; // 拿著權杖的秒數
 export const TOKEN_REST = [2, 3.5]; // 交出後多久才能再拿
-export const TOKEN_W = { mth: 2, tank: 2, strider: 2, heli: 2, mt_stomp: 2, mt_mortar: 1, mt_shield: 1 }; // 其他＝1
+export const TOKEN_W = {
+  mth: 2,
+  tank: 2,
+  strider: 2,
+  heli: 2,
+  mt_stomp: 2,
+  mt_mortar: 1,
+  mt_shield: 1,
+  mauler_a: 2,
+  mauler_b: 2,
+  mauler_c: 2,
+  mauler_d: 2,
+  mauler_e: 2,
+}; // 其他＝1
 export const SUP_FIRE = 0.3; // 壓制時的開火機率倍率
 export const SUP_SPREAD = 1.7; // 壓制時的擴散倍率
 export const SUP_RING = [34 * DS, 48 * DS]; // 壓制時保持的距離
@@ -94,6 +107,11 @@ export const MOVES = {
   heli: ['strafeRun', 'aimShot'],
   mt_shield: ['burst'],
   mt_cmd: ['burst'],
+  // 重裝機甲 MAULER（格鬥型 mauler_c 沒有預警招式：衝過來近戰）
+  mauler_a: ['burst', 'dash'],
+  mauler_b: ['aimShot', 'lob'],
+  mauler_d: ['charge'],
+  mauler_e: ['volley', 'burst'],
 };
 // 節奏導演：最近 STRESS_T 秒受到的傷害（AP 比例）與目前 AP 決定壓力 0～1
 export const STRESS_T = 6;

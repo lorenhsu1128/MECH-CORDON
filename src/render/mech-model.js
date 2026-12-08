@@ -1,5 +1,5 @@
 // ---------------- WEAPONS（Q 版：粗大方塊化） ----------------
-import { PROC_COLS, PROC_PARTS, PROC_PRIMS, PROC_SPIN, PROC_WHEELS } from './proc/index.js';
+import { PROC_COLS, PROC_PARTS, PROC_PRIMS, PROC_SHELLS, PROC_SPIN, PROC_WHEELS } from './proc/index.js';
 import { WHEEL_COLS, wheelPrims } from './proc/foot_wheels.js';
 import { tankPartsGroup, tankPartsPose } from './proc-tank.js';
 import { primsGroup, primsTris } from './proc-prims.js';
@@ -2062,7 +2062,20 @@ let HAND_ONLY = false; // groundRef 量貼地的基準時：一律用原本手�
 }
 export const setPieceCache = (on) => (PIECE_CACHE = !!on);
 function pieceKey(info, ctx) {
-  return JSON.stringify(info, (k, v) => (k === 'part' && v ? v.id : v)) + (ctx.heavy ? '|h' : '');
+  return (
+    JSON.stringify(info, (k, v) => (k === 'part' && v ? v.id : v)) +
+    (ctx.heavy ? '|h' : '') +
+    (ctx.shell ? '|s:' + ctx.shell : '')
+  );
+}
+// 整台的外殼（PROC_SHELLS，buildMech 的 opts.shell）：區塊的鍵＝頭 head、核心 core、襠部 pelvis、其他 <左右>_<區塊>
+export const shellKey = (info) => (info.key ? `${info.key}_${info.kind}` : info.kind);
+// 外殼自己的連接點換成這台機甲（骨架零件）的槽位，給 withJoints 用
+function shellJoints(shell, asm) {
+  const J = (PROC_SHELLS[shell] || {}).joints || {};
+  const out = {};
+  for (const info of mechPieces(asm)) if (J[shellKey(info)]) out[info.slot] = J[shellKey(info)];
+  return out;
 }
 function clonePiece(tpl, ctx) {
   const g = tpl.g.clone();
@@ -2171,6 +2184,13 @@ export function procPrimPiece(prims, M, slot) {
   return pg;
 }
 function makeProcPiece0(info, ctx) {
+  // 整台的外殼：這個區塊換成外殼的清單；外殼自己有背包，背包推進器不顯示（噴口照舊掛在背包座上）
+  const sh = !HAND_ONLY && ctx.shell && PROC_SHELLS[ctx.shell];
+  if (sh) {
+    const spr = sh.prims[shellKey(info)];
+    if (spr) return procPrimPiece(spr, ctx.M, 'shell/' + ctx.shell);
+    if (info.kind === 'booster') return new THREE.Group();
+  }
   // 照 GLB 量測重建的程式模型（render/proc/）：已經是建模尺寸與內建 GLB 的外形，不用變形與放大
   const pr = !HAND_ONLY && PROC_PRIMS[info.slot];
   if (pr) return procPrimPiece(pr, ctx.M, info.slot);
@@ -2204,12 +2224,18 @@ export function buildPiece(info, pal, asm) {
 // ===== 組裝整台機甲 =====
 // opts.piece(info)：回傳要取代程式模型的物件（GLB），或 null 使用程式模型
 // opts.source：這台機甲用的模型組 { model(slot, pal, unique), joints }（遊戲依機甲指定；沒有時用全域的模型來源與關節覆寫）
+// opts.shell：整台的外殼（PROC_SHELLS 的鍵）：asm 的零件只當骨架，區塊的外觀與連接點換成外殼的（不看模型來源）
 // 回傳的 rig：animateMech 驅動的關節群組（legs／arms／head／torso）＋ mounts（所有連接點，模型庫顯示與即時調整用）
 export function buildMech(asm, pal, scale = 1, opts = {}) {
+  if (opts.shell && !opts.inSource && PROC_SHELLS[opts.shell]) {
+    const source = { model: () => null, joints: shellJoints(opts.shell, asm) };
+    return withJoints(source.joints, () => buildMech(asm, pal, scale, { ...opts, source, inSource: true }));
+  }
   if (opts.source && !opts.inSource)
     return withJoints(opts.source.joints, () => buildMech(asm, pal, scale, { ...opts, inSource: true }));
   const p = asmParts(asm);
   const ctx = pieceCtx(pal, asm);
+  if (opts.shell && PROC_SHELLS[opts.shell]) ctx.shell = opts.shell;
   const all = mechPieces(asm);
   const bySlot = (pred) => all.find(pred);
   const pieces = {};

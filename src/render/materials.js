@@ -1080,6 +1080,59 @@ export const PALETTES = {
   },
 };
 for (const [k, n] of Object.entries(BEAST_PALS)) PALETTES['beast_' + k] = beastPal(n);
+// 重裝機甲 MAULER 的五種變化型（data/enemies.js 的 mauler_*）：突擊＝鐵灰藍、砲擊＝沙黃、格鬥＝暗紅、光束＝白與青、導彈＝橄欖綠
+Object.assign(PALETTES, {
+  mauler_a: {
+    main: 0x5a6a7e,
+    main2: 0x44505f,
+    main3: 0x6e7f94,
+    sub: 0x252b34,
+    acc: 0xe8c030,
+    joint: 0x1d2026,
+    visor: 0xffc040,
+    glow: 0xffd070,
+  },
+  mauler_b: {
+    main: 0xa68d58,
+    main2: 0x826d42,
+    main3: 0xbda470,
+    sub: 0x3a3226,
+    acc: 0xd0481e,
+    joint: 0x26221c,
+    visor: 0xff6030,
+    glow: 0xff9050,
+  },
+  mauler_c: {
+    main: 0x7c2026,
+    main2: 0x58161b,
+    main3: 0x982c33,
+    sub: 0x1c1416,
+    acc: 0xf0e2c0,
+    joint: 0x1e1a1b,
+    visor: 0xfff0a0,
+    glow: 0xff5030,
+  },
+  mauler_d: {
+    main: 0xd6dbe4,
+    main2: 0xaab2c0,
+    main3: 0xeceff4,
+    sub: 0x2a3644,
+    acc: 0x28c4d8,
+    joint: 0x22262c,
+    visor: 0x60e8ff,
+    glow: 0x80f0ff,
+  },
+  mauler_e: {
+    main: 0x586238,
+    main2: 0x414a28,
+    main3: 0x6c7748,
+    sub: 0x24281c,
+    acc: 0xf08020,
+    joint: 0x1e201a,
+    visor: 0xffa030,
+    glow: 0xffb050,
+  },
+});
 
 // 有立繪的宿敵 AC 的配色（照駕駛員的服裝）：渲染風格的「敵人配色」不換它們，人和機體看起來是一套
 export const RIVAL_PALS = new Set(
@@ -1106,6 +1159,8 @@ export const RIVAL_PALS = new Set(
 );
 // 機獸用定案的配色（docs/beast-design.md），不換成敵人配色
 for (const k of Object.keys(BEAST_PALS)) RIVAL_PALS.add(PALETTES['beast_' + k]);
+// 重裝機甲 MAULER：變化型靠配色分辨（使用者要求每種不同配色），也不換成敵人配色
+for (const k of ['a', 'b', 'c', 'd', 'e']) RIVAL_PALS.add(PALETTES['mauler_' + k]);
 
 // 顏色的大致名稱（模型庫的配色選單用）：依色值（設計時挑的顏色）的色相／彩度／亮度命名；
 // 彩度低的叫「沙灰、藍灰…」這類偏色的灰

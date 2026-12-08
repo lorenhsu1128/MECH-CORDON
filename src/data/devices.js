@@ -826,7 +826,19 @@ export const HEAVY_WEAPONS = {
   },
 };
 // 重武器的掉落：會掉的敵人與機率（ENEMY_TYPES 的鍵；具名 AC 與 Boss 的部位另外算）
-export const HW_DROP = { mth: 0.3, tank: 0.3, strider: 0.35, mt_stomp: 0.35, mt_shield: 0.25, mt_cmd: 0.3 };
+export const HW_DROP = {
+  mth: 0.3,
+  tank: 0.3,
+  strider: 0.35,
+  mt_stomp: 0.35,
+  mt_shield: 0.25,
+  mt_cmd: 0.3,
+  mauler_a: 0.3,
+  mauler_b: 0.3,
+  mauler_c: 0.3,
+  mauler_d: 0.3,
+  mauler_e: 0.3,
+};
 export const HW_DROP_ACE = 0.5;
 export const HW_DROP_PART = 0.3;
 Object.assign(DEVICES, {

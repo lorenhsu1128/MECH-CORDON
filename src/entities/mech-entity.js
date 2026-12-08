@@ -490,7 +490,13 @@ export class MechEntity {
   buildRig(noMerge) {
     const g = this.game;
     this.modelSrc = g.mechSource ? g.mechSource(this.opts) : null;
-    const rig = buildMech(this.asm, this.pal, this.scale / MB, { source: this.modelSrc }); // 機甲的建模尺寸已經是新尺度
+    // 整台的外殼（opts.shell：重裝機甲 MAULER）不看模型來源：asm 的零件只是骨架
+    const rig = buildMech(
+      this.asm,
+      this.pal,
+      this.scale / MB, // 機甲的建模尺寸已經是新尺度
+      this.opts.shell ? { shell: this.opts.shell } : { source: this.modelSrc },
+    );
     return noMerge ? rig : this.mergeModel(rig);
   }
   // 網格依材質合併（render/mesh-merge.js，降低 draw call）：只在遊戲實體做，模型庫、機甲庫的展示台不合併。

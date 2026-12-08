@@ -353,9 +353,13 @@ node scripts/proc-batch.js --dir=tools/mech-src/heavy2/pieces --prefix=tmp_heavy
 - 切面盡量放在模型原本的縫上（髖：裙甲與大腿前裝甲之間的縫；腰：裙甲的上緣比腰高，所以腰的切面是 L 形，裙甲歸襠部）。
 - 每加一個切面就用 `--label` 輸出標色的 GLB 看結果，用 `--path` 確認兩個區塊已經分開。
 
-### 模型庫的暫時分類
+### 整台的外殼（`PROC_SHELLS`）
 
-還沒有零件 id 的機型放在 `proc/index.js` 的 `PROC_TEMP[<名稱>] = { prims: { 區塊: 清單 }, joints }`，`model-catalog.js` 的暫時分類以現有的零件當骨架（只借區塊結構與動作；這一台借 HAWK 的 `h_hv`／`c_hv`／`a_hv`／`l_hv`）組成整台：`buildMech` 的 `opts.piece` 換成重建的清單、`opts.source.joints` 用這台自己的連接點、背包推進器不顯示。`temp/<名稱>_mech`（空手）與 `temp/<名稱>_armed`（持武器）可以用檢視窗的動作按鈕看全部的機甲動作，另外列出各區塊。使用者說可以之後才登記成零件（新的零件 id、`PROC_PRIMS`、`setProcJoints`、提高 `NET_VERSION`）。
+切出來的機型不是零件（沒有零件 id、玩家不能裝），而是「整台的外殼」：`proc/index.js` 的 `PROC_SHELLS[<名稱>] = { prims: { 區塊: 清單 }, joints }`（區塊的鍵：`head`／`core`／`pelvis`＋`r_upper`…；左側是右側的鏡像）。機甲照舊由零件組成（數值、區塊結構、動作都看 `asm`），`buildMech(asm, pal, scale, { shell: '<名稱>' })` 把每個區塊的外觀換成外殼的清單、連接點換成外殼自己的（`mech-model.js` 的 `shellKey`／`shellJoints`、`makeProcPiece0`；區塊快取的鍵帶外殼）、背包推進器不顯示（外殼自己有背包，噴口照舊掛在背包座）；不看模型來源（設定「模型的來源」是模型組時也一樣）。骨架的零件挑體型接近的（heavy2 借 HAWK 的 `h_hv`／`c_hv`／`a_hv`／`l_hv`）。
+
+- 遊戲實體：`MechEntity` 的 `opts.shell`（`buildRig`），生成紀錄的 `sh` 同步給客機。
+- 模型庫：暫時分類的 `temp/<名稱>_mech`（空手）、`temp/<名稱>_armed`（持武器）可以用檢視窗的動作按鈕看全部的機甲動作，另外列出各區塊；接成敵人之後「完整機甲」的量產敵機也有（`mech/enemy_<類型>`）。
+- 要讓玩家也能裝（登記成零件）是另一件事：新的零件 id、數值、`PROC_PRIMS`、`setProcJoints`，使用者說要才做。
 
 ### 這個做法的限制
 
@@ -366,4 +370,24 @@ node scripts/proc-batch.js --dir=tools/mech-src/heavy2/pieces --prefix=tmp_heavy
 
 ### heavy2（重裝機型第二台）目前的狀態
 
-2026-12-08：放在模型庫的暫時分類等使用者檢查。來源 `C:\Users\…\機甲圖\機甲_重裝型\全身.glb` → `tools/mech-src/heavy2/source.glb`；倍率 10.35（高度 1 × 3.45 × 3，和其他機型一樣）；整台 20,751 個三角形；9 個區塊和各自的區塊 GLB 比對：線 99.3～100%、輪廓 99.7～99.9%、顏色 99.5～100%。色槽只用到 `main`／`joint`／`acc`（貼圖上只有亮、暗、橘三種）。
+2026-12-08：重建完成，同一天接成敵人「重裝機甲 MAULER」（下一小節）。來源 `C:\Users\…\機甲圖\機甲_重裝型\全身.glb` → `tools/mech-src/heavy2/source.glb`；倍率 10.35（高度 1 × 3.45 × 3，和其他機型一樣）；整台 20,751 個三角形；9 個區塊和各自的區塊 GLB 比對：線 99.3～100%、輪廓 99.7～99.9%、顏色 99.5～100%。色槽只用到 `main`／`joint`／`acc`（貼圖上只有亮、暗、橘三種）。
+
+### 重裝機甲 MAULER（heavy2 接成敵人）
+
+2026-12-08 使用者要求：把這台變成每一關隨機出現的敵人，並且有不同的配色與武器。
+
+- **類型**（`data/enemies.js`）：五種變化型 `mauler_a`～`mauler_e`（`maulerType`：共用的數值 `MAULER`、`shell: 'heavy2'`、`variantOf: 'mauler'`）＋總稱 `mauler`（`variants`：`spawnType` 每次隨機抽一種；自訂關卡、模擬器、靶場、地圖預覽器選這個＝隨機）。
+
+| 類型 | 名稱 | 配色 | 武器（右手／左手／右肩／左肩） | AI 與打法 |
+| --- | --- | --- | --- | --- |
+| `mauler_a` | 突擊型 MAULER | 鐵灰藍＋黃 | 格林機槍／霰彈槍 | `mt`，中近距離；點放、衝刺 |
+| `mauler_b` | 砲擊型 MAULER | 沙黃＋橘紅 | 火箭筒／榴彈槍／榴彈砲 | `mt`，遠距離；架砲、榴彈 |
+| `mauler_c` | 格鬥型 MAULER | 暗紅＋米白 | 打樁機／破碎爪 | `rusher`，衝過來近戰（AP 少一點、比較快） |
+| `mauler_d` | 光束型 MAULER | 白＋青 | 雷射步槍／雷射霰彈槍／—／背雷射砲 | `mt`，中距離；雷射蓄力 |
+| `mauler_e` | 導彈型 MAULER | 橄欖綠＋橘 | 突擊步槍／—／MS-8／MS-4 | `mt`，遠距離；導彈齊射、點放 |
+
+- **數值**：成本 3、AP 倍率 0.9（骨架是 HAWK 重裝的零件）、火力 0.55、失衡門檻 1.25、速度 0.9；抗實彈、怕能量（`res`）；弱點 `data/weak.js`、乘員 `data/crew.js`、預警招式與攻擊權杖 `data/ai.js`、重武器掉落 `data/devices.js`。
+- **配色**（`render/materials.js` 的 `mauler_a`～`e`）加進 `RIVAL_PALS`：渲染風格的「敵人配色」不換它們，變化型才分得出來。
+- **每一關出現**（`game/mission.js` 的 `shellMix`，`waves.js` 的 `spawnComp` 開頭呼叫）：每一關的主要編成換進 1 台（等級 6 起一半機率 2 台、多人再加 1 台），每台隨機一種變化型；換掉的是一般的雜兵（總數不變，支援類與敵對機甲不換），據點的守衛與零星的增援不放，Boss 關與空域不放。它們不在 `rollComp` 一般的抽選裡。要調出現的數量改 `shellMix` 的 `n`。
+- **自動化測試**只在 `g.shellForce` 時放（其他測試的編成照舊）；冒煙測試 `testMauler`（編成、五種的外殼／配色／武器／生成紀錄、交戰與擊破，截圖 `test-results/mauler.png`）。
+- 模型比一般機甲重（含描邊與武器約 5 萬個三角形，一般的約 3 萬），所以一關只放 1～3 台。
