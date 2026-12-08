@@ -775,6 +775,8 @@ Object.assign(Game.prototype, {
       !w.isReserved(x, z, 3 * MS) &&
       !w.offLimits(x, z) &&
       !w.onCorridor(x, z, 2 * MS) &&
+      // 上方有橋面、甲板、高台（出口照地形的高度擺，會在它們底下，從上面那層踩不到；完整遊玩測試約 1～3%）
+      !(w.groundAt(x, z, w.terrainHeight(x, z) + 200) > w.terrainHeight(x, z) + 1.5) &&
       !w.obstacles.some((o) =>
         o.kind === 'box'
           ? Math.abs(x - o.x) < o.w / 2 + 4 * MS && Math.abs(z - o.z) < o.d / 2 + 4 * MS

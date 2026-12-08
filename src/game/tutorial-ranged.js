@@ -98,7 +98,7 @@ Object.assign(Game.prototype, {
     p.rbOrbT = 0;
     for (const e of T.dummies || []) {
       if (e.dead) continue;
-      const a = FAN[e.tutD.i % FAN.length] * (D.spread || 1);
+      const a = FAN[e.tutD.i % FAN.length] * this.tutRSpread(D);
       const x = Math.sin(a) * d,
         z = pz - Math.cos(a) * d;
       e.pos.set(x, W.terrainHeight(x, z), z);
@@ -115,6 +115,11 @@ Object.assign(Game.prototype, {
     if (T.dummy && !T.dummy.dead) p.lock = T.dummy;
     T.lastLock = p.lock;
     T.lastMv = null;
+  },
+  // 扇形的間距：追尾與第一人稱只有畫面中央的鎖定框裡的才是候選（chase.js 的 chaseLockCands），
+  // 照俯視的間距排時旁邊的假人在框外，「換鎖定目標」按了沒有東西可換（完整遊玩測試在追尾視角卡住）→ 減半
+  tutRSpread(D) {
+    return (D.spread || 1) * (this.chase || this.fp ? 0.5 : 1);
   },
   // 每格：理想射程的圈、換鎖定目標、這一步的視角
   tutRTick() {
@@ -162,7 +167,7 @@ Object.assign(Game.prototype, {
     const fy = Math.atan2(-(0 - p.pos.x), -(0 - p.pos.z)); // 朝場地中央
     for (const e of T.dummies || []) {
       if (e.dead) continue;
-      const a = fy + FAN[e.tutD.i % FAN.length] * (D.spread || 1);
+      const a = fy + FAN[e.tutD.i % FAN.length] * this.tutRSpread(D);
       let x = p.pos.x - Math.sin(a) * d,
         z = p.pos.z - Math.cos(a) * d;
       const r = Math.hypot(x, z);

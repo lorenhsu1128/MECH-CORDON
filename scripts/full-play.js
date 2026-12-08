@@ -518,6 +518,8 @@ async function runSortie(sid, opt = {}) {
           if (c && c.exits && c.exits.length) {
             // 同一個出口傳送 3 次還沒離開（出口在障礙物裡、被推出去）：換下一個出口，記下來
             const B = window.__bot;
+            // bot 還沒選出口時定成要傳送的這一個（不然 bot 之後選了另一個，會在站滿之前把機體開走）
+            if (B.exit == null || !c.exits[B.exit]) B.exit = 0;
             B.exTry = (B.exTry || 0) + 1;
             if (B.exTry % 3 === 0 && c.exits.length > 1) {
               const e0 = c.exits[B.exit || 0];
