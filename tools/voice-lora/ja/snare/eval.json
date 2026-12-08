@@ -1,0 +1,12 @@
+{
+ "base": {
+  "sim_mean": 0.93,
+  "sim_min": 0.8689,
+  "asr_mean": 0.885
+ },
+ "lora": {
+  "sim_mean": 0.921,
+  "sim_min": 0.8501,
+  "asr_mean": 0.901
+ }
+}

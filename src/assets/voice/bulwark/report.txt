@@ -1,0 +1,2 @@
+t_down0	0.50	全艦……棄艦……	全剑 弃剑	聲紋 0.91
+t_open0	0.40	Reefhold 艦隊，AEGIS 迎戰。	Rifhold艦隊Aegis迎戰	聲紋 0.96

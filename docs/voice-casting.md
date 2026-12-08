@@ -205,3 +205,9 @@ Python 用 conda 環境 `rubicon-voice` 的完整路徑（Git Bash 的 `python` 
 - COUNTDOWN 偏低（0.80）：「尖亢、瘋狂大笑」的聲音克隆時最會飄；8 句裡 2 句偏低。
 - 7 個聲音的 LoRA 沒有比原本模型好（ECHO 溫柔、諾拉、SLUICE、MARSH、WHITEOUT、旁白、女兵，`lora_ok` 自動判斷），用原本的模型＋新參考音。
 - LoRA 收進 `tools/voice-lora/`（float16，和 float32 產生的聲紋相同：CASTRON 兩句 0.838／0.841 對 0.841／0.849）。
+
+## Boss 駕駛員與具名 AC 的 38 個聲音（2026-12-08）
+
+- 選角照 `docs/boss-pilot-design.md` 第 3 節的人設（`voice_cast.json` 的 38 位，各有 `zh`），做法和上面相同：日文共用的聲音＋LoRA、中文專用的聲音＋LoRA，`voice-gen.py --v3` 每句 3 次挑「唸對＋聲紋」最好的，偏低的 `--retry`。數字與每一位的結果在 `docs/boss-pilot-design.md` 第 8 節「第 3 期：語音」：中文 2,156 句、日文 2,156 句。
+- **聲音設計的種子是固定的**（`voice-lora.py` 依聲音名稱算），同一個聲音重做設計會得到一模一樣的參考音。要換一批候選時用 `--seed-off=<偏移>`（例：`--seed-off=5000`）。聲紋偏低的 6 組這樣重做一次，5 組明顯改善（例：SALVO 中文偏低 15 → 4 句）。
+- `voice-gen.py` 的 `--voice` 預設 `all`＝原本的聲音＋選角表裡的全部聲音（以前選角表新增的聲音會被濾掉）。

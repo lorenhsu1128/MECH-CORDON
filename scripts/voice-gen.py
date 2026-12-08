@@ -576,7 +576,7 @@ def credits(v):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--voice', default=','.join(VOICES))
+    ap.add_argument('--voice', default='all', help='逗號分隔；all＝全部（v3 時含選角表的新聲音）')
     ap.add_argument('--takes', type=int, default=2)
     ap.add_argument('--force', action='store_true', help='已經有 mp3 的也重做')
     ap.add_argument('--recast', action='store_true', help='重新設計聲音（刪掉參考音檔，ECHO 除外）並重做全部台詞')
@@ -622,7 +622,9 @@ def main():
                     if z.get('f0'):
                         F0[v] = z['f0']
                 CAST[v] = (c['g'], (z or c)['desc'], (z or c)['style'])
-    voices = [v for v in a.voice.split(',') if v in VOICES]
+    if a.voice == 'all':
+        a.voice = ','.join(VOICES + [v for v in CAST if v not in VOICES])
+    voices = [v for v in a.voice.split(',') if v in VOICES or v in CAST]  # v3 的新聲音在選角表（上面併進 CAST）
     if a.recast:
         a.force = True
         for v in voices:

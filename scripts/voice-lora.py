@@ -53,6 +53,7 @@ MAX_CLIP = 11.5
 ZH = False  # --zh：中文專用的聲音
 STABLE = False  # --stable：聲音設計時也看克隆穩定度
 SIM_FLOOR = 0.85
+SEED_OFF = 0  # --seed-off：聲音設計的種子偏移（重做聲紋偏低的聲音時換一批候選；種子固定時重做只會得到同一個聲音）
 
 # 台詞很少的聲音補的通用句（各種情緒；中文／日文）
 GENERIC = [
@@ -250,7 +251,7 @@ def step_design(model, asr, v, lines, ja):
         # 6 個一輪；性別對的已經有了就停，否則再多試（最多 3 輪）
         if k and k % 6 == 0 and best and best[2]:
             break
-        vg.seed(91 + k * 131 + (zlib.crc32(v.encode()) & 0xfff))
+        vg.seed(91 + k * 131 + (zlib.crc32(v.encode()) & 0xfff) + SEED_OFF)
         w = vg.trim(np.asarray(model.generate(text=f'({prompt}){vg.say(text)}', cfg_value=2.0, inference_timesteps=10),
                                dtype=np.float32), sr)
         r, got = vg.asr_score(asr, w, sr, text)
@@ -300,7 +301,7 @@ def design_zh(model, asr, v, lines, out, c, sp):
         # 12 個一輪；範圍內一個都沒有時再試 12 個
         if k == 12 and hit:
             break
-        vg.seed(37 + k * 211 + (zlib.crc32(v.encode()) & 0xfff))
+        vg.seed(37 + k * 211 + (zlib.crc32(v.encode()) & 0xfff) + SEED_OFF)
         w = vg.trim(np.asarray(model.generate(text=f'({prompt}){vg.say(text)}', cfg_value=2.0, inference_timesteps=10),
                                dtype=np.float32), sr)
         r, _ = vg.asr_score(asr, w, sr, text)
@@ -567,8 +568,10 @@ def main():
     ap.add_argument('--force', action='store_true')
     ap.add_argument('--stable', action='store_true', help='聲音設計時另外量每個候選的克隆穩定度（比較慢）')
     ap.add_argument('--zh', action='store_true', help='中文專用的聲音（voice_cast.json 的 zh）')
+    ap.add_argument('--seed-off', type=int, default=0, help='聲音設計的種子偏移（換一批候選）')
     a = ap.parse_args()
-    global STABLE, ZH, REF3, DATA, LORA
+    global STABLE, ZH, REF3, DATA, LORA, SEED_OFF
+    SEED_OFF = a.seed_off
     STABLE = a.stable
     if a.zh:
         ZH = True

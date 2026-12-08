@@ -5,6 +5,7 @@
 //  聲音資料夾：ECHO 有兩個（gentle／ai，設定選一個），其他角色一個資料夾＝說話者 id（data/story.js 的 SPEAKERS），
 //  敵兵三個（grunt1～3）。改了台詞就要重新產生（沒有語音的台詞照舊只有文字）。
 // ============================================================
+import { PILOT_IDS } from './pilots.js';
 
 // 聲音（設定 ctrl.voice 的值，第一個是預設）：語音試聽的溫柔知性 #2、AI 系統感 #3
 export const VOICE_IDS = ['gentle', 'ai'];
@@ -39,6 +40,8 @@ export const CAST_IDS = [
   'kiln',
   'keel',
   'narr', // 過場的旁白（過場改版第 11 期：沒有說話者的字幕；game/cine.js 的 cineSub）
+  // Boss 駕駛員、機獸的監控者、具名 AC（docs/boss-pilot-design.md 第 3 期）
+  ...PILOT_IDS,
 ];
 // 序章與章節畫面裡的名字 → 說話者
 const STORY_NAMES = {
