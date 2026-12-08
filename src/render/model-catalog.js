@@ -18,7 +18,16 @@ import { FOE_CATALOG } from './foe-models.js';
 import { PARTS, START_ASM } from '../data/parts.js';
 import { BEAST_SCALE } from '../data/beasts.js';
 import { PALETTES, mechMats } from './materials.js';
-import { PIECE_NAMES, SIDE_NAMES, buildMech, buildPiece, partPieces } from './mech-model.js';
+import {
+  PIECE_NAMES,
+  SIDE_NAMES,
+  buildMech,
+  buildPiece,
+  mechPieces,
+  partPieces,
+  procPrimPiece,
+} from './mech-model.js';
+import { PROC_TEMP } from './proc/index.js';
 import { animateBeast, clipDur } from './beast-anim.js';
 import {
   LION_POSES,
@@ -116,7 +125,7 @@ export const CATEGORIES = [
   { id: 'booster', name: '推進器（背包）' },
   { id: 'weapon', name: '手持武器' },
   { id: 'back', name: '背部武器' },
-  { id: 'temp', name: '暫時（機獸的程式模型與動作）' },
+  { id: 'temp', name: '暫時（等檢查的程式模型與動作）' },
   { id: 'mech', name: '完整機甲' },
   { id: 'vehicle', name: '非機甲／載具' },
   { id: 'prop', name: '地圖物件' },
@@ -626,6 +635,86 @@ for (const [key, label, st] of [
         tick: (dt, t) => animateBeast(rig, typeof st === 'function' ? { ...st(t), t } : { ...st, t }, dt),
       };
     },
+  });
+}
+
+// ---------- 暫時：整台 GLB 切成區塊再重建的機型（PROC_TEMP；等使用者檢查，還沒有登記成零件）----------
+// 以現有的零件當骨架（只借它的區塊結構與動作），每個區塊換成重建的清單、連接點用這台自己的；背包推進器不顯示（機體自己有背包）。
+// 區塊的鍵：頭 head、核心 core、襠部 pelvis、其他＝<左右>_<區塊>
+const tempKey = (info) => (info.key ? `${info.key}_${info.kind}` : info.kind);
+for (const [key, label, carrier] of [
+  ['heavy2', '重裝機型（第二台）', { head: 'h_hv', core: 'c_hv', arms: 'a_hv', legs: 'l_hv' }],
+]) {
+  const T = PROC_TEMP[key];
+  const mk = (id, name, note, asm) => {
+    // 連接點：這台的設定換成骨架零件的槽位
+    const joints = {};
+    for (const info of mechPieces(asm))
+      if (T.joints[tempKey(info)]) joints[info.slot] = T.joints[tempKey(info)];
+    add({
+      id: `temp/${key}_${id}`,
+      cat: 'temp',
+      name: `${label}・${name}`,
+      note: '暫時：使用者提供的整台 GLB 重建的程式模型，' + note,
+      spec: 'mech',
+      noGlb: true,
+      asm,
+      build: (k) => {
+        const M = mechMats(pal(k));
+        const rig = buildMech(asm, pal(k), 1, {
+          source: { model: () => null, joints },
+          piece: (info) => {
+            const pr = T.prims[tempKey(info)];
+            if (pr) return procPrimPiece(pr, M, 'temp/' + key);
+            return info.kind === 'booster' ? new THREE.Group() : null;
+          },
+        });
+        return wholeRig(rig, 1);
+      },
+    });
+  };
+  // 各區塊（右側與中央的；左側是右側的鏡像）
+  const PN = {
+    pelvis: '襠部',
+    core: '核心',
+    head: '頭',
+    upper: '上臂',
+    fore: '前臂',
+    hand: '手',
+    thigh: '大腿',
+    shin: '小腿',
+    foot: '腳掌',
+  };
+  for (const pk of Object.keys(T.prims).filter((x) => !x.startsWith('l_')))
+    add({
+      id: `temp/${key}_${pk}`,
+      cat: 'temp',
+      name: `${label}・${pk.startsWith('r_') ? '右' : ''}${PN[pk.replace(/^r_/, '')]}`,
+      note: '暫時：重建的區塊（原點＝旋轉中心）',
+      spec: SPEC[pk] || 'piece',
+      noGlb: true,
+      build: (k) => {
+        const wrap = new THREE.Group();
+        wrap.add(procPrimPiece(T.prims[pk], mechMats(pal(k)), 'temp/' + key));
+        return { obj: wrap, scaleNode: wrap, scale: v3(1), rig: null };
+      },
+    });
+  const bare = {
+    ...START_ASM,
+    ...carrier,
+    rarm: 'w_none',
+    larm: 'w_none',
+    rback: 'bw_none',
+    lback: 'bw_none',
+  };
+  mk('mech', '整台（空手）', '下方的動作按鈕可以看目前的機甲動作', bare);
+  mk('armed', '整台（持武器）', '看握點與射擊、近戰的動作', {
+    ...START_ASM,
+    ...carrier,
+    rarm: 'w_rifle',
+    larm: 'w_blade',
+    rback: 'bw_none',
+    lback: 'bw_none',
   });
 }
 

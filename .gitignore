@@ -22,3 +22,6 @@ __pycache__/
 
 # 立繪工房的其他專案（docs/portrait-studio-design.md；各台電腦自己的，用網頁的下載／匯入搬）
 studio-data/
+
+# 整台 GLB 切成區塊的預覽（scripts/glb-split-mech.mjs；區塊與 joints.json 要提交）
+tools/mech-src/*/pieces/_preview.glb

@@ -9,6 +9,7 @@
 | `scripts/glb-to-proc.mjs`  | 產生器：GLB → 基本形體清單（`src/render/proc/<槽位>.js`）                          |
 | `scripts/proc-compare.js`  | 比對：GLB 與程式模型逐視角的線稿、輪廓、顏色、深度                                 |
 | `scripts/proc-batch.js`    | 整批：一組槽位依序產生＋比對，每個槽位印一行摘要                                   |
+| `scripts/glb-split-mech.mjs` | 整台、單一網格的 GLB → 區塊 GLB＋關節設定（第 10 節）                            |
 | `scripts/proc-perf.js`     | 效能量測：GLB 與程式模型在遊戲裡的每格時間、繪製次數、貼圖記憶體                   |
 | `scripts/model-shots.js`   | 模型庫檢視窗的截圖（有打光、有描邊，看最後的樣子）                                 |
 | `src/render/proc-prims.js` | 清單 → 網格（`primsGroup`）、左右鏡射（`mirrorPrims`）、固定色材質（`fixMat`）     |
@@ -318,3 +319,51 @@ SMOKE_ONLY=testLibrary,testLibraryGlb,testLibraryJoints,testWorkshop,testSolo,te
 2026-11-17 使用者定案（頭、核心、襠部應該是對稱的）：內建 GLB 左右的形狀與色槽有些出入，照它重建的清單也跟著不對稱，所以載入時以 `proc-prims.js` 的 `symmetrizePrims(清單, 基準側, keep)` 換成「一側的一半＋它的鏡像」（攤成三角形、在 x＝0 切開、鏡射；`keep(三角形)` 為真的照原樣保留）：5 個核心、4 個襠部與 3 個背包推進器（`proc/index.js`，和手臂、腳一樣以機體的右側 −x 為準；GRANITE 核心右後方的天線保留單支）、SEQ／HAWK／觀測頭（`head_eyes.js` 的 `SYM`，基準側照使用者指定：SEQ +x、HAWK 與觀測頭 −x；HAWK 的天線保留單支）；GRANITE 頭、四足與戰車的主體沒有做。GRANITE 襠部的 GLB 裡有一塊飄在頭頂高度的碎片（拆件時分錯的核心天線），程式模型拿掉了（GLB 還在）。清單檔本身不改，`proc-batch.js` 比對的是對稱化之前的清單。新機型的核心、襠部、頭照做，先用截圖找只有單邊的造型（天線這類）再決定 `keep`。
 
 檢查用的截圖：`node scripts/model-shots.js core/c_std legs/l_bp/pelvis head/h_hv --zoom=0.62 --el=0.1 --ang=0`（正面）。找只有單邊的造型：逐個形體取樣，看鏡像的位置有沒有東西（大於 12 cm、鏡像位置一半以上是空的才算）。
+
+## 10. 整台、單一網格的 GLB（`scripts/glb-split-mech.mjs`）
+
+2026-12-08：使用者提供的整台機甲（Tripo 的輸出：一個外殼、約 9.6 萬個三角形、顏色在貼圖上、沒有分部位、高度正規化成 1）。前面的流程要的是「已經分好區塊、低面數、材質名稱＝色槽」的 GLB，所以先用這個腳本把整台切成區塊，再照原本的流程（`glb-to-proc.mjs`）重建。以前拆件用的 Blender 腳本（`.tmp_blender/`）沒有進版本庫，這個腳本取代它，只用 `package.json` 裡的套件。
+
+每一台一個資料夾 `tools/mech-src/<名稱>/`：`source.glb`（來源，提交進 git，別台電腦才能重做）、`cfg.mjs`（設定）、`pieces/`（輸出的區塊 GLB 與 `joints.json`，也提交；`_preview.glb` 是整台的預覽，不提交）。
+
+```bash
+node scripts/glb-split-mech.mjs tools/mech-src/heavy2/cfg.mjs                       # 切割 → pieces/*.glb、joints.json、src/render/proc/tmp_<名稱>_joints.js
+node scripts/glb-split-mech.mjs <cfg> --label=<輸出.glb> [--only=upper,fore] [--comps=20]  # 只做切割，輸出每個區塊一個顏色的 GLB（調切面時看）
+node scripts/glb-split-mech.mjs <cfg> --path=-0.33,0.05,0.08:-0.05,0.15,0.1          # 兩個點之間沿表面的最短路徑（找還黏在一起的地方）
+node scripts/proc-batch.js --dir=tools/mech-src/heavy2/pieces --prefix=tmp_heavy2    # 每個區塊 → src/render/proc/tmp_heavy2_<區塊>.js＋比對
+```
+
+### 做法
+
+只做右半邊（x < 0），左右對稱一律由鏡像產生（使用者的要求）。
+
+1. **去掉完全被遮住的面**：Tripo 的外殼裡有很多夾層與互相埋進去的部分（這一台佔了一半）。它們看不到、卻會佔掉減面的額度，減面之後還會從外殼穿出來。每個三角形取 4 個點各射 9 條射線（法線＋繞一圈斜 55°），全部被擋住才拿掉。
+2. **切割**：整台是一個連通的外殼，零件之間互相黏著，所以不能只靠連通塊。設定檔的 `CUTS` 是一組有範圍的平面（`where`）：跨過平面的三角形切開，之後「不跨過切面而相連」的三角形是一個連通塊；`SEEDS` 的種子點所在的連通塊得到那個區塊的標籤，剩下的小碎塊照 `fallback(重心)`。種子衝突（兩個區塊的種子落在同一個連通塊）＝還有地方黏在一起：用 `--path` 找出路徑經過的位置，在那裡補一個切面。
+3. **補面**：每個區塊的邊界迴圈（切口、被遮住的面拿掉之後的洞）投影到最合適的平面三角化、色槽 `joint`。關節轉動時才看不到裡面。中央的區塊（頭、核心、襠部）先鏡射成整塊再補。
+4. **減面**（meshoptimizer，只看位置）到每個區塊的目標三角形數；中央的區塊減完在 x＝0 再切一次、只留右半邊並鏡射，所以完全對稱。
+5. **色槽**：來源的每個三角形在貼圖上取色——橘色＝`acc`、亮度 `LUM` 以上＝`main`、以下＝`joint`；減面後的三角形取幾個點、找最近（法線方向相近的優先）的原三角形投票，再和幾乎同平面的相鄰三角形投票 3 輪去雜色。
+6. **區塊座標與關節設定**：每個區塊換到自己的座標（原點＝旋轉中心 `JOINTS`、乘 `SCALE`）；`pitchTo` 的區塊（前臂、手）繞 X 軸把骨頭在側面看轉成垂直往下（模型的手臂往前伸，動作的基準是垂直；左右的外張保留），上臂與腿照原本的姿勢（和 HAWK 的 `straightLegs: false` 一樣）。連接點寫成 `joints.json` 與模組 `tmp_<名稱>_joints.js`（鍵＝區塊：`pelvis`／`core`／`head`／`r_upper`…，左側是右側的鏡像）。
+
+### 定關節與切面的方法
+
+先看圖再寫數字，不要猜：
+
+- 有座標格線的正交視圖（正面、側面、背面、俯視；整台與各區域的放大）找關節的位置。
+- 水平切片的輪廓（每隔一段高度畫一張 x–z 的截面）看哪些零件在哪個高度相連——這一台的手臂其實掛在肩甲塊底下（肩甲塊在領口接到身體），所以肩甲塊歸核心、手臂從它底下的關節球開始。
+- 切面盡量放在模型原本的縫上（髖：裙甲與大腿前裝甲之間的縫；腰：裙甲的上緣比腰高，所以腰的切面是 L 形，裙甲歸襠部）。
+- 每加一個切面就用 `--label` 輸出標色的 GLB 看結果，用 `--path` 確認兩個區塊已經分開。
+
+### 模型庫的暫時分類
+
+還沒有零件 id 的機型放在 `proc/index.js` 的 `PROC_TEMP[<名稱>] = { prims: { 區塊: 清單 }, joints }`，`model-catalog.js` 的暫時分類以現有的零件當骨架（只借區塊結構與動作；這一台借 HAWK 的 `h_hv`／`c_hv`／`a_hv`／`l_hv`）組成整台：`buildMech` 的 `opts.piece` 換成重建的清單、`opts.source.joints` 用這台自己的連接點、背包推進器不顯示。`temp/<名稱>_mech`（空手）與 `temp/<名稱>_armed`（持武器）可以用檢視窗的動作按鈕看全部的機甲動作，另外列出各區塊。使用者說可以之後才登記成零件（新的零件 id、`PROC_PRIMS`、`setProcJoints`、提高 `NET_VERSION`）。
+
+### 這個做法的限制
+
+- 來源是高面數、帶圓角的外殼，減面之後是不規則的三角形，`glb-to-proc.mjs` 大多只能保留成平面片（`T`），辨識得出方塊、柱體的很少；清單比第一批大（整台約 2 萬個三角形、清單約 0.9 MB）。
+- 大的平面減面之後不是完全共平面，打光會看得出一片一片的三角形。
+- 黏在一起的零件切開的地方是平的切口（補面），轉動角度大時看得到。
+- 關節是照外觀估的；裙甲、肩甲塊這些很大的裝甲在動作幅度大時會互相穿過去。
+
+### heavy2（重裝機型第二台）目前的狀態
+
+2026-12-08：放在模型庫的暫時分類等使用者檢查。來源 `C:\Users\…\機甲圖\機甲_重裝型\全身.glb` → `tools/mech-src/heavy2/source.glb`；倍率 10.35（高度 1 × 3.45 × 3，和其他機型一樣）；整台 20,751 個三角形；9 個區塊和各自的區塊 GLB 比對：線 99.3～100%、輪廓 99.7～99.9%、顏色 99.5～100%。色槽只用到 `main`／`joint`／`acc`（貼圖上只有亮、暗、橘三種）。

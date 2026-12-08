@@ -2,7 +2,10 @@
 //   node scripts/proc-batch.js [--set=std|lt|hv|rj|qd|aeg|bst|tk（可以用逗號列幾組）] [--only=head/h_std,arms/a_std/l_upper] [--nogen]（只比對）
 // 來源是內建的玩家預設機甲 src/assets/player-mech/<槽位>.glb，輸出 src/render/proc/<槽位的 / 換成 _>.js
 // （匯出名稱 p_<…>Prims；core/c_std 沿用 c_std.js 的 cStdPrims）。需要先 npm run build（比對用 dist 的 three.js）
+//   node scripts/proc-batch.js --dir=tools/mech-src/heavy2/pieces --prefix=tmp_heavy2 [--only=head,r_fore]
+// ＝一個資料夾的區塊 GLB（scripts/glb-split-mech.mjs 從整台 GLB 切出來的；_ 開頭的略過）→ src/render/proc/<prefix>_<檔名>.js
 const { execFileSync } = require('child_process');
+const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
@@ -65,16 +68,25 @@ const run = (args) => execFileSync(process.execPath, args, { cwd: ROOT, encoding
 // 左右鏡像的槽位（src/render/proc/index.js 的 MIRRORS）沒有自己的清單檔：左側的手臂與腳、四足的右側不產生也不比對
 const MIRRORED = (slot) =>
   /^(arms\/[^/]+|legs\/l_(bp|bp2|hv|rj))\/l_/.test(slot) || /^legs\/l_qd\/(fr|br)_/.test(slot);
-const only = A.only
-  ? String(A.only).split(',')
-  : String(A.set || 'std')
-      .split(',')
-      .flatMap((k) => LISTS[k] || slotsOf(SETS[k]));
+const DIR_ITEMS = A.dir
+  ? fs
+      .readdirSync(path.join(ROOT, A.dir))
+      .filter((f) => f.endsWith('.glb') && !f.startsWith('_'))
+      .map((f) => f.slice(0, -4))
+      .filter((n) => !A.only || String(A.only).split(',').includes(n))
+  : null;
+const only = DIR_ITEMS
+  ? DIR_ITEMS
+  : A.only
+    ? String(A.only).split(',')
+    : String(A.set || 'std')
+        .split(',')
+        .flatMap((k) => LISTS[k] || slotsOf(SETS[k]));
 let sum = [0, 0];
 for (const slot of only) {
-  if (MIRRORED(slot) && !A.only) continue;
-  const { file, exp } = names(slot);
-  const glb = `src/assets/player-mech/${slot}.glb`;
+  if (!A.dir && MIRRORED(slot) && !A.only) continue;
+  const { file, exp } = A.dir ? { file: `${A.prefix}_${slot}`, exp: `p_${A.prefix}_${slot}` } : names(slot);
+  const glb = A.dir ? `${A.dir}/${slot}.glb` : `src/assets/player-mech/${slot}.glb`;
   let tris = '';
   if (!A.nogen) {
     const g = run(['scripts/glb-to-proc.mjs', glb, `src/render/proc/${file}.js`, exp, ...genArgs(slot)]);

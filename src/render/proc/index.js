@@ -4,6 +4,16 @@
 // PROC_COLS：槽位 → 固定色（顏色在貼圖上的 GLB：背包推進器）。PROC_PARTS：槽位 → 會動的零件（戰車腳的輪子與履帶片，render/proc-tank.js）。
 import { mirrorPrims, primBox, symmetrizePrims } from '../proc-prims.js';
 import { cStdPrims } from './c_std.js';
+import { TMP_HEAVY2_JOINTS } from './tmp_heavy2_joints.js';
+import { p_tmp_heavy2_pelvisPrims } from './tmp_heavy2_pelvis.js';
+import { p_tmp_heavy2_corePrims } from './tmp_heavy2_core.js';
+import { p_tmp_heavy2_headPrims } from './tmp_heavy2_head.js';
+import { p_tmp_heavy2_r_upperPrims } from './tmp_heavy2_r_upper.js';
+import { p_tmp_heavy2_r_forePrims } from './tmp_heavy2_r_fore.js';
+import { p_tmp_heavy2_r_handPrims } from './tmp_heavy2_r_hand.js';
+import { p_tmp_heavy2_r_thighPrims } from './tmp_heavy2_r_thigh.js';
+import { p_tmp_heavy2_r_shinPrims } from './tmp_heavy2_r_shin.js';
+import { p_tmp_heavy2_r_footPrims } from './tmp_heavy2_r_foot.js';
 import { EYE_COLS, withEyes } from './head_eyes.js';
 import { FOOT_EXTRA, FOOT_WHEELS, mirrorWheels, stripWheels } from './foot_wheels.js';
 import { p_head_h_spdPrims, p_head_h_spdCols } from './head_h_spd.js';
@@ -244,3 +254,30 @@ for (const k in WEAPONS) {
     };
   }
 }
+
+// 暫時（等使用者檢查，還沒有登記成零件）：整台、單一網格的 GLB 切成區塊再重建的機型（scripts/glb-split-mech.mjs，
+// docs/glb-to-proc.md 的「整台單一網格的 GLB」）。鍵＝機型，prims＝區塊（頭／核心／襠部＋左右的 上臂／前臂／手／大腿／小腿／腳掌；
+// 左側＝右側的鏡像）→ 清單，joints＝各區塊的連接點。模型庫的暫時分類（model-catalog.js）以現有的零件當骨架組成整台。
+const tempMech = (central, right, joints) => {
+  const prims = { ...central };
+  for (const k in right) {
+    prims['r_' + k] = right[k];
+    prims['l_' + k] = mirrorPrims(right[k]);
+  }
+  return { prims, joints };
+};
+export const PROC_TEMP = {
+  // 重裝機型第二台（tools/mech-src/heavy2）
+  heavy2: tempMech(
+    { pelvis: p_tmp_heavy2_pelvisPrims, core: p_tmp_heavy2_corePrims, head: p_tmp_heavy2_headPrims },
+    {
+      upper: p_tmp_heavy2_r_upperPrims,
+      fore: p_tmp_heavy2_r_forePrims,
+      hand: p_tmp_heavy2_r_handPrims,
+      thigh: p_tmp_heavy2_r_thighPrims,
+      shin: p_tmp_heavy2_r_shinPrims,
+      foot: p_tmp_heavy2_r_footPrims,
+    },
+    TMP_HEAVY2_JOINTS,
+  ),
+};
