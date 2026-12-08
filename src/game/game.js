@@ -608,6 +608,7 @@ export class Game {
       this.state === 'campfail' ||
       this.state === 'rangemenu' ||
       this.state === 'levels' ||
+      this.state === 'pilot' || // 駕駛員畫面（pilot-ui.js）：以前漏掉，停在這裡時主迴圈照任務跑、沒有玩家時每格讀到 null
       (this.state === 'settings' && this.settingsFrom !== 'pause')
     ) {
       // 停在標題或存檔畫面：先把作戰室建好、背景編譯著色器（hub-holo.js）
