@@ -3444,6 +3444,33 @@ async function testMauler(browser, base) {
   );
   check(fight.dead, '擊破一台');
   await thawLoop(page);
+  // 模型庫「完整機甲」的量產敵機：檢視窗照零件組合重組時也要是外殼（2026-12-08 使用者回報：顯示的是骨架的 HAWK 舊機甲）
+  if (fs.existsSync(LIBRARY)) {
+    await page.goto(base + 'model-library.html?test#mech/enemy_mauler_a');
+    await page.waitForFunction(
+      () => window.__inspect && window.__inspect.bodyRig && window.__inspect.bodyRig(),
+      null,
+      {
+        timeout: 30000,
+      },
+    );
+    await wait(800);
+    const lib = await page.evaluate(() => {
+      const rig = window.__inspect.bodyRig();
+      let tris = 0;
+      rig.group.traverse((o) => {
+        if (o.isMesh)
+          tris += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3;
+      });
+      // 背包推進器不顯示（外殼自己有背包）：那個區塊是空的群組
+      const bst = Object.entries(rig.pieces || {}).find(([k]) => k.startsWith('booster/'));
+      return { tris: Math.round(tris), bst: bst ? bst[1].children.length : -1 };
+    });
+    check(
+      lib.tris > 30000 && lib.bst === 0,
+      `模型庫的量產敵機 mech/enemy_mauler_a 顯示的是外殼（網格的三角形 ${lib.tris}、背包推進器的網格 ${lib.bst} 個）`,
+    );
+  }
   await ctx.close();
 }
 

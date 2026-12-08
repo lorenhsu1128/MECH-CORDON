@@ -701,6 +701,7 @@ const addMech = (key, name, asm, palKey, scale, note = '', boss = false, shell =
     note,
     pal: palKey,
     asm,
+    shell, // 整台的外殼（模型庫的檢視窗照零件組合重組時要帶上：library/stage.js 的 prepareMech）
     gameScale: scale,
     spec: boss ? 'mech-boss' : 'mech',
     noGlb: true,
