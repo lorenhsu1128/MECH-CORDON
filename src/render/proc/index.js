@@ -348,7 +348,7 @@ export const PROC_SHELLS = {
     { headGun: 'lback' },
   ),
   // 四足的砲擊機（tools/mech-src/quadcannon）：四足、頭＝頭頂的大砲、手臂整支是雙管砲的莢艙（前臂；上臂與手是空的）。
-  // 暫時：只在模型庫的暫時分類，等使用者檢查（之後要取代砲車敵人）
+  // 敵人「步行砲台」的外觀（data/enemies.js 的 strider）
   quadcannon: shell(
     { body: p_tmp_quadcannon_bodyPrims, core: p_tmp_quadcannon_corePrims, head: p_tmp_quadcannon_headPrims },
     {

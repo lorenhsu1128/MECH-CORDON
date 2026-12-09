@@ -639,13 +639,7 @@ for (const [key, label, carrier, palKey = 'player', sc = 1] of [
   // 逆足的步行機：骨架借逆足機型的零件；區塊照建模尺寸（機槍轉正之後高 10.17 m），整台 ×0.59＝使用者指定的 6 m
   ['gunwalker', '逆足步行機', { head: 'h_scan', core: 'c_nat', arms: 'a_ml', legs: 'l_rj' }, 'gw_mt', 0.59],
   // 四足的砲擊機：骨架借四足的零件；區塊照建模尺寸（高 10 m），整台 ×0.8＝使用者指定的 8 m。手臂本身是砲（外殼的 armGun）
-  [
-    'quadcannon',
-    '四足砲擊機',
-    { head: 'h_scan', core: 'c_std', arms: 'a_std', legs: 'l_qd' },
-    'quadcannon',
-    0.8,
-  ],
+  ['quadcannon', '四足砲擊機', { head: 'h_scan', core: 'c_std', arms: 'a_std', legs: 'l_qd' }, 'qc_a', 0.8],
 ]) {
   const T = PROC_SHELLS[key];
   const mk = (id, name, note, asm) =>
@@ -762,6 +756,18 @@ Object.entries(ENEMY_TYPES).forEach(([key, d], i) => {
   if (d.roster || d.modelKind || !d.gen) return;
   const asm = withRng(1000 + i, () => d.gen());
   addMech('enemy_' + key, d.name, asm, d.pal, d.scale, '量產敵機', false, d.shell || null);
+  // 外觀的變化（looks：配色與肩上的武器；步行砲台）各列一台
+  for (const lk of d.looks || [])
+    addMech(
+      `enemy_${key}_${lk.key}`,
+      lk.name,
+      d.gen(lk),
+      lk.pal,
+      d.scale,
+      '量產敵機（外觀的變化）',
+      false,
+      d.shell || null,
+    );
 });
 
 // ---------- 非機甲敵人／載具 ----------

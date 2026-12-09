@@ -40,6 +40,7 @@ const DEFAULT_TIMES = {
   testMauler: 16000,
   testHoplite: 16000,
   testWalker: 20000,
+  testStrider: 20000,
   testMaps: 40443,
   testSaves: 5648,
   testPilot: 4838,

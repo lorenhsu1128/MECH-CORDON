@@ -104,7 +104,8 @@ export const MOVES = {
   turret: ['sweep', 'volley'],
   drone: ['charge'],
   tank: ['aimShot', 'sweep'],
-  strider: ['charge'],
+  // 步行砲台（四足的砲擊機）：頭頂的主砲架砲、手臂的雙管砲點放；右肩的武器依外觀（雷射蓄力／導彈齊射／榴彈），沒有那種武器的招式自動略過
+  strider: ['aimShot', 'charge', 'volley', 'lob', 'burst'],
   mt_shot: ['dash'],
   mt_gren: ['lob'],
   kami: ['beep'],

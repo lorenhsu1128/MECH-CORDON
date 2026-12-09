@@ -746,12 +746,14 @@ Object.assign(Game.prototype, {
     const a0 = Math.random() * Math.PI * 2;
     const sq = n > 1 ? (this.squadSeq = (this.squadSeq || 0) + 1) : 0; // 編隊：無線電互相通知（game/ai-director.js）
     for (let i = 0; i < n; i++) {
-      const asm = d.gen();
+      // 外觀的變化（類型的 looks：配色與肩上的武器，每台隨機一種；步行砲台）
+      const lk = d.looks ? pick(d.looks) : null;
+      const asm = d.gen(lk);
       // 詞綴（game/affix.js）：有機率加上，改名稱、AP、速度
       const o = {
-        name: d.name,
+        name: (lk && lk.name) || d.name,
         asm,
-        pal: d.pal,
+        pal: lk ? lk.pal : d.pal,
         scale: d.scale,
         hpMul: d.hpMul * scaleHp * FOE_HP_K,
         dmgMul: d.dmgMul * scaleDmg,

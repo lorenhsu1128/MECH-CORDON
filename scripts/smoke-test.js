@@ -3640,7 +3640,7 @@ async function testWalker(browser, base) {
   });
   const fired = Object.keys(fight.cnt).length;
   check(
-    fired >= 6 && fight.minH > 4,
+    fired >= 6 && fight.minH > 2.5, // 被打歪、失衡前傾時頭會低下來：只確認槍口不是在手上（手的高度約 2 m）
     `交戰 12 秒：${fired} 種步行機用頭頂的機槍開過火（${JSON.stringify(fight.cnt)}），槍口最低離地 ${fight.minH} m`,
   );
   check(
@@ -3665,6 +3665,156 @@ async function testWalker(browser, base) {
     check(
       lib.bst === 0 && lib.rj,
       `模型庫的量產敵機 mech/enemy_mt_cmd 顯示的是逆足步行機的外殼（背包推進器的網格 ${lib.bst} 個）`,
+    );
+  }
+  await ctx.close();
+}
+
+// 步行砲台換成四足的砲擊機（使用者提供的整台 GLB 重建的外殼 quadcannon）：四足、頭頂的主砲與手臂的雙管砲都會開火、
+// 高 8 m；外觀的變化（looks）＝四種配色與右肩的武器，每台隨機一種；照舊在一般的抽選裡
+async function testStrider(browser, base) {
+  console.log('步行砲台：四足砲擊機的外殼、四種配色與右肩的武器、頭頂主砲與手臂砲');
+  const { ctx, page } = await newPage(browser, 'strider');
+  await page.goto(base + '?test');
+  check(await waitVisible(page, 'title'), '標題畫面顯示');
+  await newCareer(page);
+  await page.waitForFunction(() => window.__game.state === 'garage');
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.save.level = 2; // 等級 3 是 Boss 關
+    g.startMission();
+  });
+  await page.waitForFunction(() => {
+    const g = window.__game;
+    return g.state === 'play' && g.player && g.warmWorld === g.world && !g.warmBusy;
+  });
+  await freezeLoop(page);
+  const v = await page.evaluate(() => {
+    const g = window.__game;
+    let pool = 0;
+    for (let i = 0; i < 300; i++) pool += g.rollComp(8, 1).filter((t) => t === 'strider').length;
+    for (const e of g.enemies) e.cleanup();
+    g.enemies = [];
+    g.waves = [];
+    g.wavePend = null;
+    g.encGroups = null;
+    g.guardPend = null;
+    const p = g.player;
+    p.hp = p.maxHp = 1e7;
+    const out = [];
+    for (let i = 0; i < 12; i++) {
+      const at = p.pos.clone().add(new THREE.Vector3(((i % 6) - 2.5) * 16, 0, -40 - Math.floor(i / 6) * 22));
+      at.y = g.world.groundAt(at.x, at.z, 999);
+      const e = g.spawnType('strider', 1, 1, at, 1);
+      e.pos.copy(at);
+      e.mesh.position.copy(at);
+      e.yaw = Math.PI;
+      e.mesh.rotation.y = Math.PI;
+      e.mesh.updateMatrixWorld(true);
+      const bx = new THREE.Box3().setFromObject(e.mesh);
+      const mh = e.muzzle('lback'),
+        ma = e.muzzle('rarm');
+      const rec = g.net && g.net.spawnReg ? g.net.spawnReg[e.id] : null;
+      const W = e.weapons;
+      out.push({
+        t: e.etype,
+        name: e.name,
+        shell: e.opts.shell,
+        pal: e.opts.palKey,
+        r: W.rarm.def.id,
+        l: W.larm.def.id,
+        rb: W.rback.def.id,
+        hg: W.lback.def.id,
+        hgHead: !!W.lback.def.headGun,
+        armGun: !!(e.model.arms.r.armGun && e.model.arms.l.armGun),
+        mhH: +(mh.y - at.y).toFixed(1),
+        mhFwd: +Math.hypot(mh.x - at.x, mh.z - at.z).toFixed(1),
+        maH: +(ma.y - at.y).toFixed(1),
+        maFwd: +Math.hypot(ma.x - at.x, ma.z - at.z).toFixed(1),
+        h: +(bx.max.y - at.y).toFixed(1),
+        foot: +(bx.min.y - at.y).toFixed(2),
+        legs: e.model.legs.length,
+        quad: e.model.type,
+        sh: rec ? rec.sh : undefined,
+      });
+    }
+    window.__ws = g.enemies.slice();
+    return { pool, out };
+  });
+  const o = v.out;
+  check(v.pool > 0, `步行砲台照舊在一般的抽選裡（300 次裡抽到 ${v.pool} 台）`);
+  check(
+    o.every((x) => x.t === 'strider' && x.shell === 'quadcannon' && x.sh === 'quadcannon' && x.legs === 4),
+    `都用四足砲擊機的外殼、四隻腳（${o[0].quad}），生成紀錄也帶`,
+  );
+  const pals = [...new Set(o.map((x) => x.pal))],
+    rbs = [...new Set(o.map((x) => x.rb))];
+  check(
+    pals.length >= 3 && rbs.length >= 3 && new Set(o.map((x) => x.pal + x.rb)).size === pals.length,
+    `外觀的變化：12 台抽到 ${pals.length} 種配色（${pals.join('、')}）與 ${rbs.length} 種右肩的武器（${rbs.join('、')}），配色和武器成對`,
+  );
+  check(
+    o.every(
+      (x) => x.r === 'nw_acan' && x.l === 'nw_acan' && x.armGun && x.maFwd > 2 && x.maH > 2.5 && x.maH < 6,
+    ),
+    `雙手是砲：兩隻手都是手臂雙管砲，砲口在莢艙前端（離地 ${o[0].maH} m、機體前方 ${o[0].maFwd} m）`,
+  );
+  check(
+    o.every((x) => x.hg === 'nw_hcan' && x.hgHead && x.mhH > 5 && x.mhH < 7.5 && x.mhFwd > 5),
+    `頭頂的主砲：砲口在砲管前端（離地 ${o[0].mhH} m、機體前方 ${o[0].mhFwd} m）`,
+  );
+  check(
+    o.every((x) => Math.abs(x.foot) < 0.3 && x.h > 7.5 && x.h < 10),
+    `腳貼地、整體高度（含肩上的武器）${[...new Set(o.map((x) => x.h))].join('／')} m`,
+  );
+  await page.evaluate(() => window.__pump(0.3));
+  await page.screenshot({ path: 'test-results/strider.png' });
+  const fight = await page.evaluate(() => {
+    const g = window.__game,
+      p = g.player;
+    const cnt = { head: 0, arm: 0, back: 0 };
+    for (const e of window.__ws) {
+      const f0 = e.fire.bind(e);
+      e.fire = (slot, ...a) => {
+        const ok = f0(slot, ...a);
+        if (ok !== false) cnt[slot === 'lback' ? 'head' : slot === 'rback' ? 'back' : 'arm']++;
+        return ok;
+      };
+    }
+    const p0 = window.__ws.map((e) => e.pos.clone());
+    const hp0 = p.hp;
+    window.__pump(14);
+    const moved = window.__ws.filter((e, i) => e.pos.distanceTo(p0[i]) > 2).length;
+    const ok = window.__ws.every((e) => [e.pos.x, e.pos.y, e.pos.z, e.yaw].every(Number.isFinite));
+    // 砲臂固定朝前：前臂維持 90°（不照人形的動作放下或擺動；瞄準是轉肩）
+    const fore = Math.max(...window.__ws.map((e) => Math.abs(e.model.arms.r.fore.rotation.x - Math.PI / 2)));
+    const e = window.__ws.find((x) => !x.dead);
+    e.takeDamage(1e9, 0, p, e.pos.clone());
+    window.__pump(2);
+    return { cnt, moved, ok, fore: +fore.toFixed(3), dmg: Math.round(hp0 - p.hp), dead: e.dead };
+  });
+  check(
+    fight.ok && fight.cnt.head > 0 && fight.cnt.arm > 0 && fight.cnt.back > 0 && fight.dmg > 0,
+    `交戰 14 秒：頭頂主砲開火 ${fight.cnt.head} 次、手臂砲 ${fight.cnt.arm} 次、右肩的武器 ${fight.cnt.back} 次，玩家受到 ${fight.dmg} 傷害（${fight.moved} 台移動了）`,
+  );
+  check(fight.fore < 0.01, `砲臂固定朝前（前臂和 90° 的差最大 ${fight.fore}）`);
+  check(fight.dead, '擊破一台');
+  await thawLoop(page);
+  if (fs.existsSync(LIBRARY)) {
+    await page.goto(base + 'model-library.html?test#mech/enemy_strider_b');
+    await page.waitForFunction(
+      () => window.__inspect && window.__inspect.bodyRig && window.__inspect.bodyRig(),
+      null,
+      { timeout: 30000 },
+    );
+    await wait(800);
+    const lib = await page.evaluate(() => {
+      const rig = window.__inspect.bodyRig();
+      return { legs: rig.legs.length, armGun: !!rig.arms.r.armGun, back: !!rig.arms.r.bslot };
+    });
+    check(
+      lib.legs === 4 && lib.armGun && lib.back,
+      `模型庫的量產敵機 mech/enemy_strider_b（導彈型）：四足、手臂是砲、右肩有武器`,
     );
   }
   await ctx.close();
@@ -32395,7 +32545,19 @@ async function testHitReact(browser, base) {
         const c = tg.center();
         const from = c.clone().add(new THREE.Vector3(side * 20 * K, 0, 20 * K));
         const dir = c.clone().sub(from).normalize();
-        const at = c.clone().add(new THREE.Vector3(0, y * tg.model.height * 0.45, 0));
+        let at = c.clone().add(new THREE.Vector3(0, y * tg.model.height * 0.45, 0));
+        if (side) {
+          // 從左右打：指定打中那一側的前臂（扭轉的方向看打中的是哪隻手臂；只給命中點的話「最近的區塊」要看當時的姿勢，不固定）
+          const A = tg.model.arms;
+          const pr = A.r.up.getWorldPosition(new THREE.Vector3());
+          const arm = (pr.x - c.x) * side > 0 ? A.r : A.l;
+          const under = (n, root) => {
+            for (let o = n; o; o = o.parent) if (o === root) return true;
+            return false;
+          };
+          tg.hitPart = tg.model.hb.findIndex((h) => under(h.node, arm.fore) && !under(h.node, arm.hand));
+          at = arm.fore.getWorldPosition(new THREE.Vector3());
+        }
         if (SPLASH.includes(wid))
           tg.takeDamage(
             1,
@@ -39829,6 +39991,7 @@ const STEPS = [
   ['testMauler', (c) => testMauler(c.browser, c.base)], // 重裝機甲 MAULER（整台 GLB 重建的外殼接成敵人）
   ['testHoplite', (c) => testMauler(c.browser, c.base, SHELL_FOES.hoplite)], // 步兵機甲 HOPLITE（同一套機制的第二個家族）
   ['testWalker', (c) => testWalker(c.browser, c.base)], // 逆足步行機取代所有種類的步行機（MT）、頭頂機槍
+  ['testStrider', (c) => testStrider(c.browser, c.base)], // 步行砲台換成四足的砲擊機（頭頂主砲、雙手是砲、外觀的變化）
   ['testViewTr', (c) => testViewTr(c.browser, c.base)], // 視角切換（game/view-tr.js）
   ['testMaps', (c) => testMaps(c.browser, c.base + '?test')],
   ['testDestruct', (c) => testDestruct(c.browser, c.base + '?test')],

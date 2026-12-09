@@ -564,12 +564,14 @@ Object.assign(MechEntity.prototype, {
     if (s.jumpT > 0) r.hover = s.climb ? 2 : true;
   },
   // 開火：自己處理時回傳 true（一般武器迴圈略過）
-  // 頭頂的機槍（NPC_WEAPONS 的 headGun：逆足步行機，以 extraWeapons 掛在武器槽上，槍口在頭上）：
+  // 頭頂的武器（NPC_WEAPONS 的 headGun：逆足步行機的機槍、步行砲台的主砲，以 extraWeapons 掛在武器槽上，槍口在頭上）：
   // 目標在射程內就照機槍的頻率開火（k＝壓制／看不到時的倍率）；和 AI 的種類無關，迫擊砲、榴彈、盾牌型也會開
   headGunAI(dt, d, aimPos, pl, k) {
     const w = this.weapons.lback;
     if (!w || !w.def.headGun || k <= 0 || !this.canAct() || d > w.def.range + 2 * this.dk) return;
-    if (Math.random() < dt * 5.4 * k * (this.aiSkill || 1)) this.fire('lback', aimPos, pl);
+    // 機槍照機槍的頻率；主砲（砲彈）慢慢打（主攻時另有預警的架砲招式 aimShot）
+    const rate = w.def.type === 'bullet' ? 5.4 : 0.45;
+    if (Math.random() < dt * rate * k * (this.aiSkill || 1)) this.fire('lback', aimPos, pl);
   },
   aiSpecialFire(dt, d, aimPos, pl) {
     const g = this.game,

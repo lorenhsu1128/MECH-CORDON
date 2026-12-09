@@ -1447,18 +1447,30 @@ export const ENEMY_TYPES = {
       lback: 'bw_none',
     }),
   },
+  // 步行砲台＝四足的砲擊機（外殼 quadcannon，2026-12-09 使用者提供的整台 GLB：四足、頭頂主砲、雙手是砲、高 8 m；骨架的零件和原本一樣）。
+  // 頭頂的主砲（nw_hcan，掛在左肩的武器槽）與手臂的雙管砲（nw_acan）每一台都有；looks＝外觀的變化：配色與右肩的武器
+  // 每台隨機一種（類型、AI、數值相同；game/mission.js 的 spawnType）。多出來的砲以 slotDmg 壓低，右肩的武器是原本的火力
   strider: {
     res: [0.2, 0, -0.25],
     cost: 2.5,
     name: '步行砲台',
-    pal: 'enemy',
-    scale: 0.9,
+    pal: 'qc_a',
+    scale: 0.8,
     hpMul: 0.7,
     dmgMul: 0.6,
     stabMul: 1.4,
     ai: 'strider',
     wantDist: 38,
-    gen: () => ({
+    shell: 'quadcannon',
+    extraWeapons: { lback: 'nw_hcan' },
+    slotDmg: { rarm: 0.25, larm: 0.25, lback: 0.3 },
+    looks: [
+      { key: 'a', name: '步行砲台・雷射型', pal: 'qc_a', rback: 'bw_lc' },
+      { key: 'b', name: '步行砲台・導彈型', pal: 'qc_b', rback: 'bw_ms8' },
+      { key: 'c', name: '步行砲台・榴彈型', pal: 'qc_c', rback: 'bw_gr' },
+      { key: 'd', name: '步行砲台・加特林型', pal: 'qc_d', rback: 'bw_gat' },
+    ],
+    gen: (lk) => ({
       head: 'h_scan',
       core: 'c_std',
       arms: 'a_std',
@@ -1466,9 +1478,9 @@ export const ENEMY_TYPES = {
       booster: 'b_hi',
       generator: 'g_hi',
       fcs: 'f_far',
-      rarm: 'w_none',
-      larm: 'w_none',
-      rback: 'bw_lc',
+      rarm: 'nw_acan',
+      larm: 'nw_acan',
+      rback: lk ? lk.rback : 'bw_lc',
       lback: 'bw_none',
     }),
   },

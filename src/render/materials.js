@@ -1103,8 +1103,12 @@ Object.assign(PALETTES, {
   gw_mortar: gw(0x76604a, 0x40c8f0),
   gw_stomp: gw(0x5c4c70, 0xff8a20),
   gw_cmd: gw(0x2e3036, 0xe8b830, 0x15161a),
-  // 四足的砲擊機 quadcannon（暫時：模型庫的暫時分類）：來源 GLB 原本的外觀——深灰的裝甲、黑色的機械結構、紅色的標示
-  quadcannon: gw(0x54575e, 0xd8261c, 0x17181b),
+  // 步行砲台（四足的砲擊機，外殼 quadcannon；data/enemies.js 的 strider.looks）：雷射型＝深灰＋紅（來源 GLB 原本的顏色）、
+  // 導彈型＝沙黃＋橘紅、榴彈型＝軍綠＋黃、加特林型＝藍灰＋青
+  qc_a: gw(0x54575e, 0xd8261c, 0x17181b),
+  qc_b: gw(0xa68c58, 0xd84a1c, 0x1d1b18),
+  qc_c: gw(0x4c5a38, 0xe8c020, 0x181a16),
+  qc_d: gw(0x3e5670, 0x30d8f0, 0x15181c),
   // 步兵機甲 HOPLITE 的五種變化型（data/enemies.js 的 hoplite_*；外殼 trooper：裝甲整台同一個色系 main、關節 joint、頭罩後半 acc）：
   // 步槍＝橄欖綠（來源 GLB 原本的顏色）、機槍＝鏽褐、斬擊＝灰黑＋橘、電戰＝海軍藍＋青、飛彈＝雪白＋紅
   hoplite_a: {
@@ -1236,7 +1240,8 @@ export const RIVAL_PALS = new Set(
 for (const k of Object.keys(BEAST_PALS)) RIVAL_PALS.add(PALETTES['beast_' + k]);
 // 重裝機甲 MAULER：變化型靠配色分辨（使用者要求每種不同配色），也不換成敵人配色
 for (const k of ['a', 'b', 'c', 'd', 'e']) RIVAL_PALS.add(PALETTES['mauler_' + k]);
-// 步兵機甲 HOPLITE、逆足的步行機（各種 MT）也一樣
+// 步兵機甲 HOPLITE、逆足的步行機（各種 MT）、步行砲台也一樣
+for (const k of ['a', 'b', 'c', 'd']) RIVAL_PALS.add(PALETTES['qc_' + k]);
 for (const k of ['mt', 'mth', 'shot', 'gren', 'shield', 'mortar', 'stomp', 'cmd'])
   RIVAL_PALS.add(PALETTES['gw_' + k]);
 for (const k of ['a', 'b', 'c', 'd', 'e']) RIVAL_PALS.add(PALETTES['hoplite_' + k]);
