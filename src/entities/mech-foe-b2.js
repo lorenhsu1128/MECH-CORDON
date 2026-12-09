@@ -601,6 +601,11 @@ Object.assign(MechEntity.prototype, {
         break;
       }
       case 'eel':
+        // 四足的小型機（外殼）：沒有舊模型的身體節、螺旋槳、線圈，只畫放電的環
+        if (!m.segs) {
+          this.ringsFx_b2(v, t, true);
+          break;
+        }
         for (let i = 0; i < m.segs.length; i++)
           m.segs[i].rotation.y = Math.sin(t * (v ? 9 : 4) - i * 0.9) * (v ? 0.08 : 0.2);
         m.prop.rotation.z += dt * (v ? 6 : 22);

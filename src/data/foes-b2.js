@@ -2,6 +2,7 @@
 // 欄位同 data/foes.js 的 FOES（由 FOES 尾端展開登記）；行為在 entities/mech-foe-b2.js，模型在 render/foe-models-b2.js。
 // res＝[實彈, 爆發, 能量] 的額外減傷（−0.25 弱點、＋0.2 抗性，data/attrs.js）。
 
+import { qdrone } from './foe-drone.js';
 import { cart } from './foe-cart.js';
 
 const BASE = {
@@ -113,24 +114,21 @@ export const FOES_b2 = {
     foe: 'eel',
     cost: 1.5,
     name: '電鰻無人機',
-    pal: 'toxic',
-    scale: 1,
+    pal: 'qd_eel',
     hpMul: 0.35,
     dmgMul: 0.6,
     stabMul: 0.6,
     ai: 'eel',
     flying: true,
     hoverH: 0.5,
-    modelKind: 'boss',
-    vehKey: 'eel_drone',
-    radius: 1.1,
     wantDist: 12,
     group: 2,
     speedMul: 1.25,
     turnRate: 3,
     res: [-0.25, 0, 0.2],
     intro: '電鰻無人機：貼著水面游，水面出現電流紋後放電，範圍內泡在水裡的機體持續受傷——離開水面或跳起來',
-    gen: () => ({ ...BASE }),
+    // 四足的小型機：兩側是放電器
+    ...qdrone({ ...BASE }, { sides: { r: 'shock', l: 'shock' } }),
   },
   buoy: {
     theme: 'flooded',

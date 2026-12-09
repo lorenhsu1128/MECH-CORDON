@@ -154,6 +154,7 @@ Object.assign(Game.prototype, {
       statAsm: r.sa || undefined,
       shellHead: r.shh || undefined,
       shellSide: r.shs || undefined,
+      foe: r.fk || undefined,
       pilot: r.pm || null,
       af: r.af || 0, // 詞綴（data/affix.js）
     };

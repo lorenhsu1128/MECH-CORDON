@@ -2,6 +2,7 @@
 // 行為在 entities/mech-foe-c2.js，模型在 render/foe-models-c2.js。res＝[實彈, 爆發, 能量] 的額外減傷（−0.25＝弱點）。
 // laserK＝雷射類（type 'laser'）打它的傷害倍率（共用的受傷處理套用）。
 
+import { qdrone } from './foe-drone.js';
 import { cart } from './foe-cart.js';
 
 const LIGHT = {
@@ -84,48 +85,42 @@ export const FOES_C2 = {
     foe: 'netter',
     cost: 1.5,
     name: '拋網無人機',
-    pal: 'xylemdrone',
-    scale: 1,
+    pal: 'qd_net',
     hpMul: 0.3,
     dmgMul: 0.55,
     stabMul: 0.6,
     ai: 'netter',
     flying: true,
     hoverH: 4,
-    modelKind: 'boss',
-    vehKey: 'netter',
-    radius: 1.1,
     wantDist: 16,
     group: 2,
     speedMul: 1.1,
     turnRate: 4,
     res: [-0.25, 0, 0],
     intro: '拋網無人機：白色預警線之後射出捕獲網，被網住會變慢、不能跳——橫移躲開預警線，被網住就用近戰割開',
-    gen: () => ({ ...LIGHT }),
+    // 四足的小型機：兩側是拋網筒
+    ...qdrone({ ...LIGHT }, { sides: { r: 'net', l: 'net' } }),
   },
   boomer: {
     theme: 'xylem',
     foe: 'boomer',
     cost: 1.5,
     name: '迴旋刃無人機',
-    pal: 'xylemdrone',
-    scale: 1,
+    pal: 'qd_blade',
     hpMul: 0.32,
     dmgMul: 0.6,
     stabMul: 0.6,
     ai: 'boomer',
     flying: true,
     hoverH: 3,
-    modelKind: 'boss',
-    vehKey: 'boomer',
-    radius: 1.1,
     wantDist: 18,
     group: 2,
     speedMul: 1.15,
     turnRate: 4,
     res: [0, 0, -0.25],
     intro: '迴旋刃無人機：丟出的迴旋刃會飛回來，去程躲開之後還要注意回程——刃丟出去時本體沒有武器',
-    gen: () => ({ ...LIGHT }),
+    // 四足的小型機：兩側是迴旋刃
+    ...qdrone({ ...LIGHT }, { sides: { r: 'blade', l: 'blade' } }),
   },
   // ---- 高空軌道 ----
   mirror: {

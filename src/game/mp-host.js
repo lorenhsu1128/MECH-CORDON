@@ -58,6 +58,7 @@ Object.assign(Game.prototype, {
       sa: o.statAsm || undefined, // 數值照另一組身體零件算（逆足步行機）
       shh: o.shellHead || undefined, // 外殼的頭換成別的武器（四足的砲車）
       shs: o.shellSide || undefined, // 外殼的兩側換成別的設備（四足的小型機）
+      fk: o.foe || undefined, // 專屬敵人的種類（沙暴干擾機的干擾：客機也要認得）
       radius: o.radius || null,
       turnRate: e.turnRate,
       hpMul: o.hpMul || 1,

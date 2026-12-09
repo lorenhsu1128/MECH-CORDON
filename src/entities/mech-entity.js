@@ -560,7 +560,7 @@ export class MechEntity {
         s.endsWith('arm') &&
         def.type === 'none' &&
         !this.model.vehicle &&
-        !(this.model.arms && this.model.arms.r && this.model.arms.r.noArms); // 沒有手臂的外殼不出拳
+        !(this.model.arms && this.model.arms.r && (this.model.arms.r.noArms || this.model.arms.r.sideMount)); // 沒有手臂、兩側是掛點的外殼不出拳
       if (fist) def = FIST_DEF; // 空手 → 拳擊
       def = pilotWeaponDef(def, this.pm, s);
       this.weapons[s] = {

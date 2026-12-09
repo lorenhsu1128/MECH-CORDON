@@ -1,6 +1,7 @@
 // 地圖專屬敵人（E2 組）：移動要塞「方舟」（主線第 8 章；docs/campaign-expansion-design.md 第 10 節）。欄位同 data/foes.js 的 FOES。
 // 行為在 entities/mech-foe-e2.js，模型在 render/foe-models-e2.js。res＝[實彈, 爆發, 能量] 的額外減傷（−0.25＝弱點）。
 
+import { qdrone } from './foe-drone.js';
 const HEAVY = {
   head: 'h_hv',
   core: 'c_hv',
@@ -100,22 +101,19 @@ export const FOES_E2 = {
     cost: 1.5,
     max: 2,
     name: '艦橋觀測無人機',
-    pal: 'xylemdrone',
-    scale: 1,
+    pal: 'qd_ark',
     hpMul: 0.35,
     dmgMul: 0.7,
     stabMul: 0.6,
     ai: 'spotter',
     flying: true,
     hoverH: 6,
-    modelKind: 'boss',
-    vehKey: 'spotter',
-    radius: 1.3,
     wantDist: 30,
     speedMul: 1,
     turnRate: 3,
     res: [-0.25, 0, 0],
     intro: '艦橋觀測無人機：探照燈照到你就會引導砲擊落在你身邊——離開光圈，或先把它打下來',
-    gen: () => ({ ...MID, legs: 'l_bp2' }),
+    // 四足的小型機：右側是標定器、左側是感測器
+    ...qdrone({ ...MID, legs: 'l_bp2' }, { sides: { r: 'eye', l: 'repair' } }),
   },
 };

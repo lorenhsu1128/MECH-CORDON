@@ -1103,8 +1103,24 @@ Object.assign(PALETTES, {
   gw_mortar: gw(0x76604a, 0x40c8f0),
   gw_stomp: gw(0x5c4c70, 0xff8a20),
   gw_cmd: gw(0x2e3036, 0xe8b830, 0x15161a),
+  // 三足的機體 trike（暫時：模型庫的暫時分類）：來源 GLB 原本的外觀——白色的裝甲、深色的輪胎與管線、紅色的警示條紋
+  tk_a: gw(0xa9aba6, 0xd83020, 0x1c1d20),
   // 四足的小型機 quaddrone（暫時：模型庫的暫時分類）：來源 GLB 原本的外觀——灰色的裝甲、黑色的機械結構、黃色的警示
   qd_a: gw(0x70747a, 0xe8b818, 0x17181b),
+  // 各種無人機（data/foe-drone.js）：偵察機、導彈（紅）、布雷（暗黃）、修理（白綠）、沙暴干擾機（沙色）、結晶寄生（紫）、
+  // 電鰻（毒綠）、拋網（青）、迴旋刃（白橘）、衝撞（深藍）、艦橋觀測（藍灰）、熔岩潛行（焦黑橘）
+  qd_scout: gw(0x6a5a5a, 0xff5040, 0x1c1718),
+  qd_swarm: gw(0x8c2a22, 0xffc020, 0x1e1514),
+  qd_mine: gw(0x7a6a2a, 0xff7a20, 0x1c1a14),
+  qd_repair: gw(0x8a968a, 0x40e080, 0x1c2420),
+  qd_sand: gw(0x9c8658, 0xe06a20, 0x2a2418),
+  qd_crystal: gw(0x5a4a78, 0xc070ff, 0x1a1624),
+  qd_eel: gw(0x4a6a3a, 0x9fff40, 0x161c14),
+  qd_net: gw(0x3a7a80, 0xe8f4f4, 0x14201f),
+  qd_blade: gw(0x868c8c, 0xff8020, 0x1e2022),
+  qd_ram: gw(0x2e4468, 0xffd020, 0x12161e),
+  qd_ark: gw(0x566a80, 0x60c8ff, 0x161b22),
+  qd_magma: gw(0x3a2e2a, 0xff6a10, 0x140f0e),
   // 六足的砲車 hexcart（暫時：模型庫的暫時分類）：來源 GLB 原本的外觀——深灰的裝甲（槍鐵灰）、更暗的機械結構
   hk_a: gw(0x5a606a, 0xe0b020, 0x1e2024),
   // 六足的砲車換掉的大台輪式敵人，各自的配色：裝甲車（軍綠）、壩頂巡邏砲車（混凝土灰綠）、高壓水砲車（藍灰）、魚叉拖車（鏽棕）
@@ -1263,7 +1279,9 @@ for (const k of ['a', 'b', 'c', 'd', 'e']) RIVAL_PALS.add(PALETTES['mauler_' + k
 // 步兵機甲 HOPLITE、逆足的步行機（各種 MT）、步行砲台也一樣
 for (const k of ['a', 'b', 'c', 'd']) RIVAL_PALS.add(PALETTES['qc_' + k]);
 for (const k of ['a', 'tank', 'dam', 'water', 'rust']) RIVAL_PALS.add(PALETTES['hk_' + k]);
-RIVAL_PALS.add(PALETTES.qd_a);
+for (const k of 'a scout swarm mine repair sand crystal eel net blade ram ark magma'.split(' '))
+  RIVAL_PALS.add(PALETTES['qd_' + k]);
+RIVAL_PALS.add(PALETTES.tk_a);
 for (const k of ['a', 'dam', 'water', 'snow', 'rust', 'ash', 'fuel', 'bomb'])
   RIVAL_PALS.add(PALETTES['qk_' + k]);
 for (const k of ['mt', 'mth', 'shot', 'gren', 'shield', 'mortar', 'stomp', 'cmd'])

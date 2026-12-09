@@ -79,6 +79,18 @@ import { p_tmp_quaddrone_fr_qfootPrims } from './tmp_quaddrone_fr_qfoot.js';
 import { p_tmp_quaddrone_br_thighPrims } from './tmp_quaddrone_br_thigh.js';
 import { p_tmp_quaddrone_br_qshinPrims } from './tmp_quaddrone_br_qshin.js';
 import { p_tmp_quaddrone_br_qfootPrims } from './tmp_quaddrone_br_qfoot.js';
+import { TMP_TRIKE_JOINTS } from './tmp_trike_joints.js';
+import { p_tmp_trike_bodyPrims } from './tmp_trike_body.js';
+import { p_tmp_trike_headPrims } from './tmp_trike_head.js';
+import { p_tmp_trike_r_upperPrims } from './tmp_trike_r_upper.js';
+import { p_tmp_trike_r_forePrims } from './tmp_trike_r_fore.js';
+import { p_tmp_trike_r_handPrims } from './tmp_trike_r_hand.js';
+import { p_tmp_trike_fr_thighPrims } from './tmp_trike_fr_thigh.js';
+import { p_tmp_trike_fr_qshinPrims } from './tmp_trike_fr_qshin.js';
+import { p_tmp_trike_fr_qfootPrims } from './tmp_trike_fr_qfoot.js';
+import { p_tmp_trike_c_thighPrims } from './tmp_trike_c_thigh.js';
+import { p_tmp_trike_c_shinPrims } from './tmp_trike_c_shin.js';
+import { p_tmp_trike_c_footPrims } from './tmp_trike_c_foot.js';
 import { EYE_COLS, withEyes } from './head_eyes.js';
 import { FOOT_EXTRA, FOOT_WHEELS, mirrorWheels, stripWheels } from './foot_wheels.js';
 import { p_head_h_spdPrims, p_head_h_spdCols } from './head_h_spd.js';
@@ -481,8 +493,44 @@ export const PROC_SHELLS = {
     {
       sideMount: true,
       sides: {
-        emp: { slot: 'back/bw_emp_s/r', scale: 0.9 }, // 小型電磁脈衝的發射器（設備的例子）
+        emp: { slot: 'back/bw_emp_s/r', scale: 0.9 }, // 小型電磁脈衝的發射器（模型庫的例子）
+        // 各種無人機的設備（data/foe-drone.js 的 sides）
+        msl: { slot: 'back/bw_ms8/r', scale: 0.7 }, // 導彈無人機：紅色的彈頭
+        mine: { slot: 'back/bw_ms/r', scale: 0.7 }, // 布雷無人機：布雷器
+        repair: { slot: 'back/bw_emp_s/r', scale: 0.9 }, // 修理無人機：修理光束的發射器；觀測無人機的感測器
+        jam: { slot: 'back/bw_emp_l/r', scale: 0.7 }, // 沙暴干擾機：干擾器
+        shock: { slot: 'weapon/w_emp/r', scale: 1 }, // 電鰻無人機：放電器
+        net: { slot: 'weapon/w_gl/r', scale: 1 }, // 拋網無人機：拋網筒
+        blade: { slot: 'weapon/w_blade/r', scale: 1 }, // 迴旋刃無人機：刃
+        ram: { slot: 'weapon/w_pile/r', scale: 0.9 }, // 衝撞無人機：衝撞用的樁
+        eye: { slot: 'weapon/w_lr/r', scale: 0.85 }, // 艦橋觀測無人機：標定器
       },
     },
+  ),
+  // 三足的機體（tools/mech-src/trike）：前面兩隻腳（四足骨架的前腳；後腳是空的）＋後面中央一隻帶雙輪的腳
+  // （tri：buildMech 另外建，鍵 bc_；wheelR＝輪子的半徑，滾動時轉腳掌）、根＝機身（腳接在它上面）、核心是空的、
+  // 頭＝方盒形的頭、手臂＝前下方的兩隻小手。暫時：只在模型庫的暫時分類，等使用者檢查
+  trike: shell(
+    {
+      body: p_tmp_trike_bodyPrims,
+      core: [],
+      head: p_tmp_trike_headPrims,
+      bc_thigh: p_tmp_trike_c_thighPrims,
+      bc_qshin: p_tmp_trike_c_shinPrims,
+      bc_qfoot: p_tmp_trike_c_footPrims,
+    },
+    {
+      upper: p_tmp_trike_r_upperPrims,
+      fore: p_tmp_trike_r_forePrims,
+      hand: p_tmp_trike_r_handPrims,
+      fr_thigh: p_tmp_trike_fr_thighPrims,
+      fr_qshin: p_tmp_trike_fr_qshinPrims,
+      fr_qfoot: p_tmp_trike_fr_qfootPrims,
+      br_thigh: [],
+      br_qshin: [],
+      br_qfoot: [],
+    },
+    TMP_TRIKE_JOINTS,
+    { tri: { wheelR: 0.955 } },
   ),
 };

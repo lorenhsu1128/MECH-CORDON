@@ -6,6 +6,7 @@
 // 自由出擊的該主題地圖在主線遇過之後才會出現（save.story.foesSeen）。
 // 專屬 AC 是劇情角色：speaker＝通訊的說話者（data/story.js）、randomAsm＝每次出現的組裝不同、amphib＝兩棲（水中不減速）。
 
+import { qdrone } from './foe-drone.js';
 import { cart } from './foe-cart.js';
 import { FOES_b1 } from './foes-b1.js';
 import { FOES_b2 } from './foes-b2.js';
@@ -417,23 +418,20 @@ export const FOES = {
     cost: 1.5,
     name: '衝撞無人機',
     res: [0, 0, -0.25], // 無人機的電子系統：能量
-    pal: 'xylemdrone',
-    scale: 1,
+    pal: 'qd_ram',
     hpMul: 0.3,
     dmgMul: 0.6,
     stabMul: 0.6,
     ai: 'rammer',
     flying: true,
     hoverH: 3,
-    modelKind: 'boss',
-    vehKey: 'rammer',
-    radius: 1.1,
     wantDist: 18,
     group: 2,
     speedMul: 1.2,
     turnRate: 4,
     intro: '衝撞無人機：預警線之後高速撞過來，會把你往甲板邊緣推——別背對虛空',
-    gen: () => ({ ...LIGHT, rarm: 'w_none' }),
+    // 四足的小型機：兩側是衝撞用的樁
+    ...qdrone({ ...LIGHT }, { sides: { r: 'ram', l: 'ram' } }),
   },
   flak: {
     theme: 'xylem',
@@ -534,21 +532,18 @@ export const FOES = {
     cost: 1.5,
     name: '沙暴干擾機',
     res: [-0.25, 0, 0.2], // 電磁干擾機：能量抗、實彈打壞天線
-    pal: 'kami',
-    scale: 1,
+    pal: 'qd_sand',
     hpMul: 0.25,
     dmgMul: 0.4,
     stabMul: 0.4,
     ai: 'drone',
     flying: true,
     hoverH: 7,
-    modelKind: 'boss',
-    vehKey: 'jammer',
-    radius: 1,
     wantDist: 26,
     speedMul: 1.0,
     intro: '沙暴干擾機：附近 25 m 的鎖定距離減半，先把它擊落',
-    gen: () => ({ ...LIGHT, rarm: 'w_hg' }),
+    // 四足的小型機：右側原本的手槍、左側是干擾器
+    ...qdrone({ ...LIGHT }, { r: 'w_hg', sides: { l: 'jam' } }),
   },
   // ---- 礦坑遺跡 ----
   drill: {
@@ -596,23 +591,20 @@ export const FOES = {
     cost: 1.5,
     name: '結晶寄生無人機',
     res: [0, -0.25, 0.2], // 結晶會折射能量：能量抗、爆發震碎
-    pal: 'kami',
-    scale: 1,
+    pal: 'qd_crystal',
     hpMul: 0.2,
     dmgMul: 0.5,
     stabMul: 0.3,
     ai: 'drone',
     flying: true,
     hoverH: 5,
-    modelKind: 'boss',
-    vehKey: 'crystal_drone',
-    radius: 0.9,
     group: 3,
     wantDist: 16,
     speedMul: 1.3,
     explodeOnDeath: { dmg: 300, impact: 350, splash: 4 },
     intro: '結晶寄生無人機：擊破時碎裂四射，別在近距離打爆它',
-    gen: () => ({ ...LIGHT, rarm: 'w_hg' }),
+    // 四足的小型機：右側原本的手槍、左側原本的莢艙（結晶的顏色）
+    ...qdrone({ ...LIGHT }, { r: 'w_hg' }),
   },
   ...FOES_b1, // 地圖專屬敵人擴充 B1（data/foes-b1.js）
   ...FOES_b2, // 擴充：第 2 章的新敵人（foes-b2.js）

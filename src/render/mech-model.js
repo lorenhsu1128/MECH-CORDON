@@ -2393,23 +2393,37 @@ export function buildMech(asm, pal, scale = 1, opts = {}) {
     // 連接點建，放進 legs（動作、IK、貼地都照 legs 走）與 pieces（部位判定的外框：槽位 legs/<id>/m<r|l>_<節>）。
     // 六隻腳各自的步態相位 hph（animateMech：照蠍型機獸的步態）
     const shx = ctx.shell && PROC_SHELLS[ctx.shell];
+    // 外殼自己多出來的腳（六足的中間一對、三足的中央後腳）：連接點的群組＋關節群組、區塊
+    const at = (parent, piece, name) => {
+      const c = gltfToGame(shx.joints[piece][name]);
+      const g = new THREE.Group();
+      g.position.copy(c.p);
+      g.rotation.copy(c.r);
+      parent.add(g);
+      return joint(g);
+    };
+    const put = (parent, key) => {
+      const o = procPrimPiece(shx.prims[key], ctx.M, 'shell/' + ctx.shell);
+      o.userData.proc = true;
+      o.userData.slot = `legs/${p.legs.id}/${key}`;
+      parent.add(o);
+      pieces[o.userData.slot] = o;
+    };
+    // 三足（外殼的 tri：三足的機體）：前面兩隻腳（四足骨架的前腳）＋後面中央一隻（另外建；腳掌＝輪子，原點在輪軸）。
+    // 四足骨架的後腳是空的區塊，不算腳（從 legs 拿掉）。三隻腳裡都有輪子：靠輪子滾動（L.roll：不抬腳、只有小幅的前後滑步；
+    // L.wheel＝輪子的半徑，animateMech 依走過的距離轉它）
+    if (shx && shx.tri) {
+      for (let i = legs.length - 1; i >= 0; i--) if (legs[i].sz > 0) legs.splice(i, 1);
+      const thigh = at(legsG, 'body', 'hip_bc');
+      put(thigh, 'bc_thigh');
+      const knee = at(thigh, 'bc_thigh', 'knee');
+      put(knee, 'bc_qshin');
+      const foot = at(knee, 'bc_qshin', 'ankle');
+      put(foot, 'bc_qfoot');
+      legs.push({ thigh, knee, foot, side: 0, sz: 1, quad: true, wheel: shx.tri.wheelR });
+      for (const L of legs) L.roll = true;
+    }
     if (shx && shx.mid) {
-      const SJ = shx.joints;
-      const at = (parent, piece, name) => {
-        const c = gltfToGame(SJ[piece][name]);
-        const g = new THREE.Group();
-        g.position.copy(c.p);
-        g.rotation.copy(c.r);
-        parent.add(g);
-        return joint(g);
-      };
-      const put = (parent, key) => {
-        const o = procPrimPiece(shx.prims[key], ctx.M, 'shell/' + ctx.shell);
-        o.userData.proc = true;
-        o.userData.slot = `legs/${p.legs.id}/${key}`;
-        parent.add(o);
-        pieces[o.userData.slot] = o;
-      };
       for (const [k, sx] of [
         ['ml', -1],
         ['mr', 1],
@@ -3531,6 +3545,11 @@ export function animateMech(m, dt, st) {
         stride = hx.len;
         lift = HEX_LIFT;
       }
+      // 靠輪子滾動的腳（三足的機體）：不抬腳，前後只有小幅的滑步
+      if (L.roll) {
+        stride *= 0.16;
+        lift = 0;
+      }
       // 這隻腳的步伐方向：移動方向＋轉向的切線（繞身體中心）
       const r = L.rest;
       let ox = dx - ((turn * r.z) / MB) * 0.35,
@@ -3549,6 +3568,16 @@ export function animateMech(m, dt, st) {
         .set(r.x * tuck + L.qo.x, r.y + L.qo.y, r.z * tuck + L.qo.z)
         .applyMatrix4(m.legsG.matrixWorld);
       quadSolve(L, T);
+      // 輪子（腳掌的關節群組、原點在輪軸）：依走過的距離轉；往前（−Z）＝繞 X 轉負的
+      if (L.wheel) {
+        const W = m.wh || (m.wh = { gp, a: 0 });
+        let dg = gp - W.gp;
+        W.gp = gp;
+        if (!(Math.abs(dg) < 3)) dg = 0;
+        const cyc = Math.max(0.6, 6.5 * Math.sin(0.6 * Math.min(1, fa))) * MB; // 一個步伐相位的循環走的距離（MechEntity.ikGait）
+        if (qmoving) W.a -= ((dg / (Math.PI * 2)) * cyc * (fwdV < -0.2 ? -1 : 1)) / L.wheel;
+        L.foot.rotation.x = W.a;
+      }
     }
   }
   // 位移的數字照舊尺度，乘 MB 換成建模尺寸

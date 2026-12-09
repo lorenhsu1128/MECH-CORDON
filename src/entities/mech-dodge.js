@@ -48,6 +48,8 @@ Object.assign(MechEntity.prototype, {
     if (/^(part|objective|convoy|colossus|holo|holofake|sub)$/.test(ai)) return null;
     if (this.themeFoe) return DG_FOE[ai] || null; // 專屬敵人（第 4 期）
     const mk = this.opts.modelKind;
+    // 無人機換成四足小型機的外殼（機甲）之後照舊是無人機的閃法（傾斜、橫滾、熱焰彈）
+    if (this.flying && this.opts.shell === 'quaddrone') return 'drone';
     if (mk === 'vehicle') return 'veh'; // 裝甲車
     if (mk === 'heli') return 'heli'; // 武裝直升機、運輸機
     if (mk === 'drone') return 'drone'; // 導彈無人機、布雷、修理

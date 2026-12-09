@@ -647,6 +647,8 @@ for (const [key, label, carrier, palKey = 'player', sc = 1] of [
   ['hexcart', '六足砲車', { head: 'h_scan', core: 'c_std', arms: 'a_std', legs: 'l_qd' }, 'hk_a', 0.6],
   // 四足的小型機：骨架借四足的零件；區塊照建模尺寸（高 10 m），整台 ×0.4＝使用者指定的 4 m。機身兩側的莢艙可以換成武器或設備
   ['quaddrone', '四足小型機', { head: 'h_scan', core: 'c_std', arms: 'a_std', legs: 'l_qd' }, 'qd_a', 0.4],
+  // 三足的機體：骨架借四足的零件（前面兩隻腳；後面中央那一隻是外殼自己多建的）；區塊照建模尺寸（高 10 m），整台 ×0.5＝使用者指定的 5 m
+  ['trike', '三足機', { head: 'h_scan', core: 'c_std', arms: 'a_std', legs: 'l_qd' }, 'tk_a', 0.5],
 ]) {
   const T = PROC_SHELLS[key];
   // o＝buildMech 另外的選項（shellHead：頭換掉或拆下來）
@@ -749,6 +751,11 @@ for (const [key, label, carrier, palKey = 'player', sc = 1] of [
     });
     continue;
   }
+  // 小手的外殼（三足的機體）：手很小，不列持武器的
+  if (T.tri) {
+    mk('mech', '整台', '前面的兩隻小手是手臂；三隻腳靠輪子滾動；下方的動作按鈕可以看目前的機甲動作', bare);
+    continue;
+  }
   mk('mech', '整台（空手）', '下方的動作按鈕可以看目前的機甲動作', bare);
   mk('armed', '整台（持武器）', '看握點與射擊、近戰的動作', {
     ...START_ASM,
@@ -761,7 +768,18 @@ for (const [key, label, carrier, palKey = 'player', sc = 1] of [
 }
 
 // ---------- 完整機甲 ----------
-const addMech = (key, name, asm, palKey, scale, note = '', boss = false, shell = null, shellHead) =>
+const addMech = (
+  key,
+  name,
+  asm,
+  palKey,
+  scale,
+  note = '',
+  boss = false,
+  shell = null,
+  shellHead,
+  shellSide,
+) =>
   add({
     id: `mech/${key}`,
     cat: 'mech',
@@ -771,10 +789,11 @@ const addMech = (key, name, asm, palKey, scale, note = '', boss = false, shell =
     asm,
     shell, // 整台的外殼（模型庫的檢視窗照零件組合重組時要帶上：library/stage.js 的 prepareMech）
     shellHead, // 外殼的頭換成別的武器（四足的砲車）
+    shellSide, // 外殼的兩側換成別的設備（四足的小型機）
     gameScale: scale,
     spec: boss ? 'mech-boss' : 'mech',
     noGlb: true,
-    build: (k) => wholeRig(buildMech(asm, pal(k), 1, shell ? { shell, shellHead } : {}), scale),
+    build: (k) => wholeRig(buildMech(asm, pal(k), 1, shell ? { shell, shellHead, shellSide } : {}), scale),
   });
 addMech('player', 'KEYSTONE（玩家初始機）', START_ASM, 'player', 1);
 for (const [key, r] of Object.entries(AC_ROSTER)) {
@@ -801,7 +820,18 @@ BOSS_DEFS.forEach((b) => {
 Object.entries(ENEMY_TYPES).forEach(([key, d], i) => {
   if (d.roster || d.modelKind || !d.gen) return;
   const asm = withRng(1000 + i, () => d.gen());
-  addMech('enemy_' + key, d.name, asm, d.pal, d.scale, '量產敵機', false, d.shell || null);
+  addMech(
+    'enemy_' + key,
+    d.name,
+    asm,
+    d.pal,
+    d.scale,
+    '量產敵機',
+    false,
+    d.shell || null,
+    d.shellHead,
+    d.shellSide,
+  );
   // 外觀的變化（looks：配色與肩上的武器；步行砲台）各列一台
   for (const lk of d.looks || [])
     addMech(
@@ -819,7 +849,18 @@ Object.entries(ENEMY_TYPES).forEach(([key, d], i) => {
 // 地圖專屬敵人裡用整台外殼的（四足的砲車：壩頂巡邏砲車、冰面滑行砲車、高壓水砲車）
 for (const [key, d] of Object.entries(FOES))
   if (d.shell && d.gen)
-    addMech('foe_' + key, d.name, d.gen(), d.pal, d.scale, '地圖專屬敵人', false, d.shell, d.shellHead);
+    addMech(
+      'foe_' + key,
+      d.name,
+      d.gen(),
+      d.pal,
+      d.scale,
+      '地圖專屬敵人',
+      false,
+      d.shell,
+      d.shellHead,
+      d.shellSide,
+    );
 
 // ---------- 非機甲敵人／載具 ----------
 // 會動的部位拆成區塊（vehicle-models.js）：完整載具只預覽區塊組合的結果（parts），GLB 放到各區塊的格子
@@ -1571,6 +1612,18 @@ const RETIRED = {
   'vehicle/foe_smoker': '煙幕投射車換成四足砲車（mech/foe_smoker）',
   'vehicle/foe_fueler': '燃料洩漏車換成四足砲車（mech/foe_fueler）',
   'vehicle/foe_cart': '炸藥礦車換成四足砲車（mech/foe_cart）',
+  // 無人機換成四足的小型機（data/foe-drone.js）
+  'vehicle/swarm': '導彈無人機換成四足小型機（mech/enemy_swarm）',
+  'vehicle/minelayer': '布雷無人機換成四足小型機（mech/enemy_minelayer）',
+  'vehicle/repair': '修理無人機換成四足小型機（mech/enemy_repair）',
+  'vehicle/foe_jammer': '沙暴干擾機換成四足小型機（mech/foe_jammer）',
+  'vehicle/foe_crystal_drone': '結晶寄生無人機換成四足小型機（mech/foe_crystal）',
+  'vehicle/foe_eel_drone': '電鰻無人機換成四足小型機（mech/foe_eel）',
+  'vehicle/foe_netter': '拋網無人機換成四足小型機（mech/foe_netter）',
+  'vehicle/foe_boomer': '迴旋刃無人機換成四足小型機（mech/foe_boomer）',
+  'vehicle/foe_rammer': '衝撞無人機換成四足小型機（mech/foe_rammer）',
+  'vehicle/foe_spotter': '艦橋觀測無人機換成四足小型機（mech/foe_spotter）',
+  'vehicle/foe_magmadrone': '熔岩潛行無人機換成四足小型機（mech/foe_magmadrone）',
 };
 for (const e of entries) {
   const k = Object.keys(RETIRED).find((id) => e.id === id || e.id.startsWith(id + '/'));
@@ -1584,6 +1637,7 @@ const SHELL_USE = {
   quadcannon: '步行砲台',
   quadcart: '冰面滑行砲車、煙幕投射車、燃料洩漏車、炸藥礦車',
   hexcart: '裝甲車、壩頂巡邏砲車、高壓水砲車、魚叉拖車',
+  quaddrone: '偵察機、導彈／布雷／修理無人機與各地圖專屬的無人機（共 12 種）',
 };
 for (const e of entries) {
   const m = /^temp\/([a-z0-9]+)_/.exec(e.id);

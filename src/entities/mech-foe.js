@@ -1081,7 +1081,7 @@ Object.assign(MechEntity.prototype, {
           SFX.loopAt('foe_missilerack_flight' + pj.sfxId, '@foe_missilerack_flight', 0.8, 1, pj.pos);
       }
     // 沙暴干擾機：本機的玩家進入干擾範圍（鎖定距離減半，player.js 的 lockReach）
-    if (o.vehKey === 'jammer') {
+    if (o.vehKey === 'jammer' || o.foe === 'jammer') {
       const me = g.player;
       const inJam = !!me && !me.dead && me.pos.distanceTo(this.pos) < 25 * DS;
       if (inJam && !this.sfxJam) SFX.aiPlay('foe_jammer_jam', 0.8, 1, 0.05, 1, null, 'ui');

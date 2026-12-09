@@ -1,6 +1,7 @@
 // 地圖專屬敵人（E1 組）：火山熔爐帶（主線第 7 章；docs/campaign-expansion-design.md 第 10 節）。欄位同 data/foes.js 的 FOES。
 // 行為在 entities/mech-foe-e1.js，模型在 render/foe-models-e1.js。res＝[實彈, 爆發, 能量] 的額外減傷（−0.25＝弱點）。
 
+import { qdrone } from './foe-drone.js';
 const HEAVY = {
   head: 'h_hv',
   core: 'c_hv',
@@ -79,22 +80,19 @@ export const FOES_E1 = {
     cost: 2,
     max: 3,
     name: '熔岩潛行無人機',
-    pal: 'xylemdrone',
-    scale: 1,
+    pal: 'qd_magma',
     hpMul: 0.4,
     dmgMul: 0.7,
     stabMul: 0.8,
     ai: 'magmadrone',
-    modelKind: 'boss',
-    vehKey: 'magmadrone',
-    radius: 1.4,
     wantDist: 26,
     speedMul: 1.2,
     turnRate: 3,
     res: [-0.25, 0, 0.2],
     intro:
       '熔岩潛行無人機：潛在地下時打不到，浮出來射一輪熔岩彈就再潛下去——看到地面冒火光就準備，浮出的那一下打它',
-    gen: () => ({ ...MID, legs: 'l_bp2', rarm: 'w_mg' }),
+    // 四足的小型機：右側原本的機槍
+    ...qdrone({ ...MID, legs: 'l_bp2' }, { r: 'w_mg' }),
   },
   bellows: {
     theme: 'volcano',

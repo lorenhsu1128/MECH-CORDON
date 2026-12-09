@@ -22,7 +22,11 @@ Object.assign(Game.prototype, {
     const base = r ? Math.min(p.stats.lockRange, r) : p.stats.lockRange;
     // 沙暴干擾機（data/foes.js）75 m 內：鎖定距離減半
     const jam = (this.enemies || []).some(
-      (e) => !e.dead && e.opts && e.opts.vehKey === 'jammer' && e.pos.distanceTo(p.pos) < 25 * DS,
+      (e) =>
+        !e.dead &&
+        e.opts &&
+        (e.opts.vehKey === 'jammer' || e.opts.foe === 'jammer') && // 沙暴干擾機（換成四足的小型機之後沒有 vehKey）
+        e.pos.distanceTo(p.pos) < 25 * DS,
     );
     return (jam ? base * 0.5 : base) * (this.bfLockK ? this.bfLockK(p) : 1); // Boss 改版：煙霧、全場變暗
   },

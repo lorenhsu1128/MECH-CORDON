@@ -555,6 +555,9 @@ const LABEL_COL = {
   b_shin: [0.9, 0.4, 0.5],
   b_foot: [0.4, 0.7, 0.3],
   m_thigh: [0.75, 0.9, 0.2],
+  c_thigh: [0.3, 0.3, 0.9],
+  c_shin: [0.9, 0.3, 0.6],
+  c_foot: [0.2, 0.2, 0.2],
   m_shin: [0.5, 0.2, 0.8],
   m_foot: [0.2, 0.45, 0.2],
   foot: [0.6, 0.6, 0.2],
@@ -905,6 +908,8 @@ if (!only) {
             hip_bl: mir(conn('body', 'hip_b')),
             // 六足（設定檔有 m_ 開頭的腳）：中間那一對
             ...(P.m_thigh ? { hip_mr: conn('body', 'hip_m'), hip_ml: mir(conn('body', 'hip_m')) } : {}),
+            // 三足（設定檔有 c_ 開頭的腳）：後面中央的那一隻
+            ...(P.c_thigh ? { hip_bc: conn('body', 'hip_c') } : {}),
           },
         }
       : {
@@ -935,6 +940,12 @@ if (!only) {
             ? {
                 mr_thigh: { knee: conn('m_thigh', 'knee_m') },
                 mr_qshin: { ankle: conn('m_shin', 'ankle_m') },
+              }
+            : {}),
+          ...(P.c_thigh
+            ? {
+                bc_thigh: { knee: conn('c_thigh', 'knee_c') },
+                bc_qshin: { ankle: conn('c_shin', 'ankle_c') },
               }
             : {}),
         }
