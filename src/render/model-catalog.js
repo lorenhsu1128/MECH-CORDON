@@ -637,13 +637,7 @@ for (const [key, label, carrier, palKey = 'player', sc = 1] of [
   ['heavy2', '重裝機型（第二台）', { head: 'h_hv', core: 'c_hv', arms: 'a_hv', legs: 'l_hv' }],
   ['trooper', '迷彩機型', { head: 'h_hv', core: 'c_hv', arms: 'a_hv', legs: 'l_hv' }, 'hoplite_a'],
   // 逆足的步行機：骨架借逆足機型的零件；區塊照建模尺寸（機槍轉正之後高 10.17 m），整台 ×0.59＝使用者指定的 6 m
-  [
-    'gunwalker',
-    '逆足步行機',
-    { head: 'h_scan', core: 'c_nat', arms: 'a_ml', legs: 'l_rj' },
-    'gunwalker',
-    0.59,
-  ],
+  ['gunwalker', '逆足步行機', { head: 'h_scan', core: 'c_nat', arms: 'a_ml', legs: 'l_rj' }, 'gw_mt', 0.59],
 ]) {
   const T = PROC_SHELLS[key];
   const mk = (id, name, note, asm) =>

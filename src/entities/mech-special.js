@@ -564,6 +564,13 @@ Object.assign(MechEntity.prototype, {
     if (s.jumpT > 0) r.hover = s.climb ? 2 : true;
   },
   // 開火：自己處理時回傳 true（一般武器迴圈略過）
+  // 頭頂的機槍（NPC_WEAPONS 的 headGun：逆足步行機，以 extraWeapons 掛在武器槽上，槍口在頭上）：
+  // 目標在射程內就照機槍的頻率開火（k＝壓制／看不到時的倍率）；和 AI 的種類無關，迫擊砲、榴彈、盾牌型也會開
+  headGunAI(dt, d, aimPos, pl, k) {
+    const w = this.weapons.lback;
+    if (!w || !w.def.headGun || k <= 0 || !this.canAct() || d > w.def.range + 2 * this.dk) return;
+    if (Math.random() < dt * 5.4 * k * (this.aiSkill || 1)) this.fire('lback', aimPos, pl);
+  },
   aiSpecialFire(dt, d, aimPos, pl) {
     const g = this.game,
       s = this.aiState;
@@ -581,9 +588,11 @@ Object.assign(MechEntity.prototype, {
             .add(new THREE.Vector3(rnd(-1.5, 1.5) * this.dk, 0, rnd(-1.5, 1.5) * this.dk));
           g.mortarShot(this, tp, { dmg: 560 * this.dmgMul, im: 760 * this.dmgMul, R: 5.5 * this.dk });
         }
-        const w = this.weapons.rarm;
-        if (w.def.type === 'bullet' && d < Math.min(30 * this.dk, w.def.range) && Math.random() < dt * 4)
-          this.fire('rarm', aimPos, pl);
+        for (const slot of ['rarm', 'larm']) {
+          const w = this.weapons[slot];
+          if (w.def.type === 'bullet' && d < Math.min(30 * this.dk, w.def.range) && Math.random() < dt * 4)
+            this.fire(slot, aimPos, pl);
+        }
         return true;
       }
       case 'minelayer': {

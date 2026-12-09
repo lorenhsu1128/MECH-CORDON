@@ -1080,19 +1080,29 @@ export const PALETTES = {
   },
 };
 for (const [k, n] of Object.entries(BEAST_PALS)) PALETTES['beast_' + k] = beastPal(n);
+// 逆足步行機的配色：主色（裝甲）＋點綴色，深淺兩階由主色算
+function gw(main, acc, joint = 0x33353a) {
+  const sh = (k) => {
+    const c = [(main >> 16) & 255, (main >> 8) & 255, main & 255].map((v) =>
+      Math.max(0, Math.min(255, Math.round(v * k))),
+    );
+    return (c[0] << 16) | (c[1] << 8) | c[2];
+  };
+  return { main, main2: sh(0.8), main3: sh(1.14), sub: sh(0.55), acc, joint, visor: acc, glow: acc };
+}
 // 重裝機甲 MAULER 的五種變化型（data/enemies.js 的 mauler_*）：突擊＝鐵灰藍、砲擊＝沙黃、格鬥＝暗紅、光束＝白與青、導彈＝橄欖綠
 Object.assign(PALETTES, {
-  // 逆足的步行機 gunwalker（暫時：模型庫的暫時分類）：來源 GLB 原本的外觀——白色的裝甲、深灰的機械結構、黃色的標示
-  gunwalker: {
-    main: 0xa9aba6,
-    main2: 0x8c8e89,
-    main3: 0xbcbeb8,
-    sub: 0x6c6e70,
-    acc: 0xe0b020,
-    joint: 0x33353a,
-    visor: 0xffd050,
-    glow: 0xffe080,
-  },
+  // 逆足的步行機（外殼 gunwalker）＝所有種類的步行機（MT；data/enemies.js 的 walker）：裝甲整台同一個色系 main、
+  // 機械結構與關節 joint、標示 acc。輕型＝灰白＋黃（來源 GLB 原本的顏色）、重型＝軍綠＋橘、突擊＝紅＋白、榴彈＝沙黃＋紅、
+  // 盾牌＝鋼藍＋黃、迫擊砲＝土褐＋青、重踏＝紫灰＋橘、指揮官＝黑＋金
+  gw_mt: gw(0xa9aba6, 0xe0b020),
+  gw_mth: gw(0x556238, 0xf08a20),
+  gw_shot: gw(0x9c3228, 0xf0f0ea),
+  gw_gren: gw(0xb0935a, 0xd83a20),
+  gw_shield: gw(0x44648a, 0xffc020),
+  gw_mortar: gw(0x76604a, 0x40c8f0),
+  gw_stomp: gw(0x5c4c70, 0xff8a20),
+  gw_cmd: gw(0x2e3036, 0xe8b830, 0x15161a),
   // 步兵機甲 HOPLITE 的五種變化型（data/enemies.js 的 hoplite_*；外殼 trooper：裝甲整台同一個色系 main、關節 joint、頭罩後半 acc）：
   // 步槍＝橄欖綠（來源 GLB 原本的顏色）、機槍＝鏽褐、斬擊＝灰黑＋橘、電戰＝海軍藍＋青、飛彈＝雪白＋紅
   hoplite_a: {
@@ -1224,7 +1234,9 @@ export const RIVAL_PALS = new Set(
 for (const k of Object.keys(BEAST_PALS)) RIVAL_PALS.add(PALETTES['beast_' + k]);
 // 重裝機甲 MAULER：變化型靠配色分辨（使用者要求每種不同配色），也不換成敵人配色
 for (const k of ['a', 'b', 'c', 'd', 'e']) RIVAL_PALS.add(PALETTES['mauler_' + k]);
-// 步兵機甲 HOPLITE 也一樣
+// 步兵機甲 HOPLITE、逆足的步行機（各種 MT）也一樣
+for (const k of ['mt', 'mth', 'shot', 'gren', 'shield', 'mortar', 'stomp', 'cmd'])
+  RIVAL_PALS.add(PALETTES['gw_' + k]);
 for (const k of ['a', 'b', 'c', 'd', 'e']) RIVAL_PALS.add(PALETTES['hoplite_' + k]);
 
 // 顏色的大致名稱（模型庫的配色選單用）：依色值（設計時挑的顏色）的色相／彩度／亮度命名；

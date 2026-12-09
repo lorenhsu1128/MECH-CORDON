@@ -28,7 +28,7 @@ import {
   sideProfile,
 } from './geometry.js';
 import { mechMats } from './materials.js';
-import { jointSetting, resolveConn, setProcJoints, withJoints } from './mech-joints.js';
+import { gltfToGame, jointSetting, resolveConn, setProcJoints, withJoints } from './mech-joints.js';
 import PLAYER_MECH from 'virtual:player-mech';
 import { matsOf } from './glb.js';
 import { providedModel } from './model-provider.js';
@@ -2406,6 +2406,24 @@ export function buildMech(asm, pal, scale = 1, opts = {}) {
   }
   bakeAll(root);
   muzzleNodes(arms, root);
+  // 外殼自帶的頭頂機槍（PROC_SHELLS 的 headGun＝它佔的武器槽；逆足步行機）：槍口、機匣、尾端的節點掛在頭上（跟著頭轉），
+  // 當成那個武器槽的槍口（MechEntity.muzzle 照肩上武器的節點用）；位置是外殼的關節設定 head.gun_*（頭的區塊座標）
+  const shl = ctx.shell && PROC_SHELLS[ctx.shell];
+  if (shl && shl.headGun && shl.joints.head) {
+    const A = arms[shl.headGun[0]];
+    for (const [n, key] of [
+      ['bmz', 'gun_tip'],
+      ['bmzMid', 'gun_mid'],
+      ['bmzRear', 'gun_rear'],
+    ]) {
+      const o = new THREE.Object3D();
+      o.name = 'headGun_' + key;
+      o.position.copy(gltfToGame(shl.joints.head[key]).p);
+      head.add(o);
+      A[n] = o;
+    }
+    A.headGun = true;
+  }
   // 建立時的站姿（腿的關節角度），自動貼地以這個姿勢量測
   for (const L of legs) L.pose0 = legJoints(L).map((o) => o.rotation.clone());
   if (type === 'quad') quadRest(legs, legsG);

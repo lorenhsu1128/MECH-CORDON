@@ -893,6 +893,11 @@ if (!only) {
       ? { r_shin: { hock: conn('shin', 'hock') }, r_meta: { ankle: conn('meta', 'ankle') } }
       : { r_shin: { ankle: conn('shin', 'ankle') } }),
   };
+  // 頭頂自帶的武器（EXTRA.headGun＝{ tip 槍口, mid 機匣, rear 尾端 }：頭的區塊座標、公尺）
+  if (X.headGun)
+    joints.head = Object.fromEntries(
+      ['tip', 'mid', 'rear'].map((k) => ['gun_' + k, { p: X.headGun[k], r: [0, 0, 0] }]),
+    );
   for (const k of ['upper', 'fore', 'hand', 'thigh', 'shin', ...(P.meta ? ['meta'] : [])])
     joints['l_' + k] = Object.fromEntries(Object.entries(joints['r_' + k]).map(([n, c]) => [n, mir(c)]));
   fs.writeFileSync(path.join(OUT, 'joints.json'), JSON.stringify(joints, null, 1) + '\n');

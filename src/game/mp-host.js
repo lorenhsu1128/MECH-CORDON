@@ -55,6 +55,7 @@ Object.assign(Game.prototype, {
       partKind: o.partKind || null,
       gr: o.grunt ? 1 : 0, // 雜兵：機甲外觀照舊用程式模型（mechSource）
       sh: o.shell || undefined, // 整台的外殼（buildMech 的 opts.shell：重裝機甲 MAULER）
+      sa: o.statAsm || undefined, // 數值照另一組身體零件算（逆足步行機）
       radius: o.radius || null,
       turnRate: e.turnRate,
       hpMul: o.hpMul || 1,

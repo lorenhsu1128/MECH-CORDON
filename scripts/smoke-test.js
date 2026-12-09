@@ -3503,6 +3503,173 @@ async function testMauler(browser, base, F = SHELL_FOES.mauler) {
   await ctx.close();
 }
 
+// 逆足的步行機（使用者提供的整台 GLB 重建的外殼 gunwalker）取代所有種類的步行機（MT）：八種各自的配色與左右手不同的武器、
+// 頭頂的機槍每種都有而且會開火（子彈從頭上的槍口出來）、高 6 m、數值（AP、穩定）照原本的身體零件
+async function testWalker(browser, base) {
+  console.log('逆足步行機：八種步行機的外殼、配色、左右手武器、頭頂機槍');
+  const { ctx, page } = await newPage(browser, 'walker');
+  await page.goto(base + '?test');
+  check(await waitVisible(page, 'title'), '標題畫面顯示');
+  await newCareer(page);
+  await page.waitForFunction(() => window.__game.state === 'garage');
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.save.level = 2; // 等級 3 是 Boss 關
+    g.startMission();
+  });
+  await page.waitForFunction(() => {
+    const g = window.__game;
+    return g.state === 'play' && g.player && g.warmWorld === g.world && !g.warmBusy;
+  });
+  await freezeLoop(page);
+  const V = ['mt', 'mth', 'mt_shot', 'mt_gren', 'mt_shield', 'mt_mortar', 'mt_stomp', 'mt_cmd'];
+  const v = await page.evaluate((V) => {
+    const g = window.__game;
+    for (const e of g.enemies) e.cleanup();
+    g.enemies = [];
+    g.waves = [];
+    g.wavePend = null;
+    g.encGroups = null;
+    g.guardPend = null;
+    const p = g.player;
+    p.hp = p.maxHp = 1e7;
+    const out = V.map((t, i) => {
+      const at = p.pos.clone().add(new THREE.Vector3((i - 3.5) * 10, 0, -22 - Math.abs(i - 3.5) * 1.5));
+      at.y = g.world.groundAt(at.x, at.z, 999);
+      const e = g.spawnType(t, 1, 1, at, 1);
+      e.pos.copy(at);
+      e.mesh.position.copy(at);
+      e.yaw = Math.PI;
+      e.mesh.rotation.y = Math.PI;
+      e.mesh.updateMatrixWorld(true);
+      // 機體的高度（不含手上的武器：只量頭、核心、腳的網格太麻煩，改量頭頂機槍的槍口與整體外框）
+      const bx = new THREE.Box3().setFromObject(e.mesh);
+      const mz = e.muzzle('lback');
+      const rec = g.net && g.net.spawnReg ? g.net.spawnReg[e.id] : null;
+      const W = e.weapons;
+      return {
+        t: e.etype,
+        shell: e.opts.shell,
+        pal: e.opts.palKey,
+        col: e.pal.main,
+        r: W.rarm.def.id,
+        l: W.larm.def.id,
+        hg: W.lback.def.id,
+        hgHead: !!W.lback.def.headGun,
+        mzH: +(mz.y - at.y).toFixed(1), // 槍口離地
+        mzFwd: +Math.hypot(mz.x - at.x, mz.z - at.z).toFixed(1), // 槍口在機體前方多遠
+        h: +(bx.max.y - at.y).toFixed(1),
+        foot: +(bx.min.y - at.y).toFixed(2),
+        rj: !!(e.model.legs && e.model.legs[0] && e.model.legs[0].hock),
+        ap: e.maxHp,
+        sa: !!e.opts.statAsm,
+        legs: e.stats.parts.legs.id,
+        core: e.stats.parts.core.id,
+        sh: rec ? rec.sh : undefined,
+        rsa: rec ? !!rec.sa : undefined,
+      };
+    });
+    window.__ws = g.enemies.slice();
+    return out;
+  }, V);
+  check(
+    v.every((x, i) => x.t === V[i] && x.shell === 'gunwalker' && x.rj),
+    `八種步行機都用逆足步行機的外殼、逆關節的腳（${v.map((x) => x.shell).join('、')}）`,
+  );
+  check(
+    new Set(v.map((x) => x.pal)).size === 8 && new Set(v.map((x) => x.col)).size === 8,
+    `八種各自的配色（${v.map((x) => x.pal).join('、')}）`,
+  );
+  check(
+    v.every((x) => x.r !== x.l && !/none|fist/.test(x.r) && !/none|fist/.test(x.l)) &&
+      new Set(v.map((x) => x.r + '+' + x.l)).size === 8,
+    `左右手的武器不同、八種的組合都不一樣（${v.map((x) => x.r + '／' + x.l).join('；')}）`,
+  );
+  check(
+    v.every((x) => x.hg === 'nw_hmg' && x.hgHead && x.mzH > 4.5 && x.mzH < 6.3 && x.mzFwd > 1.5),
+    `每種都有頭頂的機槍，槍口在頭上（離地 ${v.map((x) => x.mzH).join('／')} m、機體前方 ${v[0].mzFwd} m）`,
+  );
+  check(
+    v.every((x) => Math.abs(x.foot) < 0.3 && x.h > 5.5),
+    `腳貼地、整體高度（含手上的武器）${v.map((x) => x.h).join('／')} m`,
+  );
+  check(
+    v.every((x) => x.sa && x.legs === 'l_rj' && x.sh === 'gunwalker' && x.rsa) &&
+      v[1].core === 'c_hv' &&
+      v[1].ap > v[0].ap * 2,
+    `數值照原本的身體零件（重型 AP ${v[1].ap}、輕型 ${v[0].ap}；腳的零件照骨架 ${v[0].legs}），生成紀錄帶外殼與數值用的零件`,
+  );
+  await page.evaluate(() => window.__pump(0.3));
+  await page.screenshot({ path: 'test-results/walker.png' });
+  // 頭頂的機槍會開火：子彈從頭上的槍口出來（記錄每一次 fire('lback') 的槍口高度）
+  const fight = await page.evaluate(() => {
+    const g = window.__game,
+      p = g.player;
+    const cnt = {},
+      arm = {};
+    let minH = 99;
+    for (const e of window.__ws) {
+      const f0 = e.fire.bind(e);
+      e.fire = (slot, ...a) => {
+        const ok = f0(slot, ...a);
+        if (ok !== false && slot === 'lback') {
+          cnt[e.etype] = (cnt[e.etype] || 0) + 1;
+          minH = Math.min(minH, e.muzzle('lback').y - e.pos.y);
+        }
+        if (ok !== false && slot.endsWith('arm')) arm[e.etype + ':' + slot] = 1;
+        return ok;
+      };
+    }
+    const p0 = window.__ws.map((e) => e.pos.clone());
+    const hp0 = p.hp;
+    window.__pump(12);
+    const moved = window.__ws.filter((e, i) => e.pos.distanceTo(p0[i]) > 2).length;
+    const ok = window.__ws.every((e) => [e.pos.x, e.pos.y, e.pos.z, e.yaw].every(Number.isFinite));
+    const e = window.__ws.find((x) => !x.dead);
+    e.takeDamage(1e9, 0, p, e.pos.clone());
+    window.__pump(2);
+    return {
+      cnt,
+      arms: Object.keys(arm).length,
+      minH: +minH.toFixed(1),
+      moved,
+      ok,
+      dmg: Math.round(hp0 - p.hp),
+      dead: e.dead,
+    };
+  });
+  const fired = Object.keys(fight.cnt).length;
+  check(
+    fired >= 6 && fight.minH > 4,
+    `交戰 12 秒：${fired} 種步行機用頭頂的機槍開過火（${JSON.stringify(fight.cnt)}），槍口最低離地 ${fight.minH} m`,
+  );
+  check(
+    fight.ok && fight.moved >= 4 && fight.dmg > 0 && fight.arms >= 6,
+    `${fight.moved} 台移動了、手上的武器開過火的有 ${fight.arms} 把、玩家受到 ${fight.dmg} 傷害`,
+  );
+  check(fight.dead, '擊破一台');
+  await thawLoop(page);
+  if (fs.existsSync(LIBRARY)) {
+    await page.goto(base + 'model-library.html?test#mech/enemy_mt_cmd');
+    await page.waitForFunction(
+      () => window.__inspect && window.__inspect.bodyRig && window.__inspect.bodyRig(),
+      null,
+      { timeout: 30000 },
+    );
+    await wait(800);
+    const lib = await page.evaluate(() => {
+      const rig = window.__inspect.bodyRig();
+      const bst = Object.entries(rig.pieces || {}).find(([k]) => k.startsWith('booster/'));
+      return { bst: bst ? bst[1].children.length : -1, rj: !!(rig.legs && rig.legs[0] && rig.legs[0].hock) };
+    });
+    check(
+      lib.bst === 0 && lib.rj,
+      `模型庫的量產敵機 mech/enemy_mt_cmd 顯示的是逆足步行機的外殼（背包推進器的網格 ${lib.bst} 個）`,
+    );
+  }
+  await ctx.close();
+}
+
 async function testModelSrc(browser, base) {
   console.log('模型的來源：預設程式模型、設定切換成模型組');
   const { ctx, page } = await newPage(browser, 'modelsrc', { realDefaults: true });
@@ -32196,7 +32363,8 @@ async function testHitReact(browser, base) {
       const pl = g.player;
       pl.hp = pl.maxHp = 1e8;
       for (const e of g.enemies) e.pos.set(900, -80, 900);
-      const tg = g.spawnType('mt', 1, 1);
+      // 人形機甲的代表：步兵機甲 HOPLITE（手臂在身體兩側；步行機換成逆足步行機之後側面打到的是腿與機艙，不是手臂）
+      const tg = g.spawnType('hoplite_a', 1, 1);
       tg.ai = 'none';
       const K = pl.dk;
       tg.pos.set(pl.pos.x, g.world.groundAt(pl.pos.x, pl.pos.z - 26 * K, pl.pos.y + 20), pl.pos.z - 26 * K);
@@ -32363,7 +32531,8 @@ async function testHitReact(browser, base) {
       K = pl.dk;
     g.state = 'hr-test';
     const out = {};
-    for (const type of ['mth', 'strider', 'tank', 'heli', 'swarm']) {
+    // 戰車腳的機甲＝固定砲台（重型步行機換成逆足步行機之後不是戰車腳了）
+    for (const type of ['turret', 'strider', 'tank', 'heli', 'swarm']) {
       const e = g.spawnType(type, 1, 1);
       e.ai = 'none';
       const home = new THREE.Vector3(pl.pos.x + 30 * K, 0, pl.pos.z - 30 * K);
@@ -39659,6 +39828,7 @@ const STEPS = [
   ['testModelSrc', (c) => testModelSrc(c.browser, c.base)], // 模型的來源（預設程式模型／模型組）
   ['testMauler', (c) => testMauler(c.browser, c.base)], // 重裝機甲 MAULER（整台 GLB 重建的外殼接成敵人）
   ['testHoplite', (c) => testMauler(c.browser, c.base, SHELL_FOES.hoplite)], // 步兵機甲 HOPLITE（同一套機制的第二個家族）
+  ['testWalker', (c) => testWalker(c.browser, c.base)], // 逆足步行機取代所有種類的步行機（MT）、頭頂機槍
   ['testViewTr', (c) => testViewTr(c.browser, c.base)], // 視角切換（game/view-tr.js）
   ['testMaps', (c) => testMaps(c.browser, c.base + '?test')],
   ['testDestruct', (c) => testDestruct(c.browser, c.base + '?test')],

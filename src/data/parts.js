@@ -1667,6 +1667,32 @@ export const CONSUMABLES = [
   },
 ];
 PARTS.consumable = CONSUMABLES;
+// 敵人專用的武器：不是零件（不在 PARTS 裡：商店、機甲庫、模型庫的清單與隨機組裝都看不到），partById／weaponById 找得到，
+// 生成敵人時以 extraWeapons 掛在武器槽上。headGun＝外殼自帶的頭頂機槍（逆足步行機：槍口在頭上，MechEntity.headGunAI 開火）
+export const NPC_WEAPONS = [
+  {
+    id: 'nw_hmg',
+    name: '頭頂機槍',
+    type: 'bullet',
+    headGun: true,
+    ideal: 26,
+    direct: 1.2,
+    hitR: 0.3,
+    dmg: 30,
+    impact: 36,
+    rof: 0.1,
+    mag: 20,
+    ammo: 99999,
+    reload: 2.4,
+    range: 46,
+    speed: 120,
+    spread: 0.085,
+    weight: 0,
+    en: 0,
+    price: 0,
+    color: 0xffe0a0,
+  },
+];
 // 彈藥耗盡後的拳擊（丟棄槍械後自動切換）
 export const FIST_DEF = {
   id: 'w_fist',
@@ -1849,7 +1875,7 @@ function scaleWeapon(d) {
   for (const p of [...PARTS.arm, FIST_DEF])
     if (p.combo && !(p.moves || []).some((m) => m.id === 'bash'))
       (p.moves = p.moves || []).push({ ...SHIELD_BASH });
-  for (const p of [...PARTS.arm, ...PARTS.back]) scaleWeapon(p);
+  for (const p of [...PARTS.arm, ...PARTS.back, ...NPC_WEAPONS]) scaleWeapon(p);
   scaleWeapon(FIST_DEF);
 })();
 export const SLOTS = [
@@ -1920,7 +1946,11 @@ export function usesAmmo(d) {
   return !!d && !NO_AMMO.has(d.type) && !d.enShot && d.mag > 0;
 }
 export function partById(cat, id) {
-  return PARTS[cat].find((p) => p.id === id) || PARTS[cat][0];
+  return (
+    PARTS[cat].find((p) => p.id === id) ||
+    ((cat === 'arm' || cat === 'back') && NPC_WEAPONS.find((p) => p.id === id)) ||
+    PARTS[cat][0]
+  );
 }
 export function asmParts(asm) {
   return {
@@ -2047,7 +2077,7 @@ export function weaponById(id) {
   if (!id) return null;
   if (!WEAPON_MAP) {
     WEAPON_MAP = new Map();
-    for (const w of [...PARTS.arm, ...PARTS.back, FIST_DEF]) WEAPON_MAP.set(w.id, w);
+    for (const w of [...PARTS.arm, ...PARTS.back, ...NPC_WEAPONS, FIST_DEF]) WEAPON_MAP.set(w.id, w);
   }
   return WEAPON_MAP.get(id) || null;
 }

@@ -153,7 +153,14 @@ export class MechEntity {
     this.asm = asm;
     this.pal = pal;
     this.pm = opts.pilot || null; // 駕駛員技能加成（computePilotMods 的結果），敵人與友軍為 null
-    this.stats = applyPilotStats(asmStats(asm), this.pm);
+    let st0 = asmStats(asm);
+    // opts.statAsm：數值照另一組身體零件算（外觀換成整台外殼的敵人：骨架的零件換了，AP、穩定、速度、防禦照原本的零件，
+    // 強度不變）；腳的零件（類型、跳躍、腳步聲）照骨架的
+    if (opts.statAsm) {
+      const b = asmStats({ ...asm, ...opts.statAsm });
+      st0 = { ...b, parts: { ...b.parts, legs: st0.parts.legs } };
+    }
+    this.stats = applyPilotStats(st0, this.pm);
     this.opts = opts;
     this.res = opts.res || null; // 弱點：[實彈, 爆發, 能量] 的額外減傷
     this.laserK = opts.laserK || 1; // 雷射類武器打它的傷害倍率（地圖專屬敵人的 laserK，例如 0.3）
@@ -829,7 +836,8 @@ export class MechEntity {
     const dir = targetPos.clone().sub(muzzle).normalize();
     // 玩家操作的機體用武器的數值；電腦（敵人、友軍）乘 npcK，武器調強時敵人的威脅不跟著變
     const pilot = this.pilotEnt();
-    const dk = pilot ? 1 : d.npcK || 1;
+    // opts.slotDmg＝{ 武器槽: 倍率 }：這個武器槽的傷害另外乘（逆足步行機多出來的副武器：手上的第二把與頭頂的機槍壓低，總火力不變）
+    const dk = pilot ? 1 : (d.npcK || 1) * ((this.opts.slotDmg && this.opts.slotDmg[slot]) || 1);
     const pwN = pwK === 'slug' ? d.pellets || 1 : 1; // 獨頭彈＝所有彈丸合成一發
     const arK = pilot && w.arN > 0 && !noBonus ? FEEL.AR_DMG : 1; // 主動裝填成功的彈匣（mech-feel.js）
     const lgK = this.pm ? this.lgShotK(d, w) : 1; // 模組「補給回收」、極致技能「終彈」（mech-legend.js）
@@ -2020,7 +2028,7 @@ export class MechEntity {
         if (a2 > THREE.MathUtils.degToRad(st.arc) / 2) continue;
         m.hit.add(t.id);
         const hp = t.shape ? near : t.center().lerp(c, 0.3);
-        const mk = m.spdK || 1; // 衝刺斬的速度加成
+        const mk = (m.spdK || 1) * ((this.opts.slotDmg && this.opts.slotDmg[m.slot]) || 1); // 衝刺斬的速度加成 × 武器槽的傷害倍率（opts.slotDmg）
         const wgt = meleeWeight(d, st),
           sw = meleeSwingOf(st);
         if (t.isProp) {
@@ -4297,6 +4305,8 @@ export class MechEntity {
         this.move(dt, wish, hover, qb, ab, null);
         return;
       }
+      // 頭頂的機槍（逆足步行機）：不管哪一種 AI 都會開火；壓制時少開、看不到時不開（mech-special.js）
+      this.headGunAI(dt, d, aimPos, pl, !sn ? 1 : blind ? 0 : sup ? SUP_FIRE : 1);
       // 特殊敵人自己處理開火（迫擊砲、布雷、修理、護盾、運輸機）
       if (this.aiSpecialFire(sdt, d, aimPos, pl)) {
         this.move(dt, wish, hover, qb, ab, null);
@@ -4384,6 +4394,7 @@ export class MechEntity {
       for (const slot of ['rarm', 'larm', 'rback', 'lback']) {
         const w = this.weapons[slot];
         if (w.def.type === 'none' || w.def.type === 'shield' || !allow(w.def.type)) continue;
+        if (w.def.headGun) continue; // 頭頂的機槍：上面的 headGunAI 開過了
         const inR = d < w.def.range * (this.isBoss ? 1.2 : 1) + 2 * K;
         if (!inR) continue;
         if (w.def.type === 'emp') {
@@ -4402,8 +4413,9 @@ export class MechEntity {
           if (Math.random() < dt * 0.45 * fk) this.fire(slot, aimPos, pl);
           continue;
         }
-        if (this.ai === 'mt_gren') {
-          if (w.def.type === 'grenade' && Math.random() < dt * 0.8) this.fire(slot, aimPos, pl);
+        // 榴彈型：榴彈照它自己的頻率；其他的武器（手上的）照一般的規則
+        if (this.ai === 'mt_gren' && w.def.type === 'grenade') {
+          if (Math.random() < dt * 0.8) this.fire(slot, aimPos, pl);
           continue;
         }
         if (w.def.type === 'laser' && w.def.chargeT > 0 && this.ai === 'ac') {

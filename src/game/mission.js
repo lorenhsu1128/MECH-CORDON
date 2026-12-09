@@ -762,6 +762,8 @@ Object.assign(Game.prototype, {
         modelKind: d.modelKind,
         vehKey: d.vehKey,
         shell: d.shell, // 整台的外殼（重裝機甲 MAULER）
+        statAsm: d.statAsm, // 數值照另一組身體零件算（逆足步行機：MechEntity 的 opts.statAsm）
+        slotDmg: d.slotDmg, // 各武器槽的傷害倍率（逆足步行機的副武器）
         cargo: d.cargo,
         radius: d.radius,
         turnRate: d.turnRate,
