@@ -46,6 +46,16 @@ import { p_tmp_quadcannon_fr_qfootPrims } from './tmp_quadcannon_fr_qfoot.js';
 import { p_tmp_quadcannon_br_thighPrims } from './tmp_quadcannon_br_thigh.js';
 import { p_tmp_quadcannon_br_qshinPrims } from './tmp_quadcannon_br_qshin.js';
 import { p_tmp_quadcannon_br_qfootPrims } from './tmp_quadcannon_br_qfoot.js';
+import { TMP_QUADCART_JOINTS } from './tmp_quadcart_joints.js';
+import { p_tmp_quadcart_bodyPrims } from './tmp_quadcart_body.js';
+import { p_tmp_quadcart_corePrims } from './tmp_quadcart_core.js';
+import { p_tmp_quadcart_headPrims } from './tmp_quadcart_head.js';
+import { p_tmp_quadcart_fr_thighPrims } from './tmp_quadcart_fr_thigh.js';
+import { p_tmp_quadcart_fr_qshinPrims } from './tmp_quadcart_fr_qshin.js';
+import { p_tmp_quadcart_fr_qfootPrims } from './tmp_quadcart_fr_qfoot.js';
+import { p_tmp_quadcart_br_thighPrims } from './tmp_quadcart_br_thigh.js';
+import { p_tmp_quadcart_br_qshinPrims } from './tmp_quadcart_br_qshin.js';
+import { p_tmp_quadcart_br_qfootPrims } from './tmp_quadcart_br_qfoot.js';
 import { EYE_COLS, withEyes } from './head_eyes.js';
 import { FOOT_EXTRA, FOOT_WHEELS, mirrorWheels, stripWheels } from './foot_wheels.js';
 import { p_head_h_spdPrims, p_head_h_spdCols } from './head_h_spd.js';
@@ -364,5 +374,32 @@ export const PROC_SHELLS = {
     },
     TMP_QUADCANNON_JOINTS,
     { headGun: 'lback', armGun: 'nw_acan' },
+  ),
+  // 四足的砲車（tools/mech-src/quadcart）：四足、沒有手臂（上臂、前臂、手都是空的：noArms）、頭＝機身前下方的主砲。
+  // 主砲可以換：buildMech 的 opts.shellHead＝heads 的鍵（各地圖專屬的武器，接成敵人時加在這裡），'none'＝拆下來。
+  // 各地圖專屬的砲車的外觀（data/foes.js 的 patrol／skater、foes-b2.js 的 watercannon）
+  quadcart: shell(
+    { body: p_tmp_quadcart_bodyPrims, core: p_tmp_quadcart_corePrims, head: p_tmp_quadcart_headPrims },
+    {
+      upper: [],
+      fore: [],
+      hand: [],
+      fr_thigh: p_tmp_quadcart_fr_thighPrims,
+      fr_qshin: p_tmp_quadcart_fr_qshinPrims,
+      fr_qfoot: p_tmp_quadcart_fr_qfootPrims,
+      br_thigh: p_tmp_quadcart_br_thighPrims,
+      br_qshin: p_tmp_quadcart_br_qshinPrims,
+      br_qfoot: p_tmp_quadcart_br_qfootPrims,
+    },
+    TMP_QUADCART_JOINTS,
+    {
+      headGun: 'lback',
+      noArms: true,
+      // 可以換的頭（各地圖專屬的武器）：{ slot＝現成武器的程式模型, scale }
+      heads: {
+        mg: { slot: 'weapon/w_mg/r', scale: 1.3 }, // 冰面滑行砲車：轉管機砲
+        water: { slot: 'weapon/w_bz/r', scale: 1.4 }, // 高壓水砲車：粗的水砲管
+      },
+    },
   ),
 };

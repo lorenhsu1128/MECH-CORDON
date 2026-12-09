@@ -141,12 +141,12 @@ export const DG_FOE = {
   lamp: 'fguard',
   bellows: 'fguard',
   underturret: 'fguard',
-  strider: 'fveh', // 壩頂巡邏砲車
-  skater: 'fveh',
+  strider: 'fwalk', // 壩頂巡邏砲車（四足的砲車：側跳）
+  skater: 'fwalk',
   kamikaze: 'fveh', // 炸藥礦車
   harpoon: 'fveh',
   smoker: 'fveh',
-  watercannon: 'fveh',
+  watercannon: 'fwalk',
   fueler: 'fveh',
   drill: 'fveh',
   sprayer: 'fwalk',

@@ -152,6 +152,7 @@ Object.assign(Game.prototype, {
       grunt: !!r.gr,
       shell: r.sh || undefined,
       statAsm: r.sa || undefined,
+      shellHead: r.shh || undefined,
       pilot: r.pm || null,
       af: r.af || 0, // 詞綴（data/affix.js）
     };

@@ -2,6 +2,8 @@
 // 欄位同 data/foes.js 的 FOES（由 FOES 尾端展開登記）；行為在 entities/mech-foe-b2.js，模型在 render/foe-models-b2.js。
 // res＝[實彈, 爆發, 能量] 的額外減傷（−0.25 弱點、＋0.2 抗性，data/attrs.js）。
 
+import { cart } from './foe-cart.js';
+
 const BASE = {
   head: 'h_hv',
   core: 'c_hv',
@@ -70,21 +72,18 @@ export const FOES_b2 = {
     cost: 2.5,
     max: 2,
     name: '高壓水砲車',
-    pal: 'mt',
-    scale: 1,
+    pal: 'qk_water',
     hpMul: 0.8,
     dmgMul: 0.7,
     stabMul: 1.8,
     ai: 'watercannon',
-    modelKind: 'boss',
-    vehKey: 'water_cannon',
-    radius: 2,
     wantDist: 26,
     speedMul: 0.7,
     turnRate: 1.8,
     res: [0.2, 0, -0.25],
     intro: '高壓水砲車：砲口冒出白霧後噴出水柱，傷害不高但衝擊極大、容易失衡——白霧出現就橫移躲開',
-    gen: () => ({ ...BASE }),
+    // 四足的砲車：主砲換成水砲管（水柱是它自己的行為，從砲口噴出來）
+    ...cart(BASE, { head: 'water' }),
   },
   turbine: {
     theme: 'dam',

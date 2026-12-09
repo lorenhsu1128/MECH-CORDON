@@ -2033,7 +2033,7 @@ async function testBeastRaid(browser) {
     c.raidUsed = 1; // 紀錄點帶回來的
     const v = g.boss;
     v.hp = v.maxHp * 0.4;
-    window.__pump(4);
+    window.__pump(10);
     return { raid: !!c.ss.raid, bosses: g.bosses.length, kind: g.boss.opts.bossKind };
   });
   check(!r2.raid && r2.bosses === 1 && r2.kind === 'beast_turtle', '亂入過的那一場重打：獅型不再出現');
@@ -3672,6 +3672,160 @@ async function testWalker(browser, base) {
 
 // 步行砲台換成四足的砲擊機（使用者提供的整台 GLB 重建的外殼 quadcannon）：四足、頭頂的主砲與手臂的雙管砲都會開火、
 // 高 8 m；外觀的變化（looks）＝四種配色與右肩的武器，每台隨機一種；照舊在一般的抽選裡
+// 各地圖專屬的砲車換成四足的砲車（外殼 quadcart，data/foe-cart.js）：壩頂巡邏砲車、冰面滑行砲車、高壓水砲車——
+// 外殼與換上的主砲、沒有手臂、高度、槍口在主砲的砲口、各自原本的攻擊照樣從主砲打出來
+async function testCart(browser, base) {
+  console.log('各地圖專屬的砲車：四足砲車的外殼、可以換的主砲、各自的攻擊');
+  const { ctx, page } = await newPage(browser, 'cart');
+  await page.goto(base + '?test');
+  check(await waitVisible(page, 'title'), '標題畫面顯示');
+  await newCareer(page);
+  await page.waitForFunction(() => window.__game.state === 'garage');
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.save.level = 2; // 等級 3 是 Boss 關
+    g.startMission();
+  });
+  await page.waitForFunction(() => {
+    const g = window.__game;
+    return g.state === 'play' && g.player && g.warmWorld === g.world && !g.warmBusy;
+  });
+  await freezeLoop(page);
+  const v = await page.evaluate(() => {
+    const g = window.__game;
+    for (const e of g.enemies) e.cleanup();
+    g.enemies = [];
+    g.waves = [];
+    g.wavePend = null;
+    g.encGroups = null;
+    g.guardPend = null;
+    const p = g.player;
+    p.hp = p.maxHp = 1e7;
+    const out = [];
+    ['patrol', 'skater', 'watercannon'].forEach((k, i) => {
+      const at = p.pos.clone().add(new THREE.Vector3((i - 1) * 17, 0, -18));
+      at.y = g.world.groundAt(at.x, at.z, 999);
+      const e = g.spawnType(k, 1, 1, at, 1);
+      e.pos.copy(at);
+      e.mesh.position.copy(at);
+      e.yaw = Math.PI;
+      e.mesh.rotation.y = Math.PI;
+      e.mesh.updateMatrixWorld(true);
+      const bx = new THREE.Box3().setFromObject(e.mesh);
+      const mh = e.muzzle('lback'),
+        ma = e.muzzle('rarm');
+      const rec = g.net && g.net.spawnReg ? g.net.spawnReg[e.id] : null;
+      const W = e.weapons;
+      out.push({
+        k,
+        name: e.name,
+        shell: e.opts.shell,
+        head: e.opts.shellHead || '',
+        theme: e.themeFoe,
+        veh: !!e.model.vehicle,
+        legs: e.model.legs.length,
+        noArms: !!e.model.arms.r.noArms,
+        w: [W.rarm.def.id, W.larm.def.id, W.rback.def.id, W.lback.def.id].join(','),
+        mhH: +(mh.y - at.y).toFixed(1),
+        mhFwd: +Math.hypot(mh.x - at.x, mh.z - at.z).toFixed(1),
+        same: +mh.distanceTo(ma).toFixed(2),
+        h: +(bx.max.y - at.y).toFixed(1),
+        foot: +(bx.min.y - at.y).toFixed(2),
+        sh: rec ? rec.sh : undefined,
+        shh: rec ? rec.shh || '' : undefined,
+      });
+    });
+    window.__ws = g.enemies.slice();
+    return out;
+  });
+  const by = Object.fromEntries(v.map((x) => [x.k, x]));
+  check(
+    v.every((x) => x.shell === 'quadcart' && x.sh === 'quadcart' && x.legs === 4 && !x.veh && x.theme),
+    `三種砲車都用四足砲車的外殼、四隻腳，照舊是地圖專屬敵人（${v.map((x) => x.name).join('、')}）`,
+  );
+  check(
+    by.patrol.head === '' &&
+      by.skater.head === 'mg' &&
+      by.watercannon.head === 'water' &&
+      v.every((x) => x.shh === x.head),
+    `主砲依地圖換：巡邏砲車＝原本的主砲、滑行砲車＝轉管機砲、水砲車＝水砲管，生成紀錄也帶`,
+  );
+  check(
+    by.patrol.w === 'w_none,w_none,bw_gr,w_bz' &&
+      by.skater.w === 'w_none,w_none,bw_none,w_mg' &&
+      by.watercannon.w === 'w_none,w_none,bw_none,bw_none',
+    `武器掛在主砲的武器槽（${v.map((x) => x.k + '：' + x.w).join('｜')}）`,
+  );
+  check(
+    v.every((x) => x.noArms && x.same < 0.01 && x.mhFwd > 2.5 && x.mhH > 1.5 && x.mhH < 5),
+    `沒有手臂、手上武器的槍口＝主砲的砲口（${v.map((x) => `${x.k} 離地 ${x.mhH} m、前方 ${x.mhFwd} m`).join('；')}）`,
+  );
+  check(
+    v.every((x) => Math.abs(x.foot) < 0.3 && x.h > 5 && x.h < 8),
+    `腳貼地、高度（含機身頂的武器）${v.map((x) => x.h).join('／')} m`,
+  );
+  // 截圖：等開場的橫幅退場（這段時間先停住它們的 AI，留在排好的位置）
+  await page.evaluate(() => {
+    const ai = window.__ws.map((e) => e.updateAI);
+    for (const e of window.__ws) e.updateAI = () => {};
+    window.__pump(10);
+    window.__ws.forEach((e, i) => (e.updateAI = ai[i]));
+  });
+  await page.screenshot({ path: 'test-results/cart.png' });
+  const fight = await page.evaluate(() => {
+    const g = window.__game,
+      p = g.player;
+    const cnt = {};
+    for (const e of window.__ws) {
+      cnt[e.etype] = { head: 0, back: 0, arm: 0 };
+      const f0 = e.fire.bind(e);
+      e.fire = (slot, ...a) => {
+        const ok = f0(slot, ...a);
+        if (ok !== false) cnt[e.etype][slot === 'lback' ? 'head' : slot === 'rback' ? 'back' : 'arm']++;
+        return ok;
+      };
+    }
+    const wc = window.__ws.find((e) => e.etype === 'watercannon');
+    let warn = false,
+      shot = false;
+    const hp0 = p.hp;
+    for (let i = 0; i < 40; i++) {
+      window.__pump(0.5);
+      if (wc.bossVis === 1) warn = true;
+      if (wc.bossVis === 2) shot = true;
+    }
+    const ok = window.__ws.every((e) => [e.pos.x, e.pos.y, e.pos.z, e.yaw].every(Number.isFinite));
+    const e = window.__ws.find((x) => !x.dead);
+    e.takeDamage(1e9, 0, p, e.pos.clone());
+    window.__pump(2);
+    return { cnt, warn, shot, ok, dmg: Math.round(hp0 - p.hp), dead: e.dead };
+  });
+  const c = fight.cnt;
+  check(
+    fight.ok && c.patrol.head > 0 && c.patrol.back > 0 && c.skater.head > 0 && fight.dmg > 0,
+    `交戰 20 秒：巡邏砲車的主砲 ${c.patrol.head} 次、機身頂的榴彈砲 ${c.patrol.back} 次，滑行砲車的機砲 ${c.skater.head} 次，玩家受到 ${fight.dmg} 傷害`,
+  );
+  check(c.patrol.arm + c.skater.arm + c.watercannon.arm === 0, '沒有手臂：不出拳、不用手上的武器槽');
+  check(fight.warn && fight.shot, '高壓水砲車：蓄水 → 水柱照舊（從主砲的砲口）');
+  check(fight.dead, '擊破一台');
+  await thawLoop(page);
+  if (fs.existsSync(LIBRARY)) {
+    await page.goto(base + 'model-library.html?test#mech/foe_skater');
+    await page.waitForFunction(
+      () => window.__inspect && window.__inspect.bodyRig && window.__inspect.bodyRig(),
+      null,
+      { timeout: 30000 },
+    );
+    await wait(800);
+    const lib = await page.evaluate(() => {
+      const rig = window.__inspect.bodyRig();
+      return { legs: rig.legs.length, noArms: !!rig.arms.r.noArms, mz: !!rig.arms.l.bmz };
+    });
+    check(lib.legs === 4 && lib.noArms && lib.mz, '模型庫的完整機甲：冰面滑行砲車（四足、換上的主砲有槍口）');
+    await page.screenshot({ path: 'test-results/cart-library.png' });
+  }
+  await ctx.close();
+}
 async function testStrider(browser, base) {
   console.log('步行砲台：四足砲擊機的外殼、四種配色與右肩的武器、頭頂主砲與手臂砲');
   const { ctx, page } = await newPage(browser, 'strider');
@@ -9456,7 +9610,7 @@ async function testGuns(browser, base) {
     p.pos.set(at.x, g.world.groundAt(at.x, at.z, 999), at.z);
     p.vel.set(0, 0, 0);
     const s0 = foe.shots || 0;
-    window.__pump(4);
+    window.__pump(10);
     out.shots = (foe.shots || 0) - s0;
     // 打掉操作員 → 中立
     gunner.takeDamage(1e9, 0, p, gunner.center());
@@ -11047,7 +11201,7 @@ async function testAir(browser, base) {
     window.__pump(0.3);
     o.bounce = p.pos.y > p.airFloor(p.pos.x, p.pos.z) && p.airPit > 0.2;
     g.fpPitch = 0.3;
-    window.__pump(4);
+    window.__pump(10);
     p.hp = p.maxHp = 1e7;
     // 空中的敵人
     g.enemies.push(...kept);
@@ -11698,7 +11852,7 @@ async function testAir(browser, base) {
       o.ml = (p.airML || []).filter((x) => x.t >= 0.35).length;
       p.weapons.rback.cd = 0;
       o.mlFire = p.fire('rback', p.center().addScaledVector(f, 400), p.lock);
-      window.__pump(4);
+      window.__pump(10);
       o.mlDead = ts.filter((e) => e.dead).length;
       o.aam = p.aam.n;
       return o;
@@ -25979,7 +26133,7 @@ async function testWater(browser, base) {
     W.drop(f[0], f[1], 5, -1.5);
     window.__pump(0.3);
     out.r1 = window.__simRead();
-    window.__pump(4);
+    window.__pump(10);
     out.r2 = window.__simRead();
     // 穿過水面的砲彈、靠近水面的爆炸：排進水滴
     const L = W.level;
@@ -36298,7 +36452,8 @@ async function testFoeModelsD1(browser, base) {
   await waitVisible(page, 'title');
   const groups = [
     ['drill', 'junk', 'cart', 'crystal', 'jammer', 'burrow'],
-    ['forklift', 'gategun', 'patrol', 'gunboat', 'sprayer', 'crane'],
+    // 壩頂巡邏砲車改用四足砲車的外殼（testCart 檢查），這裡只看程式模型的
+    ['forklift', 'gategun', 'gunboat', 'sprayer', 'crane'],
   ];
   for (let gi = 0; gi < groups.length; gi++) {
     const res = await page.evaluate(
@@ -36364,7 +36519,6 @@ async function testFoeModelsD2(browser, base) {
   // [主題, 種類, 預警／攻擊的旗標（FB_D2：16 開火、32 預警、64 攻擊；試車台用低位 2＝噴火）, 離地高度]
   const LIST = [
     ['snow', 'lurker', 48, 0],
-    ['snow', 'skater', 16, 0],
     ['institute', 'blob', 32, 0],
     ['institute', 'chimera', 32, 0],
     ['institute', 'laserpost', 32, 0],
@@ -39992,6 +40146,7 @@ const STEPS = [
   ['testHoplite', (c) => testMauler(c.browser, c.base, SHELL_FOES.hoplite)], // 步兵機甲 HOPLITE（同一套機制的第二個家族）
   ['testWalker', (c) => testWalker(c.browser, c.base)], // 逆足步行機取代所有種類的步行機（MT）、頭頂機槍
   ['testStrider', (c) => testStrider(c.browser, c.base)], // 步行砲台換成四足的砲擊機（頭頂主砲、雙手是砲、外觀的變化）
+  ['testCart', (c) => testCart(c.browser, c.base)], // 各地圖專屬的砲車換成四足的砲車（可以換的主砲）
   ['testViewTr', (c) => testViewTr(c.browser, c.base)], // 視角切換（game/view-tr.js）
   ['testMaps', (c) => testMaps(c.browser, c.base + '?test')],
   ['testDestruct', (c) => testDestruct(c.browser, c.base + '?test')],

@@ -6,6 +6,7 @@
 // 自由出擊的該主題地圖在主線遇過之後才會出現（save.story.foesSeen）。
 // 專屬 AC 是劇情角色：speaker＝通訊的說話者（data/story.js）、randomAsm＝每次出現的組裝不同、amphib＝兩棲（水中不減速）。
 
+import { cart } from './foe-cart.js';
 import { FOES_b1 } from './foes-b1.js';
 import { FOES_b2 } from './foes-b2.js';
 import { FOES_C1 } from './foes-c1.js';
@@ -154,21 +155,18 @@ export const FOES = {
     cost: 1.5,
     name: '壩頂巡邏砲車',
     res: [-0.25, 0, 0], // 薄裝甲的砲車：實彈
-    pal: 'mt',
-    scale: 1,
+    pal: 'qk_dam',
     hpMul: 0.5,
     dmgMul: 0.6,
     stabMul: 1.2,
     ai: 'strider',
     perch: 'dam', // 水壩時站上壩頂，其他地圖找高處
-    modelKind: 'boss',
-    vehKey: 'patrol_cart',
-    radius: 1.6,
     wantDist: 40,
     speedMul: 0.8,
     turnRate: 2,
     intro: '壩頂巡邏砲車：在壩頂居高臨下砲擊，爬上壩頂或躲進壩體的陰影',
-    gen: () => ({ ...HEAVY, rarm: 'w_bz', rback: 'bw_gr' }),
+    // 四足的砲車：主砲＝原本的火箭筒（從砲口發射）、機身頂的右肩是原本的榴彈砲
+    ...cart(HEAVY, { main: 'w_bz', rback: 'bw_gr' }),
   },
   // ---- 汙染淹沒城區 ----
   gunboat: {
@@ -242,20 +240,17 @@ export const FOES = {
     cost: 2,
     name: '冰面滑行砲車',
     res: [0, 0, -0.25], // 凍僵的電子系統：能量
-    pal: 'snowcamo',
-    scale: 1,
+    pal: 'qk_snow',
     hpMul: 0.45,
     dmgMul: 0.55,
     stabMul: 0.9,
     ai: 'skater',
-    modelKind: 'boss',
-    vehKey: 'skater',
-    radius: 1.6,
     wantDist: 24,
     speedMul: 0.95,
     turnRate: 4,
     intro: '冰面滑行砲車：繞著你高速掃射，在冰面上更快——預判它的路線',
-    gen: () => ({ ...LIGHT, rarm: 'w_mg' }),
+    // 四足的砲車：主砲換成轉管機砲（原本的機槍，從砲口發射）
+    ...cart(LIGHT, { main: 'w_mg', head: 'mg' }),
   },
   // ---- 地下研究特區 ----
   blob: {

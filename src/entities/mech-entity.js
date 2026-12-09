@@ -502,7 +502,9 @@ export class MechEntity {
       this.asm,
       this.pal,
       this.scale / MB, // 機甲的建模尺寸已經是新尺度
-      this.opts.shell ? { shell: this.opts.shell } : { source: this.modelSrc },
+      this.opts.shell
+        ? { shell: this.opts.shell, shellHead: this.opts.shellHead } // shellHead：頭換成別的武器（四足的砲車）
+        : { source: this.modelSrc },
     );
     return noMerge ? rig : this.mergeModel(rig);
   }
@@ -554,7 +556,11 @@ export class MechEntity {
   initWeapons() {
     for (const s of ['rarm', 'larm', 'rback', 'lback']) {
       let def = partById(s.endsWith('arm') ? 'arm' : 'back', this.asm[s]);
-      const fist = s.endsWith('arm') && def.type === 'none' && !this.model.vehicle;
+      const fist =
+        s.endsWith('arm') &&
+        def.type === 'none' &&
+        !this.model.vehicle &&
+        !(this.model.arms && this.model.arms.r && this.model.arms.r.noArms); // 沒有手臂的外殼不出拳
       if (fist) def = FIST_DEF; // 空手 → 拳擊
       def = pilotWeaponDef(def, this.pm, s);
       this.weapons[s] = {
@@ -639,6 +645,11 @@ export class MechEntity {
     const arm = slot.endsWith('arm');
     const v = new THREE.Vector3();
     if (!A) return this.center();
+    // 沒有手臂的外殼（四足的砲車）：手上武器的槍口＝頭上的主砲（專屬敵人的行為照舊問 muzzle('rarm')）
+    if (arm && A.noArms) {
+      const H = this.model.arms.l;
+      if (H.bmz) return (part === 'rear' ? H.bmzRear : part === 'mid' ? H.bmzMid : H.bmz).getWorldPosition(v);
+    }
     this.rigMz(A);
     const pre = arm ? 'mz' : 'bmz';
     const n = A[pre + (part === 'rear' ? 'Rear' : part === 'mid' ? 'Mid' : '')] || (arm ? A.hand : A.back);

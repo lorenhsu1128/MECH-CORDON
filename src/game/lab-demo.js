@@ -168,7 +168,7 @@ const HR_BODIES = [
   ['buoy', '漂流水雷浮標（翻過來）'],
   ['eel', '電鰻無人機（身體扭）'],
   ['underturret', '平台底部砲塔（像鐘擺）'],
-  ['skater', '冰面滑行砲車（打轉）'],
+  ['skater', '冰面滑行砲車（四足的砲車）'],
 ];
 const HR_BODY_T = 2.6;
 const hrBodies = (D, t, dt, g) => {

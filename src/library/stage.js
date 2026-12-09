@@ -143,7 +143,7 @@ export async function prepareGlbModel(entry, palKey, src) {
 // useGlb(slot)：回傳 false 時該區塊強制用程式模型（組裝調整頁的來源切換）
 // shell：整台的外殼（render/proc/index.js 的 PROC_SHELLS；重裝機甲 MAULER）：身體的區塊一律用外殼，零件只是骨架，
 // 所以只有武器看 GLB
-export async function buildMechWithGlb(asm, pal, store, scale = 1, useGlb = null, shell = null) {
+export async function buildMechWithGlb(asm, pal, store, scale = 1, useGlb = null, shell = null, shellHead) {
   const roots = {},
     errors = [];
   for (const info of mechPieces(asm)) {
@@ -160,7 +160,7 @@ export async function buildMechWithGlb(asm, pal, store, scale = 1, useGlb = null
   const rig = buildMech(asm, pal, scale, {
     piece: (info) => roots[info.slot] || null,
     extraMats,
-    ...(shell ? { shell } : {}),
+    ...(shell ? { shell, shellHead } : {}), // shellHead：外殼的頭換成別的武器（四足的砲車）
   });
   return { rig, glbSlots: Object.keys(roots), errors };
 }
@@ -174,6 +174,7 @@ export async function prepareMech(entry, palKey, store) {
     1,
     null,
     entry.shell || null,
+    entry.shellHead,
   );
   rig.group.scale.copy(scale);
   return finalize(

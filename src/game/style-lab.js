@@ -240,6 +240,7 @@ Object.assign(Game.prototype, {
         extraWeapons: d.extraWeapons,
         shell: d.shell, // 整台的外殼與數值用的零件（逆足步行機）
         statAsm: d.statAsm,
+        shellHead: d.shellHead,
         slotDmg: d.slotDmg,
         grunt: spec.key !== 'ac',
       };

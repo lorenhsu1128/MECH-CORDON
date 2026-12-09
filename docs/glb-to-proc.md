@@ -426,6 +426,35 @@ node scripts/proc-batch.js --dir=tools/mech-src/heavy2/pieces --prefix=tmp_heavy
 - 骨架借四足的 `h_scan`／`c_std`／`a_std`／`l_qd`。模型庫的暫時分類 `temp/quadcannon_mech`（整台；兩隻手是 `nw_acan`）與各區塊。
 - 同一天接成敵人：取代步行砲台（下一小節）。
 
+### quadcart（四足的砲車）目前的狀態
+
+2026-12-09：使用者提供四足、機身自帶一門大砲的整台 GLB（`sample_2026-12-09T123400.990.glb` → `tools/mech-src/quadcart/source.glb`；TRELLIS 的輸出），高度設定 6 m，**要取代各地圖專屬的砲車敵人**，而且**機身的主砲要可以換成各地圖專屬的攻擊武器**；這一步先重建成程式模型、放模型庫的暫時分類給使用者看。
+
+- **尺寸**：區塊照建模尺寸（`SCALE` 18.35：腳底到機身頂 0.545 → 10 m），機甲以倍率 0.6 建立＝6.0 m。腳底取右側的腳（來源左側的腳站得比較低；左側是右側的鏡像）。
+- **區塊**：根＝`body`（中央的腳基座）；四隻腳各三節——大腿（基座旁的關節球＋內側那一節）、小腿（外側那一節）、腳掌（立著的腳板）；核心＝機身（座艙偏一邊、不對稱的設計：`whole` 照原樣）；頭＝主砲（`whole`＋`level`：砲管原本往下、往旁邊偏約 10°，轉正成正前方；轉軸在砲管的軸線上）；**沒有手臂**——上臂、前臂、手都是空的區塊（外殼的 `noArms`）。
+- **主砲可以換**（新機制）：主砲是獨立的區塊，機身在拆下來的地方是封起來的。`buildMech` 的 `opts.shellHead`＝`PROC_SHELLS.<外殼>.heads` 的鍵（另一份頭的清單）、`'none'`＝拆下來；區塊快取的鍵帶它。`heads` 的內容見下一節。
+- **乾淨的分色**：白色的裝甲＝`main`（整台同一個色系）、深灰的機械結構與關節＝`joint`；這一台沒有點綴色。配色 `PALETTES.qk_a`（灰白）。
+- 整台 19,763 個三角形；9 個區塊和各自的區塊 GLB 比對：線 96.3～100%、輪廓 99.75～99.97%、顏色 99.4～100%。
+- 骨架借四足的 `h_scan`／`c_std`／`a_std`／`l_qd`。模型庫的暫時分類 `temp/quadcart_mech`（整台、主砲）、`temp/quadcart_nogun`（拆下主砲）與各區塊。
+### 四足砲車取代各地圖專屬的砲車（quadcart 接成敵人）
+
+2026-12-09 使用者看過模型說沒問題，接成敵人：名稱帶「砲車」的三種地圖專屬敵人換成這台——水壩的壩頂巡邏砲車 `patrol`、冰原的冰面滑行砲車 `skater`、水壩的高壓水砲車 `watercannon`（`data/foes.js`、`foes-b2.js`）。類型的鍵、AI、行為、數值、弱點、提示都不變，只換外觀與武器掛的位置。魚叉拖車、煙幕投射車、燃料洩漏車、炸藥礦車這些「車」不是砲車，沒有換（要換時照下面加一個頭）。
+
+- **定義**：`data/foe-cart.js` 的 `cart(原本的零件組合, { main, head, rback })` 展開成類型的欄位——`shell: 'quadcart'`、`shellHead`（換上的主砲）、`scale` 0.6、`statAsm`（數值照原本的零件，強度不變）、`extraWeapons: { lback: main }`（主武器掛在頭的武器槽：子彈從主砲的砲口出來，一般武器的迴圈照舊開火）、`gen`（骨架借四足的零件、兩手空著）。拿掉了 `modelKind: 'boss'`／`vehKey`，所以是一般的機甲實體（四足的步伐、IK、部位判定、分階段受損都是機甲的）。
+- **各自的主砲與配色**：
+
+  | 類型 | 主砲（`shellHead`） | 武器 | 配色 |
+  |---|---|---|---|
+  | 壩頂巡邏砲車 | 原本的主砲 | 主砲＝火箭筒 `w_bz`、機身頂＝榴彈砲 `bw_gr` | `qk_dam` 混凝土灰綠 |
+  | 冰面滑行砲車 | `mg` 轉管機砲 | 主砲＝機槍 `w_mg` | `qk_snow` 冷灰 |
+  | 高壓水砲車 | `water` 水砲管 | 水柱是它自己的行為 | `qk_water` 藍灰 |
+
+- **換上的主砲**：`PROC_SHELLS.quadcart.heads` 的項目是 `{ slot, scale }`＝拿現成武器的程式模型（`PROC_PRIMS` 的槽位，槍管朝 −Z）當頭：`makeProcPiece0` 把尾端的中心對在頭的原點（主砲的根部），槍口照那把武器的長度（區塊的 `userData.gun`，`buildMech` 掛槍口節點時用它取代 `joints.head.gun_*`）。要新的武器外型時加一項（或放一份清單）。
+- **沒有手臂**（外殼的 `noArms` → `arms.l／r.noArms`）：`MechEntity.muzzle('rarm'／'larm')` 回傳頭上的槍口（專屬敵人的行為照舊問 `muzzle('rarm')`：水砲車的預警線、白霧、水柱都從主砲出來），空手不出拳。水砲車的顯示（`mech-foe-b2.js`）在沒有舊模型的零件時只畫水柱，水柱掛在 `waterNozzle_b2()`＝頭上的槍口。
+- **其他跟著改的**：閃避的類別從車輛的甩尾改成步行的側跳（`data/dodge.js` 的 `fwalk`）；生成紀錄多 `shh`（`NET_VERSION` 11.74）；模型庫的完整機甲列出三台（`mech/foe_<類型>`，`addMech` 與 `library/stage.js` 帶 `shellHead`）。舊的程式載具模型（`vehicle/foe_patrol_cart`、`foe_skater`、`foe_water_cannon`）還在模型庫與 `render/foe-models*.js`，遊戲不再用。
+- 巡邏砲車原本沿軌道的移動聲（依 `vehKey`）沒有了；滑行砲車的風扇聲（依 ai）還在。
+- 冒煙測試 `testCart`（外殼與換上的主砲、武器槽、沒有手臂、槍口、高度、交戰時各自的攻擊、水砲車的蓄水與水柱、模型庫）；`testFoeModelsD1`／`D2` 的遊戲內檢查拿掉這兩台（它們不再是程式載具模型）。
+
 ### 四足砲擊機取代步行砲台（quadcannon 接成敵人）
 
 2026-12-09 使用者定案：**換步行砲台**（`strider`），設計不同配色，肩上可以放對應的武器。

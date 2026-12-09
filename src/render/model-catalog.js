@@ -15,6 +15,7 @@ import { buildBossModel, BP_CATALOG } from './boss-models.js';
 import { buildPod, buildStation } from './cine-sets.js';
 import { buildCineVeh } from './cine-vehicles.js';
 import { FOE_CATALOG } from './foe-models.js';
+import { FOES } from '../data/foes.js';
 import { PARTS, START_ASM } from '../data/parts.js';
 import { BEAST_SCALE } from '../data/beasts.js';
 import { PALETTES, mechMats } from './materials.js';
@@ -640,9 +641,12 @@ for (const [key, label, carrier, palKey = 'player', sc = 1] of [
   ['gunwalker', '逆足步行機', { head: 'h_scan', core: 'c_nat', arms: 'a_ml', legs: 'l_rj' }, 'gw_mt', 0.59],
   // 四足的砲擊機：骨架借四足的零件；區塊照建模尺寸（高 10 m），整台 ×0.8＝使用者指定的 8 m。手臂本身是砲（外殼的 armGun）
   ['quadcannon', '四足砲擊機', { head: 'h_scan', core: 'c_std', arms: 'a_std', legs: 'l_qd' }, 'qc_a', 0.8],
+  // 四足的砲車：骨架借四足的零件；區塊照建模尺寸（高 10 m），整台 ×0.6＝使用者指定的 6 m。沒有手臂；機身的主砲（頭）可以換
+  ['quadcart', '四足砲車', { head: 'h_scan', core: 'c_std', arms: 'a_std', legs: 'l_qd' }, 'qk_a', 0.6],
 ]) {
   const T = PROC_SHELLS[key];
-  const mk = (id, name, note, asm) =>
+  // o＝buildMech 另外的選項（shellHead：頭換掉或拆下來）
+  const mk = (id, name, note, asm, o = {}) =>
     add({
       id: `temp/${key}_${id}`,
       cat: 'temp',
@@ -652,7 +656,7 @@ for (const [key, label, carrier, palKey = 'player', sc = 1] of [
       spec: 'mech',
       noGlb: true,
       asm,
-      build: (k) => wholeRig(buildMech(asm, pal(k), 1, { shell: key }), sc),
+      build: (k) => wholeRig(buildMech(asm, pal(k), 1, { shell: key, ...o }), sc),
     });
   // 各區塊（右側與中央的；左側是右側的鏡像）
   const PN = {
@@ -695,6 +699,20 @@ for (const [key, label, carrier, palKey = 'player', sc = 1] of [
     rback: 'bw_none',
     lback: 'bw_none',
   };
+  // 沒有手臂的外殼（四足的砲車）：只有整台；另外列一台拆下主砲的（主砲可以換成各地圖專屬的武器：看機身上接武器的位置）
+  if (T.noArms) {
+    mk('mech', '整台（主砲）', '沒有手臂；下方的動作按鈕可以看目前的機甲動作', bare);
+    mk(
+      'nogun',
+      '整台（拆下主砲）',
+      '主砲是獨立的區塊，可以換成各地圖專屬的武器：這是拆下來之後的機身',
+      bare,
+      {
+        shellHead: 'none',
+      },
+    );
+    continue;
+  }
   // 手臂本身是砲的外殼：兩隻手都是那門砲（敵人專用的武器，沒有模型），不另外列持武器的
   if (T.armGun) {
     mk('mech', '整台', '手臂是砲；下方的動作按鈕可以看目前的機甲動作', {
@@ -716,7 +734,7 @@ for (const [key, label, carrier, palKey = 'player', sc = 1] of [
 }
 
 // ---------- 完整機甲 ----------
-const addMech = (key, name, asm, palKey, scale, note = '', boss = false, shell = null) =>
+const addMech = (key, name, asm, palKey, scale, note = '', boss = false, shell = null, shellHead) =>
   add({
     id: `mech/${key}`,
     cat: 'mech',
@@ -725,10 +743,11 @@ const addMech = (key, name, asm, palKey, scale, note = '', boss = false, shell =
     pal: palKey,
     asm,
     shell, // 整台的外殼（模型庫的檢視窗照零件組合重組時要帶上：library/stage.js 的 prepareMech）
+    shellHead, // 外殼的頭換成別的武器（四足的砲車）
     gameScale: scale,
     spec: boss ? 'mech-boss' : 'mech',
     noGlb: true,
-    build: (k) => wholeRig(buildMech(asm, pal(k), 1, shell ? { shell } : {}), scale),
+    build: (k) => wholeRig(buildMech(asm, pal(k), 1, shell ? { shell, shellHead } : {}), scale),
   });
 addMech('player', 'KEYSTONE（玩家初始機）', START_ASM, 'player', 1);
 for (const [key, r] of Object.entries(AC_ROSTER)) {
@@ -769,6 +788,11 @@ Object.entries(ENEMY_TYPES).forEach(([key, d], i) => {
       d.shell || null,
     );
 });
+
+// 地圖專屬敵人裡用整台外殼的（四足的砲車：壩頂巡邏砲車、冰面滑行砲車、高壓水砲車）
+for (const [key, d] of Object.entries(FOES))
+  if (d.shell && d.gen)
+    addMech('foe_' + key, d.name, d.gen(), d.pal, d.scale, '地圖專屬敵人', false, d.shell, d.shellHead);
 
 // ---------- 非機甲敵人／載具 ----------
 // 會動的部位拆成區塊（vehicle-models.js）：完整載具只預覽區塊組合的結果（parts），GLB 放到各區塊的格子
