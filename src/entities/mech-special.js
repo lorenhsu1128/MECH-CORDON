@@ -164,6 +164,7 @@ Object.assign(MechEntity.prototype, {
   specialDefense(dmg, impact, from, at, melee, wid) {
     const g = this.game;
     [dmg, impact] = this.foeDefense(dmg, impact, from, at, melee); // 主題專屬敵人的外殼、貨櫃盾（mech-foe.js）
+    if (this.guardT > 0) [dmg, impact] = this.mv2Guard(dmg, impact, from, at, melee); // 舉盾推進（mech-moves2.js）
     const bd = this.bossDefense(dmg, impact, from, at, wid, melee);
     if (!bd) return null;
     [dmg, impact] = bd;
@@ -320,6 +321,7 @@ Object.assign(MechEntity.prototype, {
     )
       this.foeFx(dt); // 原本的專屬敵人與第 1、2 章模型的動作（mech-foe.js）
     if (m && m.anim_d2) this.foeAnim_d2(dt); // 第 3～6 章模型的動作（mech-foe-d2.js）
+    if (this.themeFoe && this.opts.shell) this.actAuto(); // 外殼的專屬敵人：攻擊時的機身姿勢（mech-act.js）
     this.foeExt('foeFx', dt); // 擴充組的新敵人（mech-foe-<組>.js）
     const host = !this.remote;
     if (dt > 0) this.sfxLoops(dt); // 一般敵人的循環音（AI 音效）

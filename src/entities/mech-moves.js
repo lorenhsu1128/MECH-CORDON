@@ -6,7 +6,7 @@ import { pv } from '../data/pace.js';
 import { SFX } from '../audio/audio.js';
 import { usesAmmo } from '../data/parts.js';
 import { clamp, rnd } from '../core/math.js';
-import { MOVES } from '../data/ai.js';
+import { MOVES, MOVE_DEF, MOVE_POSE } from '../data/ai.js';
 import { CUE_POST } from '../data/melee.js';
 import { DS, MS } from '../core/scale.js';
 import { MechEntity } from './mech-entity.js';
@@ -62,29 +62,61 @@ Object.assign(MechEntity.prototype, {
     // 失衡、失去權杖（收招以外）時中斷
     // 傳說模組「火力封鎖」：被持續命中時準備中的招式中斷、不能開始新的（mech-legend.js）
     const sup = this.lgSupUntil > this.t;
-    if (sn.mv && (this.staggerT > 0 || (!sn.tok && sn.mv.ph !== 'rec') || (sup && sn.mv.ph === 'wind'))) {
+    if (
+      sn.mv &&
+      (this.staggerT > 0 || (!sn.tok && sn.mv.ph !== 'rec' && !sn.mv.free) || (sup && sn.mv.ph === 'wind'))
+    ) {
       if (sn.mv.ph === 'wind') this.cueCancel();
+      if (sn.mv.ph !== 'rec') this.actGo(0); // 機身姿勢收回去（mech-act.js）
+      if (sn.mv.off) sn.mv.off.call(this, true); // 招式自己的收尾（mech-moves2.js：飛行高度、推進…）
       sn.mv = null;
       sn.mvCd = rnd(1.2, 2);
     }
     if (!sn.mv) {
       sn.mvCd -= dt;
-      if (!sn.tok || sn.mvCd > 0 || !sn.los || !this.canAct() || this.staggerT > 0 || sup) return null;
+      // 同伴叫它一起上的招式（輪流突擊：mech-moves2.js 的 ms_pass 設 mvForce）：不用權杖
+      const force = sn.mvForce && sn.mvCd <= 0 && MOVE_DEF[sn.mvForce] ? sn.mvForce : null;
+      if ((!sn.tok && !force) || sn.mvCd > 0 || !sn.los || !this.canAct() || this.staggerT > 0 || sup)
+        return null;
+      if (this.noLock || this.downed) return null; // 躲著的（潛伏、鑽地、潛航）不放
+      // 新招式（MOVE_DEF）：自動化測試只在 g.mv2Force 時放（舊的測試照原本的招式）
+      const mv2 = !(typeof navigator !== 'undefined' && navigator.webdriver) || g.mv2Force;
+      const dd = d / DS;
       // 依序挑下一個能放的招式
-      for (let i = 0; i < list.length; i++) {
-        const k = list[(sn.mvI + i) % list.length];
-        const slot = NEED[k] ? this.moveSlot(NEED[k]) : 'none';
+      const cand = force ? [force] : list;
+      if (force) sn.mvForce = null;
+      for (let i = 0; i < cand.length; i++) {
+        const k = force || list[(sn.mvI + i) % list.length];
+        const DEF = MOVE_DEF[k];
+        if (DEF) {
+          if (!mv2 || dd < DEF.d[0] || dd > DEF.d[1]) continue;
+          if ((DEF.fly && !this.flying) || (DEF.gnd && (this.flying || !this.grounded))) continue;
+        }
+        const need = DEF ? DEF.need : NEED[k];
+        const slot = need ? this.moveSlot(need) : 'none';
         if (!slot) continue;
         if (k === 'beep' && d > 18 * DS) continue;
         if (k === 'dash' && d < 8 * DS) continue;
         const w = slot !== 'none' && this.weapons[slot];
         if (w && (k === 'aimShot' || k === 'charge' || k === 'lob' || k === 'volley') && d > w.def.range)
           continue;
-        sn.mvI = (sn.mvI + i + 1) % list.length;
-        sn.mv = { k, slot, ph: 'wind', t: 0, fxT: 0 };
-        this.moveStart(sn.mv, pl);
+        if (!force) sn.mvI = (sn.mvI + i + 1) % list.length;
+        sn.mv = { k, slot, ph: 'wind', t: 0, fxT: 0, free: !!force, side: Math.random() < 0.5 ? 1 : -1 };
+        if (DEF) {
+          // 新招式：自己的開始（預警、路線），不能放（終點是虛空…）時回傳 false
+          if (this['ms_' + k] && this['ms_' + k](sn.mv, pl, d, dir) === false) {
+            sn.mv = null;
+            continue;
+          }
+          this.mv2Name(DEF.name);
+        } else this.moveStart(sn.mv, pl);
+        // 機身姿勢（mech-act.js）：新招式照定義，原本的九種照 MOVE_POSE
+        const ps = DEF ? DEF.pose : MOVE_POSE[k];
+        if (ps) this.actGo(ps[0], ps[1] * pv('eWarn'), ps[2], ps[3], sn.mv.side);
+        this.mvN = (this.mvN || 0) + 1; // 測試用
+        this.mvLast = k;
         // 出招前的提示（data/melee.js 的 CUE_POST）：打到前 cueLead 秒出「!」，之後按 QB＝完美迴避
-        const cp = CUE_POST[k];
+        const cp = DEF ? DEF.cue : CUE_POST[k];
         if (cp)
           this.atkCue(pl, k === 'charge' && this.ai === 'strider' ? 1.1 : cp[0], cp[1], {
             travel: this.cueTravel(k, slot, pl),
@@ -100,6 +132,7 @@ Object.assign(MechEntity.prototype, {
     const f = this['mv_' + mv.k];
     f.call(this, mv, dt, d, dir, pl, wish, r);
     if (mv.ph === 'end') {
+      if (mv.off) mv.off.call(this, false);
       sn.mv = null;
       sn.mvCd = mv.cd !== undefined ? mv.cd : rnd(1.2, 2.2);
     }

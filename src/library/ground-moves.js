@@ -129,6 +129,135 @@ const FOE = [
     srcAt: [-6, -28],
     run: (S) => S.warnLine(S.src.muzzle('rarm'), tc(S), 1.2, 0xff2020, 0.05),
   },
+  // ---- 外殼機體的新招式（entities/mech-moves2.js；data/ai.js 的 MOVE_DEF）----
+  {
+    id: 'mv2_stomp',
+    name: '躍擊踏落（落點圈）',
+    who: '逆足步行機（mt、mth、mt_stomp）',
+    src: 'entities/mech-moves2.js 的 ms_stompJump',
+    srcAt: [0, -20],
+    run: (S) => {
+      const p = tp(S);
+      S.warnCircle(p, 5.5 * MS, 1.35, 0xff7020);
+      S.at(1.35, () => S.boom(p, 5.5 * MS));
+    },
+  },
+  {
+    id: 'mv2_creep',
+    name: '步進砲擊（落點圈一個一個推進）',
+    who: '步行砲台（strider）',
+    src: 'entities/mech-moves2.js 的 ms_creep／mv_creep',
+    srcAt: [0, -35],
+    run: (S) => {
+      const a = S.src.pos.clone(),
+        b = tp(S);
+      for (let i = 0; i < 4; i++) {
+        const p = a.clone().lerp(b, 0.4 + (0.6 * i) / 3);
+        S.at(0.5 + i * 0.5, () => {
+          S.warnCircle(p, 4.2 * MS, 0.9, 0xff7020);
+          S.at(0.9, () => S.boom(p, 4.2 * MS));
+        });
+      }
+    },
+  },
+  {
+    id: 'mv2_ram',
+    name: '衝撞（路線預警）',
+    who: '四足砲車、三足機、四足戰車、重裝機甲（ram）',
+    src: 'entities/mech-moves2.js 的 ms_ram',
+    srcAt: [0, -25],
+    run: (S) => {
+      const a = S.src.pos.clone(),
+        b = tp(S);
+      const end = b.clone().addScaledVector(dirTo(a, b), 12 * DS);
+      S.warnPath(a, end, 5 * MS, 0.7, 0xff6020);
+      S.at(0.7, () => S.chev(S.src.pos.clone(), dirTo(a, b)));
+    },
+  },
+  {
+    id: 'mv2_dive',
+    name: '俯衝掠襲（航線）',
+    who: '偵察機（drone）等四足的小型機',
+    src: 'entities/mech-moves2.js 的 ms_dive',
+    srcAt: [-4, -30],
+    run: (S) => {
+      const a = S.src.pos.clone().setY(0),
+        b = tp(S).setY(0);
+      const dir = dirTo(a, b);
+      const end = b.clone().addScaledVector(dir, 16 * DS);
+      S.warnRect(
+        a.clone().lerp(end, 0.5),
+        Math.atan2(-dir.x, -dir.z),
+        4 * MS,
+        a.distanceTo(end),
+        0.8,
+        0xff4020,
+      );
+    },
+  },
+  {
+    id: 'mv2_pass',
+    name: '輪流突擊（路線）',
+    who: '偵察機（drone）、干擾機、結晶寄生無人機',
+    src: 'entities/mech-moves2.js 的 ms_pass',
+    srcAt: [6, -25],
+    run: (S) => {
+      const a = S.src.pos.clone().setY(0),
+        b = tp(S);
+      S.warnPath(a, b.clone().addScaledVector(dirTo(a, b), 14 * DS), 4 * MS, 0.7, 0x60c8ff);
+    },
+  },
+  {
+    id: 'mv2_spin',
+    name: '迴旋掃擊（圓形預警）',
+    who: '三足機（九種作業機）',
+    src: 'entities/mech-moves2.js 的 ms_spinSweep',
+    srcAt: [0, -5],
+    run: (S) => {
+      const p = S.src.pos.clone();
+      S.warnCircle(p, 6.4 * MS, 0.7, 0xff5020);
+      S.at(0.7, () => S.ring(p.clone().setY(0.3), 6.4 * MS, 0xff8040, 0.3));
+    },
+  },
+  {
+    id: 'mv2_pounce',
+    name: '跳撲（落點圈）',
+    who: '爬行雷（crawlmine）',
+    src: 'entities/mech-moves2.js 的 ms_pounce',
+    srcAt: [0, -7],
+    run: (S) => {
+      const p = tp(S);
+      S.warnCircle(p, 3 * MS, 0.9, 0xff3020);
+      S.at(0.9, () => S.boom(p, 3 * MS));
+    },
+  },
+  {
+    id: 'mv2_brace',
+    name: '駐鋤齊射／升高俯射／標定（瞄準線）',
+    who: '步行砲台、重型砲擊平台、裝甲車、高腳偵察機',
+    src: 'entities/mech-moves2.js 的 mv_brace／mv_highShot／mv_mark',
+    srcAt: [-4, -36],
+    run: (S) => S.every(0.12, 0.9, () => S.warnLine(S.src.muzzle('rarm'), tc(S), 0.3, 0xff3020, 0.04)),
+  },
+  {
+    id: 'mv2_rally',
+    name: '號令齊射（黃色的號令線）',
+    who: '前線指揮車（cmdcar）',
+    src: 'entities/mech-moves2.js 的 mv_rally',
+    srcAt: [4, -30],
+    run: (S) =>
+      S.every(0.3, 1.2, () =>
+        S.warnLine(S.src.center(), near(S, 8, 14, S.src.pos.clone()), 0.32, 0xffc840, 0.025),
+      ),
+  },
+  {
+    id: 'mv2_slash',
+    name: '突進連斬（路線預警）',
+    who: '步兵機甲斬擊型、重裝機甲格鬥型',
+    src: 'entities/mech-moves2.js 的 ms_slashRush',
+    srcAt: [0, -20],
+    run: (S) => S.warnPath(S.src.pos.clone(), tp(S), 3 * MS, 0.5, 0xff6020),
+  },
 ];
 
 // ---------- 特殊一般敵人（entities/mech-special.js、mech-entity.js）----------

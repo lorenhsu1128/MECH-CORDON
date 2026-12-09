@@ -136,6 +136,8 @@ import './game/ai-director.js';
 import './game/goals.js';
 import './entities/mech-sense.js';
 import './entities/mech-moves.js';
+import './entities/mech-moves2.js'; // 外殼機體的新招式（docs/shell-moves-design.md）
+import './entities/mech-act.js'; // 機身姿勢（外殼機體的招式姿勢；docs/shell-moves-design.md）
 import './game/outposts.js';
 import './game/crowd.js'; // 地圖上的小人：踩死、血跡、人員擊殺數（docs/crew-civilians-design.md）
 import './game/map-veh.js'; // 地圖上會動的載具（docs/map-vehicles-design.md）

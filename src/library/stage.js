@@ -1,4 +1,5 @@
 // 模型庫共用：渲染器、燈光、模型建立與量測、相機取景、動作預覽狀態
+import { actAt, actZero } from '../data/act-poses.js';
 import { makeStudioEnv } from '../render/environment.js';
 import { isOutline } from '../render/geometry.js';
 import { checkGlb, checkSummary, glbScene, matsOf, parseGlb } from '../render/glb.js';
@@ -303,7 +304,16 @@ export const ANIMS = [
   ['shoot', '射擊'],
   ['melee', '近戰'],
   ['stagger', '失衡'],
+  // 外殼機體的招式姿勢（data/act-poses.js；每 2.6 秒重播：準備 → 出手 → 收招）
+  ['act:brace', '駐鋤齊射'],
+  ['act:rise', '撐高俯射'],
+  ['act:rear', '抬腳砸下'],
+  ['act:lunge', '撲擊／衝撞'],
+  ['act:spring', '蹲低彈起'],
+  ['act:wind', '迴旋掃擊'],
+  ['act:crouch', '蹲姿架射'],
 ];
+const _actQ = actZero();
 export function animState(mode, t) {
   const st = {
     t,
@@ -326,6 +336,17 @@ export function animState(mode, t) {
     leanZ: 0,
     leanX: 0,
   };
+  if (mode.startsWith('act:')) {
+    // 招式姿勢的預覽：準備 0.7 → 出手 0.9（開火的後座）→ 收招 0.6 → 停 0.4
+    const tt = t % 2.6;
+    st.bp = actAt({ k: mode.slice(4), w: 0.7, a: 0.9, r: 0.6, s: 1, m: 1 }, tt, _actQ);
+    if (tt > 0.7 && tt < 1.6 && mode !== 'act:rear' && mode !== 'act:lunge' && mode !== 'act:spring') {
+      const p = ((tt - 0.7) * 3.3) % 1;
+      const k = p < 0.3 ? 1 - p / 0.3 : 0;
+      st.recoil = { r: k, l: k, bl: k, br: 0 };
+    }
+    return st;
+  }
   switch (mode) {
     case 'garage':
       st.pose = 'garage';

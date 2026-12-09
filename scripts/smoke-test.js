@@ -4020,6 +4020,229 @@ async function testMixFoes(browser, base) {
   await thawLoop(page);
   await ctx.close();
 }
+// 外殼機體的新招式（docs/shell-moves-design.md；data/ai.js 的 MOVE_DEF、entities/mech-moves2.js）：
+// 每一招指定一種敵人放一次——有開始、跑完三段、有機身姿勢、各自的效果（傷害、位移、狀態…）、沒有出錯
+const SHELL_MOVES = [
+  // [敵人類型, 招式, 距離（舊尺度 m）, 檢查]
+  ['mt', 'crouchShot', 25, 'dmg'],
+  ['mt', 'stompJump', 20, 'dmg,near'],
+  ['mt_shot', 'kick', 3.5, 'dmg'],
+  ['strider', 'brace', 40, 'dmg,planted'],
+  ['strider', 'creep', 35, 'dmg'],
+  ['strider', 'slam', 5, 'dmg'],
+  ['skater', 'ram', 25, 'dmg'],
+  ['skater', 'runGun', 22, ''],
+  ['tank', 'highShot', 40, 'dmg,rise'],
+  ['tank', 'trample', 9, 'dmg'],
+  ['drone', 'dive', 30, ''],
+  ['drone', 'deploy', 25, 'landed'],
+  ['drone', 'pass', 25, 'dmg'],
+  ['scav', 'spinSweep', 5, 'dmg'],
+  ['siege', 'saturate', 45, 'dmg'],
+  ['qtank', 'suppress', 30, 'dmg'],
+  ['scout', 'mark', 30, 'spotted'],
+  ['patrol3', 'jturn', 25, 'flip'],
+  ['crawlmine', 'pounce', 7, 'boom'],
+  ['cmdcar', 'rally', 30, 'rally'],
+  ['hoplite_a', 'toss', 25, 'dmg'],
+  ['hoplite_c', 'slashRush', 20, 'dmg'],
+  ['mauler_a', 'bulwark', 25, 'guard'],
+];
+async function testShellMoves(browser, base, part) {
+  // SHELL_MV_ONLY=scout:mark 只跑一招（除錯用）
+  const only = process.env.SHELL_MV_ONLY;
+  const LIST = SHELL_MOVES.filter((m, i) =>
+    only ? m[0] + ':' + m[1] === only : part === 1 ? i < 12 : i >= 12,
+  );
+  if (!LIST.length) return;
+  console.log(`外殼機體的新招式（第 ${part} 組：${LIST.length} 招）`);
+  const { ctx, page } = await newPage(browser, 'shellmoves' + part);
+  await page.goto(base + '?test');
+  check(await waitVisible(page, 'title'), '標題畫面顯示');
+  await newCareer(page);
+  await page.waitForFunction(() => window.__game.state === 'garage');
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.save.level = 2;
+    g.startMission();
+  });
+  await page.waitForFunction(() => {
+    const g = window.__game;
+    return g.state === 'play' && g.player && g.warmWorld === g.world && !g.warmBusy;
+  });
+  await freezeLoop(page);
+  await page.evaluate(() => {
+    const g = window.__game,
+      p = g.player;
+    g.mv2Force = true; // 新招式：自動化測試只在這個旗標時放
+    g.aiDirectorTick = () => {}; // 攻擊權杖由測試給
+    g.waves = [];
+    g.wavePend = null;
+    g.encGroups = null;
+    g.guardPend = null;
+    // 只測招式本身：地圖的障礙物與可破壞物件拿掉
+    g.world.obstacles = [];
+    g.world.props = [];
+    g.world._og = null;
+    window.__p0 = p.pos.clone();
+    window.__mv = (k, mvk, dist, want) => {
+      for (const e of g.enemies) e.cleanup();
+      g.enemies = [];
+      p.pos.copy(window.__p0);
+      p.vel.set(0, 0, 0);
+      p.yaw = 0;
+      p.hp = p.maxHp = 1e8;
+      p.staggerT = 0;
+      p.acs = 0;
+      if (p.clearStatus) p.clearStatus('spotted');
+      const dk = p.dk;
+      const at = p.pos.clone();
+      at.z -= dist * dk;
+      at.y = g.world.groundAt(at.x, at.z, 999);
+      const n0 = g.enemies.length;
+      g.spawnType(k, 1, 1, at, 1);
+      const e = g.enemies[n0];
+      if (want.includes('rally')) g.spawnType('mt', 1, 1, at.clone().add(new THREE.Vector3(12, 0, 0)), 1);
+      for (const x of g.enemies) x.hp = x.maxHp = 1e7;
+      const list = [mvk];
+      e.movesOf = () => list;
+      const o = { k, mvk, err: '', ph: '', dmg: 0 };
+      try {
+        window.__pump(0.15); // 貼身的招式：還沒走開就放
+        if (!e.sn) return Object.assign(o, { err: '沒有感知（sn）' });
+        e.senseEngage(p, false);
+        e.sn.mvCd = 0;
+        e.sn.mvI = 0;
+        const hp0 = p.hp,
+          seen = new Set();
+        const sk0 = e.aiState.skDir;
+        let bpMax = 0,
+          yMax = 0,
+          yMin = 0,
+          landed = false,
+          guard = null,
+          feet = 0,
+          f0 = null;
+        const footPos = () => {
+          const L = e.model.legs && e.model.legs[0];
+          return L && L.foot ? L.foot.getWorldPosition(new THREE.Vector3()) : null;
+        };
+        o.t = window.__pump(11, () => {
+          e.sn.tok = true;
+          const mv = e.sn.mv;
+          if (mv) {
+            seen.add(mv.ph);
+            const b = e.model.an && e.model.an.bp;
+            if (b) {
+              bpMax = Math.max(
+                bpMax,
+                Math.abs(b.y) + Math.abs(b.x) + Math.abs(b.z) + Math.abs(b.tw) + Math.abs(b.sp),
+              );
+              yMax = Math.max(yMax, b.y);
+              yMin = Math.min(yMin, b.y);
+            }
+            if (mv.ph === 'act' && !e.flying) landed = true;
+            // 腳留在原地：準備期間第一隻腳的腳掌位置不動
+            if (mv.ph === 'wind' && want.includes('planted')) {
+              const f = footPos();
+              if (f && !f0 && mv.t > 0.45)
+                f0 = f; // 腳先站定（剛停下來的那一步走完）
+              else if (f && f0) feet = Math.max(feet, f.distanceTo(f0));
+            }
+            // 舉盾推進：出手期間正面與背面各打一次
+            if (mv.ph === 'act' && want.includes('guard') && !guard && e.guardT > 0) {
+              const fwd = new THREE.Vector3(-Math.sin(e.yaw), 0, -Math.cos(e.yaw));
+              const hit = (s) => {
+                const h = e.hp;
+                e.takeDamage(
+                  1000,
+                  0,
+                  { pos: e.pos.clone().addScaledVector(fwd, s * 20), name: 't' },
+                  e.center(),
+                  null,
+                  undefined,
+                  undefined,
+                  'none',
+                );
+                return Math.round(h - e.hp);
+              };
+              guard = [hit(1), hit(-1)];
+            }
+          }
+          return (e.mvN > 0 && !e.sn.mv) || e.dead || e.gone;
+        });
+        Object.assign(o, {
+          n: e.mvN || 0,
+          last: e.mvLast,
+          ph: [...seen].join('>'),
+          act: e.actN || 0,
+          bp: +bpMax.toFixed(2),
+          yMax: +yMax.toFixed(2),
+          yMin: +yMin.toFixed(2),
+          dmg: Math.round(hp0 - p.hp),
+          near: +(e.pos.distanceTo(p.pos) / dk).toFixed(1),
+          landed,
+          fly: !!e.flying,
+          guard,
+          feet: +feet.toFixed(2),
+          spotted: !!(p.hasStatus && p.hasStatus('spotted')),
+          flip: sk0 !== undefined && e.aiState.skDir === -sk0,
+          boom: !!(e.dead || e.gone),
+          rally: e.rallyN || 0,
+          ne: g.enemies.length,
+        });
+        // 砲彈、手榴彈還在飛的：再等一下算傷害
+        if (want.includes('dmg') && !o.dmg) {
+          window.__pump(3.5, () => p.hp < hp0);
+          o.dmg = Math.round(hp0 - p.hp);
+        }
+        if (want.includes('boom') && !o.boom) {
+          window.__pump(3, () => e.dead || e.gone);
+          o.boom = !!(e.dead || e.gone);
+        }
+      } catch (x) {
+        o.err = String(x && x.stack ? x.stack : x).slice(0, 400);
+      }
+      return o;
+    };
+  });
+  for (const [k, mvk, dist, want] of LIST) {
+    // 標定要照滿 2 秒：視線被擋住就失敗（照設計），最多試 3 次
+    let r;
+    for (let tryN = 0; tryN < (want === 'spotted' ? 3 : 1); tryN++) {
+      r = await page.evaluate(
+        ([k, mvk, dist, want]) => window.__mv(k, mvk, dist, want.split(',')),
+        [k, mvk, dist, want],
+      );
+      if (r.spotted) break;
+    }
+    const W = want.split(',');
+    let ok =
+      !r.err &&
+      r.n >= 1 &&
+      r.last === mvk &&
+      r.t >= 0 &&
+      /wind/.test(r.ph) &&
+      /act/.test(r.ph) &&
+      r.act >= 1 &&
+      r.bp > 0.02;
+    if (W.includes('dmg')) ok = ok && r.dmg > 0;
+    if (W.includes('near')) ok = ok && r.near < 9;
+    if (W.includes('planted')) ok = ok && r.yMin < -0.1 && r.feet < 1.6; // 駐鋤：機身壓低、腳只往外張開一點
+    if (W.includes('rise')) ok = ok && r.yMax > 0.15;
+    if (W.includes('landed')) ok = ok && r.landed && r.fly;
+    if (W.includes('spotted')) ok = ok && r.spotted;
+    if (W.includes('flip')) ok = ok && r.flip;
+    if (W.includes('boom')) ok = ok && r.boom;
+    if (W.includes('rally')) ok = ok && r.rally >= 1;
+    if (W.includes('guard')) ok = ok && r.guard && r.guard[0] < r.guard[1] * 0.7;
+    check(ok, `${k}：${mvk}（${JSON.stringify(r)}）`);
+    if (['brace', 'stompJump', 'spinSweep', 'highShot', 'deploy', 'saturate'].includes(mvk))
+      await page.screenshot({ path: `test-results/shellmove-${mvk}.png` });
+  }
+  await thawLoop(page);
+  await ctx.close();
+}
 // 組合機體的新敵人（data/enemies.js：重型砲擊平台、四足戰車、高腳偵察機、三足哨戒機、爬行雷、前線指揮車）：
 // 在一般的抽選裡、各自的部位與配色、交戰與擊破沒有出錯、各自的攻擊
 async function testNewFoes(browser, base) {
@@ -33740,6 +33963,10 @@ async function testHitReact(browser, base) {
     for (const type of ['turret', 'strider', 'tank', 'heli', 'swarm']) {
       const e = g.spawnType(type, 1, 1);
       e.ai = 'none';
+      // 這裡量的是受擊動作：機型的待機運動（起伏、重心晃動；data/act-poses.js 的 SHELL_MOT）與招式的機身姿勢
+      // （被打之後交戰、放招式時 actGo）先關掉，姿勢才回得到原位
+      if (e.model) e.model.mot = null;
+      e.movesOf = () => null;
       const home = new THREE.Vector3(pl.pos.x + 30 * K, 0, pl.pos.z - 30 * K);
       const m = e.model;
       const pose = () =>
@@ -33822,6 +34049,16 @@ async function testHitReact(browser, base) {
               e.hrs.length
             ).toFixed(3)
           : +Math.max(...b0.slice(0, 3).map((v, i) => Math.abs(v - b1[i]))).toFixed(3),
+        // 失敗時看是哪一個分量、當時的狀態
+        dbg: [
+          b0.map((v, i) => +(b1[i] - v).toFixed(3)).join(','),
+          e.actP ? e.actP.k : '',
+          e.react ? e.react.k : '',
+          e.hrs.length,
+          +(e.staggerT || 0).toFixed(2),
+          e.grounded ? 'g' : 'a',
+          +Math.hypot(e.vel.x, e.vel.z).toFixed(2),
+        ].join('|'),
       };
       e.depart();
     }
@@ -33831,7 +34068,7 @@ async function testHitReact(browser, base) {
   for (const [type, v] of Object.entries(br))
     check(
       v.maxA > 0.04 && v.minD > 0.02 && v.back < 0.02,
-      `${type}（${v.cls}）：整台有受擊動作（最大 ${v.maxA}）、不同武器不同（最接近 ${v.minD}）、結束後回到原姿勢（差 ${v.back}）`,
+      `${type}（${v.cls}）：整台有受擊動作（最大 ${v.maxA}）、不同武器不同（最接近 ${v.minD}）、結束後回到原姿勢（差 ${v.back}${v.back < 0.02 ? '' : '；' + v.dbg}）`,
     );
   // 第 4 期：專屬敵人（49 種模型）各自的受擊動作：整台（身體類別＋特有動作）與零件，結束後偏移歸零
   await fast(true);
@@ -41059,6 +41296,9 @@ const STEPS = [
   ['testTrike', (c) => testTrike(c.browser, c.base)], // 步行機與作業機換成三足的機體（左右與上方的配件、後輪）
   ['testMixFoes', (c) => testMixFoes(c.browser, c.base)], // 非機甲／載具類的敵人換成組合機體（34 種）
   ['testNewFoes', (c) => testNewFoes(c.browser, c.base)], // 組合機體的新敵人（六種）
+  // 外殼機體的新招式（兩組）
+  ['testShellMoves:1', (c) => testShellMoves(c.browser, c.base, 1), { family: 'testShellMoves' }],
+  ['testShellMoves:2', (c) => testShellMoves(c.browser, c.base, 2), { family: 'testShellMoves' }],
   ['testViewTr', (c) => testViewTr(c.browser, c.base)], // 視角切換（game/view-tr.js）
   ['testMaps', (c) => testMaps(c.browser, c.base + '?test')],
   ['testDestruct', (c) => testDestruct(c.browser, c.base + '?test')],

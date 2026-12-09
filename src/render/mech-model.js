@@ -42,6 +42,7 @@ import { matsOf } from './glb.js';
 import { providedModel } from './model-provider.js';
 import { tagStyle } from './style/shader.js';
 import { kick, spring, springSet, springVel } from './mech-spring.js';
+import { SHELL_MOT, actZero } from '../data/act-poses.js';
 import { FIRE } from './mech-fire.js';
 import { MJ_AXES, clipPose, clipStrike, clipTarget } from './melee-anim.js';
 import { addPose, hrBody, hrKicks, hrPose } from './hit-react-pose.js';
@@ -2711,6 +2712,7 @@ export function buildMech(asm, pal, scale = 1, opts = {}) {
     if (o.isMesh && o.material !== OUTLINE_MAT) o.castShadow = true;
   });
   tagStyle(root);
+  if (SH) rig.mot = SHELL_MOT[SH.legs] || null; // 這個機型的運動（data/act-poses.js）
   return rig;
 }
 
@@ -2763,7 +2765,8 @@ const _qIdent = new THREE.Quaternion(),
   _qr = new THREE.Quaternion(),
   _qd = new THREE.Vector3(),
   _qe = new THREE.Vector3(),
-  _qT = new THREE.Vector3();
+  _qT = new THREE.Vector3(),
+  _qU = new THREE.Matrix4();
 const _qa = new THREE.Vector3(),
   _qb = new THREE.Vector3(),
   _qc = new THREE.Vector3(),
@@ -2781,6 +2784,50 @@ function quadRest(legs, legsG) {
   }
 }
 // 兩段骨頭：大腿 a、膝 b（繞 L.hinge 彎）讓腳踝到世界座標 T（四足的螃蟹步伐；從站姿 0 開始解）
+// 機身姿勢（data/act-poses.js）：招式的姿勢（st.bp）＋這個機型的運動（m.mot：待機的起伏、步伐的彈跳、跑起來壓低、
+// 加減速的俯仰、轉彎的側傾、開火的後座、推進時抬頭…），以彈簧接到現在的值。沒有的機體回傳全 0（不佔時間）
+const BP0 = actZero(),
+  _bpT = actZero(),
+  BP_KEYS = ['y', 'x', 'z', 'pz', 'sp', 'tw', 'fl'];
+function bodyPose(m, an, st, t, dt, grounded, moving, idle, vr, fwdV, turn, gp) {
+  const M = m.mot,
+    A = st.bp;
+  if (!M && !A && !an.bp) return BP0;
+  const T = _bpT;
+  for (const k of BP_KEYS) T[k] = A ? A[k] || 0 : 0;
+  if (M) {
+    const pf = an.bpF === undefined ? fwdV : an.bpF;
+    an.bpF = fwdV;
+    an.bpA = lerp(an.bpA || 0, dt > 0 ? clamp((fwdV - pf) / dt, -4, 4) : 0, Math.min(1, dt * 6));
+    const R = st.recoil;
+    const rc = R ? Math.min(1.5, (R.l || 0) + (R.r || 0) + (R.bl || 0) + (R.br || 0)) : 0;
+    const ph = m.bpPh === undefined ? (m.bpPh = Math.random() * 6.28) : m.bpPh;
+    const tr = clamp(turn, -2, 2) * 0.5;
+    if (grounded) {
+      if (idle) {
+        T.y += Math.sin(t * 1.3 + ph) * (M.bob || 0);
+        T.z += Math.sin(t * 0.5 + ph) * (M.sway || 0);
+      } else if (moving) {
+        T.y += Math.abs(Math.sin(gp * 0.8)) * (M.step || 0) - (M.low || 0) * Math.min(1.2, vr);
+        T.z += tr * Math.min(1, vr) * (M.roll || 0);
+      }
+      T.x += an.bpA * (M.pitch || 0);
+      if (st.boost && M.wheelie) {
+        T.x += M.wheelie;
+        T.fl += M.wheelieLift || 0;
+      }
+    } else {
+      T.sp += moving ? M.airTuck || 0 : M.airSpread || 0;
+      T.z += tr * (M.roll || 0);
+      T.x -= fwdV * (M.airPitch || 0);
+    }
+    T.x += rc * (M.kick || 0);
+    T.pz += rc * (M.kickZ || 0);
+  }
+  const B = an.bp || (an.bp = actZero());
+  for (const k of BP_KEYS) spring(B, k, T[k], k === 'x' || k === 'z' || k === 'tw' ? 17 : 14, 0.6, dt);
+  return B;
+}
 export function quadSolve(L, T) {
   L.thigh.quaternion.identity();
   L.knee.quaternion.identity();
@@ -3326,7 +3373,10 @@ export function animateMech(m, dt, st) {
     an.relax.l = fw;
     an.relax.r = Math.max(an.relax.r, fw);
   }
+  // ===== 機身姿勢（外殼的機體）：招式的姿勢 st.bp＋這個機型的運動 m.mot =====
+  const BP = bodyPose(m, an, st, t, dt, grounded, moving, idle, vr, fwdV, turn, gp);
   const crouch =
+    -BP.y * (legged ? m.hipY || 1.9 : 0) + // 人形（二足、逆足）：機身的高低＝屈膝壓低
     (0.08 * an.gW + 0.08 * an.bW + 0.08 * an.qW + 0.05 * an.brW + 0.09 * antW) * (grounded ? 1 : 0) +
     (CP && CP.drop ? CP.drop[0] : 0) + // 滑行／煞車／QB（含預備）的壓低（屈膝的部分由 IK 壓低骨盆）
     RE.crouch * (grounded ? 1 : 0) + // 受擊反應的屈膝
@@ -3415,11 +3465,17 @@ export function animateMech(m, dt, st) {
     spring(rr, 'z', RE.rz * K, rw, SP.root[1], dt);
     an.reYaw = an.reYaw || { y: 0 };
     spring(an.reYaw, 'y', RE.yaw * K, 34, 0.55, dt);
-    m.lift.rotation.set(rr.x, an.reYaw.y, rr.z);
-    const qo = an.qdCr || (an.qdCr = { y: 0 }),
-      cy = qd ? -RE.crouch * (m.hipY || 1.9) * MB * 0.5 : 0;
+    // 機身姿勢：俯仰、側傾、高低、前後（腳留在原地：下面四足的步伐用沒有套姿勢的機身算腳踝的目標）
+    m.lift.rotation.set(rr.x + BP.x, an.reYaw.y, rr.z + BP.z);
+    const qo = an.qdCr || (an.qdCr = { y: 0, z: 0, py: 0, pz: 0 }),
+      bh = (m.hipY || 1.9) * MB;
+    qo.py = BP.y * bh;
+    qo.pz = BP.pz * bh;
+    const cy = (qd ? -RE.crouch * bh * 0.5 : 0) + qo.py;
     m.lift.position.y += cy - qo.y;
     qo.y = cy;
+    m.lift.position.z += qo.pz - qo.z;
+    qo.z = qo.pz;
   }
   // ===== 上下半身分離：下半身（legsG）朝移動方向，上半身照舊朝機體正面（準星）=====
   const mvA = Math.atan2(strafe, fwdV); // 移動方向（相對機體正面，正值＝strafe 的方向）
@@ -3601,6 +3657,25 @@ export function animateMech(m, dt, st) {
     const dl = Math.hypot(dx, dz);
     if (dl > 1) ((dx /= dl), (dz /= dl));
     m.legsG.updateWorldMatrix(true, false);
+    // 機身姿勢（BP）：腳留在原地——腳踝的目標用「沒有套姿勢」的機身（lift）算，再把整台的矩陣更新成套了姿勢的
+    let QM = m.legsG.matrixWorld;
+    const bq = an.qdCr;
+    if (grounded && bq && Math.abs(BP.x) + Math.abs(BP.z) + Math.abs(bq.py) + Math.abs(bq.pz) > 1e-4) {
+      const LF = m.lift;
+      const ry = LF.rotation.y;
+      LF.rotation.set(LF.rotation.x - BP.x, ry, LF.rotation.z - BP.z);
+      LF.position.y -= bq.py;
+      LF.position.z -= bq.pz;
+      LF.updateMatrix();
+      m.legsG.updateMatrix();
+      QM = _qU.multiplyMatrices(LF.parent.matrixWorld, LF.matrix).multiply(m.legsG.matrix);
+      LF.rotation.set(LF.rotation.x + BP.x, ry, LF.rotation.z + BP.z);
+      LF.position.y += bq.py;
+      LF.position.z += bq.pz;
+      LF.updateMatrixWorld(true);
+    }
+    const bsp = 1 + BP.sp, // 腳張開／收攏
+      bfl = BP.fl * (m.hipY || 1.9) * MB; // 前腳抬起
     // 六足（外殼的中間腳，腳上有 hph）：照蠍型機獸的步態（beast-anim-scorpion.js）——著地期腳貼著地面往後退、
     // 走過的距離和機體一致（不滑），擺動期平滑地收回並抬腳。步頻依一步的長度調整：著地期走的距離不超過 HEX_STRIDE
     let hx = null;
@@ -3654,8 +3729,8 @@ export function animateMech(m, dt, st) {
       L.qo.z = lerp(L.qo.z, tz, k);
       const tuck = grounded ? 1 : 0.9; // 空中：腳往身體收
       const T = _qT
-        .set(r.x * tuck + L.qo.x, r.y + L.qo.y, r.z * tuck + L.qo.z)
-        .applyMatrix4(m.legsG.matrixWorld);
+        .set(r.x * tuck * bsp + L.qo.x, r.y + L.qo.y + (r.z < 0 ? bfl : 0), r.z * tuck * bsp + L.qo.z)
+        .applyMatrix4(QM);
       quadSolve(L, T);
       // 輪子（腳掌的關節群組、原點在輪軸）：依走過的距離轉；往前（−Z）＝繞 X 轉負的
       if (L.wheel) {
@@ -3732,6 +3807,12 @@ export function animateMech(m, dt, st) {
   tX += RE.tx;
   tZ += RE.tz;
   tYoff += RE.tw;
+  // 機身姿勢：人形的俯仰與側傾在上半身（四足的在整台）；上半身的扭轉都算
+  if (legged) {
+    tX += BP.x;
+    tZ += BP.z;
+  }
+  tYoff += BP.tw;
   // 部位之間的先後（第四期）：全身傾斜轉得快時軀幹晚一點跟上，頭、手臂再晚一點（目標加上父部位角速度 × −LAG）
   const lagC = (v) => clamp(-LAG * v, -0.3, 0.3);
   const rvx = an.root ? springVel(an.root, 'x') : 0,
@@ -3752,7 +3833,9 @@ export function animateMech(m, dt, st) {
     S(
       m.head.rotation,
       'y',
-      (idle ? Math.sin(t * 0.7 * (PS ? PS.look : 1)) * 0.12 * (PS ? PS.look : 1) : 0) - 0.45 * chkW,
+      (idle ? Math.sin(t * 0.7 * (PS ? PS.look : 1)) * 0.12 * (PS ? PS.look : 1) : 0) *
+        (st.calm && m.mot && m.mot.scan ? m.mot.scan : 1) - // 還沒察覺的外殼機體：頭（砲塔）左右掃視
+        0.45 * chkW,
       SP.head,
     );
     S(m.head.rotation, 'x', -ap * 0.5 + (st.boost ? 0.12 : 0) - tX * 0.4 + 0.3 * chkW + lagC(tvx), SP.head);

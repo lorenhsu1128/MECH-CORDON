@@ -329,6 +329,9 @@ export class MechEntity {
       grab: !!(this.sts && this.sts.carry), // 被抓住（螳螂的捕捉、猛禽的抓投）：掙扎的動作
       persona: this.animPersonaOf(),
       gest: this.cineGest || null, // 過場的小動作（game/cine.js 的 cineDo：垂下武器、舉槍檢查）
+      bp: this.actP ? this.actNow() : null, // 招式的機身姿勢（mech-act.js）
+      // 還沒察覺（待機）：砲塔左右掃視（房主看感知的狀態、客機看快照的 aw）
+      calm: this.team === 'enemy' && (this.sn ? this.sn.st === 0 : ((this.aw || 0) & 7) === 1),
       ...this.animWeapons(),
     };
   }
@@ -3003,6 +3006,8 @@ export class MechEntity {
       dt *= HITSTOP_K;
     }
     if (this.buffT > 0) this.buffT -= dt;
+    if (this.rallyT > 0) this.rallyT -= dt;
+    if (this.guardT > 0) this.guardT -= dt;
     if (this.react) this.reactTick(dt); // 受擊反應
     if (this.hrs || this.hrPress) this.hrTick(dt); // 依武器的受擊反應（mech-hit-react.js）
     if (this.sts) this.statusTick(dt); // 狀態效果（entities/mech-status.js）：倒數、黏附炸彈、纏附、吸取 EN
@@ -4334,9 +4339,15 @@ export class MechEntity {
         return;
       }
       // 壓制與看不到時的開火限制
-      const hasMv = !!sn && !!this.movesOf();
+      const hasMv = !!sn && !!this.movesOf() && !this.themeFoe; // 專屬敵人照自己的攻擊方式（招式表只是機型多的幾招）
       const fk =
-        (!sn ? 1 : sup ? Math.min(1, SUP_FIRE * pv('eSup')) : hasMv ? HOLDER_IDLE_FIRE : 1) *
+        (!sn || this.rallyT > 0
+          ? 1
+          : sup
+            ? Math.min(1, SUP_FIRE * pv('eSup'))
+            : hasMv
+              ? HOLDER_IDLE_FIRE
+              : 1) * // rallyT：前線指揮車的號令齊射
         pk(this, '', 'eRof'); // 節奏調整室的開火頻率
       const allow = (type) => {
         if (!sn) return true;

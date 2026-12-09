@@ -402,6 +402,12 @@ Object.assign(Game.prototype, {
           if (tgt && tgt.evadeGo) tgt.evadeGo(e.k, e.f, e.s);
         }
         break;
+      case 'ap': // 招式的機身姿勢（mech-act.js 的 actGo）
+        {
+          const tgt = this.entById(e.i);
+          if (tgt && tgt.actGo) tgt.actGo(e.k, e.w, e.a, e.r, e.s, e.m, true);
+        }
+        break;
       case 'bmv': // Boss 新招式的整台動作（mech-boss-moves.js 的 bmvStart；k＝null 是中斷）
         {
           const tgt = this.entById(e.i);
