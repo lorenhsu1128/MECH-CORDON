@@ -431,7 +431,7 @@ export const PROC_SHELLS = {
   ),
   // 六足的砲車（tools/mech-src/hexcart）：六足（mid＝中間多一對腳，buildMech 另外建；步態照蠍型機獸）、沒有手臂、
   // 核心＝砲塔、頭＝砲塔前面伸出來的主砲（可以換：heads，同四足的砲車）。
-  // 暫時：只在模型庫的暫時分類，等使用者檢查
+  // 大台的輪式敵人的外觀（data/foe-cart.js 的 hex：裝甲車、壩頂巡邏砲車、高壓水砲車、魚叉拖車）
   hexcart: shell(
     { body: p_tmp_hexcart_bodyPrims, core: p_tmp_hexcart_corePrims, head: p_tmp_hexcart_headPrims },
     {
@@ -449,7 +449,16 @@ export const PROC_SHELLS = {
       br_qfoot: p_tmp_hexcart_br_qfootPrims,
     },
     TMP_HEXCART_JOINTS,
-    { headGun: 'lback', noArms: true, mid: true, heads: {} },
+    {
+      headGun: 'lback',
+      noArms: true,
+      mid: true,
+      // 可以換的主砲（接在砲塔前面、砲管的根部）
+      heads: {
+        water: { slot: 'weapon/w_bz/r', scale: 1.5 }, // 高壓水砲車：粗的水砲管
+        harpoon: { slot: 'weapon/w_pile/r', scale: 1.6 }, // 魚叉拖車：打樁機＝魚叉發射器
+      },
+    },
   ),
   // 四足的小型機（tools/mech-src/quaddrone）：四足、核心＝圓頂的機身（連同後方的小設備）、頭是空的；
   // 兩側的莢艙＝前臂（上臂、手是空的），可以換（sideMount）：拿著武器的那一側不建莢艙、武器掛在那個位置朝正前方，

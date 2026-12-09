@@ -3761,9 +3761,18 @@ async function testCart(browser, base) {
     fueler: 'w_none,w_none,bw_none,w_mg',
     cart: 'w_none,w_none,bw_none,bw_none',
   };
+  // 大台的輪式敵人（壩頂巡邏砲車、高壓水砲車、魚叉拖車）用六足的砲車，其他的用四足的
+  const HEX = new Set(['patrol', 'watercannon', 'harpoon']);
   check(
-    v.every((x) => x.shell === 'quadcart' && x.sh === 'quadcart' && x.legs === 4 && !x.veh && x.theme),
-    `七種車都用四足砲車的外殼、四隻腳，照舊是地圖專屬敵人（${v.map((x) => x.name).join('、')}）`,
+    v.every(
+      (x) =>
+        x.shell === (HEX.has(x.k) ? 'hexcart' : 'quadcart') &&
+        x.sh === x.shell &&
+        x.legs === (HEX.has(x.k) ? 6 : 4) &&
+        !x.veh &&
+        x.theme,
+    ),
+    `七種車都換成砲車的外殼（${v.map((x) => x.name + (HEX.has(x.k) ? '＝六足' : '＝四足')).join('、')}），照舊是地圖專屬敵人`,
   );
   check(
     v.length === 7 && v.every((x) => x.head === HEADS[x.k] && x.shh === x.head),
@@ -16540,6 +16549,48 @@ async function testAiDodge(browser, base) {
     g.dgAnimForce = null;
     out.anim = anim;
     // 3c) 第 3 期：裝甲車甩尾＋煙幕彈、直升機傾斜＋熱焰彈、無人機、固定砲台的防禦
+    // 裝甲車的類型換成六足的砲車（外殼）之後，遊戲裡沒有用載具模型的敵人類型：這裡直接生成一台載具（原本的裝甲車的定義），
+    // 載具的閃避（甩尾、煙幕彈）照樣測
+    const mkVeh = () => {
+      const e = g.spawnEnemy({
+        name: '裝甲車（載具）',
+        asm: {
+          head: 'h_hv',
+          core: 'c_hv',
+          arms: 'a_hv',
+          legs: 'l_tk',
+          booster: 'b_std',
+          generator: 'g_std',
+          fcs: 'f_std',
+          rarm: 'w_bz',
+          larm: 'w_none',
+          rback: 'bw_gat',
+          lback: 'bw_none',
+        },
+        pal: 'vehicle',
+        scale: 0.9,
+        hpMul: 1.3,
+        dmgMul: 0.6,
+        stabMul: 1.6,
+        ai: 'mt',
+        wantDist: 30,
+        modelKind: 'vehicle',
+        radius: 2.0,
+        turnRate: 4,
+        speedMul: 0.9,
+        etype: 'tank',
+        grunt: true,
+        at: new THREE.Vector3(x0, W.groundAt(x0, z0, 999), z0),
+      });
+      e.pos.set(x0, W.groundAt(x0, z0, 999), z0);
+      e.vel.set(0, 0, 0);
+      if (e.sn) {
+        e.sn.st = 2;
+        e.sn.tgt = pl;
+      }
+      e.en = e.enMax;
+      return e;
+    };
     const body = {};
     for (const [type, w] of [
       ['tank', 'msl'],
@@ -16547,7 +16598,7 @@ async function testAiDodge(browser, base) {
       ['minelayer', 'shot'],
       ['turret', 'shot'],
     ]) {
-      const ev = mk(type);
+      const ev = type === 'tank' ? mkVeh() : mk(type);
       if (ev.flying) ev.pos.y += ev.hoverH;
       step([ev], 0.3);
       ev.dg.cd = 0;
@@ -16770,7 +16821,7 @@ async function testAiDodge(browser, base) {
   const B = r.body;
   check(
     B.tank.cls === 'veh' && B.tank.n > 0 && B.tank.off > 0.2 && B.tank.smoke > 0 && !B.tank.msl,
-    `裝甲車：甩尾（${B.tank.off}）、導彈打過來丟煙幕彈、導彈失去追蹤`,
+    `載具（原本的裝甲車）：甩尾（${B.tank.off}）、導彈打過來丟煙幕彈、導彈失去追蹤`,
   );
   check(
     B.heli.cls === 'heli' && B.heli.n > 0 && B.heli.off > 0.2 && !B.heli.msl,
@@ -32935,8 +32986,8 @@ async function testHitReact(browser, base) {
         if (side) {
           // 從左右打：指定打中那一側的前臂（扭轉的方向看打中的是哪隻手臂；只給命中點的話「最近的區塊」要看當時的姿勢，不固定）
           const A = tg.model.arms;
-          const pr = A.r.up.getWorldPosition(new THREE.Vector3());
-          const arm = (pr.x - c.x) * side > 0 ? A.r : A.l;
+          // 哪隻手臂直接照方向指定（不看手臂的世界座標：這時候模型的位置與朝向還沒同步到實體的，量出來的不固定）
+          const arm = side < 0 ? A.l : A.r;
           const under = (n, root) => {
             for (let o = n; o; o = o.parent) if (o === root) return true;
             return false;
@@ -32985,8 +33036,17 @@ async function testHitReact(browser, base) {
       // 同一把（步槍）從左右打：扭轉方向相反
       const twMax = (q) =>
         q.s.filter((v, i) => i % 6 === 4).reduce((a, v) => (Math.abs(v) > Math.abs(a) ? v : a), 0);
-      out.left = twMax(sig('w_rifle', -1));
-      out.right = twMax(sig('w_rifle', 1));
+      // 同一下不一定帶扭轉（受擊的姿勢有幾種變化）：每一側打幾次，取扭轉最大的那一次
+      const twSide = (side) => {
+        let best = 0;
+        for (let n = 0; n < 5 && Math.abs(best) < 0.05; n++) {
+          const v = twMax(sig('w_rifle', side));
+          if (Math.abs(v) > Math.abs(best)) best = v;
+        }
+        return best;
+      };
+      out.left = twSide(-1);
+      out.right = twSide(1);
       // 命中高度：打頭、打腳
       out.head = hitW('w_rifle', 0, 1).y;
       out.leg = hitW('w_rifle', 0, -1).y;
@@ -33252,7 +33312,8 @@ async function testHitReact(browser, base) {
   });
   await fast(false);
   check(
-    !fr.noTable.length && !fr.bad.length && fr.ok === fr.n && fr.n >= 49,
+    // 七種車換成砲車的外殼（機甲）之後不在這張表裡
+    !fr.noTable.length && !fr.bad.length && fr.ok === fr.n && fr.n >= 45,
     `專屬敵人 ${fr.ok}／${fr.n} 種：整台與零件各自的受擊動作、結束後歸零${fr.noTable.length ? '；沒有表 ' + fr.noTable.join(' ') : ''}${fr.bad.length ? '；' + fr.bad.join('、') : ''}`,
   );
   // 第 5 期：屬性反應、弱點、蓄力強力彈、客機的幅度
@@ -39733,7 +39794,37 @@ async function testMoveMarks(browser, base) {
   // 裝甲車（載具）：把一台敵方的裝甲車搬到玩家前面、讓它往前開
   const veh = await page.evaluate(() => {
     const g = window.__game;
-    const e = g.spawnType('tank', 1, 1, g.player.pos.clone().add(new THREE.Vector3(0, 0, -40)), 1);
+    // 裝甲車的類型換成六足的砲車之後，直接生成一台載具（原本的裝甲車的定義）
+    const e = g.spawnEnemy({
+      name: '裝甲車（載具）',
+      asm: {
+        head: 'h_hv',
+        core: 'c_hv',
+        arms: 'a_hv',
+        legs: 'l_tk',
+        booster: 'b_std',
+        generator: 'g_std',
+        fcs: 'f_std',
+        rarm: 'w_bz',
+        larm: 'w_none',
+        rback: 'bw_gat',
+        lback: 'bw_none',
+      },
+      pal: 'vehicle',
+      scale: 0.9,
+      hpMul: 1.3,
+      dmgMul: 0.6,
+      stabMul: 1.6,
+      ai: 'mt',
+      wantDist: 30,
+      modelKind: 'vehicle',
+      radius: 2.0,
+      turnRate: 4,
+      speedMul: 0.9,
+      etype: 'tank',
+      grunt: true,
+      at: g.player.pos.clone().add(new THREE.Vector3(0, 0, -40)),
+    });
     const t = e || g.enemies.find((x) => x.model && x.model.vehicle && x.model.type === 'tank');
     if (!t) return { none: true };
     t.updateAI = function (dt) {
@@ -39752,7 +39843,7 @@ async function testMoveMarks(browser, base) {
       c: !!t.model.tkC,
     };
   });
-  check(veh.none || (veh.c && veh.n >= 2), `裝甲車：履帶的車痕（${JSON.stringify(veh)}）`);
+  check(veh.none || (veh.c && veh.n >= 2), `載具（原本的裝甲車）：履帶的車痕（${JSON.stringify(veh)}）`);
   // 四足腳：QB
   await sortie('l_qd');
   const qd = await page.evaluate(() => {

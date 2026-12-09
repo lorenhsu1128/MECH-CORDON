@@ -39,7 +39,7 @@ export const FOES_b1 = {
     cost: 2,
     max: 2,
     name: '魚叉拖車',
-    pal: 'qk_rust',
+    pal: 'hk_rust',
     hpMul: 0.6,
     dmgMul: 0.55,
     stabMul: 1.3,
@@ -49,8 +49,8 @@ export const FOES_b1 = {
     turnRate: 2,
     res: [0, -0.25, 0], // 怕爆發
     intro: '魚叉拖車：鉤頭發紅光就是要射鋼索了，被鉤住會被拖過去——用 QB 掙脫，或打它讓鋼索斷掉',
-    // 四足的砲車：主砲換成魚叉發射器（鋼索從砲口射出；原本的機槍也從這裡打）
-    ...cart(HEAVY, { main: 'w_mg', head: 'harpoon' }),
+    // 六足的砲車（大台的輪式敵人）：主砲換成魚叉發射器（鋼索從砲口射出；原本的機槍也從這裡打）
+    ...cart(HEAVY, { main: 'w_mg', head: 'harpoon', hex: true }),
   },
   smoker: {
     theme: 'wasteland',

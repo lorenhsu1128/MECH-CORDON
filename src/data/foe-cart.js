@@ -7,10 +7,11 @@
 // 骨架借四足的零件；數值照原本的零件組合算（MechEntity 的 opts.statAsm），強度和換外觀以前一樣
 export const CART_SCALE = 0.6; // × 建模尺寸 10 m ＝ 6 m
 const CART_BODY = { head: 'h_scan', core: 'c_std', arms: 'a_std', legs: 'l_qd' };
-export const cart = (stat, { main = null, head, rback = 'bw_none' } = {}) => ({
+// hex＝大台的輪式敵人用六足的砲車（外殼 hexcart，同一天使用者提供的另一台：六足、砲塔與主砲、高 6 m；步態照蠍型機獸）
+export const cart = (stat, { main = null, head, rback = 'bw_none', hex = false } = {}) => ({
   scale: CART_SCALE,
-  radius: 2.2,
-  shell: 'quadcart',
+  radius: hex ? 2.6 : 2.2,
+  shell: hex ? 'hexcart' : 'quadcart',
   shellHead: head,
   statAsm: { head: stat.head, core: stat.core, arms: stat.arms, legs: stat.legs },
   ...(main ? { extraWeapons: { lback: main } } : {}),

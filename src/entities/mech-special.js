@@ -291,7 +291,8 @@ Object.assign(MechEntity.prototype, {
     const legs = this.asm && this.asm.legs;
     if (this.ai === 'heli' && o.modelKind === 'heli' && !o.vehKey)
       this.aiLoop('e_heli_rotor', 0.7, 0.95 + mv * 0.1);
-    else if (this.ai === 'mt' && o.modelKind === 'vehicle')
+    // 裝甲車：原本的載具模型，或換成六足砲車之後（外殼 hexcart；引擎聲照舊）
+    else if (this.ai === 'mt' && (o.modelKind === 'vehicle' || o.shell === 'hexcart'))
       this.aiLoop('e_tank_engine', 0.35 + 0.45 * mv, 0.9 + mv * 0.2);
     else if (this.ai === 'mt' && legs === 'l_tk' && !o.modelKind && mv > 0.05)
       this.aiLoop('e_mth_move', 0.25 + 0.5 * mv, 0.9 + mv * 0.2);

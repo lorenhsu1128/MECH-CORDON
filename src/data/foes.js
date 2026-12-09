@@ -155,7 +155,7 @@ export const FOES = {
     cost: 1.5,
     name: '壩頂巡邏砲車',
     res: [-0.25, 0, 0], // 薄裝甲的砲車：實彈
-    pal: 'qk_dam',
+    pal: 'hk_dam',
     hpMul: 0.5,
     dmgMul: 0.6,
     stabMul: 1.2,
@@ -165,8 +165,8 @@ export const FOES = {
     speedMul: 0.8,
     turnRate: 2,
     intro: '壩頂巡邏砲車：在壩頂居高臨下砲擊，爬上壩頂或躲進壩體的陰影',
-    // 四足的砲車：主砲＝原本的火箭筒（從砲口發射）、機身頂的右肩是原本的榴彈砲
-    ...cart(HEAVY, { main: 'w_bz', rback: 'bw_gr' }),
+    // 六足的砲車（大台的輪式敵人）：主砲＝原本的火箭筒（從砲口發射）、砲塔頂的右肩是原本的榴彈砲
+    ...cart(HEAVY, { main: 'w_bz', rback: 'bw_gr', hex: true }),
   },
   // ---- 汙染淹沒城區 ----
   gunboat: {

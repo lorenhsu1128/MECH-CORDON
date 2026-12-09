@@ -72,7 +72,7 @@ export const FOES_b2 = {
     cost: 2.5,
     max: 2,
     name: '高壓水砲車',
-    pal: 'qk_water',
+    pal: 'hk_water',
     hpMul: 0.8,
     dmgMul: 0.7,
     stabMul: 1.8,
@@ -82,8 +82,8 @@ export const FOES_b2 = {
     turnRate: 1.8,
     res: [0.2, 0, -0.25],
     intro: '高壓水砲車：砲口冒出白霧後噴出水柱，傷害不高但衝擊極大、容易失衡——白霧出現就橫移躲開',
-    // 四足的砲車：主砲換成水砲管（水柱是它自己的行為，從砲口噴出來）
-    ...cart(BASE, { head: 'water' }),
+    // 六足的砲車（大台的輪式敵人）：主砲換成水砲管（水柱是它自己的行為，從砲口噴出來）
+    ...cart(BASE, { head: 'water', hex: true }),
   },
   turbine: {
     theme: 'dam',

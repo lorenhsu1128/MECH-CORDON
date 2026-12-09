@@ -1,6 +1,7 @@
 // 敵方資料：具名 AC、Boss、雙 Boss 組合與一般敵人類型
 import { pick } from '../core/math.js';
 import { PARTS } from './parts.js';
+import { cart } from './foe-cart.js';
 
 export const AC_NAMES = [
   'HALYARD',
@@ -1422,30 +1423,28 @@ export const ENEMY_TYPES = {
     res: [0.2, -0.25, 0],
     cost: 2.5,
     name: '裝甲車',
-    pal: 'vehicle',
-    scale: 0.9,
+    pal: 'hk_tank',
     hpMul: 1.3,
     dmgMul: 0.6,
     stabMul: 1.6,
     ai: 'mt',
     wantDist: 30,
-    modelKind: 'vehicle',
-    radius: 2.0,
     turnRate: 4,
     speedMul: 0.9,
-    gen: () => ({
-      head: 'h_hv',
-      core: 'c_hv',
-      arms: 'a_hv',
-      legs: 'l_tk',
-      booster: 'b_std',
-      generator: 'g_std',
-      fcs: 'f_std',
-      rarm: 'w_bz',
-      larm: 'w_none',
-      rback: 'bw_gat',
-      lback: 'bw_none',
-    }),
+    // 六足的砲車（外殼 hexcart，2026-12-09 使用者要拿它換掉大台的輪式敵人；data/foe-cart.js）：類型、AI、數值照舊，
+    // 主砲＝原本的火箭筒（從砲口發射）、砲塔頂的右肩是原本的加特林
+    ...cart(
+      {
+        head: 'h_hv',
+        core: 'c_hv',
+        arms: 'a_hv',
+        legs: 'l_tk',
+        booster: 'b_std',
+        generator: 'g_std',
+        fcs: 'f_std',
+      },
+      { main: 'w_bz', rback: 'bw_gat', hex: true },
+    ),
   },
   // 步行砲台＝四足的砲擊機（外殼 quadcannon，2026-12-09 使用者提供的整台 GLB：四足、頭頂主砲、雙手是砲、高 8 m；骨架的零件和原本一樣）。
   // 頭頂的主砲（nw_hcan，掛在左肩的武器槽）與手臂的雙管砲（nw_acan）每一台都有；looks＝外觀的變化：配色與右肩的武器
