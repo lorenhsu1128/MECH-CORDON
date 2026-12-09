@@ -24,6 +24,17 @@ import { p_tmp_trooper_r_handPrims } from './tmp_trooper_r_hand.js';
 import { p_tmp_trooper_r_thighPrims } from './tmp_trooper_r_thigh.js';
 import { p_tmp_trooper_r_shinPrims } from './tmp_trooper_r_shin.js';
 import { p_tmp_trooper_r_footPrims } from './tmp_trooper_r_foot.js';
+import { TMP_GUNWALKER_JOINTS } from './tmp_gunwalker_joints.js';
+import { p_tmp_gunwalker_pelvisPrims } from './tmp_gunwalker_pelvis.js';
+import { p_tmp_gunwalker_corePrims } from './tmp_gunwalker_core.js';
+import { p_tmp_gunwalker_headPrims } from './tmp_gunwalker_head.js';
+import { p_tmp_gunwalker_r_upperPrims } from './tmp_gunwalker_r_upper.js';
+import { p_tmp_gunwalker_r_forePrims } from './tmp_gunwalker_r_fore.js';
+import { p_tmp_gunwalker_r_handPrims } from './tmp_gunwalker_r_hand.js';
+import { p_tmp_gunwalker_r_thighPrims } from './tmp_gunwalker_r_thigh.js';
+import { p_tmp_gunwalker_r_shinPrims } from './tmp_gunwalker_r_shin.js';
+import { p_tmp_gunwalker_r_metaPrims } from './tmp_gunwalker_r_meta.js';
+import { p_tmp_gunwalker_r_footPrims } from './tmp_gunwalker_r_foot.js';
 import { EYE_COLS, withEyes } from './head_eyes.js';
 import { FOOT_EXTRA, FOOT_WHEELS, mirrorWheels, stripWheels } from './foot_wheels.js';
 import { p_head_h_spdPrims, p_head_h_spdCols } from './head_h_spd.js';
@@ -269,7 +280,7 @@ for (const k in WEAPONS) {
 // docs/glb-to-proc.md 第 10 節）。不是零件：機甲以現有的零件當骨架（數值、區塊結構、動作），buildMech 的 opts.shell
 // 把每個區塊的外觀換成這裡的清單、連接點用這台自己的（render/mech-model.js）。鍵＝外殼，prims＝區塊（頭 head／核心 core／
 // 襠部 pelvis＋<左右>_<上臂 upper／前臂 fore／手 hand／大腿 thigh／小腿 shin／腳掌 foot>；左側＝右側的鏡像）→ 清單，
-// joints＝各區塊的連接點。目前只給敵人用（data/enemies.js 的 shell）
+// joints＝各區塊的連接點。目前只給敵人用（data/enemies.js 的 shell）。逆關節的腳多一節 <左右>_meta（蹠骨）
 const shell = (central, right, joints) => {
   const prims = { ...central };
   for (const k in right) {
@@ -304,5 +315,20 @@ export const PROC_SHELLS = {
       foot: p_tmp_trooper_r_footPrims,
     },
     TMP_TROOPER_JOINTS,
+  ),
+  // 逆足的步行機（tools/mech-src/gunwalker）：逆關節的腳（多一節蹠骨 meta）、頭＝頭頂的機槍（左右不對稱，照原樣）。
+  // 暫時：只在模型庫的暫時分類，等使用者檢查（之後要取代 MT 敵人）
+  gunwalker: shell(
+    { pelvis: p_tmp_gunwalker_pelvisPrims, core: p_tmp_gunwalker_corePrims, head: p_tmp_gunwalker_headPrims },
+    {
+      upper: p_tmp_gunwalker_r_upperPrims,
+      fore: p_tmp_gunwalker_r_forePrims,
+      hand: p_tmp_gunwalker_r_handPrims,
+      thigh: p_tmp_gunwalker_r_thighPrims,
+      shin: p_tmp_gunwalker_r_shinPrims,
+      meta: p_tmp_gunwalker_r_metaPrims,
+      foot: p_tmp_gunwalker_r_footPrims,
+    },
+    TMP_GUNWALKER_JOINTS,
   ),
 };

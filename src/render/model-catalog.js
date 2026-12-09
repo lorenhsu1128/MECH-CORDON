@@ -632,10 +632,18 @@ for (const [key, label, st] of [
 
 // ---------- 暫時：整台的外殼（PROC_SHELLS：整台 GLB 切成區塊再重建的機型）的各區塊與空手、持武器的整台 ----------
 // 整台以現有的零件當骨架（buildMech 的 opts.shell）；變成敵人的配色與武器在「完整機甲」的量產敵機
-// 第 4 個＝預設的配色（接近來源 GLB 原本的外觀；沒給＝玩家的）
-for (const [key, label, carrier, palKey = 'player'] of [
+// 第 4 個＝預設的配色（接近來源 GLB 原本的外觀；沒給＝玩家的）、第 5 個＝整台的倍率（步行機這種比機甲小的）
+for (const [key, label, carrier, palKey = 'player', sc = 1] of [
   ['heavy2', '重裝機型（第二台）', { head: 'h_hv', core: 'c_hv', arms: 'a_hv', legs: 'l_hv' }],
   ['trooper', '迷彩機型', { head: 'h_hv', core: 'c_hv', arms: 'a_hv', legs: 'l_hv' }, 'hoplite_a'],
+  // 逆足的步行機：骨架借逆足機型的零件；區塊照建模尺寸（機槍轉正之後高 10.17 m），整台 ×0.59＝使用者指定的 6 m
+  [
+    'gunwalker',
+    '逆足步行機',
+    { head: 'h_scan', core: 'c_nat', arms: 'a_ml', legs: 'l_rj' },
+    'gunwalker',
+    0.59,
+  ],
 ]) {
   const T = PROC_SHELLS[key];
   const mk = (id, name, note, asm) =>
@@ -648,7 +656,7 @@ for (const [key, label, carrier, palKey = 'player'] of [
       spec: 'mech',
       noGlb: true,
       asm,
-      build: (k) => wholeRig(buildMech(asm, pal(k), 1, { shell: key }), 1),
+      build: (k) => wholeRig(buildMech(asm, pal(k), 1, { shell: key }), sc),
     });
   // 各區塊（右側與中央的；左側是右側的鏡像）
   const PN = {
@@ -660,6 +668,7 @@ for (const [key, label, carrier, palKey = 'player'] of [
     hand: '手',
     thigh: '大腿',
     shin: '小腿',
+    meta: '蹠骨',
     foot: '腳掌',
   };
   for (const pk of Object.keys(T.prims).filter((x) => !x.startsWith('l_')))

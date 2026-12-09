@@ -427,7 +427,7 @@ function stage1(T, tag) {
   }
   return { T, L, C, CS, comp, adj, nearTri };
 }
-const needL = ARG.side === 'L' || Object.values(cfg.PIECES).some((d) => d.side === 'L');
+const needL = ARG.side === 'L' || Object.values(cfg.PIECES).some((d) => d.side === 'L' || d.whole);
 const SIDES = { R: stage1(T, '右半邊') };
 if (needL) SIDES.L = stage1(T.map(mirrorSrc), '左半邊（鏡像）');
 {
@@ -538,6 +538,7 @@ const LABEL_COL = {
   hand: [0.9, 0.5, 0.85],
   thigh: [0.2, 0.75, 0.75],
   shin: [0.95, 0.6, 0.25],
+  meta: [0.55, 0.3, 0.15],
   foot: [0.6, 0.6, 0.2],
   none: [0.35, 0.35, 0.35],
 };
@@ -789,8 +790,30 @@ const pitchOf = (def) => {
   const v = sub(JT[def.pitchTo[1]], JT[def.pitchTo[0]]);
   return Math.atan2(v[2], -v[1]);
 };
+// 區塊的 level＝[dx, dy, dz]：把這個方向轉成正前方 +Z（不對稱、斜著放的東西：頭頂的機槍——槍管轉正，頭部注視才對得準）
+const levelOf = (def) => {
+  if (!def.level) return null;
+  const l = Math.hypot(...def.level);
+  const a = def.level.map((v) => v / l),
+    b = [0, 0, 1];
+  const ax = cross(a, b),
+    sn = Math.hypot(...ax),
+    cs = dot(a, b);
+  if (sn < 1e-9) return null;
+  const k = ax.map((v) => v / sn);
+  // 羅德里格斯旋轉：p·cos＋(k×p)·sin＋k(k·p)(1−cos)
+  return (p) => {
+    const kp = cross(k, p),
+      kd = dot(k, p);
+    return [0, 1, 2].map((i) => p[i] * cs + kp[i] * sn + k[i] * kd * (1 - cs));
+  };
+};
 const originOf = (def) => (typeof def.origin === 'string' ? JT[def.origin] : def.origin);
-const toPiece = (def, p) => rotX(sub(p, originOf(def)), pitchOf(def)).map((v) => v * S);
+const toPiece = (def, p) => {
+  const q = sub(p, originOf(def)),
+    lv = levelOf(def);
+  return (lv ? lv(q) : rotX(q, pitchOf(def))).map((v) => v * S);
+};
 const r4 = (v) => Math.round(v * 1e4) / 1e4;
 const OUT = path.resolve(DIR, cfg.OUT || 'pieces');
 const only = ARG.only ? String(ARG.only).split(',') : null;
@@ -808,6 +831,9 @@ for (const [name, def] of Object.entries(cfg.PIECES)) {
   const h = SIDES[def.side === 'L' ? 'L' : 'R'];
   let src = h.T.filter((_, i) => h.L[i] === name);
   if (def.central) src = src.concat(src.map(mirrorTri));
+  // whole＝左右不對稱的中央區塊（頭頂的機槍）：兩半邊都照原樣（左半邊是鏡像過的，鏡射回去），不做對稱
+  if (def.whole) src = src.concat(SIDES.L.T.filter((_, i) => SIDES.L.L[i] === name).map(mirrorSrc));
+  const mid = def.central || def.whole; // 中央的區塊：不分左右
   const { caps, nLoop } = capLoops(src);
   src = src.concat(caps);
   let dst = simplify(src, def.central ? def.tris : def.tris);
@@ -822,11 +848,11 @@ for (const [name, def] of Object.entries(cfg.PIECES)) {
     // 預覽：整台照原本的姿勢（公尺、原點在腳底），四肢加上鏡像
     const g = (p) => [p[0] * S, (p[1] - cfg.GROUND) * S, p[2] * S];
     for (const p of t) preview[t.s].push(...g(p));
-    if (!def.central) for (const p of mirrorTri(t)) preview[t.s].push(...g(p));
+    if (!mid) for (const p of mirrorTri(t)) preview[t.s].push(...g(p));
   }
-  const file = path.join(OUT, (def.central ? '' : 'r_') + name + '.glb');
+  const file = path.join(OUT, (mid ? '' : 'r_') + name + '.glb');
   writeGlb(file, groups, name);
-  total += dst.length * (def.central ? 1 : 2);
+  total += dst.length * (mid ? 1 : 2);
   console.log(
     `${name.padEnd(7)} 原本 ${String(src.length - caps.length).padStart(6)} 個三角形、補面 ${String(caps.length).padStart(5)}（${nLoop} 圈）→ ${dst.length}` +
       `　色槽 ${SL.map((n, i) => n + ' ' + dst.filter((t) => t.s === i).length).join('、')}`,
@@ -862,9 +888,12 @@ if (!only) {
     r_fore: { wrist: conn('fore', 'wrist') },
     r_hand: { grip: { p: X.grip.p, r: X.grip.r } },
     r_thigh: { knee: conn('thigh', 'knee') },
-    r_shin: { ankle: conn('shin', 'ankle') },
+    // 逆關節的腳（設定檔有 meta＝蹠骨與 hock＝跗關節）：小腿 → 跗關節 → 蹠骨 → 腳踝
+    ...(P.meta
+      ? { r_shin: { hock: conn('shin', 'hock') }, r_meta: { ankle: conn('meta', 'ankle') } }
+      : { r_shin: { ankle: conn('shin', 'ankle') } }),
   };
-  for (const k of ['upper', 'fore', 'hand', 'thigh', 'shin'])
+  for (const k of ['upper', 'fore', 'hand', 'thigh', 'shin', ...(P.meta ? ['meta'] : [])])
     joints['l_' + k] = Object.fromEntries(Object.entries(joints['r_' + k]).map(([n, c]) => [n, mir(c)]));
   fs.writeFileSync(path.join(OUT, 'joints.json'), JSON.stringify(joints, null, 1) + '\n');
   // 也寫成模組（cfg.JOINTS_JS＝[相對於專案根目錄的路徑, 匯出名稱]），給模型庫的暫時分類與之後的登記用

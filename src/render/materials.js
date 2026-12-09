@@ -1082,6 +1082,17 @@ export const PALETTES = {
 for (const [k, n] of Object.entries(BEAST_PALS)) PALETTES['beast_' + k] = beastPal(n);
 // 重裝機甲 MAULER 的五種變化型（data/enemies.js 的 mauler_*）：突擊＝鐵灰藍、砲擊＝沙黃、格鬥＝暗紅、光束＝白與青、導彈＝橄欖綠
 Object.assign(PALETTES, {
+  // 逆足的步行機 gunwalker（暫時：模型庫的暫時分類）：來源 GLB 原本的外觀——白色的裝甲、深灰的機械結構、黃色的標示
+  gunwalker: {
+    main: 0xa9aba6,
+    main2: 0x8c8e89,
+    main3: 0xbcbeb8,
+    sub: 0x6c6e70,
+    acc: 0xe0b020,
+    joint: 0x33353a,
+    visor: 0xffd050,
+    glow: 0xffe080,
+  },
   // 步兵機甲 HOPLITE 的五種變化型（data/enemies.js 的 hoplite_*；外殼 trooper：裝甲整台同一個色系 main、關節 joint、頭罩後半 acc）：
   // 步槍＝橄欖綠（來源 GLB 原本的顏色）、機槍＝鏽褐、斬擊＝灰黑＋橘、電戰＝海軍藍＋青、飛彈＝雪白＋紅
   hoplite_a: {
