@@ -2,6 +2,8 @@
 // 行為在 entities/mech-foe-c2.js，模型在 render/foe-models-c2.js。res＝[實彈, 爆發, 能量] 的額外減傷（−0.25＝弱點）。
 // laserK＝雷射類（type 'laser'）打它的傷害倍率（共用的受傷處理套用）。
 
+import { cart } from './foe-cart.js';
+
 const LIGHT = {
   head: 'h_lt',
   core: 'c_lt',
@@ -39,15 +41,11 @@ export const FOES_C2 = {
     foe: 'fueler',
     cost: 2,
     name: '燃料洩漏車',
-    pal: 'spacemt',
-    scale: 1,
+    pal: 'qk_fuel',
     hpMul: 0.55,
     dmgMul: 0.7,
     stabMul: 1.1,
     ai: 'fueler',
-    modelKind: 'boss',
-    vehKey: 'fueler',
-    radius: 1.8,
     wantDist: 9,
     speedMul: 1.05,
     turnRate: 2.5,
@@ -55,7 +53,8 @@ export const FOES_C2 = {
     explodeOnDeath: { dmg: 520, impact: 900, splash: 8 },
     intro:
       '燃料洩漏車：在你附近灑燃料，幾秒後點火變成燃燒地面——看到油漬就離開；打爆它會整片燒起來，別在近處擊破',
-    gen: () => ({ ...HEAVY, rarm: 'w_mg' }),
+    // 四足的砲車：主砲換成燃料的噴嘴（燃料從砲口灑出去；原本的機槍也從這裡打）
+    ...cart(HEAVY, { main: 'w_mg', head: 'fuel' }),
   },
   missilerack: {
     theme: 'spaceport',

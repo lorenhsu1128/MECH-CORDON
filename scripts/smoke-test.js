@@ -3702,8 +3702,12 @@ async function testCart(browser, base) {
     const p = g.player;
     p.hp = p.maxHp = 1e7;
     const out = [];
-    ['patrol', 'skater', 'watercannon'].forEach((k, i) => {
-      const at = p.pos.clone().add(new THREE.Vector3((i - 1) * 17, 0, -18));
+    // 後排＝砲車三種（之後交戰）、前排＝魚叉拖車、煙幕投射車、燃料洩漏車、炸藥礦車（只看外觀，行為在各自的測試）
+    const KS = ['patrol', 'skater', 'watercannon', 'harpoon', 'smoker', 'fueler', 'cart'];
+    KS.forEach((k, i) => {
+      const at = p.pos
+        .clone()
+        .add(i < 3 ? new THREE.Vector3((i - 1) * 17, 0, -26) : new THREE.Vector3((i - 4.5) * 12, 0, -13));
       at.y = g.world.groundAt(at.x, at.z, 999);
       const e = g.spawnType(k, 1, 1, at, 1);
       e.pos.copy(at);
@@ -3739,25 +3743,38 @@ async function testCart(browser, base) {
     return out;
   });
   const by = Object.fromEntries(v.map((x) => [x.k, x]));
+  const HEADS = {
+    patrol: '',
+    skater: 'mg',
+    watercannon: 'water',
+    harpoon: 'harpoon',
+    smoker: 'smoke',
+    fueler: 'fuel',
+    cart: 'bomb',
+  };
+  const WPN = {
+    patrol: 'w_none,w_none,bw_gr,w_bz',
+    skater: 'w_none,w_none,bw_none,w_mg',
+    watercannon: 'w_none,w_none,bw_none,bw_none',
+    harpoon: 'w_none,w_none,bw_none,w_mg',
+    smoker: 'w_none,w_none,bw_none,w_mg',
+    fueler: 'w_none,w_none,bw_none,w_mg',
+    cart: 'w_none,w_none,bw_none,bw_none',
+  };
   check(
     v.every((x) => x.shell === 'quadcart' && x.sh === 'quadcart' && x.legs === 4 && !x.veh && x.theme),
-    `三種砲車都用四足砲車的外殼、四隻腳，照舊是地圖專屬敵人（${v.map((x) => x.name).join('、')}）`,
+    `七種車都用四足砲車的外殼、四隻腳，照舊是地圖專屬敵人（${v.map((x) => x.name).join('、')}）`,
   );
   check(
-    by.patrol.head === '' &&
-      by.skater.head === 'mg' &&
-      by.watercannon.head === 'water' &&
-      v.every((x) => x.shh === x.head),
-    `主砲依地圖換：巡邏砲車＝原本的主砲、滑行砲車＝轉管機砲、水砲車＝水砲管，生成紀錄也帶`,
+    v.length === 7 && v.every((x) => x.head === HEADS[x.k] && x.shh === x.head),
+    `主砲依類型換（${v.map((x) => x.k + '＝' + (x.head || '原本的主砲')).join('、')}），生成紀錄也帶`,
   );
   check(
-    by.patrol.w === 'w_none,w_none,bw_gr,w_bz' &&
-      by.skater.w === 'w_none,w_none,bw_none,w_mg' &&
-      by.watercannon.w === 'w_none,w_none,bw_none,bw_none',
+    v.every((x) => x.w === WPN[x.k]),
     `武器掛在主砲的武器槽（${v.map((x) => x.k + '：' + x.w).join('｜')}）`,
   );
   check(
-    v.every((x) => x.noArms && x.same < 0.01 && x.mhFwd > 2.5 && x.mhH > 1.5 && x.mhH < 5),
+    v.every((x) => x.noArms && x.same < 0.01 && x.mhFwd > 2 && x.mhH > 1.5 && x.mhH < 5.5),
     `沒有手臂、手上武器的槍口＝主砲的砲口（${v.map((x) => `${x.k} 離地 ${x.mhH} m、前方 ${x.mhFwd} m`).join('；')}）`,
   );
   check(
@@ -3772,6 +3789,18 @@ async function testCart(browser, base) {
     window.__ws.forEach((e, i) => (e.updateAI = ai[i]));
   });
   await page.screenshot({ path: 'test-results/cart.png' });
+  check(
+    by.cart && by.harpoon && by.smoker && by.fueler,
+    '魚叉拖車、煙幕投射車、燃料洩漏車、炸藥礦車也生成了',
+  );
+  // 交戰只留砲車三種（其他四種的行為在 testFoesB1／testFoesC2／一般的自爆 AI）
+  await page.evaluate(() => {
+    const g = window.__game;
+    const keep = new Set(['patrol', 'skater', 'watercannon']);
+    for (const e of g.enemies) if (!keep.has(e.etype)) e.cleanup();
+    g.enemies = g.enemies.filter((e) => keep.has(e.etype));
+    window.__ws = g.enemies.slice();
+  });
   const fight = await page.evaluate(() => {
     const g = window.__game,
       p = g.player;
@@ -36467,7 +36496,8 @@ async function testFoeModelsD1(browser, base) {
   await reopen(page, base + '?test');
   await waitVisible(page, 'title');
   const groups = [
-    ['drill', 'junk', 'cart', 'crystal', 'jammer', 'burrow'],
+    // 炸藥礦車改用四足砲車的外殼（testCart 檢查）
+    ['drill', 'junk', 'crystal', 'jammer', 'burrow'],
     // 壩頂巡邏砲車改用四足砲車的外殼（testCart 檢查），這裡只看程式模型的
     ['forklift', 'gategun', 'gunboat', 'sprayer', 'crane'],
   ];
@@ -37134,11 +37164,11 @@ async function testFoesB1(browser, base) {
   );
   await shot('lamp-break');
   await resume();
-  // 三角形預算（一般 ≤ FOE_TRI）與 rig.dmg、動作節點
+  // 三角形預算（一般 ≤ FOE_TRI）與 rig.dmg、動作節點（魚叉拖車、煙幕投射車改用四足砲車的外殼：testCart）
   const tri = await ev(() => {
     const g = window.__game;
     const out = {};
-    for (const k of ['harpoon', 'smoker', 'ridgesniper', 'twister', 'blaster', 'lamp']) {
+    for (const k of ['ridgesniper', 'twister', 'blaster', 'lamp']) {
       const e = g.spawnType(k, 1, 1, window.__at(30, 30), 1);
       let n = 0;
       e.mesh.traverse((o) => {

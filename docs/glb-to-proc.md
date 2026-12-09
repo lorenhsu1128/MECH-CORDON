@@ -438,7 +438,7 @@ node scripts/proc-batch.js --dir=tools/mech-src/heavy2/pieces --prefix=tmp_heavy
 - 骨架借四足的 `h_scan`／`c_std`／`a_std`／`l_qd`。模型庫的暫時分類 `temp/quadcart_mech`（整台、主砲）、`temp/quadcart_nogun`（拆下主砲）與各區塊。
 ### 四足砲車取代各地圖專屬的砲車（quadcart 接成敵人）
 
-2026-12-09 使用者看過模型說沒問題，接成敵人：名稱帶「砲車」的三種地圖專屬敵人換成這台——水壩的壩頂巡邏砲車 `patrol`、冰原的冰面滑行砲車 `skater`、水壩的高壓水砲車 `watercannon`（`data/foes.js`、`foes-b2.js`）。類型的鍵、AI、行為、數值、弱點、提示都不變，只換外觀與武器掛的位置。魚叉拖車、煙幕投射車、燃料洩漏車、炸藥礦車這些「車」不是砲車，沒有換（要換時照下面加一個頭）。
+2026-12-09 使用者看過模型說沒問題，接成敵人：名稱帶「砲車」的三種地圖專屬敵人換成這台——水壩的壩頂巡邏砲車 `patrol`、冰原的冰面滑行砲車 `skater`、水壩的高壓水砲車 `watercannon`（`data/foes.js`、`foes-b2.js`）。類型的鍵、AI、行為、數值、弱點、提示都不變，只換外觀與武器掛的位置。同一天使用者要求魚叉拖車 `harpoon`、煙幕投射車 `smoker`（`foes-b1.js`）、燃料洩漏車 `fueler`（`foes-c2.js`）、炸藥礦車 `cart`（`foes.js`）也一起換，共七種。
 
 - **定義**：`data/foe-cart.js` 的 `cart(原本的零件組合, { main, head, rback })` 展開成類型的欄位——`shell: 'quadcart'`、`shellHead`（換上的主砲）、`scale` 0.6、`statAsm`（數值照原本的零件，強度不變）、`extraWeapons: { lback: main }`（主武器掛在頭的武器槽：子彈從主砲的砲口出來，一般武器的迴圈照舊開火）、`gen`（骨架借四足的零件、兩手空著）。拿掉了 `modelKind: 'boss'`／`vehKey`，所以是一般的機甲實體（四足的步伐、IK、部位判定、分階段受損都是機甲的）。
 - **各自的主砲與配色**：
@@ -448,12 +448,17 @@ node scripts/proc-batch.js --dir=tools/mech-src/heavy2/pieces --prefix=tmp_heavy
   | 壩頂巡邏砲車 | 原本的主砲 | 主砲＝火箭筒 `w_bz`、機身頂＝榴彈砲 `bw_gr` | `qk_dam` 混凝土灰綠 |
   | 冰面滑行砲車 | `mg` 轉管機砲 | 主砲＝機槍 `w_mg` | `qk_snow` 冷灰 |
   | 高壓水砲車 | `water` 水砲管 | 水柱是它自己的行為 | `qk_water` 藍灰 |
+  | 魚叉拖車 | `harpoon` 打樁機＝魚叉發射器 | 鋼索從砲口射出、機槍 `w_mg` 也從這裡打 | `qk_rust` 鏽棕 |
+  | 煙幕投射車 | `smoke` 多管的發射筒 | 煙幕彈從砲口、機槍 `w_mg` | `qk_ash` 灰 |
+  | 燃料洩漏車 | `fuel` 粗口徑的噴嘴 | 燃料從砲口灑出去、機槍 `w_mg` | `qk_fuel` 警示黃 |
+  | 炸藥礦車 | `bomb` 一綑紅色彈頭 | 沒有武器，衝過來自爆 | `qk_bomb` 紅 |
 
 - **換上的主砲**：`PROC_SHELLS.quadcart.heads` 的項目是 `{ slot, scale }`＝拿現成武器的程式模型（`PROC_PRIMS` 的槽位，槍管朝 −Z）當頭：`makeProcPiece0` 把尾端的中心對在頭的原點（主砲的根部），槍口照那把武器的長度（區塊的 `userData.gun`，`buildMech` 掛槍口節點時用它取代 `joints.head.gun_*`）。要新的武器外型時加一項（或放一份清單）。
 - **沒有手臂**（外殼的 `noArms` → `arms.l／r.noArms`）：`MechEntity.muzzle('rarm'／'larm')` 回傳頭上的槍口（專屬敵人的行為照舊問 `muzzle('rarm')`：水砲車的預警線、白霧、水柱都從主砲出來），空手不出拳。水砲車的顯示（`mech-foe-b2.js`）在沒有舊模型的零件時只畫水柱，水柱掛在 `waterNozzle_b2()`＝頭上的槍口。
 - **其他跟著改的**：閃避的類別從車輛的甩尾改成步行的側跳（`data/dodge.js` 的 `fwalk`）；生成紀錄多 `shh`（`NET_VERSION` 11.74）；模型庫的完整機甲列出三台（`mech/foe_<類型>`，`addMech` 與 `library/stage.js` 帶 `shellHead`）。舊的程式載具模型（`vehicle/foe_patrol_cart`、`foe_skater`、`foe_water_cannon`）還在模型庫與 `render/foe-models*.js`，遊戲不再用。
 - 巡邏砲車的移動聲 `foe_patrol_move` 原本依 `vehKey` 找，換外殼之後改成依 ai `strider`＋外殼 `quadcart`（`mech-foe.js` 的 `foeLoops`；一般的步行砲台外殼是 quadcannon，不會播）；滑行砲車的風扇聲（依 ai）照舊。
-- 冒煙測試 `testCart`（外殼與換上的主砲、武器槽、沒有手臂、槍口、高度、交戰時各自的攻擊、水砲車的蓄水與水柱、模型庫）；`testFoeModelsD1`／`D2` 的遊戲內檢查拿掉這兩台（它們不再是程式載具模型）。
+- 專屬武器的砲口節點一律用 `MechEntity.foeNozzle()`（`mech-foe.js`：外殼＝頭上的槍口，舊的模型＝手）：魚叉拖車開始預警前量砲口、水砲車的水柱都用它；燃料洩漏車的燃料改從 `muzzle('rarm')` 灑。炸藥礦車的滾動聲和巡邏砲車的移動聲一樣改成依 ai＋外殼（`CART_MOVE_LOOP`）。舊模型上的預警燈、捲揚機、發射架抬起這些動作沒有了（預警線、落點圈、音效照舊）。
+- 冒煙測試 `testCart`（七種車的外殼與換上的主砲、武器槽、沒有手臂、槍口、高度、交戰時各自的攻擊、水砲車的蓄水與水柱、模型庫）；`testFoeModelsD1`／`D2` 的遊戲內檢查拿掉這兩台（它們不再是程式載具模型）。
 
 ### 四足砲擊機取代步行砲台（quadcannon 接成敵人）
 

@@ -159,7 +159,8 @@ Object.assign(MechEntity.prototype, {
     if (lead.length() > 4 * DS) lead.setLength(4 * DS);
     const at = pl.pos.clone().add(lead);
     at.y = g.world.groundAt(at.x, at.z, at.y + 1.5 * MS);
-    const nz = this.pos.clone().setY(this.pos.y + 1.0 * MS);
+    // 四足的砲車：從主砲（噴嘴）灑出去；舊的模型從車身
+    const nz = this.opts.shell ? this.muzzle('rarm') : this.pos.clone().setY(this.pos.y + 1.0 * MS);
     g.fx.streaks(nz, 16, 0x8a5a20, 11, 0.6, 12, at.clone().sub(nz).normalize(), 0.6);
     if (!SFX.aiPlay('foe_fueler_spill', 0.9, 1, 0.05, 0.05, this.center()))
       SFX.play('door', 0.6, 1.4, 0.05, 0.05, this.center());

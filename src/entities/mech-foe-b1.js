@@ -124,7 +124,7 @@ Object.assign(MechEntity.prototype, {
     if (!this.hkOff)
       this.hkOff = measureLocal(
         this,
-        m.arms.r.hand,
+        this.foeNozzle(),
         m.xLauncher
           ? () => {
               const z = m.xLauncher.position.z;

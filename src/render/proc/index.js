@@ -399,6 +399,10 @@ export const PROC_SHELLS = {
       heads: {
         mg: { slot: 'weapon/w_mg/r', scale: 1.3 }, // 冰面滑行砲車：轉管機砲
         water: { slot: 'weapon/w_bz/r', scale: 1.4 }, // 高壓水砲車：粗的水砲管
+        harpoon: { slot: 'weapon/w_pile/r', scale: 1.5 }, // 魚叉拖車：打樁機＝魚叉發射器
+        smoke: { slot: 'back/bw_ms/r', scale: 1.25 }, // 煙幕投射車：多管的發射筒
+        fuel: { slot: 'weapon/w_sg/r', scale: 1.5 }, // 燃料洩漏車：粗口徑的噴嘴
+        bomb: { slot: 'back/bw_ms8/r', scale: 1.2 }, // 炸藥礦車：一綑紅色彈頭的炸藥
       },
     },
   ),

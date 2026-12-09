@@ -1109,6 +1109,11 @@ Object.assign(PALETTES, {
   qk_dam: gw(0x8f927f, 0xe0b020, 0x2a2c2e),
   qk_water: gw(0x6f8496, 0x9fd0f0, 0x23282e),
   qk_snow: gw(0xaab4bc, 0x6fc0e8, 0x38404a),
+  // 荒野的魚叉拖車（鏽棕）與煙幕投射車（灰）、宇宙港的燃料洩漏車（警示黃）、礦坑的炸藥礦車（紅）
+  qk_rust: gw(0x8a5f3c, 0xff5a20, 0x2a2624),
+  qk_ash: gw(0x7c7f80, 0xd0d4dc, 0x26282a),
+  qk_fuel: gw(0xb08a2c, 0xff5020, 0x2a2824),
+  qk_bomb: gw(0x9a3428, 0xffd020, 0x241c1a),
   // 步行砲台（四足的砲擊機，外殼 quadcannon；data/enemies.js 的 strider.looks）：雷射型＝深灰＋紅（來源 GLB 原本的顏色）、
   // 導彈型＝沙黃＋橘紅、榴彈型＝軍綠＋黃、加特林型＝藍灰＋青
   qc_a: gw(0x54575e, 0xd8261c, 0x17181b),
@@ -1248,7 +1253,8 @@ for (const k of Object.keys(BEAST_PALS)) RIVAL_PALS.add(PALETTES['beast_' + k]);
 for (const k of ['a', 'b', 'c', 'd', 'e']) RIVAL_PALS.add(PALETTES['mauler_' + k]);
 // 步兵機甲 HOPLITE、逆足的步行機（各種 MT）、步行砲台也一樣
 for (const k of ['a', 'b', 'c', 'd']) RIVAL_PALS.add(PALETTES['qc_' + k]);
-for (const k of ['a', 'dam', 'water', 'snow']) RIVAL_PALS.add(PALETTES['qk_' + k]);
+for (const k of ['a', 'dam', 'water', 'snow', 'rust', 'ash', 'fuel', 'bomb'])
+  RIVAL_PALS.add(PALETTES['qk_' + k]);
 for (const k of ['mt', 'mth', 'shot', 'gren', 'shield', 'mortar', 'stomp', 'cmd'])
   RIVAL_PALS.add(PALETTES['gw_' + k]);
 for (const k of ['a', 'b', 'c', 'd', 'e']) RIVAL_PALS.add(PALETTES['hoplite_' + k]);

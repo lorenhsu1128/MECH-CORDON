@@ -693,18 +693,13 @@ Object.assign(MechEntity.prototype, {
     }
   },
   // 高壓水砲車的水柱：掛在砲口（hand）上往 −Z 延伸 L 公尺（bx[0]）
-  // 水砲的砲口節點：四足的砲車（外殼）＝頭上的槍口，舊模型＝手
-  waterNozzle_b2() {
-    const A = this.model.arms;
-    return (A.l.headGun && A.l.bmz) || A.r.hand;
-  },
   waterFx_b2(L) {
     let c = this.b2col;
     // 砲火特效「華麗」：往前噴的水滴與水霧（fx.waterJet），不畫半透明的圓柱
     if (L > 0 && this.game.fx.rich) {
       if (c) c.visible = false;
       this.b2wT = this.game.fx.time; // 最近一次噴的時間（冒煙測試看）
-      const h = this.waterNozzle_b2();
+      const h = this.foeNozzle();
       h.updateWorldMatrix(true, false);
       this.game.fx.waterJet(
         new THREE.Vector3().setFromMatrixPosition(h.matrixWorld),
@@ -730,7 +725,7 @@ Object.assign(MechEntity.prototype, {
       );
       c.rotation.x = -HP2;
       c.userData.helper = true;
-      this.waterNozzle_b2().add(c);
+      this.foeNozzle().add(c);
     }
     const s = this.mesh.scale.x || 1, // 手的世界倍率＝模型根節點
       u = (this.scale || 1) / s;

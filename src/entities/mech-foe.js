@@ -62,6 +62,8 @@ const MOVE_LOOP = {
 };
 // 移動時才有（依模型 vehKey）
 const VEH_MOVE_LOOP = { patrol_cart: 'foe_patrol_move', chimera: 'foe_chimera_move', cart: 'foe_cart_roll' };
+// 四足的砲車（外殼 quadcart）：依 ai
+const CART_MOVE_LOOP = { strider: 'foe_patrol_move', kamikaze: 'foe_cart_roll' };
 // 一直有（依 ai）
 const IDLE_LOOP = {
   crane: 'foe_crane_idle',
@@ -1042,15 +1044,20 @@ Object.assign(MechEntity.prototype, {
     return r;
   },
   // 專屬敵人的循環音（mech-special.js 的 sfxLoops 每格呼叫；v＝水平速度 m/s）。停止呼叫時 loopAt 自動淡出
+  // 專屬武器的砲口節點：四足的砲車（外殼，沒有手臂）＝頭上主砲的槍口，其他的模型＝手（建模時放在砲口）
+  foeNozzle() {
+    const A = this.model.arms;
+    return (A.l.headGun && A.l.bmz) || A.r.hand;
+  },
   foeLoops(dt, v) {
     const g = this.game,
       o = this.opts || {},
       bv = this.bossVis || 0;
     const mv = clamp(v / (10 * DS), 0, 1);
     let k = MOVE_LOOP[this.ai] || VEH_MOVE_LOOP[o.vehKey];
-    // 壩頂巡邏砲車換成四足的砲車之後沒有 vehKey：以 ai＋外殼認（兩個都在生成紀錄裡，客機也認得；
+    // 換成四足的砲車之後沒有 vehKey 的（壩頂巡邏砲車、炸藥礦車）：以 ai＋外殼認（兩個都在生成紀錄裡，客機也認得；
     // 一般的步行砲台同樣是 strider，但外殼是 quadcannon）
-    if (!k && this.ai === 'strider' && o.shell === 'quadcart') k = 'foe_patrol_move';
+    if (!k && o.shell === 'quadcart') k = CART_MOVE_LOOP[this.ai];
     if (k && mv > 0.05) this.aiLoop(k, 0.2 + 0.6 * mv, 0.9 + 0.2 * mv);
     k = IDLE_LOOP[this.ai];
     if (k) this.aiLoop(k, 0.45);

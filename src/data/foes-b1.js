@@ -2,6 +2,8 @@
 // 行為在 entities/mech-foe-b1.js，模型在 render/foe-models-b1.js；res＝[實彈, 爆發, 能量] 的額外減傷（負的＝弱點）。
 // 招式的狀態以 bossVis 同步給客機（各型的位元意義寫在 mech-foe-b1.js 的檔頭），移動的物件（旋風、瞄準點、探照方向）用 bx。
 
+import { cart } from './foe-cart.js';
+
 const LIGHT = {
   head: 'h_lt',
   core: 'c_lt',
@@ -37,21 +39,18 @@ export const FOES_b1 = {
     cost: 2,
     max: 2,
     name: '魚叉拖車',
-    pal: 'scav',
-    scale: 1,
+    pal: 'qk_rust',
     hpMul: 0.6,
     dmgMul: 0.55,
     stabMul: 1.3,
     ai: 'harpoon',
-    modelKind: 'boss',
-    vehKey: 'harpoon',
-    radius: 1.9,
     wantDist: 22,
     speedMul: 0.8,
     turnRate: 2,
     res: [0, -0.25, 0], // 怕爆發
     intro: '魚叉拖車：鉤頭發紅光就是要射鋼索了，被鉤住會被拖過去——用 QB 掙脫，或打它讓鋼索斷掉',
-    gen: () => ({ ...HEAVY, rarm: 'w_mg' }),
+    // 四足的砲車：主砲換成魚叉發射器（鋼索從砲口射出；原本的機槍也從這裡打）
+    ...cart(HEAVY, { main: 'w_mg', head: 'harpoon' }),
   },
   smoker: {
     theme: 'wasteland',
@@ -59,21 +58,18 @@ export const FOES_b1 = {
     cost: 1.5,
     max: 2,
     name: '煙幕投射車',
-    pal: 'scav',
-    scale: 1,
+    pal: 'qk_ash',
     hpMul: 0.45,
     dmgMul: 0.5,
     stabMul: 1,
     ai: 'smoker',
-    modelKind: 'boss',
-    vehKey: 'smoker',
-    radius: 1.7,
     wantDist: 34,
     speedMul: 0.85,
     turnRate: 2.2,
     res: [-0.25, 0, 0], // 怕實彈
     intro: '煙幕投射車：灰色圈是煙幕彈的落點，煙裡不能鎖定也看不到外面——離開煙幕，優先擊破它',
-    gen: () => ({ ...HEAVY, rarm: 'w_mg' }),
+    // 四足的砲車：主砲換成煙幕彈的發射筒（原本的機槍也從這裡打）
+    ...cart(HEAVY, { main: 'w_mg', head: 'smoke' }),
   },
   // ---- 沙丘地帶 ----
   ridgesniper: {
