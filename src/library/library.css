@@ -1731,3 +1731,31 @@ select:disabled option {
   margin: 0 4px 4px 0;
   font-size: 12px;
 }
+
+/* 遊戲不再使用的模型（被新的程式機甲取代）、已經接進遊戲的外殼 */
+.badge.retired {
+  background: #b3261e;
+  color: #fff;
+  border-color: #b3261e;
+}
+.badge.inuse {
+  background: #1f7a3a;
+  color: #fff;
+  border-color: #1f7a3a;
+}
+.retiredNote {
+  color: #ff8a80;
+  font-size: 12px;
+}
+.inuseNote {
+  color: #8fd9a8;
+  font-size: 12px;
+}
+.cell:has(.badge.retired) .view {
+  outline: 2px dashed #b3261e;
+  outline-offset: -2px;
+}
+#grid.dense .retiredNote,
+#grid.dense .inuseNote {
+  display: none;
+}

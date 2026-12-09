@@ -87,8 +87,18 @@ export class ModelGrid {
     el.title = `${entry.name}（${entry.id}）`; // 5、7 格時名稱會截斷
     el.innerHTML =
       `<div class="view"><div class="loading">載入中…</div><div class="dropHint">放開以替換此槽位的 GLB</div></div>` +
-      `<div class="meta"><div class="t"><b>${escHtml(entry.name)}</b><span class="badge"></span></div>` +
+      `<div class="meta"><div class="t"><b>${escHtml(entry.name)}</b><span class="badge"></span>` +
+      // 遊戲不再使用的模型（model-catalog.js 的 RETIRED）、已經接進遊戲的外殼（SHELL_USE）
+      (entry.retired
+        ? `<span class="badge retired" title="${escHtml(entry.retired)}">遊戲不再使用</span>`
+        : '') +
+      (entry.inUse
+        ? `<span class="badge inuse" title="用在：${escHtml(entry.inUse)}">遊戲使用中</span>`
+        : '') +
+      `</div>` +
       `<div class="dim">${escHtml(entry.id)}${entry.note ? '・' + escHtml(entry.note) : ''}</div>` +
+      (entry.retired ? `<div class="retiredNote">已被取代：${escHtml(entry.retired)}</div>` : '') +
+      (entry.inUse ? `<div class="inuseNote">用在：${escHtml(entry.inUse)}</div>` : '') +
       `<div class="sz dim">—</div></div>`;
     const cell = { entry, el, view: el.querySelector('.view'), near: false, data: null, shown: true };
     el._cell = cell;

@@ -581,7 +581,10 @@ export class Inspector {
       d = this.main;
     const cat = CATEGORIES.find((c) => c.id === e.cat);
     $('insName').textContent = e.name;
-    $('insId').textContent = `${e.id}${e.note ? '・' + e.note : ''}`;
+    $('insId').textContent =
+      `${e.id}${e.note ? '・' + e.note : ''}` +
+      (e.retired ? `　【遊戲不再使用】${e.retired}` : '') +
+      (e.inUse ? `　【遊戲使用中】用在：${e.inUse}` : '');
     const st = scaleText(d.scale);
     const comp = d.source && d.source.kind === 'composite' ? d.source : null;
     const srcText = comp

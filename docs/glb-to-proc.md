@@ -460,6 +460,10 @@ node scripts/proc-batch.js --dir=tools/mech-src/heavy2/pieces --prefix=tmp_heavy
 - 專屬武器的砲口節點一律用 `MechEntity.foeNozzle()`（`mech-foe.js`：外殼＝頭上的槍口，舊的模型＝手）：魚叉拖車開始預警前量砲口、水砲車的水柱都用它；燃料洩漏車的燃料改從 `muzzle('rarm')` 灑。炸藥礦車的滾動聲和巡邏砲車的移動聲一樣改成依 ai＋外殼（`CART_MOVE_LOOP`）。舊模型上的預警燈、捲揚機、發射架抬起這些動作沒有了（預警線、落點圈、音效照舊）。
 - 冒煙測試 `testCart`（七種車的外殼與換上的主砲、武器槽、沒有手臂、槍口、高度、交戰時各自的攻擊、水砲車的蓄水與水柱、模型庫）；`testFoeModelsD1`／`D2` 的遊戲內檢查拿掉這兩台（它們不再是程式載具模型）。
 
+### 模型庫標出遊戲不再使用的模型
+
+2026-12-09 使用者要求：敵人換成外殼之後，原本的模型還留在模型庫，要標出來。`render/model-catalog.js` 結尾的 `RETIRED`（槽位 id → 被什麼取代；底下的區塊一起標）設 `entry.retired`，模型庫的格子顯示紅色的「遊戲不再使用」標籤、紅色虛線框與「已被取代：…」，檢視窗的編號列也寫。目前標的：`vehicle/tank`（裝甲車的載具模型，只剩過場動畫在用）與七個專屬敵人的舊模型 `vehicle/foe_patrol_cart`／`foe_water_cannon`／`foe_harpoon`／`foe_skater`／`foe_smoker`／`foe_fueler`／`foe_cart`。反過來，暫時分類裡已經接進遊戲的外殼（`SHELL_USE`）標綠色的「遊戲使用中」與用在哪些敵人。步行機與步行砲台原本是用玩家零件組的機甲，沒有專屬的舊模型可以標。**再換掉敵人、或把舊模型接回遊戲時同步改這兩張表。**
+
 ### hexcart（六足的砲車）目前的狀態
 
 2026-12-09：使用者提供六足、上面是砲塔與一門主砲的整台 GLB（`sample_2026-12-09T145953.690.glb` → `tools/mech-src/hexcart/source.glb`；TRELLIS 的輸出，正面朝 +X：`FRONT`），高度設定 6 m，要取代各地圖專屬的砲車敵人、主砲要可以換成各地圖專屬的武器，**腳步的運動方式參考蠍型機獸**；這一步先重建成程式模型、放模型庫的暫時分類給使用者看；接成敵人見下一節。

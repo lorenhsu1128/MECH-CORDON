@@ -1558,4 +1558,36 @@ addPlain('small', 'proj_shell', '砲彈／榴彈', '發光彈體' + PROJ_NOTE, (
   }
 }
 
+// ---------- 遊戲不再使用的模型（2026-12-09 使用者要求在模型庫標出來）----------
+// 敵人換成照整台 GLB 重建的程式機甲（外殼）之後，原本的模型還留在模型庫，但遊戲裡不會出現。
+// entry.retired＝說明（被什麼取代）；模型庫的格子與檢視窗顯示「遊戲不再使用」的標籤。
+// 鍵＝槽位 id（底下的區塊 id/… 一起標）。換掉更多敵人、或把舊模型接回遊戲時同步改這張表
+const RETIRED = {
+  'vehicle/tank': '裝甲車的敵人換成六足砲車（mech/enemy_tank）；這個載具模型只剩過場動畫在用',
+  'vehicle/foe_patrol_cart': '壩頂巡邏砲車換成六足砲車（mech/foe_patrol）',
+  'vehicle/foe_water_cannon': '高壓水砲車換成六足砲車（mech/foe_watercannon）',
+  'vehicle/foe_harpoon': '魚叉拖車換成六足砲車（mech/foe_harpoon）',
+  'vehicle/foe_skater': '冰面滑行砲車換成四足砲車（mech/foe_skater）',
+  'vehicle/foe_smoker': '煙幕投射車換成四足砲車（mech/foe_smoker）',
+  'vehicle/foe_fueler': '燃料洩漏車換成四足砲車（mech/foe_fueler）',
+  'vehicle/foe_cart': '炸藥礦車換成四足砲車（mech/foe_cart）',
+};
+for (const e of entries) {
+  const k = Object.keys(RETIRED).find((id) => e.id === id || e.id.startsWith(id + '/'));
+  if (k) e.retired = RETIRED[k];
+}
+// 已經接進遊戲的外殼（暫時分類裡的來源模型）：標出現在用在哪些敵人
+const SHELL_USE = {
+  heavy2: '重裝機甲 MAULER',
+  trooper: '步兵機甲 HOPLITE',
+  gunwalker: '所有種類的步行機',
+  quadcannon: '步行砲台',
+  quadcart: '冰面滑行砲車、煙幕投射車、燃料洩漏車、炸藥礦車',
+  hexcart: '裝甲車、壩頂巡邏砲車、高壓水砲車、魚叉拖車',
+};
+for (const e of entries) {
+  const m = /^temp\/([a-z0-9]+)_/.exec(e.id);
+  if (m && SHELL_USE[m[1]]) e.inUse = SHELL_USE[m[1]];
+}
+
 export const MODEL_CATALOG = entries;
