@@ -1048,6 +1048,9 @@ Object.assign(MechEntity.prototype, {
       bv = this.bossVis || 0;
     const mv = clamp(v / (10 * DS), 0, 1);
     let k = MOVE_LOOP[this.ai] || VEH_MOVE_LOOP[o.vehKey];
+    // 壩頂巡邏砲車換成四足的砲車之後沒有 vehKey：以 ai＋外殼認（兩個都在生成紀錄裡，客機也認得；
+    // 一般的步行砲台同樣是 strider，但外殼是 quadcannon）
+    if (!k && this.ai === 'strider' && o.shell === 'quadcart') k = 'foe_patrol_move';
     if (k && mv > 0.05) this.aiLoop(k, 0.2 + 0.6 * mv, 0.9 + 0.2 * mv);
     k = IDLE_LOOP[this.ai];
     if (k) this.aiLoop(k, 0.45);

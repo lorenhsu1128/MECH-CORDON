@@ -3795,10 +3795,22 @@ async function testCart(browser, base) {
       if (wc.bossVis === 2) shot = true;
     }
     const ok = window.__ws.every((e) => [e.pos.x, e.pos.y, e.pos.z, e.yaw].every(Number.isFinite));
+    // 移動聲：巡邏砲車在走的時候要求播 foe_patrol_move（依 ai＋外殼）；一般的步行砲台（外殼 quadcannon）不播
+    const pt = window.__ws.find((x) => x.etype === 'patrol');
+    const st = g.spawnType('strider', 1, 1, pt.pos.clone().add(new THREE.Vector3(6, 0, 0)), 1);
+    const loops = [pt, st].map((x) => {
+      const keys = [];
+      x.aiLoop = (k) => keys.push(k);
+      x.foeLoops(1 / 60, 8);
+      delete x.aiLoop;
+      return keys.join(',');
+    });
+    st.cleanup();
+    g.enemies = g.enemies.filter((x) => x !== st);
     const e = window.__ws.find((x) => !x.dead);
     e.takeDamage(1e9, 0, p, e.pos.clone());
     window.__pump(2);
-    return { cnt, warn, shot, ok, dmg: Math.round(hp0 - p.hp), dead: e.dead };
+    return { cnt, warn, shot, ok, loops, dmg: Math.round(hp0 - p.hp), dead: e.dead };
   });
   const c = fight.cnt;
   check(
@@ -3807,6 +3819,10 @@ async function testCart(browser, base) {
   );
   check(c.patrol.arm + c.skater.arm + c.watercannon.arm === 0, '沒有手臂：不出拳、不用手上的武器槽');
   check(fight.warn && fight.shot, '高壓水砲車：蓄水 → 水柱照舊（從主砲的砲口）');
+  check(
+    fight.loops[0] === 'foe_patrol_move' && !/patrol/.test(fight.loops[1]),
+    `巡邏砲車移動時有原本的移動聲（${fight.loops[0]}），一般的步行砲台沒有（${fight.loops[1] || '無'}）`,
+  );
   check(fight.dead, '擊破一台');
   await thawLoop(page);
   if (fs.existsSync(LIBRARY)) {

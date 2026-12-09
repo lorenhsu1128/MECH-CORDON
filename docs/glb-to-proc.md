@@ -452,7 +452,7 @@ node scripts/proc-batch.js --dir=tools/mech-src/heavy2/pieces --prefix=tmp_heavy
 - **換上的主砲**：`PROC_SHELLS.quadcart.heads` 的項目是 `{ slot, scale }`＝拿現成武器的程式模型（`PROC_PRIMS` 的槽位，槍管朝 −Z）當頭：`makeProcPiece0` 把尾端的中心對在頭的原點（主砲的根部），槍口照那把武器的長度（區塊的 `userData.gun`，`buildMech` 掛槍口節點時用它取代 `joints.head.gun_*`）。要新的武器外型時加一項（或放一份清單）。
 - **沒有手臂**（外殼的 `noArms` → `arms.l／r.noArms`）：`MechEntity.muzzle('rarm'／'larm')` 回傳頭上的槍口（專屬敵人的行為照舊問 `muzzle('rarm')`：水砲車的預警線、白霧、水柱都從主砲出來），空手不出拳。水砲車的顯示（`mech-foe-b2.js`）在沒有舊模型的零件時只畫水柱，水柱掛在 `waterNozzle_b2()`＝頭上的槍口。
 - **其他跟著改的**：閃避的類別從車輛的甩尾改成步行的側跳（`data/dodge.js` 的 `fwalk`）；生成紀錄多 `shh`（`NET_VERSION` 11.74）；模型庫的完整機甲列出三台（`mech/foe_<類型>`，`addMech` 與 `library/stage.js` 帶 `shellHead`）。舊的程式載具模型（`vehicle/foe_patrol_cart`、`foe_skater`、`foe_water_cannon`）還在模型庫與 `render/foe-models*.js`，遊戲不再用。
-- 巡邏砲車原本沿軌道的移動聲（依 `vehKey`）沒有了；滑行砲車的風扇聲（依 ai）還在。
+- 巡邏砲車的移動聲 `foe_patrol_move` 原本依 `vehKey` 找，換外殼之後改成依 ai `strider`＋外殼 `quadcart`（`mech-foe.js` 的 `foeLoops`；一般的步行砲台外殼是 quadcannon，不會播）；滑行砲車的風扇聲（依 ai）照舊。
 - 冒煙測試 `testCart`（外殼與換上的主砲、武器槽、沒有手臂、槍口、高度、交戰時各自的攻擊、水砲車的蓄水與水柱、模型庫）；`testFoeModelsD1`／`D2` 的遊戲內檢查拿掉這兩台（它們不再是程式載具模型）。
 
 ### 四足砲擊機取代步行砲台（quadcannon 接成敵人）
