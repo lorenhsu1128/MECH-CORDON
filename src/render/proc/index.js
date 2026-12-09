@@ -14,6 +14,16 @@ import { p_tmp_heavy2_r_handPrims } from './tmp_heavy2_r_hand.js';
 import { p_tmp_heavy2_r_thighPrims } from './tmp_heavy2_r_thigh.js';
 import { p_tmp_heavy2_r_shinPrims } from './tmp_heavy2_r_shin.js';
 import { p_tmp_heavy2_r_footPrims } from './tmp_heavy2_r_foot.js';
+import { TMP_TROOPER_JOINTS } from './tmp_trooper_joints.js';
+import { p_tmp_trooper_pelvisPrims } from './tmp_trooper_pelvis.js';
+import { p_tmp_trooper_corePrims } from './tmp_trooper_core.js';
+import { p_tmp_trooper_headPrims } from './tmp_trooper_head.js';
+import { p_tmp_trooper_r_upperPrims } from './tmp_trooper_r_upper.js';
+import { p_tmp_trooper_r_forePrims } from './tmp_trooper_r_fore.js';
+import { p_tmp_trooper_r_handPrims } from './tmp_trooper_r_hand.js';
+import { p_tmp_trooper_r_thighPrims } from './tmp_trooper_r_thigh.js';
+import { p_tmp_trooper_r_shinPrims } from './tmp_trooper_r_shin.js';
+import { p_tmp_trooper_r_footPrims } from './tmp_trooper_r_foot.js';
 import { EYE_COLS, withEyes } from './head_eyes.js';
 import { FOOT_EXTRA, FOOT_WHEELS, mirrorWheels, stripWheels } from './foot_wheels.js';
 import { p_head_h_spdPrims, p_head_h_spdCols } from './head_h_spd.js';
@@ -281,5 +291,18 @@ export const PROC_SHELLS = {
       foot: p_tmp_heavy2_r_footPrims,
     },
     TMP_HEAVY2_JOINTS,
+  ),
+  // 迷彩機型（tools/mech-src/trooper）：暫時，只在模型庫的暫時分類，等使用者檢查
+  trooper: shell(
+    { pelvis: p_tmp_trooper_pelvisPrims, core: p_tmp_trooper_corePrims, head: p_tmp_trooper_headPrims },
+    {
+      upper: p_tmp_trooper_r_upperPrims,
+      fore: p_tmp_trooper_r_forePrims,
+      hand: p_tmp_trooper_r_handPrims,
+      thigh: p_tmp_trooper_r_thighPrims,
+      shin: p_tmp_trooper_r_shinPrims,
+      foot: p_tmp_trooper_r_footPrims,
+    },
+    TMP_TROOPER_JOINTS,
   ),
 };

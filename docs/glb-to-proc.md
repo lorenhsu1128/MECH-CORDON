@@ -330,6 +330,8 @@ SMOKE_ONLY=testLibrary,testLibraryGlb,testLibraryJoints,testWorkshop,testSolo,te
 node scripts/glb-split-mech.mjs tools/mech-src/heavy2/cfg.mjs                       # 切割 → pieces/*.glb、joints.json、src/render/proc/tmp_<名稱>_joints.js
 node scripts/glb-split-mech.mjs <cfg> --label=<輸出.glb> [--only=upper,fore] [--comps=20]  # 只做切割，輸出每個區塊一個顏色的 GLB（調切面時看）
 node scripts/glb-split-mech.mjs <cfg> --path=-0.33,0.05,0.08:-0.05,0.15,0.1          # 兩個點之間沿表面的最短路徑（找還黏在一起的地方）
+node scripts/glb-split-mech.mjs <cfg> --slots=<輸出.glb>                               # 只輸出色槽上色的來源（調色槽的分類與平滑時看）
+# --label／--path／--comps／--slots 加 --side=L＝看左半邊的鏡像（有區塊從左半邊取的時候）
 node scripts/proc-batch.js --dir=tools/mech-src/heavy2/pieces --prefix=tmp_heavy2    # 每個區塊 → src/render/proc/tmp_heavy2_<區塊>.js＋比對
 ```
 
@@ -343,6 +345,15 @@ node scripts/proc-batch.js --dir=tools/mech-src/heavy2/pieces --prefix=tmp_heavy
 4. **減面**（meshoptimizer，只看位置）到每個區塊的目標三角形數；中央的區塊減完在 x＝0 再切一次、只留右半邊並鏡射，所以完全對稱。
 5. **色槽**：來源的每個三角形在貼圖上取色——橘色＝`acc`、亮度 `LUM` 以上＝`main`、以下＝`joint`；減面後的三角形取幾個點、找最近（法線方向相近的優先）的原三角形投票，再和幾乎同平面的相鄰三角形投票 3 輪去雜色。
 6. **區塊座標與關節設定**：每個區塊換到自己的座標（原點＝旋轉中心 `JOINTS`、乘 `SCALE`）；`pitchTo` 的區塊（前臂、手）繞 X 軸把骨頭在側面看轉成垂直往下（模型的手臂往前伸，動作的基準是垂直；左右的外張保留），上臂與腿照原本的姿勢（和 HAWK 的 `straightLegs: false` 一樣）。連接點寫成 `joints.json` 與模組 `tmp_<名稱>_joints.js`（鍵＝區塊：`pelvis`／`core`／`head`／`r_upper`…，左側是右側的鏡像）。
+
+### 設定檔的其他選項（2026-12-09，trooper 加的）
+
+- `X0`：左右對稱面的 x。來源手上拿著武器時，外框的中心不是身體的中心（trooper 偏了 0.049）；量法＝腳掌、肩甲塊、眼睛這些成對的東西的中點。
+- 區塊的 `side: 'L'`：這個區塊從**左半邊的鏡像**取（預設右半邊）。腳本把整套「去掉被遮住的面 → 切開 → 標籤」對右半邊與左半邊的鏡像各做一次，切面與種子共用。**來源身上的武器就靠這個拿掉**：哪一側乾淨就取哪一側，不用把武器從手上切下來。
+- `slotOf(顏色 0～255, 重心)`：自己分色槽（回傳 0 main／1 sub／2 joint／3 acc）；可以依位置加規則（例如「胸口以上沒有迷彩」「肩甲塊整個是灰的」「腳掌整個是黑的」）。重心的 x 用絕對值（左半邊是分好色槽之後才鏡射的）。
+- `SLOT_SMOOTH = { r, rounds, keep }`：色槽的平滑。貼圖很糊（烘進去的陰影、迷彩的花紋）時逐三角形分出來的色槽是碎的；每個三角形和半徑 `r` 內、法線方向相近的三角形依面積投票 `rounds` 輪，只留大塊的分色。`keep` 的色槽（預設 acc）不被蓋掉、也不往外擴。
+- `SLOT_COL`：預覽與區塊 GLB 的材質顏色（只是給人看的；遊戲裡照配色）。
+- 來源本來就比目標三角形數少的區塊不減面（低面數的來源）。
 
 ### 定關節與切面的方法
 
@@ -371,6 +382,16 @@ node scripts/proc-batch.js --dir=tools/mech-src/heavy2/pieces --prefix=tmp_heavy
 ### heavy2（重裝機型第二台）目前的狀態
 
 2026-12-08：重建完成，同一天接成敵人「重裝機甲 MAULER」（下一小節）。來源 `C:\Users\…\機甲圖\機甲_重裝型\全身.glb` → `tools/mech-src/heavy2/source.glb`；倍率 10.35（高度 1 × 3.45 × 3，和其他機型一樣）；整台 20,751 個三角形；9 個區塊和各自的區塊 GLB 比對：線 99.3～100%、輪廓 99.7～99.9%、顏色 99.5～100%。色槽只用到 `main`／`joint`／`acc`（貼圖上只有亮、暗、橘三種）。
+
+### trooper（迷彩機型）目前的狀態
+
+2026-12-09：使用者提供 `sample_2026-12-09T100024.817.glb`（TRELLIS 的輸出：一個外殼、4.8 萬個三角形、貼圖 1024 很糊；右手拿步槍、左後方背著一支武器），要求拿掉右手與背後的武器、重建成程式模型、貼圖重新處理成乾淨的、加上機甲動作、放在模型庫的暫時分類。來源 `tools/mech-src/trooper/source.glb`。
+
+- **武器**：背後的武器整個在左半邊 → 身體（頭、核心、襠部）與腳取右半邊，鏡像之後就沒有了；右手和步槍黏在一起 → 手臂（上臂、前臂、手）取左半邊的鏡像（`side: 'L'`）。右半邊剩下的步槍碎塊由 `fallback` 標成 `none` 丟掉。
+- **區塊**：頭＝頂上的罩子（y 0.322 以上）；肩甲塊歸核心、手臂掛在它底下；腰在 y 0.165（腹部與髖部兩側的大裝甲塊歸襠部）；髖 y −0.085、膝 −0.27、踝 −0.435。手臂和髖部的裝甲在俯視圖上斜著貼在一起，所以它們之間的切面是斜的垂直面（`AH`）。
+- **乾淨的分色**：橄欖色的迷彩裝甲＝`main`、灰色的肩甲塊與頭罩＝`sub`、黑的（胸、關節、手、腳掌、背包）＝`joint`、紅的頭罩後半＝`acc`；`slotOf` 的位置規則＋`SLOT_SMOOTH`（半徑 0.024、4 輪）。配色 `PALETTES.trooper`（接近原本的外觀；可以換任何配色）。
+- 身高 9.69 m（倍率 10.35，去掉背後的武器之後 0.936）；整台 17,824 個三角形（來源是低面數的，沒有減面）；9 個區塊和各自的區塊 GLB 比對：線 99.2～100%、輪廓 99.8～99.9%、顏色 99.3～100%。
+- 骨架借 HAWK 的 `h_hv`／`c_hv`／`a_hv`／`l_hv`。只登記成外殼 `PROC_SHELLS.trooper` 與模型庫的暫時分類 `temp/trooper_mech`（空手）、`temp/trooper_armed`（持武器）、各區塊；**還沒有接成敵人或零件，等使用者檢查**。
 
 ### 重裝機甲 MAULER（heavy2 接成敵人）
 

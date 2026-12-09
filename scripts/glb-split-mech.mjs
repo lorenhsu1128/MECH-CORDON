@@ -1,6 +1,7 @@
 // 整台、單一網格的機甲 GLB（Tripo 這類產生器的輸出：一個外殼、顏色在貼圖上、沒有分部位）→ 機甲的區塊 GLB＋關節設定，
 // 給 scripts/glb-to-proc.mjs 重建成程式模型（docs/glb-to-proc.md 的「整台單一網格的 GLB」）。
 //   node scripts/glb-split-mech.mjs <設定檔 cfg.mjs> [--label=<標色的 GLB>] [--path=x,y,z:x,y,z] [--comps=20] [--only=<區塊,…>]
+//     [--side=L]（除錯的輸出看左半邊的鏡像）[--slots=<色槽上色的 GLB>]
 // 做法（只做右半邊 x<0，左右對稱由鏡像產生）：
 //   1. 以設定檔的切面（CUTS）把跨過切面的三角形切開；不跨過切面相連的三角形是一個連通塊，
 //      種子點（SEEDS）所在的連通塊得到標籤，其他的小碎塊照 fallback(重心) 決定。
@@ -70,6 +71,7 @@ function acc(i) {
   return o;
 }
 const prim = J.meshes[0].primitives[0];
+const X0 = cfg.X0 || 0; // 左右對稱面的 x（來源沒有置中時：手上拿著武器的整台，外框的中心不是身體的中心）
 // 三角形：三個頂點，每個 [x, y, z, u, v]
 let T = [];
 {
@@ -80,7 +82,7 @@ let T = [];
     T.push(
       [0, 1, 2].map((k) => {
         const i = I[t + k];
-        return [P[i * 3], P[i * 3 + 1], P[i * 3 + 2], UV[i * 2], UV[i * 2 + 1]];
+        return [P[i * 3] - X0, P[i * 3 + 1], P[i * 3 + 2], UV[i * 2], UV[i * 2 + 1]];
       }),
     );
 }
@@ -112,6 +114,7 @@ function slotOfTri(t) {
       y = Math.min(tex.h - 1, Math.max(0, Math.floor((v - Math.floor(v)) * tex.h)));
     for (let q = 0; q < 3; q++) c[q] += tex.data[(y * tex.w + x) * 3 + q] / W.length;
   }
+  if (cfg.slotOf) return cfg.slotOf(c, cen(t)); // 設定檔自己分（顏色 0～255、重心）→ 0 main／1 sub／2 joint／3 acc
   const mx = Math.max(...c),
     mn = Math.min(...c);
   if (mx && (mx - mn) / mx > 0.4 && c[0] > c[2] * 1.5 && c[0] > 70) return 3; // 橘色
@@ -162,100 +165,6 @@ function splitTris(tris, n, d, where) {
   return out;
 }
 for (const t of T) t.s = slotOfTri(t);
-// 完全被遮住的面（外殼裡面的夾層、零件互相埋進去的部分）拿掉：它們看不到、卻會佔掉減面的額度，
-// 減面之後還會從外殼穿出來。從三角形上的 4 個點各射 9 條射線（法線＋繞一圈斜 55°），全部被擋住才算被遮住。
-if (cfg.HIDDEN !== false) {
-  const G = 1 / 44; // 格子的邊長
-  const mn = [1e9, 1e9, 1e9],
-    mx = [-1e9, -1e9, -1e9];
-  for (const t of T)
-    for (const p of t)
-      for (let k = 0; k < 3; k++) ((mn[k] = Math.min(mn[k], p[k])), (mx[k] = Math.max(mx[k], p[k])));
-  const dim = [0, 1, 2].map((k) => Math.ceil((mx[k] - mn[k]) / G) + 1);
-  const cells = new Map();
-  const ck = (x, y, z) => (x * dim[1] + y) * dim[2] + z;
-  T.forEach((t, i) => {
-    const lo = [0, 1, 2].map((k) => Math.floor((Math.min(t[0][k], t[1][k], t[2][k]) - mn[k]) / G)),
-      hi = [0, 1, 2].map((k) => Math.floor((Math.max(t[0][k], t[1][k], t[2][k]) - mn[k]) / G));
-    for (let x = lo[0]; x <= hi[0]; x++)
-      for (let y = lo[1]; y <= hi[1]; y++)
-        for (let z = lo[2]; z <= hi[2]; z++) {
-          const k = ck(x, y, z);
-          if (!cells.has(k)) cells.set(k, []);
-          cells.get(k).push(i);
-        }
-  });
-  const E1 = T.map((t) => sub(t[1], t[0])),
-    E2 = T.map((t) => sub(t[2], t[0]));
-  // 射線 o＋t·d 有沒有打到東西（略過 self）
-  const blocked = (o, d, self) => {
-    const c = [0, 1, 2].map((k) => Math.floor((o[k] - mn[k]) / G));
-    const st = d.map((v) => (v > 0 ? 1 : -1));
-    const tD = d.map((v) => (v ? Math.abs(G / v) : 1e9));
-    const tM = [0, 1, 2].map((k) => (d[k] ? (mn[k] + (c[k] + (d[k] > 0 ? 1 : 0)) * G - o[k]) / d[k] : 1e9));
-    for (;;) {
-      if (c[0] < 0 || c[1] < 0 || c[2] < 0 || c[0] >= dim[0] || c[1] >= dim[1] || c[2] >= dim[2])
-        return false;
-      const l = cells.get(ck(c[0], c[1], c[2]));
-      if (l)
-        for (const i of l) {
-          if (i === self) continue;
-          const e1 = E1[i],
-            e2 = E2[i];
-          const pv = cross(d, e2),
-            det = dot(e1, pv);
-          if (Math.abs(det) < 1e-14) continue;
-          const tv = sub(o, T[i][0]),
-            u = dot(tv, pv) / det;
-          if (u < -1e-6 || u > 1 + 1e-6) continue;
-          const qv = cross(tv, e1),
-            v = dot(d, qv) / det;
-          if (v < -1e-6 || u + v > 1 + 1e-6) continue;
-          if (dot(e2, qv) / det > 1e-5) return true;
-        }
-      const a = tM[0] < tM[1] ? (tM[0] < tM[2] ? 0 : 2) : tM[1] < tM[2] ? 1 : 2;
-      c[a] += st[a];
-      tM[a] += tD[a];
-    }
-  };
-  const SAMP = [
-    [1 / 3, 1 / 3, 1 / 3],
-    [0.7, 0.15, 0.15],
-    [0.15, 0.7, 0.15],
-    [0.15, 0.15, 0.7],
-  ];
-  const sn = Math.sin((55 * Math.PI) / 180),
-    cs = Math.cos((55 * Math.PI) / 180);
-  let nh = 0;
-  T.forEach((t, i) => {
-    if (Math.min(t[0][0], t[1][0], t[2][0]) > 0.002) return; // 左半邊反正不要
-    const n0 = triN(t),
-      nl = Math.hypot(...n0);
-    if (nl < 1e-12) return;
-    const n = n0.map((v) => v / nl);
-    const u0 = Math.abs(n[0]) < 0.8 ? [1, 0, 0] : [0, 1, 0];
-    const u = cross(n, u0),
-      ul = Math.hypot(...u);
-    for (let k = 0; k < 3; k++) u[k] /= ul;
-    const v = cross(n, u);
-    const dirs = [n];
-    for (let a = 0; a < 8; a++) {
-      const ca = Math.cos((a * Math.PI) / 4),
-        sa = Math.sin((a * Math.PI) / 4);
-      dirs.push([0, 1, 2].map((k) => n[k] * cs + (u[k] * ca + v[k] * sa) * sn));
-    }
-    for (const w of SAMP) {
-      const o = [0, 1, 2].map((k) => t[0][k] * w[0] + t[1][k] * w[1] + t[2][k] * w[2] + n[k] * 2e-4);
-      for (const d of dirs) if (!blocked(o, d, i)) return;
-    }
-    t.hid = true;
-    nh++;
-  });
-  console.log(`完全被遮住的三角形 ${nh}（拿掉）`);
-  T = T.filter((t) => !t.hid);
-}
-T = splitTris(T, [1, 0, 0], 0).filter((t) => cen(t)[0] < 0); // 只留右半邊
-for (const c of cfg.CUTS) T = splitTris(T, c.n, c.d, c.where);
 const key = (p) => Math.round(p[0] * 2e5) + ',' + Math.round(p[1] * 2e5) + ',' + Math.round(p[2] * 2e5);
 function weldTris(tris) {
   const vid = new Map(),
@@ -274,127 +183,286 @@ function weldTris(tris) {
   );
   return { VP, TI };
 }
-const C = T.map(cen);
-const { VP, TI } = weldTris(T);
-const onCut = cfg.CUTS.map((c) =>
-  VP.map((p) => Math.abs(c.n[0] * p[0] + c.n[1] * p[1] + c.n[2] * p[2] - c.d) < 2e-6),
-);
-const sideOf = (c, i) => c.n[0] * C[i][0] + c.n[1] * C[i][1] + c.n[2] * C[i][2] - c.d;
-const em = new Map();
-TI.forEach((t, ti) => {
-  for (let k = 0; k < 3; k++) {
-    const a = t[k],
-      b = t[(k + 1) % 3];
-    const kk = a < b ? a + '_' + b : b + '_' + a;
-    let l = em.get(kk);
-    if (!l) em.set(kk, (l = []));
-    l.push(ti);
+// 色槽的平滑（設定檔的 SLOT_SMOOTH＝{ r 半徑, rounds 輪數, keep 不被蓋掉的色槽 }）：貼圖很糊、有烘進去的陰影與迷彩花紋時，
+// 每個三角形和半徑內、法線方向相近的三角形依面積投票，去掉零碎的雜色，只留大塊的分色
+function smoothSlots(T, o) {
+  const r = o.r || 0.018,
+    keep = o.keep || [3];
+  const C = T.map(cen),
+    A = T.map(area),
+    N = T.map((t) => {
+      const n = triN(t),
+        l = Math.hypot(...n) || 1;
+      return n.map((v) => v / l);
+    });
+  const grid = new Map();
+  const gk = (x, y, z) => x + ',' + y + ',' + z;
+  C.forEach((c, i) => {
+    const k = gk(Math.floor(c[0] / r), Math.floor(c[1] / r), Math.floor(c[2] / r));
+    if (!grid.has(k)) grid.set(k, []);
+    grid.get(k).push(i);
+  });
+  const nb = C.map((c, i) => {
+    const g = c.map((v) => Math.floor(v / r)),
+      l = [];
+    for (let dx = -1; dx <= 1; dx++)
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dz = -1; dz <= 1; dz++)
+          for (const j of grid.get(gk(g[0] + dx, g[1] + dy, g[2] + dz)) || [])
+            if (
+              j !== i &&
+              (C[j][0] - c[0]) ** 2 + (C[j][1] - c[1]) ** 2 + (C[j][2] - c[2]) ** 2 < r * r &&
+              dot(N[i], N[j]) > (o.dot ?? 0.3)
+            )
+              l.push(j);
+    return l;
+  });
+  for (let round = 0; round < (o.rounds || 3); round++) {
+    const ns = T.map((t, i) => {
+      if (keep.includes(t.s)) return t.s;
+      const vote = [0, 0, 0, 0];
+      vote[t.s] += A[i];
+      for (const j of nb[i]) vote[T[j].s] += A[j];
+      for (const k of keep) vote[k] = 0; // 不被蓋掉的色槽也不往外擴
+      return vote.indexOf(Math.max(...vote));
+    });
+    T.forEach((t, i) => (t.s = ns[i]));
   }
-});
-const par = new Uint32Array(T.length);
-for (let i = 0; i < par.length; i++) par[i] = i;
-const find = (x) => {
-  while (par[x] !== x) {
-    par[x] = par[par[x]];
-    x = par[x];
-  }
-  return x;
-};
-const adj = T.map(() => []);
-const link = (a, b) => {
-  par[find(a)] = find(b);
-  adj[a].push(b);
-  adj[b].push(a);
-};
-for (const [kk, l] of em) {
-  if (l.length < 2) continue;
-  const [a, b] = kk.split('_').map(Number);
-  // 這條邊在哪些切面上（而且在那個切面的範圍裡）
-  const cuts = [];
-  for (let ci = 0; ci < cfg.CUTS.length; ci++) {
-    if (!onCut[ci][a] || !onCut[ci][b]) continue;
-    const c = cfg.CUTS[ci],
-      m = [(VP[a][0] + VP[b][0]) / 2, (VP[a][1] + VP[b][1]) / 2, (VP[a][2] + VP[b][2]) / 2];
-    if (!c.where || c.where(m[0], m[1], m[2])) cuts.push(c);
-  }
-  if (!cuts.length) for (let i = 1; i < l.length; i++) link(l[i], l[0]);
-  else
-    for (let i = 0; i < l.length; i++)
-      for (let j = i + 1; j < l.length; j++)
-        if (cuts.every((c) => sideOf(c, l[i]) * sideOf(c, l[j]) > 0)) link(l[i], l[j]); // 同一側的還是相連
 }
-const comp = T.map((_, i) => find(i));
-const CS = new Map();
-T.forEach((t, i) => {
-  let s = CS.get(comp[i]);
-  if (!s) CS.set(comp[i], (s = { n: 0, a: 0, c: [0, 0, 0], min: [9, 9, 9], max: [-9, -9, -9], label: null }));
-  const ar = area(t);
-  s.n++;
-  s.a += ar;
-  for (let k = 0; k < 3; k++) {
-    s.c[k] += C[i][k] * ar;
-    for (const p of t) {
-      s.min[k] = Math.min(s.min[k], p[k]);
-      s.max[k] = Math.max(s.max[k], p[k]);
-    }
-  }
-});
-for (const s of CS.values()) s.c = s.c.map((v) => v / (s.a || 1));
-const nearTri = (sp) => {
-  let b = -1,
-    bd = 1e9;
-  for (let i = 0; i < T.length; i++) {
-    const d = (C[i][0] - sp[0]) ** 2 + (C[i][1] - sp[1]) ** 2 + (C[i][2] - sp[2]) ** 2;
-    if (d < bd) {
-      bd = d;
-      b = i;
-    }
-  }
-  return b;
+// 來源左右鏡射（三角形的方向也反過來）：區塊的 side: 'L' ＝從左半邊取（右半邊拿著武器、黏在一起的時候）
+const mirrorSrc = (t) => {
+  const m = [t[0], t[2], t[1]].map((p) => [-p[0], p[1], p[2], p[3], p[4]]);
+  m.s = t.s;
+  return m;
 };
-for (const [name, pts] of Object.entries(cfg.SEEDS))
-  for (const sp of pts) {
-    const s = CS.get(comp[nearTri(sp)]);
-    if (s.label && s.label !== name) console.log('！種子衝突：', name, sp, '所在的連通塊已經是', s.label);
-    s.label = name;
+// 去掉被遮住的面 → 只留 x<0 → 切開 → 連通塊 → 標籤；回傳這一側的三角形 T、標籤 L 與除錯用的資料
+function stage1(T, tag) {
+  // 完全被遮住的面（外殼裡面的夾層、零件互相埋進去的部分）拿掉：它們看不到、卻會佔掉減面的額度，
+  // 減面之後還會從外殼穿出來。從三角形上的 4 個點各射 9 條射線（法線＋繞一圈斜 55°），全部被擋住才算被遮住。
+  if (cfg.HIDDEN !== false) {
+    const G = 1 / 44; // 格子的邊長
+    const mn = [1e9, 1e9, 1e9],
+      mx = [-1e9, -1e9, -1e9];
+    for (const t of T)
+      for (const p of t)
+        for (let k = 0; k < 3; k++) ((mn[k] = Math.min(mn[k], p[k])), (mx[k] = Math.max(mx[k], p[k])));
+    const dim = [0, 1, 2].map((k) => Math.ceil((mx[k] - mn[k]) / G) + 1);
+    const cells = new Map();
+    const ck = (x, y, z) => (x * dim[1] + y) * dim[2] + z;
+    T.forEach((t, i) => {
+      const lo = [0, 1, 2].map((k) => Math.floor((Math.min(t[0][k], t[1][k], t[2][k]) - mn[k]) / G)),
+        hi = [0, 1, 2].map((k) => Math.floor((Math.max(t[0][k], t[1][k], t[2][k]) - mn[k]) / G));
+      for (let x = lo[0]; x <= hi[0]; x++)
+        for (let y = lo[1]; y <= hi[1]; y++)
+          for (let z = lo[2]; z <= hi[2]; z++) {
+            const k = ck(x, y, z);
+            if (!cells.has(k)) cells.set(k, []);
+            cells.get(k).push(i);
+          }
+    });
+    const E1 = T.map((t) => sub(t[1], t[0])),
+      E2 = T.map((t) => sub(t[2], t[0]));
+    // 射線 o＋t·d 有沒有打到東西（略過 self）
+    const blocked = (o, d, self) => {
+      const c = [0, 1, 2].map((k) => Math.floor((o[k] - mn[k]) / G));
+      const st = d.map((v) => (v > 0 ? 1 : -1));
+      const tD = d.map((v) => (v ? Math.abs(G / v) : 1e9));
+      const tM = [0, 1, 2].map((k) => (d[k] ? (mn[k] + (c[k] + (d[k] > 0 ? 1 : 0)) * G - o[k]) / d[k] : 1e9));
+      for (;;) {
+        if (c[0] < 0 || c[1] < 0 || c[2] < 0 || c[0] >= dim[0] || c[1] >= dim[1] || c[2] >= dim[2])
+          return false;
+        const l = cells.get(ck(c[0], c[1], c[2]));
+        if (l)
+          for (const i of l) {
+            if (i === self) continue;
+            const e1 = E1[i],
+              e2 = E2[i];
+            const pv = cross(d, e2),
+              det = dot(e1, pv);
+            if (Math.abs(det) < 1e-14) continue;
+            const tv = sub(o, T[i][0]),
+              u = dot(tv, pv) / det;
+            if (u < -1e-6 || u > 1 + 1e-6) continue;
+            const qv = cross(tv, e1),
+              v = dot(d, qv) / det;
+            if (v < -1e-6 || u + v > 1 + 1e-6) continue;
+            if (dot(e2, qv) / det > 1e-5) return true;
+          }
+        const a = tM[0] < tM[1] ? (tM[0] < tM[2] ? 0 : 2) : tM[1] < tM[2] ? 1 : 2;
+        c[a] += st[a];
+        tM[a] += tD[a];
+      }
+    };
+    const SAMP = [
+      [1 / 3, 1 / 3, 1 / 3],
+      [0.7, 0.15, 0.15],
+      [0.15, 0.7, 0.15],
+      [0.15, 0.15, 0.7],
+    ];
+    const sn = Math.sin((55 * Math.PI) / 180),
+      cs = Math.cos((55 * Math.PI) / 180);
+    let nh = 0;
+    T.forEach((t, i) => {
+      if (Math.min(t[0][0], t[1][0], t[2][0]) > 0.002) return; // 左半邊反正不要
+      const n0 = triN(t),
+        nl = Math.hypot(...n0);
+      if (nl < 1e-12) return;
+      const n = n0.map((v) => v / nl);
+      const u0 = Math.abs(n[0]) < 0.8 ? [1, 0, 0] : [0, 1, 0];
+      const u = cross(n, u0),
+        ul = Math.hypot(...u);
+      for (let k = 0; k < 3; k++) u[k] /= ul;
+      const v = cross(n, u);
+      const dirs = [n];
+      for (let a = 0; a < 8; a++) {
+        const ca = Math.cos((a * Math.PI) / 4),
+          sa = Math.sin((a * Math.PI) / 4);
+        dirs.push([0, 1, 2].map((k) => n[k] * cs + (u[k] * ca + v[k] * sa) * sn));
+      }
+      for (const w of SAMP) {
+        const o = [0, 1, 2].map((k) => t[0][k] * w[0] + t[1][k] * w[1] + t[2][k] * w[2] + n[k] * 2e-4);
+        for (const d of dirs) if (!blocked(o, d, i)) return;
+      }
+      t.hid = true;
+      nh++;
+    });
+    console.log(`完全被遮住的三角形 ${nh}（拿掉）`);
+    T = T.filter((t) => !t.hid);
   }
-for (const s of CS.values()) if (!s.label) s.label = cfg.fallback(s.c[0], s.c[1], s.c[2], s) || 'none';
-const L = T.map((_, i) => CS.get(comp[i]).label);
+  T = splitTris(T, [1, 0, 0], 0).filter((t) => cen(t)[0] < 0); // 只留右半邊
+  if (cfg.SLOT_SMOOTH) smoothSlots(T, cfg.SLOT_SMOOTH);
+  for (const c of cfg.CUTS) T = splitTris(T, c.n, c.d, c.where);
+  const C = T.map(cen);
+  const { VP, TI } = weldTris(T);
+  const onCut = cfg.CUTS.map((c) =>
+    VP.map((p) => Math.abs(c.n[0] * p[0] + c.n[1] * p[1] + c.n[2] * p[2] - c.d) < 2e-6),
+  );
+  const sideOf = (c, i) => c.n[0] * C[i][0] + c.n[1] * C[i][1] + c.n[2] * C[i][2] - c.d;
+  const em = new Map();
+  TI.forEach((t, ti) => {
+    for (let k = 0; k < 3; k++) {
+      const a = t[k],
+        b = t[(k + 1) % 3];
+      const kk = a < b ? a + '_' + b : b + '_' + a;
+      let l = em.get(kk);
+      if (!l) em.set(kk, (l = []));
+      l.push(ti);
+    }
+  });
+  const par = new Uint32Array(T.length);
+  for (let i = 0; i < par.length; i++) par[i] = i;
+  const find = (x) => {
+    while (par[x] !== x) {
+      par[x] = par[par[x]];
+      x = par[x];
+    }
+    return x;
+  };
+  const adj = T.map(() => []);
+  const link = (a, b) => {
+    par[find(a)] = find(b);
+    adj[a].push(b);
+    adj[b].push(a);
+  };
+  for (const [kk, l] of em) {
+    if (l.length < 2) continue;
+    const [a, b] = kk.split('_').map(Number);
+    // 這條邊在哪些切面上（而且在那個切面的範圍裡）
+    const cuts = [];
+    for (let ci = 0; ci < cfg.CUTS.length; ci++) {
+      if (!onCut[ci][a] || !onCut[ci][b]) continue;
+      const c = cfg.CUTS[ci],
+        m = [(VP[a][0] + VP[b][0]) / 2, (VP[a][1] + VP[b][1]) / 2, (VP[a][2] + VP[b][2]) / 2];
+      if (!c.where || c.where(m[0], m[1], m[2])) cuts.push(c);
+    }
+    if (!cuts.length) for (let i = 1; i < l.length; i++) link(l[i], l[0]);
+    else
+      for (let i = 0; i < l.length; i++)
+        for (let j = i + 1; j < l.length; j++)
+          if (cuts.every((c) => sideOf(c, l[i]) * sideOf(c, l[j]) > 0)) link(l[i], l[j]); // 同一側的還是相連
+  }
+  const comp = T.map((_, i) => find(i));
+  const CS = new Map();
+  T.forEach((t, i) => {
+    let s = CS.get(comp[i]);
+    if (!s)
+      CS.set(comp[i], (s = { n: 0, a: 0, c: [0, 0, 0], min: [9, 9, 9], max: [-9, -9, -9], label: null }));
+    const ar = area(t);
+    s.n++;
+    s.a += ar;
+    for (let k = 0; k < 3; k++) {
+      s.c[k] += C[i][k] * ar;
+      for (const p of t) {
+        s.min[k] = Math.min(s.min[k], p[k]);
+        s.max[k] = Math.max(s.max[k], p[k]);
+      }
+    }
+  });
+  for (const s of CS.values()) s.c = s.c.map((v) => v / (s.a || 1));
+  const nearTri = (sp) => {
+    let b = -1,
+      bd = 1e9;
+    for (let i = 0; i < T.length; i++) {
+      const d = (C[i][0] - sp[0]) ** 2 + (C[i][1] - sp[1]) ** 2 + (C[i][2] - sp[2]) ** 2;
+      if (d < bd) {
+        bd = d;
+        b = i;
+      }
+    }
+    return b;
+  };
+  for (const [name, pts] of Object.entries(cfg.SEEDS))
+    for (const sp of pts) {
+      const s = CS.get(comp[nearTri(sp)]);
+      if (s.label && s.label !== name)
+        console.log('！種子衝突（' + tag + '）：', name, sp, '所在的連通塊已經是', s.label);
+      s.label = name;
+    }
+  for (const s of CS.values()) if (!s.label) s.label = cfg.fallback(s.c[0], s.c[1], s.c[2], s) || 'none';
+  const L = T.map((_, i) => CS.get(comp[i]).label);
+  {
+    const cnt = {};
+    L.forEach((n) => (cnt[n] = (cnt[n] || 0) + 1));
+    console.log(tag + '三角形', T.length, JSON.stringify(cnt));
+  }
+  return { T, L, C, CS, comp, adj, nearTri };
+}
+const needL = ARG.side === 'L' || Object.values(cfg.PIECES).some((d) => d.side === 'L');
+const SIDES = { R: stage1(T, '右半邊') };
+if (needL) SIDES.L = stage1(T.map(mirrorSrc), '左半邊（鏡像）');
 {
-  const cnt = {};
-  L.forEach((n) => (cnt[n] = (cnt[n] || 0) + 1));
-  console.log('右半邊三角形', T.length, JSON.stringify(cnt));
-}
-if (ARG.comps) {
-  const f = (a) => a.map((x) => x.toFixed(3)).join(',');
-  for (const s of [...CS.values()].sort((a, b) => b.a - a.a).slice(0, +ARG.comps || 20))
-    console.log(s.label.padEnd(7), String(s.n).padStart(6), s.a.toFixed(4), f(s.min), '→', f(s.max));
-}
-if (ARG.path) {
-  const [p0, p1] = ARG.path.split(':').map((q) => q.split(',').map(Number));
-  const a = nearTri(p0),
-    b = nearTri(p1);
-  const prev = new Int32Array(T.length).fill(-1);
-  prev[a] = a;
-  let q = [a];
-  while (q.length && prev[b] < 0) {
-    const nq = [];
-    for (const u of q)
-      for (const v of adj[u])
-        if (prev[v] < 0) {
-          prev[v] = u;
-          nq.push(v);
-        }
-    q = nq;
+  const { T, C, CS, adj, nearTri } = SIDES[ARG.side === 'L' ? 'L' : 'R']; // 除錯的輸出看哪一側：--side=L
+  if (ARG.comps) {
+    const f = (a) => a.map((x) => x.toFixed(3)).join(',');
+    for (const s of [...CS.values()].sort((a, b) => b.a - a.a).slice(0, +ARG.comps || 20))
+      console.log(s.label.padEnd(7), String(s.n).padStart(6), s.a.toFixed(4), f(s.min), '→', f(s.max));
   }
-  if (prev[b] < 0) console.log('兩個點不相連');
-  else {
-    const pth = [];
-    for (let u = b; u !== a; u = prev[u]) pth.push(u);
-    pth.reverse();
-    console.log('相連，路徑上的三角形', pth.length);
-    for (let i = 0; i < pth.length; i += Math.max(1, Math.floor(pth.length / 40)))
-      console.log(C[pth[i]].map((v) => v.toFixed(3)).join(', '));
+  if (ARG.path) {
+    const [p0, p1] = ARG.path.split(':').map((q) => q.split(',').map(Number));
+    const a = nearTri(p0),
+      b = nearTri(p1);
+    const prev = new Int32Array(T.length).fill(-1);
+    prev[a] = a;
+    let q = [a];
+    while (q.length && prev[b] < 0) {
+      const nq = [];
+      for (const u of q)
+        for (const v of adj[u])
+          if (prev[v] < 0) {
+            prev[v] = u;
+            nq.push(v);
+          }
+      q = nq;
+    }
+    if (prev[b] < 0) console.log('兩個點不相連');
+    else {
+      const pth = [];
+      for (let u = b; u !== a; u = prev[u]) pth.push(u);
+      pth.reverse();
+      console.log('相連，路徑上的三角形', pth.length);
+      for (let i = 0; i < pth.length; i += Math.max(1, Math.floor(pth.length / 40)))
+        console.log(C[pth[i]].map((v) => v.toFixed(3)).join(', '));
+    }
   }
 }
 
@@ -474,6 +542,7 @@ const LABEL_COL = {
   none: [0.35, 0.35, 0.35],
 };
 if (ARG.label) {
+  const { T, L } = SIDES[ARG.side === 'L' ? 'L' : 'R'];
   const only = ARG.only ? String(ARG.only).split(',') : null;
   writeGlb(
     path.resolve(ARG.label),
@@ -490,7 +559,31 @@ if (ARG.label) {
   );
   console.log('標色的 GLB：' + ARG.label);
 }
-if (ARG.label || ARG.path) process.exit(0);
+if (ARG.slots) {
+  const { T } = SIDES[ARG.side === 'L' ? 'L' : 'R'];
+  writeGlb(
+    path.resolve(ARG.slots),
+    SL.map((n, si) => {
+      const pos = [];
+      for (const t of T) if (t.s === si) for (const p of t) pos.push(p[0], p[1], p[2]);
+      return {
+        name: n,
+        pos,
+        color: cfg.SLOT_COL
+          ? cfg.SLOT_COL[si]
+          : [
+              [0.62, 0.64, 0.7],
+              [0.35, 0.42, 0.55],
+              [0.12, 0.12, 0.14],
+              [0.9, 0.5, 0.1],
+            ][si],
+      };
+    }),
+    'slots',
+  );
+  console.log('色槽上色的 GLB：' + ARG.slots);
+}
+if (ARG.label || ARG.path || ARG.slots) process.exit(0);
 
 // ---------- 第 2、3 步：每個區塊補面、減面、色槽 ----------
 const mirrorTri = (t) => {
@@ -582,7 +675,11 @@ function simplify(tris, target) {
   V.forEach((p, i) => pos.set([p[0], p[1], p[2]], i * 3));
   const idx = new Uint32Array(I.length * 3);
   I.forEach((t, i) => idx.set(t, i * 3));
-  const [out] = MeshoptSimplifier.simplify(idx, pos, 3, target * 3, cfg.SIMPLIFY_ERR || 0.05, ['Prune']);
+  // 來源本來就比目標少（低面數的來源）時不減面
+  const [out] =
+    idx.length <= target * 3
+      ? [idx]
+      : MeshoptSimplifier.simplify(idx, pos, 3, target * 3, cfg.SIMPLIFY_ERR || 0.05, ['Prune']);
   const res = [];
   for (let i = 0; i < out.length; i += 3) {
     const t = [0, 1, 2].map((k) => [pos[out[i + k] * 3], pos[out[i + k] * 3 + 1], pos[out[i + k] * 3 + 2]]);
@@ -697,7 +794,8 @@ const toPiece = (def, p) => rotX(sub(p, originOf(def)), pitchOf(def)).map((v) =>
 const r4 = (v) => Math.round(v * 1e4) / 1e4;
 const OUT = path.resolve(DIR, cfg.OUT || 'pieces');
 const only = ARG.only ? String(ARG.only).split(',') : null;
-const SLOT_COL = [
+// 預覽與區塊 GLB 的材質顏色（只是給人看的，遊戲裡照配色）；設定檔可以給接近原本外觀的顏色
+const SLOT_COL = cfg.SLOT_COL || [
   [0.62, 0.64, 0.7],
   [0.35, 0.42, 0.55],
   [0.12, 0.12, 0.14],
@@ -707,7 +805,8 @@ const preview = [[], [], [], []];
 let total = 0;
 for (const [name, def] of Object.entries(cfg.PIECES)) {
   if (only && !only.includes(name)) continue;
-  let src = T.filter((_, i) => L[i] === name);
+  const h = SIDES[def.side === 'L' ? 'L' : 'R'];
+  let src = h.T.filter((_, i) => h.L[i] === name);
   if (def.central) src = src.concat(src.map(mirrorTri));
   const { caps, nLoop } = capLoops(src);
   src = src.concat(caps);

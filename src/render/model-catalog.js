@@ -632,8 +632,10 @@ for (const [key, label, st] of [
 
 // ---------- 暫時：整台的外殼（PROC_SHELLS：整台 GLB 切成區塊再重建的機型）的各區塊與空手、持武器的整台 ----------
 // 整台以現有的零件當骨架（buildMech 的 opts.shell）；變成敵人的配色與武器在「完整機甲」的量產敵機
-for (const [key, label, carrier] of [
+// 第 4 個＝預設的配色（接近來源 GLB 原本的外觀；沒給＝玩家的）
+for (const [key, label, carrier, palKey = 'player'] of [
   ['heavy2', '重裝機型（第二台）', { head: 'h_hv', core: 'c_hv', arms: 'a_hv', legs: 'l_hv' }],
+  ['trooper', '迷彩機型', { head: 'h_hv', core: 'c_hv', arms: 'a_hv', legs: 'l_hv' }, 'trooper'],
 ]) {
   const T = PROC_SHELLS[key];
   const mk = (id, name, note, asm) =>
@@ -642,6 +644,7 @@ for (const [key, label, carrier] of [
       cat: 'temp',
       name: `${label}・${name}`,
       note: '使用者提供的整台 GLB 重建的程式模型，' + note,
+      pal: palKey,
       spec: 'mech',
       noGlb: true,
       asm,
@@ -665,6 +668,7 @@ for (const [key, label, carrier] of [
       cat: 'temp',
       name: `${label}・${pk.startsWith('r_') ? '右' : ''}${PN[pk.replace(/^r_/, '')]}`,
       note: '重建的區塊（原點＝旋轉中心）',
+      pal: palKey,
       spec: SPEC[pk] || 'piece',
       noGlb: true,
       build: (k) => {
