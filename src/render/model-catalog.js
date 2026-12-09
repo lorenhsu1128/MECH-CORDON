@@ -638,6 +638,14 @@ for (const [key, label, carrier, palKey = 'player', sc = 1] of [
   ['trooper', '迷彩機型', { head: 'h_hv', core: 'c_hv', arms: 'a_hv', legs: 'l_hv' }, 'hoplite_a'],
   // 逆足的步行機：骨架借逆足機型的零件；區塊照建模尺寸（機槍轉正之後高 10.17 m），整台 ×0.59＝使用者指定的 6 m
   ['gunwalker', '逆足步行機', { head: 'h_scan', core: 'c_nat', arms: 'a_ml', legs: 'l_rj' }, 'gw_mt', 0.59],
+  // 四足的砲擊機：骨架借四足的零件；區塊照建模尺寸（高 10 m），整台 ×0.8＝使用者指定的 8 m。手臂本身是砲（外殼的 armGun）
+  [
+    'quadcannon',
+    '四足砲擊機',
+    { head: 'h_scan', core: 'c_std', arms: 'a_std', legs: 'l_qd' },
+    'quadcannon',
+    0.8,
+  ],
 ]) {
   const T = PROC_SHELLS[key];
   const mk = (id, name, note, asm) =>
@@ -664,12 +672,17 @@ for (const [key, label, carrier, palKey = 'player', sc = 1] of [
     shin: '小腿',
     meta: '蹠骨',
     foot: '腳掌',
+    body: '主體',
+    qshin: '小腿',
+    qfoot: '腳掌',
   };
-  for (const pk of Object.keys(T.prims).filter((x) => !x.startsWith('l_')))
+  const SIDE = { r: '右', fr: '右前', br: '右後' };
+  // 左側（l_、四足的 fl_／bl_）是右側的鏡像，不另外列；空的區塊（只是骨架的一節）也不列
+  for (const pk of Object.keys(T.prims).filter((x) => !/^(l|fl|bl)_/.test(x) && T.prims[x].length))
     add({
       id: `temp/${key}_${pk}`,
       cat: 'temp',
-      name: `${label}・${pk.startsWith('r_') ? '右' : ''}${PN[pk.replace(/^r_/, '')]}`,
+      name: `${label}・${SIDE[pk.split('_')[0]] || ''}${PN[pk.replace(/^(r|fr|br)_/, '')]}`,
       note: '重建的區塊（原點＝旋轉中心）',
       pal: palKey,
       spec: SPEC[pk] || 'piece',
@@ -688,6 +701,15 @@ for (const [key, label, carrier, palKey = 'player', sc = 1] of [
     rback: 'bw_none',
     lback: 'bw_none',
   };
+  // 手臂本身是砲的外殼：兩隻手都是那門砲（敵人專用的武器，沒有模型），不另外列持武器的
+  if (T.armGun) {
+    mk('mech', '整台', '手臂是砲；下方的動作按鈕可以看目前的機甲動作', {
+      ...bare,
+      rarm: T.armGun,
+      larm: T.armGun,
+    });
+    continue;
+  }
   mk('mech', '整台（空手）', '下方的動作按鈕可以看目前的機甲動作', bare);
   mk('armed', '整台（持武器）', '看握點與射擊、近戰的動作', {
     ...START_ASM,

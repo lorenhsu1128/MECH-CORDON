@@ -35,6 +35,17 @@ import { p_tmp_gunwalker_r_thighPrims } from './tmp_gunwalker_r_thigh.js';
 import { p_tmp_gunwalker_r_shinPrims } from './tmp_gunwalker_r_shin.js';
 import { p_tmp_gunwalker_r_metaPrims } from './tmp_gunwalker_r_meta.js';
 import { p_tmp_gunwalker_r_footPrims } from './tmp_gunwalker_r_foot.js';
+import { TMP_QUADCANNON_JOINTS } from './tmp_quadcannon_joints.js';
+import { p_tmp_quadcannon_bodyPrims } from './tmp_quadcannon_body.js';
+import { p_tmp_quadcannon_corePrims } from './tmp_quadcannon_core.js';
+import { p_tmp_quadcannon_headPrims } from './tmp_quadcannon_head.js';
+import { p_tmp_quadcannon_r_forePrims } from './tmp_quadcannon_r_fore.js';
+import { p_tmp_quadcannon_fr_thighPrims } from './tmp_quadcannon_fr_thigh.js';
+import { p_tmp_quadcannon_fr_qshinPrims } from './tmp_quadcannon_fr_qshin.js';
+import { p_tmp_quadcannon_fr_qfootPrims } from './tmp_quadcannon_fr_qfoot.js';
+import { p_tmp_quadcannon_br_thighPrims } from './tmp_quadcannon_br_thigh.js';
+import { p_tmp_quadcannon_br_qshinPrims } from './tmp_quadcannon_br_qshin.js';
+import { p_tmp_quadcannon_br_qfootPrims } from './tmp_quadcannon_br_qfoot.js';
 import { EYE_COLS, withEyes } from './head_eyes.js';
 import { FOOT_EXTRA, FOOT_WHEELS, mirrorWheels, stripWheels } from './foot_wheels.js';
 import { p_head_h_spdPrims, p_head_h_spdCols } from './head_h_spd.js';
@@ -281,12 +292,15 @@ for (const k in WEAPONS) {
 // 把每個區塊的外觀換成這裡的清單、連接點用這台自己的（render/mech-model.js）。鍵＝外殼，prims＝區塊（頭 head／核心 core／
 // 襠部 pelvis＋<左右>_<上臂 upper／前臂 fore／手 hand／大腿 thigh／小腿 shin／腳掌 foot>；左側＝右側的鏡像）→ 清單，
 // joints＝各區塊的連接點。目前只給敵人用（data/enemies.js 的 shell）。逆關節的腳多一節 <左右>_meta（蹠骨）
-// extra：其他的設定（headGun＝外殼自帶的頭頂機槍佔的武器槽，槍口在 joints.head.gun_*）
+// extra：其他的設定——headGun＝外殼自帶的頭頂武器佔的武器槽（槍口在 joints.head.gun_*）；
+// armGun＝手臂本身是砲（手上不顯示武器的模型，槍口在 joints.<左右>_fore.gun_*），值＝敵人專用武器的 id（模型庫的展示用）
+// right 的鍵：一般是區塊（→ r_<區塊>／l_<區塊>）；四足的腳寫 fr_／br_ 開頭的完整鍵（→ 左側 fl_／bl_）。空陣列＝空的區塊（只是骨架的一節）
 const shell = (central, right, joints, extra = {}) => {
   const prims = { ...central };
   for (const k in right) {
-    prims['r_' + k] = right[k];
-    prims['l_' + k] = mirrorPrims(right[k]);
+    const q = /^(f|b)r_/.test(k);
+    prims[q ? k : 'r_' + k] = right[k];
+    prims[q ? k.replace(/^(f|b)r_/, '$1l_') : 'l_' + k] = mirrorPrims(right[k]);
   }
   return { prims, joints, ...extra };
 };
@@ -332,5 +346,23 @@ export const PROC_SHELLS = {
     },
     TMP_GUNWALKER_JOINTS,
     { headGun: 'lback' },
+  ),
+  // 四足的砲擊機（tools/mech-src/quadcannon）：四足、頭＝頭頂的大砲、手臂整支是雙管砲的莢艙（前臂；上臂與手是空的）。
+  // 暫時：只在模型庫的暫時分類，等使用者檢查（之後要取代砲車敵人）
+  quadcannon: shell(
+    { body: p_tmp_quadcannon_bodyPrims, core: p_tmp_quadcannon_corePrims, head: p_tmp_quadcannon_headPrims },
+    {
+      upper: [],
+      fore: p_tmp_quadcannon_r_forePrims,
+      hand: [],
+      fr_thigh: p_tmp_quadcannon_fr_thighPrims,
+      fr_qshin: p_tmp_quadcannon_fr_qshinPrims,
+      fr_qfoot: p_tmp_quadcannon_fr_qfootPrims,
+      br_thigh: p_tmp_quadcannon_br_thighPrims,
+      br_qshin: p_tmp_quadcannon_br_qshinPrims,
+      br_qfoot: p_tmp_quadcannon_br_qfootPrims,
+    },
+    TMP_QUADCANNON_JOINTS,
+    { headGun: 'lback', armGun: 'nw_acan' },
   ),
 };

@@ -1103,6 +1103,8 @@ Object.assign(PALETTES, {
   gw_mortar: gw(0x76604a, 0x40c8f0),
   gw_stomp: gw(0x5c4c70, 0xff8a20),
   gw_cmd: gw(0x2e3036, 0xe8b830, 0x15161a),
+  // 四足的砲擊機 quadcannon（暫時：模型庫的暫時分類）：來源 GLB 原本的外觀——深灰的裝甲、黑色的機械結構、紅色的標示
+  quadcannon: gw(0x54575e, 0xd8261c, 0x17181b),
   // 步兵機甲 HOPLITE 的五種變化型（data/enemies.js 的 hoplite_*；外殼 trooper：裝甲整台同一個色系 main、關節 joint、頭罩後半 acc）：
   // 步槍＝橄欖綠（來源 GLB 原本的顏色）、機槍＝鏽褐、斬擊＝灰黑＋橘、電戰＝海軍藍＋青、飛彈＝雪白＋紅
   hoplite_a: {

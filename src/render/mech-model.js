@@ -2188,8 +2188,9 @@ function makeProcPiece0(info, ctx) {
   const sh = !HAND_ONLY && ctx.shell && PROC_SHELLS[ctx.shell];
   if (sh) {
     const spr = sh.prims[shellKey(info)];
-    if (spr) return procPrimPiece(spr, ctx.M, 'shell/' + ctx.shell);
-    if (info.kind === 'booster') return new THREE.Group();
+    if (spr) return spr.length ? procPrimPiece(spr, ctx.M, 'shell/' + ctx.shell) : new THREE.Group(); // 空陣列＝空的區塊
+    // 背包推進器不顯示；手臂本身是砲的外殼（armGun）手上的武器也不顯示
+    if (info.kind === 'booster' || (sh.armGun && info.cat === 'weapon')) return new THREE.Group();
   }
   // 照 GLB 量測重建的程式模型（render/proc/）：已經是建模尺寸與內建 GLB 的外形，不用變形與放大
   const pr = !HAND_ONLY && PROC_PRIMS[info.slot];
@@ -2424,6 +2425,24 @@ export function buildMech(asm, pal, scale = 1, opts = {}) {
     }
     A.headGun = true;
   }
+  // 手臂本身是砲的外殼（PROC_SHELLS 的 armGun；四足的砲擊機）：槍口、機匣、尾端的節點掛在前臂上，當成手上武器的槍口
+  if (shl && shl.armGun)
+    for (const k of ['l', 'r']) {
+      const jf = shl.joints[k + '_fore'];
+      if (!jf || !jf.gun_tip) continue;
+      for (const [n, key] of [
+        ['mz', 'gun_tip'],
+        ['mzMid', 'gun_mid'],
+        ['mzRear', 'gun_rear'],
+      ]) {
+        const o = new THREE.Object3D();
+        o.name = 'armGun_' + key;
+        o.position.copy(gltfToGame(jf[key]).p);
+        arms[k].fore.add(o);
+        arms[k][n] = o;
+      }
+      arms[k].armGun = true;
+    }
   // 建立時的站姿（腿的關節角度），自動貼地以這個姿勢量測
   for (const L of legs) L.pose0 = legJoints(L).map((o) => o.rotation.clone());
   if (type === 'quad') quadRest(legs, legsG);
@@ -2826,6 +2845,7 @@ export function animateMech(m, dt, st) {
     P(L.up, 0.05, 0, -0.3);
     P(L.fore, 0.35, 0, 0); // 雙手外張（A 字站姿）自然下垂
     m.thrust = lerp(m.thrust || 0, 0.05, 0.2);
+    armGunPose(m); // 手臂本身是砲的外殼：照舊朝前
     return;
   }
   const strafe = st.strafe || 0,
@@ -3646,6 +3666,19 @@ export function animateMech(m, dt, st) {
     }
   }
   grabPose(m, an, dt, t, !!st.grab);
+  // 手臂本身是砲的外殼（PROC_SHELLS 的 armGun；四足的砲擊機）：手臂不照人形的動作擺（放下、擺動、揮擊、甩開），
+  // 固定在來源原本的姿勢——砲管朝前（前臂的區塊是把砲管轉成垂直做的，轉回 90°）；瞄準由之後的動作 IK 轉肩
+  armGunPose(m);
+}
+function armGunPose(m) {
+  if (!m.arms.r.armGun) return;
+  for (const k of ['l', 'r']) {
+    const a = m.arms[k];
+    a.up.rotation.set(0, 0, 0);
+    a.fore.rotation.set(Math.PI / 2, 0, 0);
+    a.hand.rotation.set(0, 0, 0);
+    a.weapon.rotation.set(0, 0, 0);
+  }
 }
 
 // 被抓住的掙扎（2026-12-03，螳螂的捕捉、猛禽的抓投：st.grab）：腳懸空輪流亂踢、雙手往上撐開鐮刃／爪子、

@@ -71,6 +71,7 @@ function acc(i) {
   return o;
 }
 const prim = J.meshes[0].primitives[0];
+const FRONT_X = cfg.FRONT === '+x';
 const X0 = cfg.X0 || 0; // 左右對稱面的 x（來源沒有置中時：手上拿著武器的整台，外框的中心不是身體的中心）
 // 三角形：三個頂點，每個 [x, y, z, u, v]
 let T = [];
@@ -82,7 +83,9 @@ let T = [];
     T.push(
       [0, 1, 2].map((k) => {
         const i = I[t + k];
-        return [P[i * 3] - X0, P[i * 3 + 1], P[i * 3 + 2], UV[i * 2], UV[i * 2 + 1]];
+        // cfg.FRONT＝'+x'：來源的正面朝 +X（繞 Y 轉 90° 成 +Z）
+        const q = FRONT_X ? [-P[i * 3 + 2], P[i * 3 + 1], P[i * 3]] : [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
+        return [q[0] - X0, q[1], q[2], UV[i * 2], UV[i * 2 + 1]];
       }),
     );
 }
@@ -539,6 +542,13 @@ const LABEL_COL = {
   thigh: [0.2, 0.75, 0.75],
   shin: [0.95, 0.6, 0.25],
   meta: [0.55, 0.3, 0.15],
+  body: [0.6, 0.35, 0.85],
+  f_thigh: [0.2, 0.75, 0.75],
+  f_shin: [0.95, 0.6, 0.25],
+  f_foot: [0.6, 0.6, 0.2],
+  b_thigh: [0.1, 0.5, 0.9],
+  b_shin: [0.9, 0.4, 0.5],
+  b_foot: [0.4, 0.7, 0.3],
   foot: [0.6, 0.6, 0.2],
   none: [0.35, 0.35, 0.35],
 };
@@ -834,6 +844,11 @@ for (const [name, def] of Object.entries(cfg.PIECES)) {
   // whole＝左右不對稱的中央區塊（頭頂的機槍）：兩半邊都照原樣（左半邊是鏡像過的，鏡射回去），不做對稱
   if (def.whole) src = src.concat(SIDES.L.T.filter((_, i) => SIDES.L.L[i] === name).map(mirrorSrc));
   const mid = def.central || def.whole; // 中央的區塊：不分左右
+  // 空的區塊（def.empty：只是骨架上的一節，沒有外觀——手臂整支是砲的時候上臂與手）：不輸出 GLB，連接點照樣寫
+  if (def.empty) {
+    console.log(`${name.padEnd(7)} 空的區塊（只有連接點）`);
+    continue;
+  }
   const { caps, nLoop } = capLoops(src);
   src = src.concat(caps);
   let dst = simplify(src, def.central ? def.tris : def.tris);
@@ -850,7 +865,7 @@ for (const [name, def] of Object.entries(cfg.PIECES)) {
     for (const p of t) preview[t.s].push(...g(p));
     if (!mid) for (const p of mirrorTri(t)) preview[t.s].push(...g(p));
   }
-  const file = path.join(OUT, (mid ? '' : 'r_') + name + '.glb');
+  const file = path.join(OUT, (mid ? name : def.key || 'r_' + name) + '.glb');
   writeGlb(file, groups, name);
   total += dst.length * (mid ? 1 : 2);
   console.log(
@@ -870,12 +885,25 @@ if (!only) {
   const mir = (c) => ({ p: [-c.p[0], c.p[1], c.p[2]], r: [c.r[0], -c.r[1], -c.r[2]] });
   const extra = (piece, p, r = [0, 0, 0]) => ({ p: toPiece(P[piece], p).map(r4), r });
   const X = cfg.EXTRA;
+  const QUAD = !!P.body; // 四足：根區塊是 body，腳是 f_／b_ 開頭的三節（右前、右後；左側是鏡像）
   const joints = {
-    pelvis: {
-      waist: conn('pelvis', 'waist'),
-      hip_r: conn('pelvis', 'hip'),
-      hip_l: mir(conn('pelvis', 'hip')),
-    },
+    ...(QUAD
+      ? {
+          body: {
+            waist: conn('body', 'waist'),
+            hip_fr: conn('body', 'hip_f'),
+            hip_fl: mir(conn('body', 'hip_f')),
+            hip_br: conn('body', 'hip_b'),
+            hip_bl: mir(conn('body', 'hip_b')),
+          },
+        }
+      : {
+          pelvis: {
+            waist: conn('pelvis', 'waist'),
+            hip_r: conn('pelvis', 'hip'),
+            hip_l: mir(conn('pelvis', 'hip')),
+          },
+        }),
     core: {
       neck: conn('core', 'neck'),
       backpack: extra('core', X.backpack),
@@ -887,19 +915,34 @@ if (!only) {
     r_upper: { elbow: conn('upper', 'elbow') },
     r_fore: { wrist: conn('fore', 'wrist') },
     r_hand: { grip: { p: X.grip.p, r: X.grip.r } },
-    r_thigh: { knee: conn('thigh', 'knee') },
-    // 逆關節的腳（設定檔有 meta＝蹠骨與 hock＝跗關節）：小腿 → 跗關節 → 蹠骨 → 腳踝
-    ...(P.meta
-      ? { r_shin: { hock: conn('shin', 'hock') }, r_meta: { ankle: conn('meta', 'ankle') } }
-      : { r_shin: { ankle: conn('shin', 'ankle') } }),
+    ...(QUAD
+      ? {
+          fr_thigh: { knee: conn('f_thigh', 'knee_f') },
+          fr_qshin: { ankle: conn('f_shin', 'ankle_f') },
+          br_thigh: { knee: conn('b_thigh', 'knee_b') },
+          br_qshin: { ankle: conn('b_shin', 'ankle_b') },
+        }
+      : {
+          r_thigh: { knee: conn('thigh', 'knee') },
+          // 逆關節的腳（設定檔有 meta＝蹠骨與 hock＝跗關節）：小腿 → 跗關節 → 蹠骨 → 腳踝
+          ...(P.meta
+            ? { r_shin: { hock: conn('shin', 'hock') }, r_meta: { ankle: conn('meta', 'ankle') } }
+            : { r_shin: { ankle: conn('shin', 'ankle') } }),
+        }),
   };
+  // 自帶的砲（來源 GLB 的座標，腳本換成區塊座標）：EXTRA.headGunSrc＝頭頂的、EXTRA.armGunSrc＝手臂的（前臂的區塊）
+  const gunOf = (piece, G) =>
+    Object.fromEntries(['tip', 'mid', 'rear'].map((k) => ['gun_' + k, extra(piece, G[k])]));
+  if (X.headGunSrc) joints.head = gunOf('head', X.headGunSrc);
+  if (X.armGunSrc) Object.assign(joints.r_fore, gunOf('fore', X.armGunSrc));
   // 頭頂自帶的武器（EXTRA.headGun＝{ tip 槍口, mid 機匣, rear 尾端 }：頭的區塊座標、公尺）
   if (X.headGun)
     joints.head = Object.fromEntries(
       ['tip', 'mid', 'rear'].map((k) => ['gun_' + k, { p: X.headGun[k], r: [0, 0, 0] }]),
     );
-  for (const k of ['upper', 'fore', 'hand', 'thigh', 'shin', ...(P.meta ? ['meta'] : [])])
-    joints['l_' + k] = Object.fromEntries(Object.entries(joints['r_' + k]).map(([n, c]) => [n, mir(c)]));
+  const mirKey = (k) => (k.startsWith('r_') ? 'l_' + k.slice(2) : k.replace(/^(f|b)r_/, '$1l_'));
+  for (const k of Object.keys(joints).filter((k) => /^(r|fr|br)_/.test(k)))
+    joints[mirKey(k)] = Object.fromEntries(Object.entries(joints[k]).map(([n, c]) => [n, mir(c)]));
   fs.writeFileSync(path.join(OUT, 'joints.json'), JSON.stringify(joints, null, 1) + '\n');
   // 也寫成模組（cfg.JOINTS_JS＝[相對於專案根目錄的路徑, 匯出名稱]），給模型庫的暫時分類與之後的登記用
   if (cfg.JOINTS_JS)
