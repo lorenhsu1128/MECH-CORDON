@@ -119,6 +119,7 @@ export const CATEGORIES = [
   { id: 'weapon', name: '手持武器' },
   { id: 'back', name: '背部武器' },
   { id: 'temp', name: '暫時（等檢查的程式模型與動作）' },
+  { id: 'mix', name: '組合機體（各機型的部位互相組合）' },
   { id: 'mech', name: '完整機甲' },
   { id: 'vehicle', name: '非機甲／載具' },
   { id: 'prop', name: '地圖物件' },
@@ -772,6 +773,71 @@ for (const [key, label, carrier, palKey = 'player', sc = 1] of [
     rback: 'bw_none',
     lback: 'bw_none',
   });
+}
+
+// ---------- 組合機體（2026-12-09 使用者要求：各機型的部位互相組合成新機體，放一個分類一一觀看）----------
+// buildMech 的 opts.shell＝{ legs, core, head, arms }：A＝上下半身互換（下半身 × 上半身）、B＝換頭、換手臂（在自己的腳上）。
+// 整台的倍率＝下半身那一台實際的倍率；上半身、頭、手臂依兩台的比例縮放（mech-model.js 的 shellMixScale）
+{
+  const S = PROC_SHELLS;
+  // 重裝機甲 heavy2、迷彩機甲 trooper 不列（2026-12-09 使用者看過：人形的這兩台不適合和其他機體組裝）
+  const ALL = ['gunwalker', 'quadcannon', 'quadcart', 'hexcart', 'quaddrone', 'trike'];
+  const hasPrims = (k, pk) => (S[k].prims[pk] || []).length > 0;
+  const UPPER = ALL.filter((k) => hasPrims(k, 'core')); // 能當上半身的：有機身的（三足機的機身和腳是一體的）
+  const HEADS = ALL.filter((k) => hasPrims(k, 'head')); // 能提供頭的
+  const ARMS = ALL.filter((k) => hasPrims(k, 'r_fore')); // 能提供手臂的（人形的手臂、砲臂、兩側的莢艙）
+  const mix = (id, name, note, sh) => {
+    const asm = {
+      ...START_ASM,
+      ...S[sh.core].carrier,
+      legs: S[sh.legs].carrier.legs,
+      rarm: 'w_none',
+      larm: 'w_none',
+      rback: 'bw_none',
+      lback: 'bw_none',
+    };
+    add({
+      id: 'mix/' + id,
+      cat: 'mix',
+      name,
+      note,
+      pal: 'mix_a',
+      spec: 'mech',
+      noGlb: true,
+      asm,
+      build: (k) => wholeRig(buildMech(asm, pal(k), 1, { shell: sh }), S[sh.legs].size),
+    });
+  };
+  // A：上下半身互換
+  for (const L of ALL)
+    for (const U of UPPER)
+      if (L !== U)
+        mix(
+          `a_${L}_${U}`,
+          `${S[L].name}的腳＋${S[U].name}的上半身`,
+          '上下半身互換；下方的動作按鈕可以看動作',
+          { legs: L, core: U, head: U, arms: U },
+        );
+  // B：換頭（機身與腳是同一台）
+  for (const U of UPPER)
+    for (const H of HEADS)
+      if (H !== U)
+        mix(`h_${U}_${H}`, `${S[U].name}＋${S[H].name}的頭`, '換頭；下方的動作按鈕可以看動作', {
+          legs: U,
+          core: U,
+          head: H,
+          arms: U,
+        });
+  // B：換手臂
+  for (const U of UPPER)
+    for (const A of ARMS)
+      if (A !== U)
+        mix(`r_${U}_${A}`, `${S[U].name}＋${S[A].name}的手臂`, '換手臂；下方的動作按鈕可以看動作', {
+          legs: U,
+          core: U,
+          head: U,
+          arms: A,
+        });
 }
 
 // ---------- 完整機甲 ----------

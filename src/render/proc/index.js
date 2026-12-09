@@ -545,3 +545,26 @@ export const PROC_SHELLS = {
     },
   ),
 };
+// 互相組合（buildMech 的 opts.shell＝{ legs, core, head, arms }，mech-model.js 的 shellParts／shellMixScale）用的尺寸：
+// size＝這台實際的倍率（每台都是照 10 m 建模、整台再縮放）、deckR＝下半身頂面的半徑、seatR＝上半身底面的半徑（各自的建模尺寸）、
+// deck＝別台的上半身接上來的位置（腳基座的座標，glTF；沒有＝腰）、carrier＝骨架借的零件（腳的型式看它）。
+// 能當上半身的＝有機身（core）的；三足機的機身和腳是一體的，只能當下半身或提供頭
+const HUMAN = { head: 'h_hv', core: 'c_hv', arms: 'a_hv', legs: 'l_hv' },
+  QUAD = { head: 'h_scan', core: 'c_std', arms: 'a_std', legs: 'l_qd' };
+const SHELL_MIX = {
+  heavy2: { size: 1, deckR: 1.7, seatR: 1.7, carrier: HUMAN, name: '重裝機甲' },
+  trooper: { size: 1, deckR: 1.4, seatR: 1.5, carrier: HUMAN, name: '迷彩機甲' },
+  gunwalker: {
+    size: 0.59,
+    deckR: 1.1,
+    seatR: 1.3,
+    carrier: { head: 'h_scan', core: 'c_nat', arms: 'a_ml', legs: 'l_rj' },
+    name: '逆足步行機',
+  },
+  quadcannon: { size: 0.8, deckR: 1.8, seatR: 1.6, carrier: QUAD, name: '四足砲擊機' },
+  quadcart: { size: 0.6, deckR: 1.4, seatR: 1.8, carrier: QUAD, name: '四足砲車' },
+  hexcart: { size: 0.6, deckR: 2.4, seatR: 2.4, carrier: QUAD, name: '六足砲車' },
+  quaddrone: { size: 0.4, deckR: 1.1, seatR: 0.9, carrier: QUAD, name: '四足小型機' },
+  trike: { size: 0.5, deckR: 1.0, seatR: 1.0, deck: [0, 7.6, 0.6], carrier: QUAD, name: '三足機' },
+};
+for (const k in SHELL_MIX) Object.assign(PROC_SHELLS[k], SHELL_MIX[k]);

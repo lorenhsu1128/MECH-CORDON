@@ -2069,7 +2069,7 @@ function pieceKey(info, ctx) {
   return (
     JSON.stringify(info, (k, v) => (k === 'part' && v ? v.id : v)) +
     (ctx.heavy ? '|h' : '') +
-    (ctx.shell ? '|s:' + ctx.shell : '') +
+    (ctx.sh ? '|s:' + shellOf(info, ctx.sh) : '') +
     (ctx.shellHead !== undefined && info.kind === 'head' ? '|sh:' + ctx.shellHead : '') +
     (info.cat === 'arms' && info.kind === 'fore' && (ctx.shellSide || ctx.sideHeld)
       ? '|sd:' + ((ctx.shellSide || {})[info.key] || '') + ((ctx.sideHeld || {})[info.key] ? 'w' : '')
@@ -2078,11 +2078,60 @@ function pieceKey(info, ctx) {
 }
 // 整台的外殼（PROC_SHELLS，buildMech 的 opts.shell）：區塊的鍵＝頭 head、核心 core、襠部 pelvis、其他 <左右>_<區塊>
 export const shellKey = (info) => (info.key ? `${info.key}_${info.kind}` : info.kind);
+// 互相組合（2026-12-09 使用者要求：各機型的部位互相組合成新機體）：opts.shell 可以是 { legs, core, head, arms }——
+// 下半身（腳的基座＋腳）、機身（核心，連同肩上武器與背包座）、頭、手臂各自指定外殼；字串＝四個都是同一台。
+// 上下半身只在腰相接、頭接在機身的脖子、手臂接在機身的肩膀，所以各部位的連接點照它所屬（或它的父區塊所屬）的外殼
+export function shellParts(shell) {
+  if (!shell) return null;
+  const S = typeof shell === 'string' ? { legs: shell, core: shell, head: shell, arms: shell } : shell;
+  const core = S.core || S.legs;
+  const sh = { legs: S.legs || core, core, head: S.head || core, arms: S.arms || core };
+  return PROC_SHELLS[sh.legs] && PROC_SHELLS[sh.core] && PROC_SHELLS[sh.head] && PROC_SHELLS[sh.arms]
+    ? sh
+    : null;
+}
+// 這個區塊用哪一台外殼的清單：腳＝legs、核心＝core、頭＝head、手臂與手上的武器＝arms、其他（背包、肩上武器）＝core
+const shellOf = (info, sh) =>
+  info.cat === 'legs'
+    ? sh.legs
+    : info.cat === 'head'
+      ? sh.head
+      : info.cat === 'arms' || info.cat === 'weapon'
+        ? sh.arms
+        : sh.core;
+// 組合時各部位的縮放：每台外殼是照 10 m 建模、整台再乘它實際的倍率（PROC_SHELLS 的 size），所以接到別台上要乘兩台的比例；
+// 上半身另外依「上半身的底面／下半身的頂面」的半徑（seatR／deckR）微調到接得上（最多縮到 0.6、放大到 1.25）
+const fitK = (r) => clamp(r, 0.55, 1.6);
+export function shellMixScale(sh) {
+  const P = PROC_SHELLS,
+    sz = (k) => P[k].size || 1;
+  let core = 1;
+  if (sh.core !== sh.legs) {
+    const fit = (P[sh.legs].deckR * sz(sh.legs)) / (P[sh.core].seatR * sz(sh.core));
+    core = (sz(sh.core) / sz(sh.legs)) * clamp(fit || 1, 0.6, 1.25);
+  }
+  const coreAbs = core * sz(sh.legs); // 機身實際的倍率
+  return {
+    core,
+    head: sh.head !== sh.core ? fitK(sz(sh.head) / coreAbs) : 1,
+    arms: sh.arms !== sh.core ? fitK(sz(sh.arms) / coreAbs) : 1,
+  };
+}
 // 外殼自己的連接點換成這台機甲（骨架零件）的槽位，給 withJoints 用
 function shellJoints(shell, asm) {
-  const J = (PROC_SHELLS[shell] || {}).joints || {};
+  const sh = shellParts(shell);
   const out = {};
-  for (const info of mechPieces(asm)) if (J[shellKey(info)]) out[info.slot] = J[shellKey(info)];
+  if (!sh) return out;
+  for (const info of mechPieces(asm)) {
+    const J = PROC_SHELLS[shellOf(info, sh)].joints || {};
+    if (J[shellKey(info)]) out[info.slot] = J[shellKey(info)];
+  }
+  // 別台的上半身接上來的位置：下半身的外殼有 deck 時用它（三足機的機身和腳是一體的：接在機身的頂上），否則就是腰
+  const L = PROC_SHELLS[sh.legs];
+  if (sh.core !== sh.legs && L.deck) {
+    const base = mechPieces(asm).find((i) => i.cat === 'legs' && (i.kind === 'pelvis' || i.kind === 'body'));
+    if (base) out[base.slot] = { ...out[base.slot], waist: { p: L.deck, r: [0, 0, 0] } };
+  }
   return out;
 }
 function clonePiece(tpl, ctx) {
@@ -2214,7 +2263,8 @@ function altModel(alt, ctx, back) {
 }
 function makeProcPiece0(info, ctx) {
   // 整台的外殼：這個區塊換成外殼的清單；外殼自己有背包，背包推進器不顯示（噴口照舊掛在背包座上）
-  const sh = !HAND_ONLY && ctx.shell && PROC_SHELLS[ctx.shell];
+  const shKey = !HAND_ONLY && ctx.sh ? shellOf(info, ctx.sh) : null;
+  const sh = shKey && PROC_SHELLS[shKey];
   if (sh) {
     // 頭可以換的外殼（四足的砲車：機身的主砲換成各地圖專屬的武器）：opts.shellHead＝PROC_SHELLS 的 heads 的鍵，'none'＝拆下來
     let spr = sh.prims[shellKey(info)];
@@ -2241,7 +2291,7 @@ function makeProcPiece0(info, ctx) {
         if (PROC_PRIMS[slot]) return altModel({ ...alt, slot }, ctx, 0.4);
       }
     }
-    if (spr) return spr.length ? procPrimPiece(spr, ctx.M, 'shell/' + ctx.shell) : new THREE.Group(); // 空陣列＝空的區塊
+    if (spr) return spr.length ? procPrimPiece(spr, ctx.M, 'shell/' + shKey) : new THREE.Group(); // 空陣列＝空的區塊
     // 背包推進器不顯示；手臂本身是砲的外殼（armGun）手上的武器也不顯示
     if (info.kind === 'booster' || (sh.armGun && info.cat === 'weapon')) return new THREE.Group();
   }
@@ -2281,7 +2331,7 @@ export function buildPiece(info, pal, asm) {
 // opts.shell：整台的外殼（PROC_SHELLS 的鍵）：asm 的零件只當骨架，區塊的外觀與連接點換成外殼的（不看模型來源）
 // 回傳的 rig：animateMech 驅動的關節群組（legs／arms／head／torso）＋ mounts（所有連接點，模型庫顯示與即時調整用）
 export function buildMech(asm, pal, scale = 1, opts = {}) {
-  if (opts.shell && !opts.inSource && PROC_SHELLS[opts.shell]) {
+  if (opts.shell && !opts.inSource && shellParts(opts.shell)) {
     const source = { model: () => null, joints: shellJoints(opts.shell, asm) };
     return withJoints(source.joints, () => buildMech(asm, pal, scale, { ...opts, source, inSource: true }));
   }
@@ -2289,11 +2339,13 @@ export function buildMech(asm, pal, scale = 1, opts = {}) {
     return withJoints(opts.source.joints, () => buildMech(asm, pal, scale, { ...opts, inSource: true }));
   const p = asmParts(asm);
   const ctx = pieceCtx(pal, asm);
-  if (opts.shell && PROC_SHELLS[opts.shell]) {
-    ctx.shell = opts.shell;
+  const SH = shellParts(opts.shell); // 各部位的外殼（整台同一個，或互相組合）
+  if (SH) {
+    ctx.sh = SH;
+    ctx.shell = SH.core;
     if (opts.shellHead !== undefined) ctx.shellHead = opts.shellHead;
     // 兩側可以換的外殼：opts.shellSide＝{ r, l }（'none'／sides 的鍵），拿著武器的那一側不建莢艙
-    if (PROC_SHELLS[opts.shell].sideMount) {
+    if (PROC_SHELLS[SH.arms].sideMount) {
       if (opts.shellSide) ctx.shellSide = opts.shellSide;
       ctx.sideHeld = { r: p.rarm.type !== 'none', l: p.larm.type !== 'none' };
     }
@@ -2392,7 +2444,7 @@ export function buildMech(asm, pal, scale = 1, opts = {}) {
     // 六足（外殼的 mid：六足的砲車）：中間多一對腳。不是零件的區塊（骨架的零件只有四隻腳），直接照外殼的清單與
     // 連接點建，放進 legs（動作、IK、貼地都照 legs 走）與 pieces（部位判定的外框：槽位 legs/<id>/m<r|l>_<節>）。
     // 六隻腳各自的步態相位 hph（animateMech：照蠍型機獸的步態）
-    const shx = ctx.shell && PROC_SHELLS[ctx.shell];
+    const shx = SH && PROC_SHELLS[SH.legs];
     // 外殼自己多出來的腳（六足的中間一對、三足的中央後腳）：連接點的群組＋關節群組、區塊
     const at = (parent, piece, name) => {
       const c = gltfToGame(shx.joints[piece][name]);
@@ -2403,7 +2455,7 @@ export function buildMech(asm, pal, scale = 1, opts = {}) {
       return joint(g);
     };
     const put = (parent, key) => {
-      const o = procPrimPiece(shx.prims[key], ctx.M, 'shell/' + ctx.shell);
+      const o = procPrimPiece(shx.prims[key], ctx.M, 'shell/' + SH.legs);
       o.userData.proc = true;
       o.userData.slot = `legs/${p.legs.id}/${key}`;
       parent.add(o);
@@ -2444,7 +2496,21 @@ export function buildMech(asm, pal, scale = 1, opts = {}) {
     }
   }
   // ===== 軀幹：腰部連接點下的 torso 群組（動作改它的旋轉與上下起伏）=====
-  const torso = joint(mountAt(lift, base, 'waist'));
+  const MK = SH ? shellMixScale(SH) : null; // 互相組合時各部位的縮放（放在連接點的群組上：動作不改它）
+  const waistM = mountAt(lift, base, 'waist');
+  if (MK && MK.core !== 1) waistM.scale.setScalar(MK.core);
+  // 轉接環：別台的上半身接上來時蓋住腰的縫（半徑取下半身的頂面與上半身的底面小的那個）
+  if (SH && SH.core !== SH.legs) {
+    const PL = PROC_SHELLS[SH.legs],
+      PC = PROC_SHELLS[SH.core];
+    const r = Math.min(PL.deckR || 1.2, (PC.seatR || 1.2) * MK.core) * 0.9;
+    const ring = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.12, 0.9, 20), ctx.M.joint);
+    ring.position.copy(waistM.position);
+    ring.position.y -= 0.1;
+    ring.userData.proc = true;
+    lift.add(ring);
+  }
+  const torso = joint(waistM);
   const ci = bySlot((i) => i.cat === 'core');
   place(torso, ci);
   // 背包：噴口是連接點（噴焰為粒子特效，由實體依推力發射）
@@ -2453,7 +2519,9 @@ export function buildMech(asm, pal, scale = 1, opts = {}) {
   place(bp, bi);
   const nozzles = ['nozzle_l', 'nozzle_r'].map((n) => mountAt(bp, bi, n));
   // 頭
-  const head = joint(mountAt(torso, ci, 'neck'));
+  const neckM = mountAt(torso, ci, 'neck');
+  if (MK && MK.head !== 1) neckM.scale.setScalar(MK.head);
+  const head = joint(neckM);
   place(
     head,
     bySlot((i) => i.cat === 'head'),
@@ -2463,6 +2531,7 @@ export function buildMech(asm, pal, scale = 1, opts = {}) {
   for (const k of ['l', 'r']) {
     const ap = (n) => bySlot((i) => i.cat === 'arms' && i.kind === n && i.key === k);
     const shM = mountAt(torso, ci, 'shoulder_' + k);
+    if (MK && MK.arms !== 1) shM.scale.setScalar(MK.arms);
     const up = joint(shM);
     place(up, ap('upper'));
     const fore = joint(mountAt(up, ap('upper'), 'elbow'));
@@ -2523,7 +2592,9 @@ export function buildMech(asm, pal, scale = 1, opts = {}) {
   muzzleNodes(arms, root);
   // 外殼自帶的頭頂機槍（PROC_SHELLS 的 headGun＝它佔的武器槽；逆足步行機）：槍口、機匣、尾端的節點掛在頭上（跟著頭轉），
   // 當成那個武器槽的槍口（MechEntity.muzzle 照肩上武器的節點用）；位置是外殼的關節設定 head.gun_*（頭的區塊座標）
-  const shl = ctx.shell && PROC_SHELLS[ctx.shell];
+  // 互相組合時：頭頂的武器看頭的外殼、手臂的機制（沒有手臂、兩側掛點、砲臂）看手臂的外殼
+  const shl = SH && PROC_SHELLS[SH.head];
+  const shA = SH && PROC_SHELLS[SH.arms];
   if (shl && shl.headGun && shl.joints.head) {
     const A = arms[shl.headGun[0]];
     // 頭換成別的武器（opts.shellHead 的 { slot }）時，槍口照那把武器量的（區塊的 userData.gun：頭的座標）
@@ -2546,13 +2617,13 @@ export function buildMech(asm, pal, scale = 1, opts = {}) {
     A.headGun = true;
   }
   // 沒有手臂的外殼（四足的砲車）：實體據此不給空手的拳擊、手上武器的槍口改用頭上的
-  if (shl && shl.noArms) arms.l.noArms = arms.r.noArms = true;
+  if (shA && shA.noArms) arms.l.noArms = arms.r.noArms = true;
   // 兩側掛武器或設備的外殼（四足的小型機）：手臂不照人形的動作擺，固定朝正前方（animateMech 的 armGunPose；瞄準照舊由 IK 轉肩）
-  if (shl && shl.sideMount) arms.l.sideMount = arms.r.sideMount = true;
+  if (shA && shA.sideMount) arms.l.sideMount = arms.r.sideMount = true;
   // 手臂本身是砲的外殼（PROC_SHELLS 的 armGun；四足的砲擊機）：槍口、機匣、尾端的節點掛在前臂上，當成手上武器的槍口
-  if (shl && shl.armGun)
+  if (shA && shA.armGun)
     for (const k of ['l', 'r']) {
-      const jf = shl.joints[k + '_fore'];
+      const jf = shA.joints[k + '_fore'];
       if (!jf || !jf.gun_tip) continue;
       for (const [n, key] of [
         ['mz', 'gun_tip'],

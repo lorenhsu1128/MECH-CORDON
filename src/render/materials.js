@@ -1103,6 +1103,8 @@ Object.assign(PALETTES, {
   gw_mortar: gw(0x76604a, 0x40c8f0),
   gw_stomp: gw(0x5c4c70, 0xff8a20),
   gw_cmd: gw(0x2e3036, 0xe8b830, 0x15161a),
+  // 組合機體（模型庫的分類 mix：各機型的部位互相組合）：中性的灰藍
+  mix_a: gw(0x7d8590, 0xe0a020, 0x1c1e22),
   // 三足的機體 trike（暫時：模型庫的暫時分類）：來源 GLB 原本的外觀——白色的裝甲、深色的輪胎與管線、紅色的警示條紋
   tk_a: gw(0xa9aba6, 0xd83020, 0x1c1d20),
   // 三足機換掉的步行機與作業機，各自的配色（data/foe-trike.js）：拾荒（廢鐵棕）、叉架（工地黃）、鉚釘槍（橘）、電焊（鋼藍）、
