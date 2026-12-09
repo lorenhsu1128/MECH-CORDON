@@ -72,6 +72,7 @@ function acc(i) {
 }
 const prim = J.meshes[0].primitives[0];
 const FRONT_X = cfg.FRONT === '+x';
+const FRONT_NX = cfg.FRONT === '-x';
 const X0 = cfg.X0 || 0; // 左右對稱面的 x（來源沒有置中時：手上拿著武器的整台，外框的中心不是身體的中心）
 // 三角形：三個頂點，每個 [x, y, z, u, v]
 let T = [];
@@ -83,8 +84,12 @@ let T = [];
     T.push(
       [0, 1, 2].map((k) => {
         const i = I[t + k];
-        // cfg.FRONT＝'+x'：來源的正面朝 +X（繞 Y 轉 90° 成 +Z）
-        const q = FRONT_X ? [-P[i * 3 + 2], P[i * 3 + 1], P[i * 3]] : [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
+        // cfg.FRONT＝'+x'：來源的正面朝 +X（繞 Y 轉 90° 成 +Z）；'-x'：正面朝 −X（反方向轉 90°）
+        const q = FRONT_X
+          ? [-P[i * 3 + 2], P[i * 3 + 1], P[i * 3]]
+          : FRONT_NX
+            ? [P[i * 3 + 2], P[i * 3 + 1], -P[i * 3]]
+            : [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
         return [q[0] - X0, q[1], q[2], UV[i * 2], UV[i * 2 + 1]];
       }),
     );

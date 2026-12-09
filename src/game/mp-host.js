@@ -57,6 +57,7 @@ Object.assign(Game.prototype, {
       sh: o.shell || undefined, // 整台的外殼（buildMech 的 opts.shell：重裝機甲 MAULER）
       sa: o.statAsm || undefined, // 數值照另一組身體零件算（逆足步行機）
       shh: o.shellHead || undefined, // 外殼的頭換成別的武器（四足的砲車）
+      shs: o.shellSide || undefined, // 外殼的兩側換成別的設備（四足的小型機）
       radius: o.radius || null,
       turnRate: e.turnRate,
       hpMul: o.hpMul || 1,

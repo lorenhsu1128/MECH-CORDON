@@ -2070,7 +2070,10 @@ function pieceKey(info, ctx) {
     JSON.stringify(info, (k, v) => (k === 'part' && v ? v.id : v)) +
     (ctx.heavy ? '|h' : '') +
     (ctx.shell ? '|s:' + ctx.shell : '') +
-    (ctx.shellHead !== undefined && info.kind === 'head' ? '|sh:' + ctx.shellHead : '')
+    (ctx.shellHead !== undefined && info.kind === 'head' ? '|sh:' + ctx.shellHead : '') +
+    (info.cat === 'arms' && info.kind === 'fore' && (ctx.shellSide || ctx.sideHeld)
+      ? '|sd:' + ((ctx.shellSide || {})[info.key] || '') + ((ctx.sideHeld || {})[info.key] ? 'w' : '')
+      : '')
   );
 }
 // 整台的外殼（PROC_SHELLS，buildMech 的 opts.shell）：區塊的鍵＝頭 head、核心 core、襠部 pelvis、其他 <左右>_<區塊>
@@ -2188,6 +2191,27 @@ export function procPrimPiece(prims, M, slot) {
   pg.userData.slot = slot;
   return pg;
 }
+// 拿現成的程式模型（PROC_PRIMS 的槽位：武器，槍管朝 −Z）當外殼上可以換的區塊（頭＝主砲、兩側的設備）：
+// 左右、上下置中，前後以 back（0～1：原點在全長的哪裡，從尾端算）對位——0＝尾端在原點（主砲的根部）；
+// 槍口的位置（userData.gun，區塊的座標）給 buildMech 掛槍口的節點
+function altModel(alt, ctx, back) {
+  const w = procPrimPiece(PROC_PRIMS[alt.slot], ctx.M, alt.slot);
+  const k = alt.scale || 1;
+  const bx = new THREE.Box3().setFromObject(w);
+  const cx = (bx.min.x + bx.max.x) / 2,
+    cy = (bx.min.y + bx.max.y) / 2;
+  const len = (bx.max.z - bx.min.z) * k;
+  w.scale.setScalar(k);
+  w.position.set(-cx * k, -cy * k, -bx.max.z * k + back * len);
+  const g = new THREE.Group();
+  g.add(w);
+  g.userData.gun = {
+    tip: [0, 0, -len * (1 - back)],
+    mid: [0, 0, -len * (0.35 - back)],
+    rear: [0, 0, len * back],
+  };
+  return g;
+}
 function makeProcPiece0(info, ctx) {
   // 整台的外殼：這個區塊換成外殼的清單；外殼自己有背包，背包推進器不顯示（噴口照舊掛在背包座上）
   const sh = !HAND_ONLY && ctx.shell && PROC_SHELLS[ctx.shell];
@@ -2198,21 +2222,24 @@ function makeProcPiece0(info, ctx) {
       const alt = ctx.shellHead === 'none' ? [] : (sh.heads && sh.heads[ctx.shellHead]) || spr;
       // heads 的項目可以是 { slot, scale }：拿現成武器的程式模型（PROC_PRIMS 的槽位；槍管朝 −Z）當頭——
       // 尾端的中心對在頭的原點（主砲的根部），槍口的位置（userData.gun，頭的座標）給 buildMech 掛槍口的節點
-      if (alt && alt.slot && PROC_PRIMS[alt.slot]) {
-        const w = procPrimPiece(PROC_PRIMS[alt.slot], ctx.M, alt.slot);
-        const k = alt.scale || 1;
-        const bx = new THREE.Box3().setFromObject(w);
-        const cx = (bx.min.x + bx.max.x) / 2,
-          cy = (bx.min.y + bx.max.y) / 2;
-        w.scale.setScalar(k);
-        w.position.set(-cx * k, -cy * k, -bx.max.z * k);
-        const g = new THREE.Group();
-        g.add(w);
-        const len = (bx.max.z - bx.min.z) * k;
-        g.userData.gun = { tip: [0, 0, -len], mid: [0, 0, -len * 0.35], rear: [0, 0, 0] };
-        return g;
-      }
+      if (alt && alt.slot && PROC_PRIMS[alt.slot]) return altModel(alt, ctx, 0);
       spr = alt;
+    }
+    // 兩側的莢艙可以換的外殼（sideMount；四足的小型機：機身的左右兩側換成專屬的武器或設備）：
+    // 那一側拿著武器（武器掛在莢艙的位置）或 opts.shellSide[側]＝'none' 時不建莢艙；shellSide[側]＝sides 的鍵＝換成那個設備
+    if (sh.sideMount && info.cat === 'arms' && info.kind === 'fore') {
+      const sd = ctx.shellSide ? ctx.shellSide[info.key] : undefined;
+      if (sd === 'none' || (sd === undefined && ctx.sideHeld && ctx.sideHeld[info.key]))
+        return new THREE.Group();
+      const alt = sd && sh.sides && sh.sides[sd];
+      if (alt && alt.slot) {
+        // 左側用左側的模型（武器的左側＝右側的鏡像）
+        const slot =
+          info.key === 'l' && PROC_PRIMS[alt.slot.replace(/\/r$/, '/l')]
+            ? alt.slot.replace(/\/r$/, '/l')
+            : alt.slot;
+        if (PROC_PRIMS[slot]) return altModel({ ...alt, slot }, ctx, 0.4);
+      }
     }
     if (spr) return spr.length ? procPrimPiece(spr, ctx.M, 'shell/' + ctx.shell) : new THREE.Group(); // 空陣列＝空的區塊
     // 背包推進器不顯示；手臂本身是砲的外殼（armGun）手上的武器也不顯示
@@ -2265,6 +2292,11 @@ export function buildMech(asm, pal, scale = 1, opts = {}) {
   if (opts.shell && PROC_SHELLS[opts.shell]) {
     ctx.shell = opts.shell;
     if (opts.shellHead !== undefined) ctx.shellHead = opts.shellHead;
+    // 兩側可以換的外殼：opts.shellSide＝{ r, l }（'none'／sides 的鍵），拿著武器的那一側不建莢艙
+    if (PROC_SHELLS[opts.shell].sideMount) {
+      if (opts.shellSide) ctx.shellSide = opts.shellSide;
+      ctx.sideHeld = { r: p.rarm.type !== 'none', l: p.larm.type !== 'none' };
+    }
   }
   const all = mechPieces(asm);
   const bySlot = (pred) => all.find(pred);
@@ -2501,6 +2533,8 @@ export function buildMech(asm, pal, scale = 1, opts = {}) {
   }
   // 沒有手臂的外殼（四足的砲車）：實體據此不給空手的拳擊、手上武器的槍口改用頭上的
   if (shl && shl.noArms) arms.l.noArms = arms.r.noArms = true;
+  // 兩側掛武器或設備的外殼（四足的小型機）：手臂不照人形的動作擺，固定朝正前方（animateMech 的 armGunPose；瞄準照舊由 IK 轉肩）
+  if (shl && shl.sideMount) arms.l.sideMount = arms.r.sideMount = true;
   // 手臂本身是砲的外殼（PROC_SHELLS 的 armGun；四足的砲擊機）：槍口、機匣、尾端的節點掛在前臂上，當成手上武器的槍口
   if (shl && shl.armGun)
     for (const k of ['l', 'r']) {
@@ -3775,11 +3809,11 @@ export function animateMech(m, dt, st) {
   armGunPose(m);
 }
 function armGunPose(m) {
-  if (!m.arms.r.armGun) return;
+  if (!m.arms.r.armGun && !m.arms.r.sideMount) return;
   for (const k of ['l', 'r']) {
     const a = m.arms[k];
     a.up.rotation.set(0, 0, 0);
-    a.fore.rotation.set(Math.PI / 2, 0, 0);
+    a.fore.rotation.set(a.sideMount ? 0 : Math.PI / 2, 0, 0); // 砲臂的莢艙沿著前臂做的：轉 90° 朝前；兩側的掛點本來就朝前
     a.hand.rotation.set(0, 0, 0);
     a.weapon.rotation.set(0, 0, 0);
   }

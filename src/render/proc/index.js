@@ -69,6 +69,16 @@ import { p_tmp_hexcart_mr_qfootPrims } from './tmp_hexcart_mr_qfoot.js';
 import { p_tmp_hexcart_br_thighPrims } from './tmp_hexcart_br_thigh.js';
 import { p_tmp_hexcart_br_qshinPrims } from './tmp_hexcart_br_qshin.js';
 import { p_tmp_hexcart_br_qfootPrims } from './tmp_hexcart_br_qfoot.js';
+import { TMP_QUADDRONE_JOINTS } from './tmp_quaddrone_joints.js';
+import { p_tmp_quaddrone_bodyPrims } from './tmp_quaddrone_body.js';
+import { p_tmp_quaddrone_corePrims } from './tmp_quaddrone_core.js';
+import { p_tmp_quaddrone_r_forePrims } from './tmp_quaddrone_r_fore.js';
+import { p_tmp_quaddrone_fr_thighPrims } from './tmp_quaddrone_fr_thigh.js';
+import { p_tmp_quaddrone_fr_qshinPrims } from './tmp_quaddrone_fr_qshin.js';
+import { p_tmp_quaddrone_fr_qfootPrims } from './tmp_quaddrone_fr_qfoot.js';
+import { p_tmp_quaddrone_br_thighPrims } from './tmp_quaddrone_br_thigh.js';
+import { p_tmp_quaddrone_br_qshinPrims } from './tmp_quaddrone_br_qshin.js';
+import { p_tmp_quaddrone_br_qfootPrims } from './tmp_quaddrone_br_qfoot.js';
 import { EYE_COLS, withEyes } from './head_eyes.js';
 import { FOOT_EXTRA, FOOT_WHEELS, mirrorWheels, stripWheels } from './foot_wheels.js';
 import { p_head_h_spdPrims, p_head_h_spdCols } from './head_h_spd.js';
@@ -440,5 +450,30 @@ export const PROC_SHELLS = {
     },
     TMP_HEXCART_JOINTS,
     { headGun: 'lback', noArms: true, mid: true, heads: {} },
+  ),
+  // 四足的小型機（tools/mech-src/quaddrone）：四足、核心＝圓頂的機身（連同後方的小設備）、頭是空的；
+  // 兩側的莢艙＝前臂（上臂、手是空的），可以換（sideMount）：拿著武器的那一側不建莢艙、武器掛在那個位置朝正前方，
+  // buildMech 的 opts.shellSide＝{ r, l }：'none'＝拆下來、sides 的鍵＝換成設備（{ slot＝現成的程式模型, scale }）。
+  // 暫時：只在模型庫的暫時分類，等使用者檢查（之後要取代各地圖專屬的無人機敵人）
+  quaddrone: shell(
+    { body: p_tmp_quaddrone_bodyPrims, core: p_tmp_quaddrone_corePrims, head: [] },
+    {
+      upper: [],
+      fore: p_tmp_quaddrone_r_forePrims,
+      hand: [],
+      fr_thigh: p_tmp_quaddrone_fr_thighPrims,
+      fr_qshin: p_tmp_quaddrone_fr_qshinPrims,
+      fr_qfoot: p_tmp_quaddrone_fr_qfootPrims,
+      br_thigh: p_tmp_quaddrone_br_thighPrims,
+      br_qshin: p_tmp_quaddrone_br_qshinPrims,
+      br_qfoot: p_tmp_quaddrone_br_qfootPrims,
+    },
+    TMP_QUADDRONE_JOINTS,
+    {
+      sideMount: true,
+      sides: {
+        emp: { slot: 'back/bw_emp_s/r', scale: 0.9 }, // 小型電磁脈衝的發射器（設備的例子）
+      },
+    },
   ),
 };

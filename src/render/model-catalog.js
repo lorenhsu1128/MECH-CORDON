@@ -645,6 +645,8 @@ for (const [key, label, carrier, palKey = 'player', sc = 1] of [
   ['quadcart', '四足砲車', { head: 'h_scan', core: 'c_std', arms: 'a_std', legs: 'l_qd' }, 'qk_a', 0.6],
   // 六足的砲車：骨架借四足的零件（中間那一對腳是外殼自己多建的）；區塊照建模尺寸（高 10 m），整台 ×0.6＝使用者指定的 6 m
   ['hexcart', '六足砲車', { head: 'h_scan', core: 'c_std', arms: 'a_std', legs: 'l_qd' }, 'hk_a', 0.6],
+  // 四足的小型機：骨架借四足的零件；區塊照建模尺寸（高 10 m），整台 ×0.4＝使用者指定的 4 m。機身兩側的莢艙可以換成武器或設備
+  ['quaddrone', '四足小型機', { head: 'h_scan', core: 'c_std', arms: 'a_std', legs: 'l_qd' }, 'qd_a', 0.4],
 ]) {
   const T = PROC_SHELLS[key];
   // o＝buildMech 另外的選項（shellHead：頭換掉或拆下來）
@@ -701,6 +703,29 @@ for (const [key, label, carrier, palKey = 'player', sc = 1] of [
     rback: 'bw_none',
     lback: 'bw_none',
   };
+  // 兩側可以換的外殼（四足的小型機）：原本的莢艙、兩側換成武器（拿著武器的那一側莢艙不建，武器掛在那個位置）、
+  // 一側武器一側設備、兩側都拆下來
+  if (T.sideMount) {
+    mk('mech', '整台（兩側的莢艙）', '下方的動作按鈕可以看目前的機甲動作', bare);
+    mk('armed', '整台（兩側換成武器）', '右側機槍、左側雷射步槍：武器掛在莢艙的位置、朝正前方', {
+      ...bare,
+      rarm: 'w_mg',
+      larm: 'w_lr',
+    });
+    mk(
+      'mixed',
+      '整台（右側武器、左側設備）',
+      '右側榴彈槍、左側換成設備（電磁脈衝的發射器）',
+      { ...bare, rarm: 'w_gl' },
+      {
+        shellSide: { l: 'emp' },
+      },
+    );
+    mk('nopod', '整台（拆下兩側）', '兩側的莢艙是獨立的區塊：這是拆下來之後的機身', bare, {
+      shellSide: { r: 'none', l: 'none' },
+    });
+    continue;
+  }
   // 沒有手臂的外殼（四足的砲車）：只有整台；另外列一台拆下主砲的（主砲可以換成各地圖專屬的武器：看機身上接武器的位置）
   if (T.noArms) {
     mk('mech', '整台（主砲）', '沒有手臂；下方的動作按鈕可以看目前的機甲動作', bare);
