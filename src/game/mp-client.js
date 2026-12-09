@@ -155,6 +155,7 @@ Object.assign(Game.prototype, {
       shellHead: r.shh || undefined,
       shellSide: r.shs || undefined,
       foe: r.fk || undefined,
+      shellFlip: r.shf || undefined,
       pilot: r.pm || null,
       af: r.af || 0, // 詞綴（data/affix.js）
     };

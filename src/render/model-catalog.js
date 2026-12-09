@@ -852,6 +852,7 @@ const addMech = (
   shell = null,
   shellHead,
   shellSide,
+  shellFlip,
 ) =>
   add({
     id: `mech/${key}`,
@@ -863,10 +864,12 @@ const addMech = (
     shell, // 整台的外殼（模型庫的檢視窗照零件組合重組時要帶上：library/stage.js 的 prepareMech）
     shellHead, // 外殼的頭換成別的武器（四足的砲車）
     shellSide, // 外殼的兩側換成別的設備（四足的小型機）
+    shellFlip, // 倒掛（平台底部砲塔）
     gameScale: scale,
     spec: boss ? 'mech-boss' : 'mech',
     noGlb: true,
-    build: (k) => wholeRig(buildMech(asm, pal(k), 1, shell ? { shell, shellHead, shellSide } : {}), scale),
+    build: (k) =>
+      wholeRig(buildMech(asm, pal(k), 1, shell ? { shell, shellHead, shellSide, shellFlip } : {}), scale),
   });
 addMech('player', 'KEYSTONE（玩家初始機）', START_ASM, 'player', 1);
 for (const [key, r] of Object.entries(AC_ROSTER)) {
@@ -904,6 +907,7 @@ Object.entries(ENEMY_TYPES).forEach(([key, d], i) => {
     d.shell || null,
     d.shellHead,
     d.shellSide,
+    d.shellFlip,
   );
   // 外觀的變化（looks：配色與肩上的武器；步行砲台）各列一台
   for (const lk of d.looks || [])
@@ -933,6 +937,7 @@ for (const [key, d] of Object.entries(FOES))
       d.shell,
       d.shellHead,
       d.shellSide,
+      d.shellFlip,
     );
 
 // ---------- 非機甲敵人／載具 ----------
@@ -994,22 +999,13 @@ addVeh(
   'heli',
   ENEMY_TYPES.heli.name,
   buildHeli,
-  ENEMY_TYPES.heli.pal,
-  ENEMY_TYPES.heli.scale,
+  'enemy', // 原本的配色與倍率（類型已經換成組合機體）
+  0.9,
   '敵人',
   'vehicle',
   'heli',
 );
-addVeh(
-  'dropship',
-  ENEMY_TYPES.dropship.name,
-  buildHeli,
-  ENEMY_TYPES.dropship.pal,
-  ENEMY_TYPES.dropship.scale,
-  '敵人',
-  'vehicle',
-  'heli',
-);
+addVeh('dropship', ENEMY_TYPES.dropship.name, buildHeli, 'vehicle', 1.3, '敵人', 'vehicle', 'heli');
 {
   const h = BOSS_DEFS.find((b) => b.kind === 'heli');
   if (h) addVeh('boss_helios', h.name, buildHeli, 'helios', h.scale, 'Boss', 'vehicle-boss', 'heli');
@@ -1697,6 +1693,41 @@ const RETIRED = {
   'vehicle/foe_rammer': '衝撞無人機換成四足小型機（mech/foe_rammer）',
   'vehicle/foe_spotter': '艦橋觀測無人機換成四足小型機（mech/foe_spotter）',
   'vehicle/foe_magmadrone': '熔岩潛行無人機換成四足小型機（mech/foe_magmadrone）',
+  // 非機甲／載具類的敵人換成組合機體（data/foe-mix.js）
+  'vehicle/foe_junk': '廢鐵合成體換成組合機體',
+  'vehicle/foe_crane': '起重機砲台換成組合機體',
+  'vehicle/foe_gate_turret': '閘門砲台換成組合機體',
+  'vehicle/foe_gunboat': '潛航砲艇換成組合機體',
+  'vehicle/foe_blob': '實驗體換成組合機體',
+  'vehicle/foe_chimera': '融合實驗體換成組合機體',
+  'vehicle/foe_laserpost': '保全雷射網換成組合機體',
+  'vehicle/foe_crawler': '構造體爬行機換成組合機體',
+  'vehicle/foe_underturret': '平台底部砲塔換成組合機體',
+  'vehicle/foe_testrig': '推進器試車台換成組合機體',
+  'vehicle/foe_flak': '艦載防空砲換成組合機體',
+  'vehicle/foe_marker': '軌道標定衛星換成組合機體',
+  'vehicle/foe_burrower': '沙中伏擊者換成組合機體',
+  'vehicle/foe_driller': '鑽頭採礦機換成組合機體',
+  'vehicle/foe_ridgesniper': '沙脊狙擊機換成組合機體',
+  'vehicle/foe_twister': '旋風產生機換成組合機體',
+  'vehicle/foe_blaster': '坍方爆破手換成組合機體',
+  'vehicle/foe_lamp': '礦燈哨兵換成組合機體',
+  'vehicle/foe_turbine': '渦輪吸入機換成組合機體',
+  'vehicle/foe_mine_buoy': '漂流水雷浮標換成組合機體',
+  'vehicle/foe_cryo': '冷凍噴霧機換成組合機體',
+  'vehicle/foe_icemortar': '冰錐迫擊砲換成組合機體',
+  'vehicle/foe_holoproj': '全像投影器換成組合機體',
+  'vehicle/foe_parasite': '寄生纏附體換成組合機體',
+  'vehicle/foe_anchor': '重力錨換成組合機體',
+  'vehicle/foe_zipline': '滑索突擊兵換成組合機體',
+  'vehicle/foe_missilerack': '誘導飛彈架換成組合機體',
+  'vehicle/foe_mirror': '反射鏡衛星換成組合機體',
+  'vehicle/foe_focus': '聚光鏡陣列換成組合機體',
+  'vehicle/foe_slagger': '熔渣投擲機換成組合機體',
+  'vehicle/foe_bellows': '熱風鼓風機換成組合機體',
+  'vehicle/foe_popturret': '甲板升降砲塔換成組合機體',
+  'vehicle/heli': '武裝直升機換成組合機體（mech/enemy_heli）；直升機 Boss 用的是另一個模型',
+  'vehicle/dropship': '運輸機換成組合機體（mech/enemy_dropship）',
   // 步行機與作業機換成三足的機體（data/foe-trike.js）
   'vehicle/foe_forklift': '叉架步行機換成三足機（mech/foe_forklift）',
   'vehicle/foe_sprayer': '汙染噴射步行機換成三足機（mech/foe_sprayer）',
@@ -1719,7 +1750,7 @@ const SHELL_USE = {
   quadcart: '冰面滑行砲車、煙幕投射車、燃料洩漏車、炸藥礦車',
   hexcart: '裝甲車、壩頂巡邏砲車、高壓水砲車、魚叉拖車',
   quaddrone: '偵察機、導彈／布雷／修理無人機與各地圖專屬的無人機（共 12 種）',
-  trike: '各地圖專屬的步行機與作業機（共 9 種）',
+  trike: '各地圖專屬的步行機與作業機（共 9 種）；組合機體的下半身與方頭',
 };
 for (const e of entries) {
   const m = /^temp\/([a-z0-9]+)_/.exec(e.id);

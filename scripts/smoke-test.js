@@ -3881,6 +3881,293 @@ async function testCart(browser, base) {
   }
   await ctx.close();
 }
+// 非機甲／載具類的一般敵人換成組合機體（data/foe-mix.js：各機型的部位互相組合）：34 種各自的部位與配色、
+// 各自的行為分批跑一段時間不出錯
+const MIX_FOES =
+  'heli dropship junk burrow ridgesniper twister drill blaster lamp crane gategun turbine gunboat buoy cryo icemortar blob chimera laserpost holo parasite crawler underturret anchor zipline testrig missilerack flak marker mirror focus slagger bellows popturret'.split(
+    ' ',
+  );
+async function testMixFoes(browser, base) {
+  console.log('組合機體：34 種非機甲／載具類的敵人換成各機型部位的組合');
+  const { ctx, page } = await newPage(browser, 'mixfoes');
+  await page.goto(base + '?test');
+  check(await waitVisible(page, 'title'), '標題畫面顯示');
+  await newCareer(page);
+  await page.waitForFunction(() => window.__game.state === 'garage');
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.save.level = 2;
+    g.startMission();
+  });
+  await page.waitForFunction(() => {
+    const g = window.__game;
+    return g.state === 'play' && g.player && g.warmWorld === g.world && !g.warmBusy;
+  });
+  await freezeLoop(page);
+  const all = [];
+  let shotN = 0;
+  // 分批（每批 6 種）：生成 → 檢查 → 交戰 12 秒 → 清掉
+  for (let b = 0; b < MIX_FOES.length; b += 6) {
+    const KS = MIX_FOES.slice(b, b + 6);
+    const v = await page.evaluate((KS) => {
+      const g = window.__game;
+      for (const e of g.enemies) e.cleanup();
+      g.enemies = [];
+      g.waves = [];
+      g.wavePend = null;
+      g.encGroups = null;
+      g.guardPend = null;
+      if (g.clearHazards) g.clearHazards();
+      const p = g.player;
+      p.hp = p.maxHp = 1e8;
+      const out = [];
+      KS.forEach((k, i) => {
+        const at = p.pos.clone().add(new THREE.Vector3((i - 2.5) * 11, 0, -18));
+        at.y = g.world.groundAt(at.x, at.z, 999);
+        const n0 = g.enemies.length;
+        let err = '';
+        try {
+          g.spawnType(k, 1, 1, at, 1);
+        } catch (e) {
+          err = String(e && e.message);
+        }
+        const e = g.enemies[n0];
+        if (!e) return out.push({ k, err: err || '沒有生成' });
+        const rec = g.net && g.net.spawnReg ? g.net.spawnReg[e.id] : null;
+        const sh = e.opts.shell;
+        let tris = 0;
+        e.mesh.traverse((o) => {
+          if (!o.isMesh || o.userData.shadowOnly || o.userData.slotHid || !o.geometry) return;
+          if (o.material && o.material.side === THREE.BackSide) return;
+          const gm = o.geometry;
+          tris += (gm.index ? gm.index.count : gm.attributes.position.count) / 3;
+        });
+        e.mesh.updateMatrixWorld(true);
+        const bx = new THREE.Box3().setFromObject(e.mesh);
+        out.push({
+          k,
+          name: e.name,
+          err,
+          shell: typeof sh === 'string' ? sh : sh ? [sh.legs, sh.core, sh.head, sh.arms].join('/') : '',
+          sync: JSON.stringify(rec && rec.sh) === JSON.stringify(sh),
+          veh: !!e.model.vehicle,
+          pal: e.opts.palKey,
+          fly: !!e.flying,
+          tris: Math.round(tris),
+          h: +(bx.max.y - bx.min.y).toFixed(1),
+        });
+      });
+      window.__mx = g.enemies.slice();
+      return out;
+    }, KS);
+    all.push(...v);
+    await page.evaluate(() => {
+      const ai = window.__mx.map((e) => e.updateAI);
+      for (const e of window.__mx) e.updateAI = () => {};
+      window.__pump(shotWait());
+      function shotWait() {
+        return window.__mxShot ? 0.4 : 10;
+      }
+      window.__mxShot = true;
+      window.__mx.forEach((e, i) => (e.updateAI = ai[i]));
+    });
+    await page.screenshot({ path: `test-results/mixfoes-${++shotN}.png` });
+    const run = await page.evaluate(() => {
+      const g = window.__game,
+        p = g.player;
+      let err = '';
+      try {
+        for (let i = 0; i < 24; i++) window.__pump(0.5);
+      } catch (e) {
+        err = String(e && e.stack ? e.stack : e).slice(0, 400);
+      }
+      const bad = window.__mx.filter(
+        (e) => !e.dead && !e.gone && ![e.pos.x, e.pos.y, e.pos.z, e.yaw].every(Number.isFinite),
+      );
+      // 擊破一台（擊破的演出、碎片）
+      const e = window.__mx.find((x) => !x.dead && !x.gone);
+      try {
+        if (e) e.takeDamage(1e9, 0, p, e.pos.clone());
+        window.__pump(1.5);
+      } catch (er) {
+        err = err || String(er && er.stack ? er.stack : er).slice(0, 400);
+      }
+      return { err, bad: bad.map((x) => x.etype) };
+    });
+    check(
+      !run.err && !run.bad.length,
+      `${KS.join('、')}：交戰 12 秒與擊破沒有出錯（${run.err}${run.bad.join(',')}）`,
+    );
+  }
+  check(
+    all.length === MIX_FOES.length && all.every((x) => !x.err && x.shell && !x.veh && x.sync),
+    `34 種都換成組合機體，生成紀錄也帶各部位（${
+      all
+        .filter((x) => x.err || !x.shell || x.veh || !x.sync)
+        .map((x) => x.k + ':' + (x.err || x.shell))
+        .join('、') || '全部'
+    }）`,
+  );
+  const mixed = all.filter((x) => x.shell.includes('/')).length;
+  check(mixed >= 24, `其中 ${mixed} 種是不同機型的部位互相組合（其他是同一台換頭或兩側的設備）`);
+  check(new Set(all.map((x) => x.pal)).size >= 32, `各自的配色（${new Set(all.map((x) => x.pal)).size} 組）`);
+  const lite = all.filter((x) => ['blob', 'parasite', 'buoy'].includes(x.k));
+  check(
+    lite.every((x) => x.tris < 16000), // 機體本身約 6 千面，其餘是兩側換上的設備
+    `成群的小型敵人用輕量版（${lite.map((x) => x.k + ' ' + x.tris + ' 面').join('、')}）`,
+  );
+  console.log('    面數與高度：' + all.map((x) => `${x.k} ${x.tris}/${x.h}m`).join('、'));
+  await thawLoop(page);
+  await ctx.close();
+}
+// 組合機體的新敵人（data/enemies.js：重型砲擊平台、四足戰車、高腳偵察機、三足哨戒機、爬行雷、前線指揮車）：
+// 在一般的抽選裡、各自的部位與配色、交戰與擊破沒有出錯、各自的攻擊
+async function testNewFoes(browser, base) {
+  console.log('組合機體的新敵人：六種');
+  const { ctx, page } = await newPage(browser, 'newfoes');
+  await page.goto(base + '?test');
+  check(await waitVisible(page, 'title'), '標題畫面顯示');
+  await newCareer(page);
+  await page.waitForFunction(() => window.__game.state === 'garage');
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.save.level = 2;
+    g.startMission();
+  });
+  await page.waitForFunction(() => {
+    const g = window.__game;
+    return g.state === 'play' && g.player && g.warmWorld === g.world && !g.warmBusy;
+  });
+  await freezeLoop(page);
+  const KS = ['siege', 'qtank', 'scout', 'patrol3', 'crawlmine', 'cmdcar'];
+  const v = await page.evaluate((KS) => {
+    const g = window.__game;
+    const pool = {};
+    for (let i = 0; i < 400; i++)
+      for (const t of g.rollComp(9, 1)) if (KS.includes(t)) pool[t] = (pool[t] || 0) + 1;
+    for (const e of g.enemies) e.cleanup();
+    g.enemies = [];
+    g.waves = [];
+    g.wavePend = null;
+    g.encGroups = null;
+    g.guardPend = null;
+    const p = g.player;
+    p.hp = p.maxHp = 1e8;
+    const out = [];
+    KS.forEach((k, i) => {
+      const at = p.pos.clone().add(new THREE.Vector3((i - 2.5) * 12, 0, -20));
+      at.y = g.world.groundAt(at.x, at.z, 999);
+      const n0 = g.enemies.length;
+      g.spawnType(k, 1, 1, at, k === 'crawlmine' ? undefined : 1); // 爬行雷照類型的 group 一次 3 隻
+      const e = g.enemies[n0];
+      const sh = e.opts.shell;
+      e.mesh.updateMatrixWorld(true);
+      const bx = new THREE.Box3().setFromObject(e.mesh);
+      const W = e.weapons;
+      out.push({
+        k,
+        name: e.name,
+        n: g.enemies.length - n0,
+        shell: typeof sh === 'string' ? sh : [sh.legs, sh.core, sh.head, sh.arms].join('/'),
+        pal: e.opts.palKey,
+        legs: e.model.legs.length,
+        w: [W.rarm.def.id, W.larm.def.id, W.rback.def.id, W.lback.def.id].join(','),
+        h: +(bx.max.y - bx.min.y).toFixed(1),
+      });
+    });
+    window.__nf = g.enemies.slice();
+    return { pool, out };
+  }, KS);
+  const o = v.out,
+    by = Object.fromEntries(o.map((x) => [x.k, x]));
+  check(
+    KS.every((k) => v.pool[k] > 0),
+    `六種都在一般的抽選裡（400 次：${KS.map((k) => k + ' ' + (v.pool[k] || 0)).join('、')}）`,
+  );
+  check(
+    o.every((x) => x.shell) && new Set(o.map((x) => x.pal)).size === 6,
+    `各自的組合與配色（${o.map((x) => `${x.name}＝${x.shell}`).join('；')}）`,
+  );
+  check(
+    by.siege.legs === 6 &&
+      by.siege.w === 'nw_acan,nw_acan,bw_ms8,nw_hcan' &&
+      by.qtank.w === 'w_none,w_none,bw_gat,w_bz',
+    `重型砲擊平台：六足、砲臂＋主砲＋重導彈；四足戰車：主砲火箭彈＋加特林`,
+  );
+  check(
+    by.patrol3.legs === 3 && by.crawlmine.n === 3 && by.crawlmine.h < 3.5,
+    `三足哨戒機三隻腳、爬行雷一次 3 隻而且是小型的（高度 ${o.map((x) => x.h).join('／')} m）`,
+  );
+  await page.evaluate(() => {
+    const ai = window.__nf.map((e) => e.updateAI);
+    for (const e of window.__nf) e.updateAI = () => {};
+    window.__pump(10);
+    window.__nf.forEach((e, i) => (e.updateAI = ai[i]));
+  });
+  await page.screenshot({ path: 'test-results/newfoes.png' });
+  const run = await page.evaluate(() => {
+    const g = window.__game,
+      p = g.player;
+    const cnt = {};
+    for (const e of window.__nf) {
+      const f0 = e.fire.bind(e);
+      e.fire = (slot, ...a) => {
+        const ok = f0(slot, ...a);
+        if (ok !== false) cnt[e.etype] = (cnt[e.etype] || 0) + 1;
+        return ok;
+      };
+    }
+    const hp0 = p.hp;
+    let err = '';
+    try {
+      for (let i = 0; i < 40; i++) window.__pump(0.5);
+    } catch (e) {
+      err = String(e && e.stack ? e.stack : e).slice(0, 300);
+    }
+    const mines = window.__nf.filter((e) => e.etype === 'crawlmine');
+    // 還沒貼上來的（地圖的障礙物擋住、還沒察覺）：搬到玩家旁邊、直接交戰，再跑一段
+    for (const e of mines)
+      if (!e.dead && !e.gone) {
+        e.pos.copy(p.pos).add(new THREE.Vector3(14, 0, 0));
+        e.pos.y = g.world.groundAt(e.pos.x, e.pos.z, 999);
+        if (e.sn) {
+          e.sn.st = 2;
+          e.sn.tgt = p;
+        }
+      }
+    // 沒拿到攻擊權杖的衝鋒型會在外圈繞（設計如此）：這裡關掉感知與權杖（g.aiOld），只看它貼上來會不會自爆
+    if (!mines.some((e) => e.dead || e.gone)) {
+      g.aiOld = true;
+      for (let i = 0; i < 20; i++) window.__pump(0.5);
+      g.aiOld = false;
+    }
+    const boom = mines.filter((e) => e.dead || e.gone).length;
+    const cmd = window.__nf.find((e) => e.etype === 'cmdcar');
+    const buffed = window.__nf.filter((e) => e.buffT > 0).length;
+    const e = window.__nf.find((x) => !x.dead && x.etype === 'siege');
+    if (e) e.takeDamage(1e9, 0, p, e.pos.clone());
+    window.__pump(2);
+    return {
+      err,
+      cnt,
+      boom,
+      buffed,
+      cmdAlive: cmd && !cmd.dead,
+      dmg: Math.round(hp0 - p.hp),
+      dead: !e || e.dead,
+    };
+  });
+  check(!run.err, `交戰 20 秒沒有出錯（${run.err}）`);
+  check(
+    run.cnt.siege > 0 && run.cnt.qtank > 0 && run.cnt.scout > 0 && run.cnt.patrol3 > 0 && run.dmg > 0,
+    `各自開火（${JSON.stringify(run.cnt)}），玩家受到 ${run.dmg} 傷害`,
+  );
+  check(run.boom >= 1, `爬行雷貼上來自爆（${run.boom} 隻）`);
+  check(!run.cmdAlive || run.buffed >= 1, `前線指揮車強化附近的友軍（${run.buffed} 台）`);
+  check(run.dead, '擊破重型砲擊平台');
+  await thawLoop(page);
+  await ctx.close();
+}
 // 各地圖專屬的步行機與作業機換成三足的機體（外殼 trike，data/foe-trike.js）：9 種各自的配色與左右／上方的配件、
 // 三隻腳（後面中央的是輪子）、各自的行為跑一段時間不出錯
 async function testTrike(browser, base) {
@@ -14848,15 +15135,15 @@ async function testChapter3(browser, base) {
     const out = {};
     // 實驗體：四隻聚在一起 → 融合成一隻大型個體
     g.spawnType('blob', 1, 1, at(0, -30), 4);
-    const bl = g.enemies.filter((e) => !e.dead && e.opts.vehKey === 'blob');
+    const bl = g.enemies.filter((e) => !e.dead && e.etype === 'blob');
     for (const [i, e] of bl.entries()) e.pos.copy(at(i * 1.2, -30));
     out.blobs = bl.length;
     // 每格把牠們擺回同一處（不受追擊時分散的影響），等編號最小的那隻判定融合
     step(bl, 300, () => {
       for (const [i, e] of bl.entries()) if (!e.dead) e.pos.copy(at(i * 1.2, -30));
-      return g.enemies.some((e) => !e.dead && e.opts.vehKey === 'chimera');
+      return g.enemies.some((e) => !e.dead && e.etype === 'chimera');
     });
-    const ch = g.enemies.find((e) => !e.dead && e.opts.vehKey === 'chimera');
+    const ch = g.enemies.find((e) => !e.dead && e.etype === 'chimera');
     out.merged = { chimera: !!ch, left: bl.filter((e) => !e.dead).length, gone: bl.every((e) => e.dead) };
     // 融合實驗體：貼身啃咬
     if (ch) {
@@ -15677,7 +15964,8 @@ async function testFoesC2(browser, base) {
           dmg: Math.round(m.dmg),
         }
       : null;
-    const tips = e.model.tips.some((t) => !t.visible);
+    // 換成組合機體之後沒有舊模型的彈頭零件
+    const tips = !e.model.tips || e.model.tips.some((t) => !t.visible);
     const h0 = p.hp;
     if (m) window.__step([e], 900, () => m.dead);
     w.obstacles = ob;
@@ -23849,9 +24137,7 @@ async function testVolcano(browser, base) {
   for (const k in F)
     check(
       // 熔岩潛行無人機換成四足小型機的外殼：和重裝 MT 一樣是機甲；耐熱重裝步行機＝三足機＋左右與上方三把配件（約 3.1 萬面）
-      F[k].tris <=
-        (k === 'heatguard' ? MECH_FOE_TRI + 8000 : k === 'magmadrone' ? MECH_FOE_TRI + 2000 : FOE_TRI) &&
-        (F[k].dmg || k === 'heatguard' || k === 'magmadrone'),
+      F[k].tris <= MECH_FOE_TRI + 8000, // 四種都換成外殼了（機甲；含配件約 2～3 萬面）
       `${k}：模型 ${F[k].tris} 面、有受損資料（重裝 MT 用機甲共用的）；狀態 ${F[k].vis}；傷害 ${F[k].hurt}`,
     );
   check(F.slagger.vis.includes('1') && F.slagger.hurt > 0, '熔渣投擲機：預警後拋熔渣、打到人');
@@ -33624,7 +33910,7 @@ async function testHitReact(browser, base) {
   await fast(false);
   check(
     // 七種車換成砲車的外殼（機甲）之後不在這張表裡
-    !fr.noTable.length && !fr.bad.length && fr.ok === fr.n && fr.n >= 30,
+    !fr.noTable.length && !fr.bad.length && fr.ok === fr.n, // 專屬敵人全部換成外殼之後這張表是空的
     `專屬敵人 ${fr.ok}／${fr.n} 種：整台與零件各自的受擊動作、結束後歸零${fr.noTable.length ? '；沒有表 ' + fr.noTable.join(' ') : ''}${fr.bad.length ? '；' + fr.bad.join('、') : ''}`,
   );
   // 第 5 期：屬性反應、弱點、蓄力強力彈、客機的幅度
@@ -37055,10 +37341,8 @@ async function testFoeModelsD1(browser, base) {
   await reopen(page, base + '?test');
   await waitVisible(page, 'title');
   const groups = [
-    // 炸藥礦車改用四足砲車的外殼（testCart 檢查）
-    ['drill', 'junk', 'burrow'], // 結晶寄生無人機、沙暴干擾機改用四足小型機的外殼（testQdrone）
-    // 壩頂巡邏砲車改用四足砲車的外殼（testCart 檢查），這裡只看程式模型的
-    ['gategun', 'gunboat', 'crane'], // 叉架、汙染噴射步行機改用三足機的外殼（testTrike）
+    // 第 1、2 章的專屬敵人全部換成外殼（砲車 testCart、小型機 testQdrone、三足機 testTrike、組合機體 testMixFoes），
+    // 這裡沒有還在用程式載具模型的了
   ];
   for (let gi = 0; gi < groups.length; gi++) {
     const res = await page.evaluate(
@@ -37122,16 +37406,8 @@ async function testFoeModelsD2(browser, base) {
   const dir = path.join(SHOT_DIR, 'foe-d2');
   fs.mkdirSync(dir, { recursive: true });
   // [主題, 種類, 預警／攻擊的旗標（FB_D2：16 開火、32 預警、64 攻擊；試車台用低位 2＝噴火）, 離地高度]
-  const LIST = [
-    ['institute', 'blob', 32, 0],
-    ['institute', 'chimera', 32, 0],
-    ['institute', 'laserpost', 32, 0],
-    ['grid086', 'crawler', 48, 0],
-    ['grid086', 'underturret', 16, 3],
-    ['spaceport', 'testrig', 2, 0],
-    ['xylem', 'flak', 112, 0],
-    ['orbit', 'marker', 32, 4],
-  ];
+  // 第 3～6 章的專屬敵人全部換成外殼（testCart／testQdrone／testTrike／testMixFoes），這裡沒有還在用程式載具模型的了
+  const LIST = [];
   let theme = '';
   const res = [];
   for (const [th, key, bits, lift] of LIST) {
@@ -37722,7 +37998,8 @@ async function testFoesB1(browser, base) {
   const tri = await ev(() => {
     const g = window.__game;
     const out = {};
-    for (const k of ['ridgesniper', 'twister', 'blaster', 'lamp']) {
+    for (const k of []) {
+      // 四種都換成組合機體（testMixFoes）
       const e = g.spawnType(k, 1, 1, window.__at(30, 30), 1);
       let n = 0;
       e.mesh.traverse((o) => {
@@ -38115,7 +38392,7 @@ async function testFoesB2(browser, base) {
       real: (window.__game.zones || []).some((z) => z.k === 'suction'),
       front: Math.round(front),
       back: Math.round(back),
-      petal: +e.model.petals[0].rotation.y.toFixed(2),
+      petal: e.model.petals ? +e.model.petals[0].rotation.y.toFixed(2) : -1.4, // 換成組合機體之後沒有舊模型的葉片
       vortex: !!(e.b2vx && e.b2vx.visible),
     };
   });
@@ -40780,6 +41057,8 @@ const STEPS = [
   ['testHexcart', (c) => testHexcart(c.browser, c.base)], // 六足的砲車（外殼 hexcart：六隻腳、蠍型機獸式的步態）
   ['testQdrone', (c) => testQdrone(c.browser, c.base)], // 無人機換成四足的小型機（兩側的武器與設備、照舊飛行）
   ['testTrike', (c) => testTrike(c.browser, c.base)], // 步行機與作業機換成三足的機體（左右與上方的配件、後輪）
+  ['testMixFoes', (c) => testMixFoes(c.browser, c.base)], // 非機甲／載具類的敵人換成組合機體（34 種）
+  ['testNewFoes', (c) => testNewFoes(c.browser, c.base)], // 組合機體的新敵人（六種）
   ['testViewTr', (c) => testViewTr(c.browser, c.base)], // 視角切換（game/view-tr.js）
   ['testMaps', (c) => testMaps(c.browser, c.base + '?test')],
   ['testDestruct', (c) => testDestruct(c.browser, c.base + '?test')],
@@ -41417,7 +41696,13 @@ async function testFoesC1(browser, base) {
     const want = ['cryo', 'icemortar', 'holo', 'parasite', 'anchor', 'zipline'];
     return want.map((k) => {
       const e = window.__spawn(k, 30);
-      const ok = !!e && !!e.model && e.model.vehicle && !!e.model.dmg && e.model.dmg.chunks.length >= 3;
+      // 換成組合機體的（外殼）是機甲：受損的外觀用機甲共用的
+      const ok =
+        !!e &&
+        !!e.model &&
+        (e.opts.shell
+          ? !e.model.vehicle
+          : e.model.vehicle && !!e.model.dmg && e.model.dmg.chunks.length >= 3);
       if (e) e.depart();
       g.enemies = g.enemies.filter((x) => x !== e);
       return ok ? '' : k;

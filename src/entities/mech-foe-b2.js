@@ -596,6 +596,11 @@ Object.assign(MechEntity.prototype, {
         break;
       }
       case 'turbine': {
+        // 組合機體（外殼）：沒有舊模型的風扇、葉片、警示燈，只畫吸入的環
+        if (!m.fan) {
+          this.ringsFx_b2(v, t, false);
+          break;
+        }
         m.fan.rotation.z += dt * (v === 2 ? 24 : v === 1 ? 9 : 1.2);
         const open = v === 2 ? 1 : v === 1 ? 0.55 : 0;
         for (const h of m.petals)
@@ -624,6 +629,7 @@ Object.assign(MechEntity.prototype, {
               : 0.4;
         break;
       case 'buoy': {
+        if (!m.body) break; // 組合機體（外殼）：沒有舊模型的浮體、燈、觸角
         m.body.rotation.x = Math.sin(t * 1.3) * 0.12;
         m.body.rotation.z = Math.cos(t * 1.1) * 0.1;
         m.body.position.y = Math.sin(t * 1.7) * 0.06;

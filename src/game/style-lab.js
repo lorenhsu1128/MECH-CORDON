@@ -242,6 +242,7 @@ Object.assign(Game.prototype, {
         statAsm: d.statAsm,
         shellHead: d.shellHead,
         shellSide: d.shellSide,
+        shellFlip: d.shellFlip,
         slotDmg: d.slotDmg,
         grunt: spec.key !== 'ac',
       };

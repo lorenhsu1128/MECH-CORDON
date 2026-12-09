@@ -2,6 +2,7 @@
 // 欄位同 data/foes.js 的 FOES（由 FOES 尾端展開登記）；行為在 entities/mech-foe-b2.js，模型在 render/foe-models-b2.js。
 // res＝[實彈, 爆發, 能量] 的額外減傷（−0.25 弱點、＋0.2 抗性，data/attrs.js）。
 
+import { mixfoe } from './foe-mix.js';
 import { trike } from './foe-trike.js';
 import { qdrone } from './foe-drone.js';
 import { cart } from './foe-cart.js';
@@ -87,21 +88,21 @@ export const FOES_b2 = {
     cost: 2.5,
     max: 2,
     name: '渦輪吸入機',
-    pal: 'yard',
-    scale: 1,
+    pal: 'mx_turb',
     hpMul: 1,
     dmgMul: 0.7,
     stabMul: 3,
     ai: 'turbine',
-    modelKind: 'boss',
-    vehKey: 'turbine',
-    radius: 2.2,
     wantDist: 0,
     speedMul: 0.2,
     turnRate: 1.2,
     res: [0.2, -0.25, 0],
     intro: '渦輪吸入機：打開前蓋後把周圍 18 m 的機體吸向葉片——往外 QB 脫離，前蓋打開時從正面打渦輪傷害 ×1.6',
-    gen: () => ({ ...BASE, rarm: 'w_mg' }),
+    // 組合機體（data/foe-mix.js）：六足的腳＋小型機的圓頂，右側機槍、左側吸入口
+    ...mixfoe(
+      { ...BASE },
+      { legs: 'hexcart', core: 'quaddrone', k: 1.15, r: 'w_mg', sides: { l: 'intake' } },
+    ),
   },
   // ---- 汙染淹沒城區 ----
   eel: {
@@ -131,17 +132,13 @@ export const FOES_b2 = {
     cost: 1,
     max: 2,
     name: '漂流水雷浮標',
-    pal: 'toxic',
-    scale: 1,
+    pal: 'mx_buoy',
     hpMul: 0.03,
     dmgMul: 0.6,
     stabMul: 0.3,
     ai: 'buoy',
     flying: true,
     hoverH: 0.3,
-    modelKind: 'boss',
-    vehKey: 'mine_buoy',
-    radius: 0.9,
     wantDist: 0,
     group: 3,
     speedMul: 0.35,
@@ -149,6 +146,10 @@ export const FOES_b2 = {
     res: [0, 0, 0],
     explodeOnDeath: { dmg: 600, impact: 1100, splash: 6 },
     intro: '漂流水雷浮標：成群漂過來，靠近 4 m 就爆炸——遠遠射爆它，爆炸也會炸到旁邊的敵人',
-    gen: () => ({ ...BASE }),
+    // 組合機體（data/foe-mix.js）：四足小型機＋三足機的方頭（引信），兩側是水雷
+    ...mixfoe(
+      { ...BASE },
+      { legs: 'qdlite', core: 'qdlite', head: 'trike', k: 0.7, sides: { r: 'msl', l: 'msl' } },
+    ),
   },
 };

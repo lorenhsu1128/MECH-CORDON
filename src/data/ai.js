@@ -63,6 +63,9 @@ export const TOKEN_BUDGET = [1.5, 4]; // 壓力最高／最低時
 export const TOKEN_HOLD = [4, 7]; // 拿著權杖的秒數
 export const TOKEN_REST = [2, 3.5]; // 交出後多久才能再拿
 export const TOKEN_W = {
+  siege: 2.5,
+  qtank: 2,
+  patrol3: 1.5,
   mth: 2,
   tank: 2,
   strider: 2,
@@ -106,6 +109,13 @@ export const MOVES = {
   tank: ['aimShot', 'sweep'],
   // 步行砲台（四足的砲擊機）：頭頂的主砲架砲、手臂的雙管砲點放；右肩的武器依外觀（雷射蓄力／導彈齊射／榴彈），沒有那種武器的招式自動略過
   strider: ['aimShot', 'charge', 'volley', 'lob', 'burst'],
+  // 組合機體的新敵人
+  siege: ['aimShot', 'volley', 'burst'],
+  qtank: ['aimShot', 'sweep'],
+  scout: ['burst'],
+  patrol3: ['burst'],
+  crawlmine: ['beep'],
+  cmdcar: ['volley'],
   mt_shot: ['dash'],
   mt_gren: ['lob'],
   kami: ['beep'],

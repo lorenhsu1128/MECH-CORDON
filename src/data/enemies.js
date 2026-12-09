@@ -1,4 +1,5 @@
 // 敵方資料：具名 AC、Boss、雙 Boss 組合與一般敵人類型
+import { mixfoe } from './foe-mix.js';
 import { qdrone } from './foe-drone.js';
 import { pick } from '../core/math.js';
 import { PARTS } from './parts.js';
@@ -1284,6 +1285,34 @@ export function enemyScale(L, np = 1) {
 }
 // 一般敵人（不是具名 AC）的 AP 倍率
 export const FOE_HP_K = 0.8;
+// 組合機體的新敵人數值用的零件組合（外觀是 data/foe-mix.js 的組合機體）
+const NEW_HEAVY = {
+  head: 'h_hv',
+  core: 'c_hv',
+  arms: 'a_hv',
+  legs: 'l_tk',
+  booster: 'b_std',
+  generator: 'g_std',
+  fcs: 'f_far',
+};
+const NEW_MID = {
+  head: 'h_scan',
+  core: 'c_std',
+  arms: 'a_std',
+  legs: 'l_bp',
+  booster: 'b_std',
+  generator: 'g_hi',
+  fcs: 'f_std',
+};
+const NEW_LIGHT = {
+  head: 'h_lt',
+  core: 'c_lt',
+  arms: 'a_lt',
+  legs: 'l_bp2',
+  booster: 'b_hi',
+  generator: 'g_fast',
+  fcs: 'f_near',
+};
 export const ENEMY_TYPES = {
   mt: {
     cost: 1,
@@ -1483,35 +1512,135 @@ export const ENEMY_TYPES = {
       lback: 'bw_none',
     }),
   },
+  // ---- 組合機體的新敵人（2026-12-09 使用者定案的規劃：各機型的部位互相組合；data/foe-mix.js）----
+  // 都在一般的抽選裡（rollComp）；數值照定位訂，AI 用既有的
+  siege: {
+    res: [0.2, 0, -0.25],
+    cost: 4,
+    name: '重型砲擊平台',
+    pal: 'mx_siege',
+    hpMul: 1.2,
+    dmgMul: 0.65,
+    stabMul: 1.8,
+    ai: 'strider',
+    wantDist: 42,
+    speedMul: 0.75,
+    slotDmg: { rarm: 0.3, larm: 0.3, rback: 0.5 },
+    intro: '重型砲擊平台 — 六足的底盤載著砲塔與砲臂，在遠處壓制；貼近或繞到背後',
+    // 六足的腳＋砲擊機的砲塔、主砲、砲臂，上方重導彈
+    ...mixfoe(NEW_HEAVY, {
+      legs: 'hexcart',
+      core: 'quadcannon',
+      main: 'nw_hcan',
+      r: 'nw_acan',
+      l: 'nw_acan',
+      top: 'bw_ms8',
+    }),
+  },
+  qtank: {
+    res: [0.2, -0.25, 0],
+    cost: 3.5,
+    name: '四足戰車',
+    pal: 'mx_qtank',
+    hpMul: 1.4,
+    dmgMul: 0.6,
+    stabMul: 1.7,
+    ai: 'mt',
+    wantDist: 30,
+    speedMul: 0.85,
+    intro: '四足戰車 — 裝甲厚、主砲發射火箭彈；爆發武器有效',
+    // 砲擊機的腳＋六足砲車的砲塔，主砲火箭彈、上方加特林
+    ...mixfoe(NEW_HEAVY, { legs: 'quadcannon', core: 'hexcart', arms: 'none', main: 'w_bz', top: 'bw_gat' }),
+  },
+  scout: {
+    res: [-0.25, 0, 0],
+    cost: 1.5,
+    name: '高腳偵察機',
+    pal: 'mx_scout',
+    hpMul: 0.4,
+    dmgMul: 0.5,
+    stabMul: 0.6,
+    ai: 'flank',
+    wantDist: 26,
+    speedMul: 1.35,
+    intro: '高腳偵察機 — 跑得快、繞到側面用雷射射擊；裝甲薄，先打掉',
+    // 逆足的腳＋小型機的圓頂，右側雷射步槍、左側標定器
+    ...mixfoe(NEW_LIGHT, { legs: 'gunwalker', core: 'quaddrone', r: 'w_lr', sides: { l: 'eye' } }),
+  },
+  patrol3: {
+    res: [0, -0.25, 0],
+    cost: 2,
+    name: '三足哨戒機',
+    pal: 'mx_patrol3',
+    hpMul: 0.6,
+    dmgMul: 0.55,
+    stabMul: 1.0,
+    ai: 'skater',
+    wantDist: 26,
+    speedMul: 1.05,
+    turnRate: 4,
+    intro: '三足哨戒機 — 靠輪子繞著你高速射擊；預判它的路線',
+    // 三足機的腳＋砲擊機的砲塔，主砲換成機砲
+    ...mixfoe(NEW_MID, { legs: 'trike', core: 'quadcannon', arms: 'none', main: 'w_mg' }),
+  },
+  crawlmine: {
+    res: [-0.25, 0, 0],
+    cost: 2, // 一次 3 隻（group）
+    name: '爬行雷',
+    pal: 'mx_cmine',
+    hpMul: 0.12,
+    dmgMul: 0.5,
+    stabMul: 0.3,
+    ai: 'kamikaze',
+    wantDist: 0,
+    group: 3,
+    speedMul: 1.5,
+    explodeOnDeath: { dmg: 520, impact: 700, splash: 5 },
+    intro: '爬行雷 — 成群貼上來自爆；在它們靠近之前打爆，會連鎖',
+    // 輕量版的四足小型機（縮小），兩側是彈頭
+    ...mixfoe(NEW_LIGHT, { legs: 'qdlite', core: 'qdlite', k: 0.6, sides: { r: 'msl', l: 'msl' } }),
+  },
+  cmdcar: {
+    cost: 3,
+    name: '前線指揮車',
+    pal: 'mx_cmd',
+    hpMul: 1.0,
+    dmgMul: 0.5,
+    stabMul: 1.3,
+    ai: 'commander',
+    wantDist: 36,
+    speedMul: 0.8,
+    support: true,
+    intro: '前線指揮車 — 周圍敵機命中與速度提升；擊破後敵軍暫時混亂',
+    // 六足的腳＋砲車的機身＋三足機的方頭（感測），上方導彈莢艙
+    ...mixfoe(NEW_MID, { legs: 'hexcart', core: 'quadcart', head: 'trike', arms: 'none', top: 'bw_ms' }),
+  },
   heli: {
     res: [-0.25, 0, 0],
     cost: 3,
     name: '武裝直升機 HARRIER',
-    pal: 'enemy',
-    scale: 0.9,
+    pal: 'mx_heli',
     hpMul: 0.75,
     dmgMul: 0.55,
     stabMul: 0.9,
     ai: 'heli',
     flying: true,
     hoverH: 7,
-    modelKind: 'heli',
-    radius: 1.9,
     wantDist: 18,
     speedMul: 1.2,
-    gen: () => ({
-      head: 'h_std',
-      core: 'c_std',
-      arms: 'a_std',
-      legs: 'l_bp',
-      booster: 'b_hi',
-      generator: 'g_hi',
-      fcs: 'f_std',
-      rarm: 'w_mg',
-      larm: 'w_none',
-      rback: 'bw_none',
-      lback: 'bw_none',
-    }),
+    // 組合機體（data/foe-mix.js）：小型機的腳（起落架）＋砲車的機身與主砲（機砲）；照舊飛行
+    ...mixfoe(
+      {
+        head: 'h_std',
+        core: 'c_std',
+        arms: 'a_std',
+        legs: 'l_bp',
+        booster: 'b_hi',
+        generator: 'g_hi',
+        fcs: 'f_std',
+      },
+      { legs: 'quaddrone', core: 'quadcart', arms: 'none', k: 1.25, main: 'w_mg' },
+    ),
     extraWeapons: { rback: 'w_bz' },
   },
   swarm: {
@@ -1688,34 +1817,30 @@ export const ENEMY_TYPES = {
     res: [-0.25, 0, 0],
     cost: 3,
     name: '運輸機',
-    pal: 'vehicle',
-    scale: 1.3,
+    pal: 'mx_drop',
     hpMul: 1.1,
     dmgMul: 0.4,
     stabMul: 1.5,
     ai: 'dropship',
     flying: true,
     hoverH: 14,
-    modelKind: 'heli',
-    vehKey: 'dropship',
-    radius: 2.6,
     wantDist: 18,
     speedMul: 1.25,
     cargo: ['mt', 'mt', 'mth'],
     intro: '運輸機 — 會在附近投放步行機，趁投放前擊落',
-    gen: () => ({
-      head: 'h_std',
-      core: 'c_std',
-      arms: 'a_std',
-      legs: 'l_bp',
-      booster: 'b_hi',
-      generator: 'g_hi',
-      fcs: 'f_std',
-      rarm: 'w_none',
-      larm: 'w_none',
-      rback: 'bw_none',
-      lback: 'bw_none',
-    }),
+    // 組合機體（data/foe-mix.js）：砲擊機的腳（起落架）＋六足砲車的砲塔（當機艙、拆掉砲管）；照舊飛行
+    ...mixfoe(
+      {
+        head: 'h_std',
+        core: 'c_std',
+        arms: 'a_std',
+        legs: 'l_bp',
+        booster: 'b_hi',
+        generator: 'g_hi',
+        fcs: 'f_std',
+      },
+      { legs: 'quadcannon', core: 'hexcart', arms: 'none', headAlt: 'none' },
+    ),
   },
   mt_cmd: {
     cost: 2.5,

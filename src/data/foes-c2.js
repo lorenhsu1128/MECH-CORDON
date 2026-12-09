@@ -2,6 +2,7 @@
 // 行為在 entities/mech-foe-c2.js，模型在 render/foe-models-c2.js。res＝[實彈, 爆發, 能量] 的額外減傷（−0.25＝弱點）。
 // laserK＝雷射類（type 'laser'）打它的傷害倍率（共用的受傷處理套用）。
 
+import { mixfoe } from './foe-mix.js';
 import { qdrone } from './foe-drone.js';
 import { cart } from './foe-cart.js';
 
@@ -63,21 +64,18 @@ export const FOES_C2 = {
     cost: 3,
     max: 2,
     name: '誘導飛彈架',
-    pal: 'yard',
-    scale: 1,
+    pal: 'mx_rack',
     hpMul: 0.9,
     dmgMul: 0.8,
     stabMul: 3,
     ai: 'missilerack',
-    modelKind: 'boss',
-    vehKey: 'missilerack',
-    radius: 2,
     wantDist: 0,
     speedMul: 0.2,
     turnRate: 1.2,
     res: [0, -0.25, 0],
     intro: '誘導飛彈架：發射慢速的大型追蹤飛彈，一發很痛——把飛彈打下來，或繞到障礙物後面讓它撞上去',
-    gen: () => ({ ...HEAVY }),
+    // 組合機體（data/foe-mix.js）：六足砲車，主砲換成重導彈架
+    ...mixfoe({ ...HEAVY }, { legs: 'hexcart', core: 'hexcart', arms: 'none', headAlt: 'rack' }),
   },
   // ---- 洋上都市 ----
   netter: {
@@ -128,24 +126,21 @@ export const FOES_C2 = {
     foe: 'mirror',
     cost: 2,
     name: '反射鏡衛星',
-    pal: 'orbitbot',
-    scale: 1,
+    pal: 'mx_mirror',
     hpMul: 0.45,
     dmgMul: 0.55,
     stabMul: 0.6,
     ai: 'mirror',
     flying: true,
     hoverH: 9,
-    modelKind: 'boss',
-    vehKey: 'mirror',
-    radius: 1.3,
     wantDist: 26,
     speedMul: 0.9,
     turnRate: 3,
     laserK: 0.3,
     res: [-0.25, 0, 0],
     intro: '反射鏡衛星：鏡面讓雷射只有 30% 的效果，改用實彈或爆發武器；它會聚光射出光束，看到黃線就移動',
-    gen: () => ({ ...LIGHT }),
+    // 組合機體（data/foe-mix.js）：四足小型機，兩側是鏡面；照舊懸浮
+    ...mixfoe({ ...LIGHT }, { legs: 'quaddrone', core: 'quaddrone', sides: { r: 'shield', l: 'shield' } }),
   },
   focus: {
     theme: 'orbit',
@@ -153,20 +148,26 @@ export const FOES_C2 = {
     cost: 2.5,
     max: 2,
     name: '聚光鏡陣列',
-    pal: 'orbitbot',
-    scale: 1,
+    pal: 'mx_focus',
     hpMul: 0.8,
     dmgMul: 0.7,
     stabMul: 3,
     ai: 'focus',
-    modelKind: 'boss',
-    vehKey: 'focus',
-    radius: 2.2,
     wantDist: 0,
     speedMul: 0.2,
     turnRate: 1,
     res: [0, -0.25, 0],
     intro: '聚光鏡陣列：追蹤光束照越久越痛（黃色 → 紅色）——躲到掩體後面切斷光束',
-    gen: () => ({ ...HEAVY }),
+    // 組合機體（data/foe-mix.js）：六足砲車，主砲換成雷射砲、兩側是鏡面
+    ...mixfoe(
+      { ...HEAVY },
+      {
+        legs: 'hexcart',
+        core: 'hexcart',
+        arms: 'quaddrone',
+        headAlt: 'laser',
+        sides: { r: 'shield', l: 'shield' },
+      },
+    ),
   },
 };

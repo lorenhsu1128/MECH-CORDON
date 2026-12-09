@@ -2,6 +2,7 @@
 // 行為在 entities/mech-foe-b1.js，模型在 render/foe-models-b1.js；res＝[實彈, 爆發, 能量] 的額外減傷（負的＝弱點）。
 // 招式的狀態以 bossVis 同步給客機（各型的位元意義寫在 mech-foe-b1.js 的檔頭），移動的物件（旋風、瞄準點、探照方向）用 bx。
 
+import { mixfoe } from './foe-mix.js';
 import { cart } from './foe-cart.js';
 
 const LIGHT = {
@@ -78,21 +79,18 @@ export const FOES_b1 = {
     cost: 2,
     max: 2,
     name: '沙脊狙擊機',
-    pal: 'scav',
-    scale: 1,
+    pal: 'mx_dune',
     hpMul: 0.4,
     dmgMul: 0.7,
     stabMul: 0.8,
     ai: 'ridgesniper',
-    modelKind: 'boss',
-    vehKey: 'ridgesniper',
-    radius: 1.5,
     wantDist: 60,
     speedMul: 0.7,
     turnRate: 1.6,
     res: [0, 0, -0.25], // 怕能量
     intro: '沙脊狙擊機：趴在沙丘稜線上，藍色瞄準線亮起 1.5 秒後一擊很重——躲到沙丘後面擋住射線',
-    gen: () => ({ ...LIGHT, rarm: 'w_none' }),
+    // 組合機體（data/foe-mix.js）：逆足的腳＋小型機的圓頂＋六足砲車的長砲管
+    ...mixfoe({ ...LIGHT }, { legs: 'gunwalker', core: 'quaddrone', head: 'hexcart', arms: 'none' }),
   },
   twister: {
     theme: 'dunes',
@@ -100,21 +98,18 @@ export const FOES_b1 = {
     cost: 2.5,
     max: 1,
     name: '旋風產生機',
-    pal: 'scav',
-    scale: 1,
+    pal: 'mx_twist',
     hpMul: 0.75,
     dmgMul: 0.6,
     stabMul: 2,
     ai: 'twister',
-    modelKind: 'boss',
-    vehKey: 'twister',
-    radius: 2,
     wantDist: 30,
     speedMul: 0.35,
     turnRate: 1.2,
     res: [0, -0.25, 0], // 怕爆發
     intro: '旋風產生機：放出會追著你的沙塵旋風，捲進去會受傷並被帶著走——擊破產生機旋風就會消失',
-    gen: () => ({ ...HEAVY }),
+    // 組合機體（data/foe-mix.js）：六足的腳＋小型機的圓頂，兩側是旋風的產生器
+    ...mixfoe({ ...HEAVY }, { legs: 'hexcart', core: 'quaddrone', sides: { r: 'intake', l: 'intake' } }),
   },
   // ---- 礦坑遺跡 ----
   blaster: {
@@ -123,21 +118,27 @@ export const FOES_b1 = {
     cost: 2,
     max: 2,
     name: '坍方爆破手',
-    pal: 'vehicle',
-    scale: 1,
+    pal: 'mx_blast',
     hpMul: 0.5,
     dmgMul: 0.65,
     stabMul: 1,
     ai: 'blaster',
-    modelKind: 'boss',
-    vehKey: 'blaster',
-    radius: 1.4,
     wantDist: 26,
     speedMul: 0.95,
     turnRate: 2.6,
     res: [-0.25, 0, 0], // 怕實彈
     intro: '坍方爆破手：頭頂閃燈、地上出現裂紋圈就是要坍方了，快離開——落下的岩塊會留下來當掩體',
-    gen: () => ({ ...LIGHT, rarm: 'w_hg' }),
+    // 組合機體（data/foe-mix.js）：逆足步行機，兩側換成炸藥莢艙
+    ...mixfoe(
+      { ...LIGHT },
+      {
+        legs: 'gunwalker',
+        core: 'gunwalker',
+        arms: 'quaddrone',
+        main: 'w_hg',
+        sides: { r: 'msl', l: 'msl' },
+      },
+    ),
   },
   lamp: {
     theme: 'desert',
@@ -145,20 +146,17 @@ export const FOES_b1 = {
     cost: 1.5,
     max: 2,
     name: '礦燈哨兵',
-    pal: 'vehicle',
-    scale: 1,
+    pal: 'mx_lamp',
     hpMul: 0.55,
     dmgMul: 0.5,
     stabMul: 1.1,
     ai: 'lamp',
-    modelKind: 'boss',
-    vehKey: 'lamp',
-    radius: 1.5,
     wantDist: 30,
     speedMul: 0.5,
     turnRate: 1.5,
     res: [-0.25, 0, 0], // 怕實彈
     intro: '礦燈哨兵：被探照燈照到，全場的敵人都會知道你的位置——從上方打燈頭，傷害加重並讓燈熄 8 秒',
-    gen: () => ({ ...HEAVY, rarm: 'w_mg' }),
+    // 組合機體（data/foe-mix.js）：四足小型機＋三足機的方頭（探照燈），右側機槍
+    ...mixfoe({ ...HEAVY }, { legs: 'quaddrone', core: 'quaddrone', head: 'trike', r: 'w_mg' }),
   },
 };

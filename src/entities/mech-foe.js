@@ -569,7 +569,7 @@ Object.assign(MechEntity.prototype, {
   foeBlob(dt, d, dir, perp, wish, pl, r) {
     const s = this.aiState,
       g = this.game;
-    const big = this.opts.vehKey === 'chimera';
+    const big = this.opts.vehKey === 'chimera' || this.etype === 'chimera'; // 融合實驗體（換成組合機體之後沒有 vehKey）
     if (d > 1.5 * MS + this.radius) wish.copy(dir);
     else wish.copy(perp).multiplyScalar(0.3);
     if (!big && d > 10 * DS && Math.random() < dt * 0.8) r.qb = true;
@@ -594,7 +594,11 @@ Object.assign(MechEntity.prototype, {
         s.mergeT = 1.5;
         const near = this.friendsOf().filter(
           (f) =>
-            !f.dead && f.ai === 'blob' && f.opts.vehKey !== 'chimera' && f.pos.distanceTo(this.pos) < 7 * MS,
+            !f.dead &&
+            f.ai === 'blob' &&
+            f.opts.vehKey !== 'chimera' &&
+            f.etype !== 'chimera' &&
+            f.pos.distanceTo(this.pos) < 7 * MS,
         );
         if (near.length >= 3 && near.every((f) => f.id >= this.id)) this.foeMerge(near);
       }
@@ -1054,7 +1058,8 @@ Object.assign(MechEntity.prototype, {
       o = this.opts || {},
       bv = this.bossVis || 0;
     const mv = clamp(v / (10 * DS), 0, 1);
-    let k = MOVE_LOOP[this.ai] || VEH_MOVE_LOOP[o.vehKey];
+    let k =
+      MOVE_LOOP[this.ai] || VEH_MOVE_LOOP[o.vehKey] || (this.etype === 'chimera' ? 'foe_chimera_move' : null);
     // 換成四足的砲車之後沒有 vehKey 的（壩頂巡邏砲車、炸藥礦車）：以 ai＋外殼認（兩個都在生成紀錄裡，客機也認得；
     // 一般的步行砲台同樣是 strider，但外殼是 quadcannon）
     if (!k && (o.shell === 'quadcart' || o.shell === 'hexcart')) k = CART_MOVE_LOOP[this.ai];
@@ -1099,17 +1104,37 @@ Object.assign(MechEntity.prototype, {
     }
     if (this.ai === 'junk') this.foeShellFx();
     if (this.model.dish) this.model.dish.rotation.y += 0.08; // 沙暴干擾機的天線
+    // 保全雷射網換成組合機體（外殼）之後沒有舊模型的柵欄：照判定的範圍（正前方 0.5～16.5 m × MS、離地 1.6 m）放一條光束
+    if (!this.model.bar && this.ai === 'laserpost' && this.opts.shell) {
+      const k = this.model.group.scale.x || 1;
+      const b = new THREE.Mesh(
+        new THREE.BoxGeometry(0.22 / k, 0.22 / k, (16 * MS) / k),
+        new THREE.MeshBasicMaterial({
+          color: 0xff3020,
+          transparent: true,
+          opacity: 0.85,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        }),
+      );
+      b.position.set(0, (1.6 * MS) / k, (-8.5 * MS) / k);
+      b.userData.helper = true;
+      this.model.group.add(b);
+      this.model.bar = b;
+    }
     if (this.model.bar) this.model.bar.visible = !this.dead && Math.sin(this.t * 30) > -0.7; // 雷射柵欄（閃爍）
     if (this.ai === 'specimen' && this.bossVis & 4 && Math.random() < 0.3)
       this.game.fx.spark(this.center().add(new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1))), 0xff3a30);
     if (this.model.wheel && this.bossVis & 1) this.model.wheel.rotation.x += 0.15; // 閘門砲台開閘前轉動捲揚輪
     // 叉架步行機換成三足的機體（外殼）之後沒有舊模型的貨櫃：在機身前面（兩隻小手的位置）放一個
-    if (!this.model.crate && this.ai === 'forklift' && this.opts.shell) {
+    // 起重機砲台換成組合機體之後也一樣：吊在砲塔前上方
+    if (!this.model.crate && (this.ai === 'forklift' || this.ai === 'crane') && this.opts.shell) {
       const c = new THREE.Mesh(
         new THREE.BoxGeometry(3.4, 3.2, 4.6),
         new THREE.MeshStandardMaterial({ color: 0x8a4a2a, roughness: 0.8, metalness: 0.2 }),
       );
-      c.position.set(0, 3.4, -5.6);
+      if (this.ai === 'crane') c.position.set(0, 12.5, -9);
+      else c.position.set(0, 3.4, -5.6);
       c.castShadow = true;
       this.model.group.add(c);
       this.model.crate = c;

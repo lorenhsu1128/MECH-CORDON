@@ -707,6 +707,8 @@ Object.assign(MechEntity.prototype, {
   lampPos_b1() {
     const v = new THREE.Vector3();
     if (this.model.xLamp) this.model.xLamp.getWorldPosition(v);
+    else if (this.opts.shell && this.model.head)
+      this.model.head.getWorldPosition(v); // 組合機體：頭（三足機的方頭）就是探照燈
     else v.copy(this.center());
     return v;
   },
@@ -717,7 +719,9 @@ Object.assign(MechEntity.prototype, {
     const lp = this.lampPos_b1();
     const src = from && from.pos && from !== this ? from.center() : null;
     // 命中點靠近燈頭，或從上方（高 3 m 以上）的近戰
-    const head = (at && at.distanceTo(lp) < 1.4 * MS) || (melee && src && src.y > lp.y - 0.5 * MS);
+    // 組合機體的機身比舊模型矮：燈頭的範圍縮小
+    const hr = (this.opts.shell ? 0.5 : 1.4) * MS;
+    const head = (at && at.distanceTo(lp) < hr) || (melee && src && src.y > lp.y - 0.5 * MS);
     if (!head) return [dmg, impact];
     const s = this.aiState,
       g = this.game;

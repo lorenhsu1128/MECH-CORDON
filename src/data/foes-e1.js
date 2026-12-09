@@ -1,6 +1,7 @@
 // 地圖專屬敵人（E1 組）：火山熔爐帶（主線第 7 章；docs/campaign-expansion-design.md 第 10 節）。欄位同 data/foes.js 的 FOES。
 // 行為在 entities/mech-foe-e1.js，模型在 render/foe-models-e1.js。res＝[實彈, 爆發, 能量] 的額外減傷（−0.25＝弱點）。
 
+import { mixfoe } from './foe-mix.js';
 import { trike } from './foe-trike.js';
 import { qdrone } from './foe-drone.js';
 const HEAVY = {
@@ -39,21 +40,18 @@ export const FOES_E1 = {
     foe: 'slagger',
     cost: 2,
     name: '熔渣投擲機',
-    pal: 'yard',
-    scale: 1,
+    pal: 'mx_slag',
     hpMul: 0.6,
     dmgMul: 0.75,
     stabMul: 1.2,
     ai: 'slagger',
-    modelKind: 'boss',
-    vehKey: 'slagger',
-    radius: 1.8,
     wantDist: 34,
     speedMul: 0.8,
     turnRate: 2,
     res: [0, -0.25, 0],
     intro: '熔渣投擲機：把熔渣拋到預警圈裡，落地後燒一陣子——看到地上的圈就離開；靠近它打，它轉身很慢',
-    gen: () => ({ ...HEAVY }),
+    // 組合機體（data/foe-mix.js）：三足機的腳＋砲擊機的砲塔與主砲（拋熔渣）
+    ...mixfoe({ ...HEAVY }, { legs: 'trike', core: 'quadcannon', arms: 'none' }),
   },
   heatguard: {
     theme: 'volcano',
@@ -100,20 +98,17 @@ export const FOES_E1 = {
     cost: 2,
     max: 2,
     name: '熱風鼓風機',
-    pal: 'yard',
-    scale: 1,
+    pal: 'mx_bellow',
     hpMul: 0.7,
     dmgMul: 0.6,
     stabMul: 2.5,
     ai: 'bellows',
-    modelKind: 'boss',
-    vehKey: 'bellows',
-    radius: 2,
     wantDist: 18,
     speedMul: 0.5,
     turnRate: 1.5,
     res: [0, 0.2, -0.25],
     intro: '熱風鼓風機：蓄氣之後噴出熱風，把附近的機體往外吹（小心被吹進熔岩）——蓄氣時繞到後面，或跳起來躲',
-    gen: () => ({ ...HEAVY }),
+    // 組合機體（data/foe-mix.js）：六足的腳＋砲車的機身（風道），主砲換成大噴口
+    ...mixfoe({ ...HEAVY }, { legs: 'hexcart', core: 'quadcart', arms: 'none', headAlt: 'nozzle' }),
   },
 };

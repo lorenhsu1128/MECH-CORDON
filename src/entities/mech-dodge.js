@@ -51,7 +51,7 @@ Object.assign(MechEntity.prototype, {
     // 無人機換成四足小型機的外殼（機甲）之後照舊是無人機的閃法（傾斜、橫滾、熱焰彈）
     if (this.flying && this.opts.shell === 'quaddrone') return 'drone';
     if (mk === 'vehicle') return 'veh'; // 裝甲車
-    if (mk === 'heli') return 'heli'; // 武裝直升機、運輸機
+    if (mk === 'heli' || ((ai === 'heli' || ai === 'dropship') && this.flying)) return 'heli'; // 武裝直升機、運輸機（換成組合機體之後照舊）
     if (mk === 'drone') return 'drone'; // 導彈無人機、布雷、修理
     if (mk || !m.type) return null; // 專屬敵人、Boss 的程式模型（之後的期數）
     if (ai === 'turret' || ai === 'dome') return 'fixed'; // 固定砲台、護盾產生器：架起護盾

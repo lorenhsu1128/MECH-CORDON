@@ -79,6 +79,16 @@ import { p_tmp_quaddrone_fr_qfootPrims } from './tmp_quaddrone_fr_qfoot.js';
 import { p_tmp_quaddrone_br_thighPrims } from './tmp_quaddrone_br_thigh.js';
 import { p_tmp_quaddrone_br_qshinPrims } from './tmp_quaddrone_br_qshin.js';
 import { p_tmp_quaddrone_br_qfootPrims } from './tmp_quaddrone_br_qfoot.js';
+import { TMP_QDLITE_JOINTS } from './tmp_qdlite_joints.js';
+import { p_tmp_qdlite_bodyPrims } from './tmp_qdlite_body.js';
+import { p_tmp_qdlite_corePrims } from './tmp_qdlite_core.js';
+import { p_tmp_qdlite_r_forePrims } from './tmp_qdlite_r_fore.js';
+import { p_tmp_qdlite_fr_thighPrims } from './tmp_qdlite_fr_thigh.js';
+import { p_tmp_qdlite_fr_qshinPrims } from './tmp_qdlite_fr_qshin.js';
+import { p_tmp_qdlite_fr_qfootPrims } from './tmp_qdlite_fr_qfoot.js';
+import { p_tmp_qdlite_br_thighPrims } from './tmp_qdlite_br_thigh.js';
+import { p_tmp_qdlite_br_qshinPrims } from './tmp_qdlite_br_qshin.js';
+import { p_tmp_qdlite_br_qfootPrims } from './tmp_qdlite_br_qfoot.js';
 import { TMP_TRIKE_JOINTS } from './tmp_trike_joints.js';
 import { p_tmp_trike_bodyPrims } from './tmp_trike_body.js';
 import { p_tmp_trike_headPrims } from './tmp_trike_head.js';
@@ -504,6 +514,24 @@ export const PROC_SHELLS = {
       },
     },
   ),
+  // 四足小型機的輕量版（tools/mech-src/quaddrone/cfg_lite.mjs：同一個來源，約三分之一的面）：一次出現很多隻的小型敵人用
+  // （實驗體、寄生纏附體、漂流水雷浮標、爬行雷群；data/foe-mix.js）
+  qdlite: shell(
+    { body: p_tmp_qdlite_bodyPrims, core: p_tmp_qdlite_corePrims, head: [] },
+    {
+      upper: [],
+      fore: p_tmp_qdlite_r_forePrims,
+      hand: [],
+      fr_thigh: p_tmp_qdlite_fr_thighPrims,
+      fr_qshin: p_tmp_qdlite_fr_qshinPrims,
+      fr_qfoot: p_tmp_qdlite_fr_qfootPrims,
+      br_thigh: p_tmp_qdlite_br_thighPrims,
+      br_qshin: p_tmp_qdlite_br_qshinPrims,
+      br_qfoot: p_tmp_qdlite_br_qfootPrims,
+    },
+    TMP_QDLITE_JOINTS,
+    { sideMount: true },
+  ),
   // 三足的機體（tools/mech-src/trike）：前面兩隻腳（四足骨架的前腳；後腳是空的）＋後面中央一隻帶雙輪的腳
   // （tri：buildMech 另外建，鍵 bc_；wheelR＝輪子的半徑，滾動時轉腳掌；輪子是手寫的旋轉體 trike_wheel.js）、
   // 根＝機身（腳接在它上面；前下方的兩隻小手也在機身上）、核心是空的、頭＝方盒形的頭。
@@ -565,6 +593,20 @@ const SHELL_MIX = {
   quadcart: { size: 0.6, deckR: 1.4, seatR: 1.8, carrier: QUAD, name: '四足砲車' },
   hexcart: { size: 0.6, deckR: 2.4, seatR: 2.4, carrier: QUAD, name: '六足砲車' },
   quaddrone: { size: 0.4, deckR: 1.1, seatR: 0.9, carrier: QUAD, name: '四足小型機' },
+  qdlite: { size: 0.4, deckR: 1.1, seatR: 0.9, carrier: QUAD, name: '四足小型機（輕量版）' },
   trike: { size: 0.5, deckR: 1.0, seatR: 1.0, deck: [0, 7.6, 0.6], carrier: QUAD, name: '三足機' },
 };
 for (const k in SHELL_MIX) Object.assign(PROC_SHELLS[k], SHELL_MIX[k]);
+// 可以換上去的設備（頭、兩側；buildMech 的 opts.shellHead／shellSide 的鍵）：各外殼自己的 heads／sides 之外共用的一份——
+// 組合機體的頭與兩側來自哪一台都能用。{ slot＝現成武器的程式模型（槍管朝 −Z）, scale }
+export const PROC_ALTS = {
+  ...Object.assign({}, ...Object.values(PROC_SHELLS).map((S) => ({ ...S.heads, ...S.sides }))),
+  drill: { slot: 'weapon/w_pile/r', scale: 2.4 }, // 鑽頭採礦機：鑽頭
+  spray: { slot: 'weapon/w_lsg/r', scale: 1.7 }, // 冷凍噴霧機：噴霧器
+  torp: { slot: 'back/bw_ms/r', scale: 1.3 }, // 潛航砲艇：魚雷管
+  nozzle: { slot: 'weapon/w_bz/r', scale: 2.2 }, // 推進器試車台、熱風鼓風機：大噴口
+  rack: { slot: 'back/bw_ms8/r', scale: 1.7 }, // 誘導飛彈架：重導彈架
+  laser: { slot: 'weapon/w_lc/r', scale: 1.6 }, // 聚光鏡陣列：雷射砲
+  shield: { slot: 'back/bw_sh/r', scale: 1.2 }, // 反射鏡衛星、聚光鏡陣列：鏡面
+  intake: { slot: 'back/bw_emp_l/r', scale: 1.1 }, // 渦輪吸入機、重力錨、旋風產生機：吸入口／脈衝器
+};

@@ -1103,6 +1103,47 @@ Object.assign(PALETTES, {
   gw_mortar: gw(0x76604a, 0x40c8f0),
   gw_stomp: gw(0x5c4c70, 0xff8a20),
   gw_cmd: gw(0x2e3036, 0xe8b830, 0x15161a),
+  // 組合機體接成敵人的配色（data/foe-mix.js）：每種一組，同一張地圖同色系
+  mx_heli: gw(0x5e6468, 0xff5040, 0x1a1c1e),
+  mx_drop: gw(0x4a4e54, 0xff7a20, 0x17181a),
+  mx_junk: gw(0x7c5a40, 0xd8a020, 0x241d18),
+  mx_sand: gw(0x9c8658, 0xe06a20, 0x2a2418),
+  mx_dune: gw(0x8e7a52, 0x70c0e0, 0x262018),
+  mx_twist: gw(0x8a8474, 0x60e0ff, 0x24221e),
+  mx_mine: gw(0xa8882a, 0xff5a20, 0x24201a),
+  mx_blast: gw(0xb0602a, 0xffd020, 0x241a14),
+  mx_lamp: gw(0x4c4e52, 0xffe060, 0x17181a),
+  mx_crane: gw(0xb0922c, 0xff5020, 0x24221a),
+  mx_gate: gw(0x8a8c86, 0xe0b020, 0x26282a),
+  mx_turb: gw(0x4a7a9c, 0x9fe0ff, 0x16202a),
+  mx_boat: gw(0x4a6a3a, 0x9fff40, 0x161c14),
+  mx_buoy: gw(0x3e5a34, 0xff3020, 0x141a12),
+  mx_cryo: gw(0x7fa8c4, 0xc8f4ff, 0x1e2a34),
+  mx_ice: gw(0x9aa6b0, 0x6fc0e8, 0x343c46),
+  mx_blob: gw(0x9c9498, 0xff8090, 0x2a2224),
+  mx_laser: gw(0x9a9ca0, 0xff3030, 0x24262a),
+  mx_holo: gw(0x7a9aa0, 0x60ffe8, 0x1a2426),
+  mx_para: gw(0x4a3a5a, 0xd060ff, 0x18121e),
+  mx_crawl: gw(0x486888, 0x60e0ff, 0x161c24),
+  mx_under: gw(0x2e4468, 0xffd020, 0x12161e),
+  mx_anchor: gw(0x5c5470, 0xb080ff, 0x1a1822),
+  mx_zip: gw(0x3a3c40, 0xff7a20, 0x141516),
+  mx_rig: gw(0xa29e94, 0xff6a20, 0x26241f),
+  mx_rack: gw(0x9e9a90, 0xff3020, 0x26241f),
+  mx_flak: gw(0x2e4468, 0xffd020, 0x12161e),
+  mx_sat: gw(0x9c9a8e, 0xffd060, 0x2a2824),
+  mx_mirror: gw(0x9aa0a8, 0xa0e8ff, 0x24282e),
+  mx_focus: gw(0x7c8ea8, 0x60c8ff, 0x1a2028),
+  mx_slag: gw(0x3a2e2a, 0xff6a10, 0x140f0e),
+  mx_bellow: gw(0x6a3a30, 0xff8a20, 0x1a1210),
+  mx_pop: gw(0x566a80, 0x60c8ff, 0x161b22),
+  // 組合機體的新敵人：重型砲擊平台（鐵灰橘）、四足戰車（橄欖）、高腳偵察機（沙灰青）、三足哨戒機（白紅）、爬行雷（黑紅）、前線指揮車（深藍金）
+  mx_siege: gw(0x4c5058, 0xff7a20, 0x17181b),
+  mx_qtank: gw(0x5a6040, 0xe0a020, 0x1c1e18),
+  mx_scout: gw(0x8a8674, 0x60e0ff, 0x24221e),
+  mx_patrol3: gw(0x9a9c9e, 0xe03020, 0x222426),
+  mx_cmine: gw(0x2c2c30, 0xff3020, 0x101012),
+  mx_cmd: gw(0x2c3c5c, 0xffc840, 0x12151c),
   // 組合機體（模型庫的分類 mix：各機型的部位互相組合）：中性的灰藍
   mix_a: gw(0x7d8590, 0xe0a020, 0x1c1e22),
   // 三足的機體 trike（暫時：模型庫的暫時分類）：來源 GLB 原本的外觀——白色的裝甲、深色的輪胎與管線、紅色的警示條紋
@@ -1296,6 +1337,7 @@ for (const k of 'a scout swarm mine repair sand crystal eel net blade ram ark ma
   RIVAL_PALS.add(PALETTES['qd_' + k]);
 for (const k of 'a scav yard rivet weld toxic snow space orbit heat'.split(' '))
   RIVAL_PALS.add(PALETTES['tk_' + k]);
+for (const k in PALETTES) if (k.startsWith('mx_')) RIVAL_PALS.add(PALETTES[k]);
 for (const k of ['a', 'dam', 'water', 'snow', 'rust', 'ash', 'fuel', 'bomb'])
   RIVAL_PALS.add(PALETTES['qk_' + k]);
 for (const k of ['mt', 'mth', 'shot', 'gren', 'shield', 'mortar', 'stomp', 'cmd'])

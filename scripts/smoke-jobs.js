@@ -45,6 +45,8 @@ const DEFAULT_TIMES = {
   testHexcart: 25000,
   testQdrone: 30000,
   testTrike: 30000,
+  testMixFoes: 90000,
+  testNewFoes: 40000,
   testMaps: 40443,
   testSaves: 5648,
   testPilot: 4838,

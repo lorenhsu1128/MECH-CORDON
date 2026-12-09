@@ -1,6 +1,7 @@
 // 地圖專屬敵人（E2 組）：移動要塞「方舟」（主線第 8 章；docs/campaign-expansion-design.md 第 10 節）。欄位同 data/foes.js 的 FOES。
 // 行為在 entities/mech-foe-e2.js，模型在 render/foe-models-e2.js。res＝[實彈, 爆發, 能量] 的額外減傷（−0.25＝弱點）。
 
+import { mixfoe } from './foe-mix.js';
 import { qdrone } from './foe-drone.js';
 const HEAVY = {
   head: 'h_hv',
@@ -39,22 +40,19 @@ export const FOES_E2 = {
     cost: 1.5,
     max: 4,
     name: '甲板升降砲塔',
-    pal: 'enemy',
-    scale: 1,
+    pal: 'mx_pop',
     hpMul: 0.5,
     dmgMul: 0.7,
     stabMul: 1.5,
     ai: 'popturret',
-    modelKind: 'boss',
-    vehKey: 'popturret',
-    radius: 1.8,
     wantDist: 40,
     speedMul: 0,
     turnRate: 2.5,
     res: [0, -0.25, 0],
     intro:
       '甲板升降砲塔：降在甲板下時打不到，井框的燈亮起就會升起來射一輪——升起的那幾秒打它，爆發武器特別有效',
-    gen: () => ({ ...HEAVY }),
+    // 組合機體（data/foe-mix.js）：小型機的腳（矮）＋六足砲車的砲塔與砲管
+    ...mixfoe({ ...HEAVY }, { legs: 'quaddrone', core: 'hexcart', arms: 'none' }),
   },
   boarder: {
     theme: 'ark',

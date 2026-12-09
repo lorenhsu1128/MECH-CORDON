@@ -152,6 +152,7 @@ export async function buildMechWithGlb(
   shell = null,
   shellHead,
   shellSide,
+  shellFlip,
 ) {
   const roots = {},
     errors = [];
@@ -169,7 +170,7 @@ export async function buildMechWithGlb(
   const rig = buildMech(asm, pal, scale, {
     piece: (info) => roots[info.slot] || null,
     extraMats,
-    ...(shell ? { shell, shellHead, shellSide } : {}), // shellHead：外殼的頭換成別的武器（四足的砲車）、shellSide：兩側的設備
+    ...(shell ? { shell, shellHead, shellSide, shellFlip } : {}), // shellHead：外殼的頭換成別的武器（四足的砲車）、shellSide：兩側的設備
   });
   return { rig, glbSlots: Object.keys(roots), errors };
 }
@@ -185,6 +186,7 @@ export async function prepareMech(entry, palKey, store) {
     entry.shell || null,
     entry.shellHead,
     entry.shellSide,
+    entry.shellFlip,
   );
   rig.group.scale.copy(scale);
   return finalize(

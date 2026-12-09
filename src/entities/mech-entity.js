@@ -503,7 +503,12 @@ export class MechEntity {
       this.pal,
       this.scale / MB, // 機甲的建模尺寸已經是新尺度
       this.opts.shell
-        ? { shell: this.opts.shell, shellHead: this.opts.shellHead, shellSide: this.opts.shellSide } // shellHead：頭換成別的武器（四足的砲車）、shellSide：兩側換成別的設備（四足的小型機）
+        ? {
+            shell: this.opts.shell,
+            shellHead: this.opts.shellHead,
+            shellSide: this.opts.shellSide,
+            shellFlip: this.opts.shellFlip,
+          } // shellHead：頭換成別的武器（四足的砲車）、shellSide：兩側換成別的設備（四足的小型機）
         : { source: this.modelSrc },
     );
     return noMerge ? rig : this.mergeModel(rig);

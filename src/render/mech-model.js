@@ -1,5 +1,13 @@
 // ---------------- WEAPONS（Q 版：粗大方塊化） ----------------
-import { PROC_COLS, PROC_PARTS, PROC_PRIMS, PROC_SHELLS, PROC_SPIN, PROC_WHEELS } from './proc/index.js';
+import {
+  PROC_ALTS,
+  PROC_COLS,
+  PROC_PARTS,
+  PROC_PRIMS,
+  PROC_SHELLS,
+  PROC_SPIN,
+  PROC_WHEELS,
+} from './proc/index.js';
 import { WHEEL_COLS, wheelPrims } from './proc/foot_wheels.js';
 import { tankPartsGroup, tankPartsPose } from './proc-tank.js';
 import { primsGroup, primsTris } from './proc-prims.js';
@@ -2269,7 +2277,10 @@ function makeProcPiece0(info, ctx) {
     // 頭可以換的外殼（四足的砲車：機身的主砲換成各地圖專屬的武器）：opts.shellHead＝PROC_SHELLS 的 heads 的鍵，'none'＝拆下來
     let spr = sh.prims[shellKey(info)];
     if (info.kind === 'head' && ctx.shellHead !== undefined) {
-      const alt = ctx.shellHead === 'none' ? [] : (sh.heads && sh.heads[ctx.shellHead]) || spr;
+      const alt =
+        ctx.shellHead === 'none'
+          ? []
+          : (sh.heads && sh.heads[ctx.shellHead]) || PROC_ALTS[ctx.shellHead] || spr;
       // heads 的項目可以是 { slot, scale }：拿現成武器的程式模型（PROC_PRIMS 的槽位；槍管朝 −Z）當頭——
       // 尾端的中心對在頭的原點（主砲的根部），槍口的位置（userData.gun，頭的座標）給 buildMech 掛槍口的節點
       if (alt && alt.slot && PROC_PRIMS[alt.slot]) return altModel(alt, ctx, 0);
@@ -2281,7 +2292,7 @@ function makeProcPiece0(info, ctx) {
       const sd = ctx.shellSide ? ctx.shellSide[info.key] : undefined;
       if (sd === 'none' || (sd === undefined && ctx.sideHeld && ctx.sideHeld[info.key]))
         return new THREE.Group();
-      const alt = sd && sh.sides && sh.sides[sd];
+      const alt = sd && ((sh.sides && sh.sides[sd]) || PROC_ALTS[sd]);
       if (alt && alt.slot) {
         // 左側用左側的模型（武器的左側＝右側的鏡像）
         const slot =
@@ -2391,7 +2402,14 @@ export function buildMech(asm, pal, scale = 1, opts = {}) {
   const root = new THREE.Group();
   // lift：自動貼地的上下位移（腿部換成 GLB 或改了腿部連接點時，見 refreshGround），腿與上半身都在它底下
   const lift = new THREE.Group();
-  root.add(lift);
+  // 倒掛（opts.shellFlip＝翻轉的高度；平台底部砲塔）：整台上下顛倒，掛在一個固定的群組底下（動作照舊改 lift）
+  if (opts.shellFlip) {
+    const fg = new THREE.Group();
+    fg.rotation.z = Math.PI;
+    fg.position.y = opts.shellFlip;
+    root.add(fg);
+    fg.add(lift);
+  } else root.add(lift);
   const legsG = new THREE.Group();
   lift.add(legsG);
   const type = p.legs.type;

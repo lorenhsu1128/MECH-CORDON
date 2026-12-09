@@ -6,6 +6,7 @@
 // 自由出擊的該主題地圖在主線遇過之後才會出現（save.story.foesSeen）。
 // 專屬 AC 是劇情角色：speaker＝通訊的說話者（data/story.js）、randomAsm＝每次出現的組裝不同、amphib＝兩棲（水中不減速）。
 
+import { mixfoe } from './foe-mix.js';
 import { trike } from './foe-trike.js';
 import { qdrone } from './foe-drone.js';
 import { cart } from './foe-cart.js';
@@ -69,20 +70,20 @@ export const FOES = {
     cost: 3.5,
     name: '廢鐵合成體',
     res: [0.2, -0.25, 0], // 廢鐵外殼：實彈彈開、爆發炸散
-    pal: 'scav',
-    scale: 1,
+    pal: 'mx_junk',
     hpMul: 1.1,
     dmgMul: 0.7,
     stabMul: 2.4,
     ai: 'junk',
-    modelKind: 'boss',
-    vehKey: 'junk',
-    radius: 2.4,
     wantDist: 14,
     speedMul: 0.55,
     turnRate: 2,
     intro: '廢鐵合成體：外殼擋下大部分傷害，還會吸附附近的可破壞物件補外殼——先把周圍的物件打掉',
-    gen: () => ({ ...HEAVY, rarm: 'w_mg', rback: 'bw_gr' }),
+    // 組合機體（data/foe-mix.js）：砲擊機的腳＋砲車的機身＋三足機的方頭＋逆足的手臂（拼裝）；手上機槍、上方榴彈砲
+    ...mixfoe(
+      { ...HEAVY },
+      { legs: 'quadcannon', core: 'quadcart', head: 'trike', arms: 'gunwalker', r: 'w_mg', top: 'bw_gr' },
+    ),
   },
   // ---- 貨運集散場 ----
   crane: {
@@ -92,20 +93,17 @@ export const FOES = {
     max: 2,
     name: '起重機砲台',
     res: [0.2, -0.25, 0], // 鋼構塔身：實彈彈開、爆發撼動
-    pal: 'yard',
-    scale: 1,
+    pal: 'mx_crane',
     hpMul: 1.3,
     dmgMul: 0.8,
     stabMul: 3,
     ai: 'crane',
-    modelKind: 'boss',
-    vehKey: 'crane',
-    radius: 2.2,
     wantDist: 0,
     speedMul: 0.2,
     turnRate: 1.2,
     intro: '起重機砲台：吊起貨櫃往預警圈砸下來——看到紅圈就離開，貼近打它的塔身',
-    gen: () => ({ ...HEAVY }),
+    // 組合機體（data/foe-mix.js）：六足的腳＋砲擊機的砲塔與主砲（當拋射臂）；吊著的貨櫃在 mech-foe.js
+    ...mixfoe({ ...HEAVY }, { legs: 'hexcart', core: 'quadcannon', arms: 'none' }),
   },
   forklift: {
     theme: 'industrial',
@@ -134,20 +132,17 @@ export const FOES = {
     max: 2,
     name: '閘門砲台',
     res: [0.2, -0.25, 0], // 嵌在閘門的混凝土砲座：實彈彈開、爆發
-    pal: 'yard',
-    scale: 1,
+    pal: 'mx_gate',
     hpMul: 1.2,
     dmgMul: 0.7,
     stabMul: 3,
     ai: 'gategun',
-    modelKind: 'boss',
-    vehKey: 'gate_turret',
-    radius: 2,
     wantDist: 0,
     speedMul: 0.2,
     turnRate: 1.5,
     intro: '閘門砲台：開閘前地面出現藍色預警，水流會把機體往下游沖走——離開水道，或跳起來躲開',
-    gen: () => ({ ...HEAVY, rarm: 'w_bz' }),
+    // 組合機體（data/foe-mix.js）：砲車的腳＋六足砲車的砲塔，主砲發射火箭彈
+    ...mixfoe({ ...HEAVY }, { legs: 'quadcart', core: 'hexcart', arms: 'none', main: 'w_bz' }),
   },
   patrol: {
     theme: 'dam',
@@ -174,20 +169,17 @@ export const FOES = {
     cost: 2,
     name: '潛航砲艇',
     res: [0, -0.25, 0.2], // 艇身泡水冷卻：能量抗、爆發弱
-    pal: 'toxic',
-    scale: 1,
+    pal: 'mx_boat',
     hpMul: 0.5,
     dmgMul: 0.7,
     stabMul: 1,
     ai: 'gunboat',
-    modelKind: 'boss',
-    vehKey: 'gunboat',
-    radius: 1.5,
     wantDist: 22,
     speedMul: 1.2,
     turnRate: 2.5,
     intro: '潛航砲艇：潛在水下時打不到，浮出水面發射魚雷後才是攻擊的時機',
-    gen: () => ({ ...HEAVY }),
+    // 組合機體（data/foe-mix.js）：小型機的腳＋砲車的機身（船形），主砲換成魚雷管
+    ...mixfoe({ ...HEAVY }, { legs: 'quaddrone', core: 'quadcart', arms: 'none', headAlt: 'torp' }),
   },
   sprayer: {
     theme: 'flooded',
@@ -252,21 +244,18 @@ export const FOES = {
     cost: 1,
     name: '實驗體',
     res: [0.2, 0, -0.25], // 生物組織：吸收實彈、怕能量燒灼
-    pal: 'specimen',
-    scale: 1,
+    pal: 'mx_blob',
     hpMul: 0.22,
     dmgMul: 0.6,
     stabMul: 0.4,
     ai: 'blob',
-    modelKind: 'boss',
-    vehKey: 'blob',
-    radius: 0.9,
     wantDist: 2,
     group: 4,
     speedMul: 1.35,
     turnRate: 5,
     intro: '實驗體：成群撲過來咬，三隻以上聚在一起會融合成大型個體——在聚集之前分散擊破',
-    gen: () => ({ ...LIGHT, rarm: 'w_none' }),
+    // 組合機體（data/foe-mix.js）：縮小的四足小型機（失控的實驗機）
+    ...mixfoe({ ...LIGHT }, { legs: 'qdlite', core: 'qdlite', k: 0.6, sides: { r: 'none', l: 'none' } }),
   },
   chimera: {
     theme: 'institute',
@@ -275,20 +264,20 @@ export const FOES = {
     cost: 4,
     name: '融合實驗體',
     res: [0.2, 0, -0.25], // 生物組織：吸收實彈、怕能量燒灼
-    pal: 'specimen',
-    scale: 1,
+    pal: 'mx_blob',
     hpMul: 1.6,
     dmgMul: 0.9,
     stabMul: 2.2,
     ai: 'blob',
-    modelKind: 'boss',
-    vehKey: 'chimera',
-    radius: 2.4,
     wantDist: 3,
     speedMul: 0.9,
     turnRate: 2.5,
     intro: '融合實驗體：好幾隻實驗體融合而成，啃咬的衝擊很大，用 QB 拉開距離',
-    gen: () => ({ ...HEAVY, rarm: 'w_none' }),
+    // 組合機體（data/foe-mix.js）：砲擊機的腳＋小型機的圓頂＋三足機的方頭＋砲臂（融合）
+    ...mixfoe(
+      { ...HEAVY },
+      { legs: 'quadcannon', core: 'quaddrone', head: 'trike', arms: 'quadcannon', k: 1.1 },
+    ),
   },
   laserpost: {
     theme: 'institute',
@@ -297,20 +286,17 @@ export const FOES = {
     max: 2,
     name: '保全雷射網',
     res: [-0.25, 0, 0.2], // 能量柵欄：能量抗、實彈打壞發射器
-    pal: 'yard',
-    scale: 1,
+    pal: 'mx_laser',
     hpMul: 0.7,
     dmgMul: 0.7,
     stabMul: 3,
     ai: 'laserpost',
-    modelKind: 'boss',
-    vehKey: 'laserpost',
-    radius: 1.2,
     wantDist: 0,
     speedMul: 0.2,
     turnRate: 1,
     intro: '保全雷射網：旋轉的雷射柵欄，碰到會受傷並觸發警報叫來增援——先打掉柵欄柱',
-    gen: () => ({ ...HEAVY, rarm: 'w_none' }),
+    // 組合機體（data/foe-mix.js）：四足小型機，兩側是雷射的發射器；轉動的雷射柵欄在 mech-foe.js
+    ...mixfoe({ ...HEAVY }, { legs: 'quaddrone', core: 'quaddrone', sides: { r: 'eye', l: 'eye' } }),
   },
   // ---- Lattice-9 ----
   crawler: {
@@ -319,21 +305,18 @@ export const FOES = {
     cost: 1.5,
     name: '構造體爬行機',
     res: [-0.25, 0, 0], // 細長的腳：實彈
-    pal: 'crawler',
-    scale: 1,
+    pal: 'mx_crawl',
     hpMul: 0.4,
     dmgMul: 0.6,
     stabMul: 0.8,
     ai: 'crawler',
-    modelKind: 'boss',
-    vehKey: 'crawler',
-    radius: 1.3,
     wantDist: 8,
     group: 3,
     speedMul: 1.2,
     turnRate: 4,
     intro: '構造體爬行機：會沿著柱子爬上平台，從腳下或側面冒出來——站在平台上也不安全',
-    gen: () => ({ ...LIGHT, rarm: 'w_sg' }),
+    // 組合機體（data/foe-mix.js）：小型機的腳＋砲車的機身，主砲是霰彈
+    ...mixfoe({ ...LIGHT }, { legs: 'quaddrone', core: 'quadcart', arms: 'none', main: 'w_sg' }),
   },
   underturret: {
     theme: 'grid086',
@@ -342,21 +325,18 @@ export const FOES = {
     max: 3,
     name: '平台底部砲塔',
     res: [0, -0.25, 0], // 吊在平台底下：爆發震落
-    pal: 'crawler',
-    scale: 1,
+    pal: 'mx_under',
     hpMul: 0.5,
     dmgMul: 0.7,
     stabMul: 3,
     ai: 'underturret',
     flying: true,
-    modelKind: 'boss',
-    vehKey: 'underturret',
-    radius: 1.2,
     wantDist: 0,
     speedMul: 0.2,
     turnRate: 2,
     intro: '平台底部砲塔：吊在上層平台的底面往下射，站上平台它就打不到你',
-    gen: () => ({ ...HEAVY, rarm: 'w_mg' }),
+    // 組合機體（data/foe-mix.js）：小型機的腳（當夾爪）＋砲擊機的砲塔與主砲，倒掛
+    ...mixfoe({ ...HEAVY }, { legs: 'quaddrone', core: 'quadcannon', arms: 'none', main: 'w_mg', flip: 7.5 }),
   },
   // ---- 舊宇宙港 ----
   testrig: {
@@ -366,20 +346,17 @@ export const FOES = {
     max: 2,
     name: '推進器試車台',
     res: [-0.25, 0, 0.2], // 耐熱噴口：能量抗、實彈打壞管線
-    pal: 'yard',
-    scale: 1,
+    pal: 'mx_rig',
     hpMul: 0.9,
     dmgMul: 0.8,
     stabMul: 3,
     ai: 'testrig',
-    modelKind: 'boss',
-    vehKey: 'testrig',
-    radius: 2,
     wantDist: 0,
     speedMul: 0.2,
     turnRate: 0.8,
     intro: '推進器試車台：噴口定期噴出火焰橫掃，看到地上的預警就離開——擊破控制台就會停',
-    gen: () => ({ ...HEAVY, rarm: 'w_none' }),
+    // 組合機體（data/foe-mix.js）：四足砲車，主砲換成大噴口
+    ...mixfoe({ ...HEAVY }, { legs: 'quadcart', core: 'quadcart', arms: 'none', headAlt: 'nozzle' }),
   },
   spacemt: {
     theme: 'spaceport',
@@ -429,20 +406,17 @@ export const FOES = {
     max: 2,
     name: '艦載防空砲',
     res: [0.2, -0.25, 0], // 艦載砲塔的裝甲：實彈彈開、爆發
-    pal: 'xylemdrone',
-    scale: 1,
+    pal: 'mx_flak',
     hpMul: 0.8,
     dmgMul: 0.8,
     stabMul: 3,
     ai: 'flak',
-    modelKind: 'boss',
-    vehKey: 'flak',
-    radius: 2,
     wantDist: 0,
     speedMul: 0.2,
     turnRate: 2,
     intro: '艦載防空砲：專打空中的目標，飛起來會被打成蜂窩——貼地接近',
-    gen: () => ({ ...HEAVY, rarm: 'w_mg' }),
+    // 組合機體（data/foe-mix.js）：四足砲擊機（砲臂），頭換成逆足的機槍
+    ...mixfoe({ ...HEAVY }, { legs: 'quadcannon', core: 'quadcannon', head: 'gunwalker', main: 'w_mg' }),
   },
   // ---- 高空軌道 ----
   vacuum: {
@@ -473,22 +447,22 @@ export const FOES = {
     max: 2,
     name: '軌道標定衛星',
     res: [-0.25, 0, 0], // 展開的太陽能板：實彈打穿
-    pal: 'orbitbot',
-    scale: 1,
+    pal: 'mx_sat',
     hpMul: 0.35,
     dmgMul: 0.5,
     stabMul: 0.5,
     ai: 'marker',
     flying: true,
     hoverH: 14,
-    modelKind: 'boss',
-    vehKey: 'marker',
-    radius: 1.2,
     wantDist: 30,
     speedMul: 0.8,
     turnRate: 3,
     intro: '軌道標定衛星：用光束標定你，被標定時受到的傷害變重——先把它打下來',
-    gen: () => ({ ...LIGHT, rarm: 'w_none' }),
+    // 組合機體（data/foe-mix.js）：四足小型機＋三足機的方頭，右側標定器；照舊懸浮
+    ...mixfoe(
+      { ...LIGHT },
+      { legs: 'quaddrone', core: 'quaddrone', head: 'trike', sides: { r: 'eye', l: 'none' } },
+    ),
   },
   // ---- 沙丘地帶 ----
   burrow: {
@@ -497,20 +471,17 @@ export const FOES = {
     cost: 2,
     name: '沙中伏擊者',
     res: [0, -0.25, 0], // 鑽地的甲殼：爆發
-    pal: 'scav',
-    scale: 1,
+    pal: 'mx_sand',
     hpMul: 0.55,
     dmgMul: 0.7,
     stabMul: 1.2,
     ai: 'burrow',
-    modelKind: 'boss',
-    vehKey: 'burrower',
-    radius: 1.4,
     wantDist: 10,
     speedMul: 1.3,
     turnRate: 3,
     intro: '沙中伏擊者：在沙下時打不到，腳下出現沙塵就快移開，鑽出來之後再集中火力',
-    gen: () => ({ ...HEAVY, rarm: 'w_sg' }),
+    // 組合機體（data/foe-mix.js）：小型機的腳＋逆足的機艙，頭頂的槍是霰彈
+    ...mixfoe({ ...HEAVY }, { legs: 'quaddrone', core: 'gunwalker', arms: 'none', main: 'w_sg' }),
   },
   jammer: {
     theme: 'dunes',
@@ -538,20 +509,17 @@ export const FOES = {
     cost: 2,
     name: '鑽頭採礦機',
     res: [0.2, 0, -0.25], // 厚重的鑽頭機身：實彈彈開、能量
-    pal: 'vehicle',
-    scale: 1,
+    pal: 'mx_mine',
     hpMul: 0.7,
     dmgMul: 0.8,
     stabMul: 1.4,
     ai: 'drill',
-    modelKind: 'boss',
-    vehKey: 'driller',
-    radius: 1.8,
     wantDist: 3,
     speedMul: 1.2,
     turnRate: 3,
     intro: '鑽頭採礦機：貼身的鑽擊衝擊很大，用 QB 拉開距離',
-    gen: () => ({ ...HEAVY }),
+    // 組合機體（data/foe-mix.js）：四足砲車，主砲換成鑽頭
+    ...mixfoe({ ...HEAVY }, { legs: 'quadcart', core: 'quadcart', arms: 'none', headAlt: 'drill' }),
   },
   cart: {
     theme: 'desert',

@@ -46,6 +46,11 @@ export const WEAK_OF = {
   mt_dome: ['rad'],
   tank: ['thr', 'sen'],
   strider: ['rad', 'sen'],
+  siege: ['rad', 'ammo'],
+  qtank: ['thr', 'sen'],
+  scout: ['sen'],
+  patrol3: ['thr'],
+  cmdcar: ['thr', 'sen'],
   turret: ['ammo', 'rad'],
   heli: ['rad', 'ammo'],
   // 重裝機甲 MAULER：背後的背包推進器；砲擊與導彈型是彈藥箱
