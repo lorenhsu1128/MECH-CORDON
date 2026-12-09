@@ -1082,7 +1082,7 @@ export const PALETTES = {
 for (const [k, n] of Object.entries(BEAST_PALS)) PALETTES['beast_' + k] = beastPal(n);
 // 重裝機甲 MAULER 的五種變化型（data/enemies.js 的 mauler_*）：突擊＝鐵灰藍、砲擊＝沙黃、格鬥＝暗紅、光束＝白與青、導彈＝橄欖綠
 Object.assign(PALETTES, {
-  // 迷彩機型 trooper（暫時：模型庫的暫時分類）：來源 GLB 原本的外觀——橄欖綠的裝甲、灰色的肩甲塊、黑色的關節、紅色的頭罩
+  // 迷彩機型 trooper（暫時：模型庫的暫時分類）：橄欖綠的裝甲（整台同一個色系）、黑色的關節、紅色的頭罩後半
   trooper: {
     main: 0x6b6a42,
     main2: 0x54532f,

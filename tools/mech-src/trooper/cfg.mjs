@@ -96,7 +96,8 @@ export function fallback(x, y, z) {
   if (y < 0.165) return 'pelvis';
   return 'core';
 }
-// 色槽：迷彩的橄欖色＝main、灰色的裝甲（肩甲塊、頭罩、胸）＝sub、黑的＝joint、紅與亮黃（燈）＝acc
+// 色槽（2026-12-09 使用者定案：身體的裝甲都是單一色系）：裝甲一律 main（下半身的橄欖迷彩、上半身原本灰色的肩甲塊、頭罩、胸甲），
+// 黑的（關節、手、腳掌、背包、裝甲之間的凹處）＝joint、紅與亮黃（頭罩的後半、燈）＝acc；不用 sub
 export function slotOf(c, p) {
   const mx = Math.max(...c),
     mn = Math.min(...c);
@@ -105,15 +106,16 @@ export function slotOf(c, p) {
   if (c[0] > c[1] * 1.5 && c[0] > 60) return 3; // 紅
   if (lum > 0.55 && c[0] > c[2] * 1.15) return 3; // 亮黃（燈、標示）
   if (p[1] < -0.44) return 2; // 腳掌整個是黑的
-  if (Math.abs(p[0]) > 0.14 && p[1] > 0.213) return 1; // 肩甲塊整個是灰的（底下與正面的暗塊是烘進去的陰影）
-  const gray = lum >= 0.17 ? 1 : 2;
+  if (Math.abs(p[0]) > 0.14 && p[1] > 0.213) return 0; // 肩甲塊整個是裝甲（底下與正面的暗塊是烘進去的陰影）
+  if (p[1] > 0.165) return lum >= UP_LUM ? 0 : 2; // 上半身的裝甲在貼圖上是深灰的：比下半身暗也算裝甲
   if (lum < 0.07) return 2;
-  if (c[0] >= c[2] * 1.13 && sat >= 0.15) return p[1] > 0.2 ? gray : 0; // 橄欖（胸口以上沒有迷彩：那裡偏黃的是糊掉的反光）
-  return gray;
+  if (c[0] >= c[2] * 1.13 && sat >= 0.15) return 0; // 橄欖
+  return lum >= 0.17 ? 0 : 2;
 }
+const UP_LUM = 0.1;
 // 貼圖很糊（烘進去的陰影、迷彩的花紋）：分好的色槽再和附近的面投票，只留大塊的分色
 export const SLOT_SMOOTH = { r: 0.024, rounds: 4, keep: [3] };
-// 預覽用的顏色：接近原本的外觀（橄欖、灰、黑、紅）
+// 預覽用的顏色（橄欖、灰（沒用到）、黑、紅）
 export const SLOT_COL = [
   [0.42, 0.42, 0.26],
   [0.45, 0.47, 0.47],
