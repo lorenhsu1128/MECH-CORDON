@@ -546,6 +546,7 @@ Object.assign(MechEntity.prototype, {
     };
     switch (this.ai) {
       case 'riveter':
+        if (!m.ant) break; // 三足的機體（外殼）：沒有舊模型的天線、彈鼓、槍
         walk();
         m.ant.rotation.y += dt * 1.4;
         m.muzzleM.emissiveIntensity = v === 1 ? 0.5 + 3 * this.b2w : v === 2 ? 4 : 0.3;
@@ -557,6 +558,11 @@ Object.assign(MechEntity.prototype, {
         );
         break;
       case 'welder': {
+        // 三足的機體（外殼）：沒有舊模型的面罩、手臂、線圈，只畫電弧
+        if (!m.mask) {
+          this.arcFx_b2(v === 2 && this.bx && !this.dead ? this.game.entById(this.bx[0]) : null);
+          break;
+        }
         walk();
         m.mask.rotation.x = lerp(m.mask.rotation.x, v ? 0.5 : 0, Math.min(1, dt * 8));
         m.arm.rotation.x =

@@ -3881,6 +3881,150 @@ async function testCart(browser, base) {
   }
   await ctx.close();
 }
+// 各地圖專屬的步行機與作業機換成三足的機體（外殼 trike，data/foe-trike.js）：9 種各自的配色與左右／上方的配件、
+// 三隻腳（後面中央的是輪子）、各自的行為跑一段時間不出錯
+async function testTrike(browser, base) {
+  console.log('步行機與作業機：三足機的外殼、左右與上方的配件、後輪');
+  const { ctx, page } = await newPage(browser, 'trike');
+  await page.goto(base + '?test');
+  check(await waitVisible(page, 'title'), '標題畫面顯示');
+  await newCareer(page);
+  await page.waitForFunction(() => window.__game.state === 'garage');
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.save.level = 2;
+    g.startMission();
+  });
+  await page.waitForFunction(() => {
+    const g = window.__game;
+    return g.state === 'play' && g.player && g.warmWorld === g.world && !g.warmBusy;
+  });
+  await freezeLoop(page);
+  const KS = ['scav', 'forklift', 'sprayer', 'lurker', 'spacemt', 'riveter', 'welder', 'heatguard', 'vacuum'];
+  const v = await page.evaluate((KS) => {
+    const g = window.__game;
+    for (const e of g.enemies) e.cleanup();
+    g.enemies = [];
+    g.waves = [];
+    g.wavePend = null;
+    g.encGroups = null;
+    g.guardPend = null;
+    const p = g.player;
+    p.hp = p.maxHp = 1e8;
+    const out = [];
+    KS.forEach((k, i) => {
+      const at = p.pos.clone().add(new THREE.Vector3(((i % 5) - 2) * 10, 0, -14 - Math.floor(i / 5) * 12));
+      at.y = g.world.groundAt(at.x, at.z, 999);
+      const n0 = g.enemies.length;
+      g.spawnType(k, 1, 1, at, 1);
+      const e = g.enemies[n0];
+      const rec = g.net && g.net.spawnReg ? g.net.spawnReg[e.id] : null;
+      const A = e.model.arms,
+        L = e.model.legs;
+      e.mesh.updateMatrixWorld(true);
+      const bx = new THREE.Box3().setFromObject(e.mesh);
+      const W = e.weapons;
+      out.push({
+        k,
+        name: e.name,
+        shell: e.opts.shell,
+        sh: rec ? rec.sh : undefined,
+        side: JSON.stringify(e.opts.shellSide || {}),
+        shs: rec ? JSON.stringify(rec.shs || {}) : undefined,
+        veh: !!e.model.vehicle,
+        legs: L.length,
+        wheel: L.filter((q) => q.wheel > 0).length,
+        roll: L.every((q) => q.roll),
+        sideMount: !!(A.r.sideMount && A.l.sideMount),
+        w: [W.rarm.def.id, W.larm.def.id, W.rback.def.id, W.lback.def.id].join(','),
+        pal: e.opts.palKey,
+        h: e.flying ? 5 : +(bx.max.y - e.pos.y).toFixed(1),
+        fly: !!e.flying,
+      });
+    });
+    window.__tk = g.enemies.slice();
+    return out;
+  }, KS);
+  check(
+    v.length === 9 && v.every((x) => x.shell === 'trike' && x.sh === 'trike' && !x.veh && x.sideMount),
+    `9 種步行機／作業機都用三足機的外殼（${v.map((x) => x.name).join('、')}）`,
+  );
+  check(
+    v.every((x) => x.legs === 3 && x.wheel === 1 && x.roll),
+    '三隻腳：前面兩隻＋後面中央帶輪子的一隻，靠輪子滾動',
+  );
+  check(
+    v.every((x) => x.side === x.shs) && new Set(v.map((x) => x.pal)).size === 9,
+    `各自的配色（${v.map((x) => x.pal).join(' ')}），左右的設備生成紀錄也帶`,
+  );
+  const by = Object.fromEntries(v.map((x) => [x.k, x]));
+  check(
+    by.lurker.w === 'w_sg,w_none,bw_none,bw_none' &&
+      by.spacemt.w === 'w_rifle,w_none,bw_ms,bw_none' &&
+      by.scav.w === 'w_mg,w_none,bw_gr,bw_none' &&
+      by.heatguard.w === 'w_mg,w_none,bw_gat,bw_none' &&
+      by.vacuum.w === 'w_lr,w_none,bw_none,bw_none',
+    `配件：左右是手上的武器、上方是肩上的武器（${v.map((x) => x.k + '：' + x.w).join('｜')}）`,
+  );
+  check(
+    v.every((x) => x.h > 4.2 && x.h < 7.5) && by.vacuum.fly,
+    `高度（含上方的配件）${v.map((x) => x.h).join('／')} m；真空作業機照舊懸浮`,
+  );
+  // 截圖：先停住 AI 等橫幅與過關條件收起
+  await page.evaluate(() => {
+    const ai = window.__tk.map((e) => e.updateAI);
+    for (const e of window.__tk) e.updateAI = () => {};
+    window.__pump(10);
+    window.__tk.forEach((e, i) => (e.updateAI = ai[i]));
+  });
+  await page.screenshot({ path: 'test-results/trike.png' });
+  const run = await page.evaluate(() => {
+    const g = window.__game,
+      p = g.player;
+    const hp0 = p.hp;
+    let err = '';
+    // 後輪：直走一段，輪子有轉
+    const e0 = window.__tk.find((e) => e.etype === 'lurker');
+    const wl = e0.model.legs.find((q) => q.wheel > 0);
+    const a0 = wl.foot.rotation.x;
+    try {
+      for (let i = 0; i < 40; i++) window.__pump(0.5);
+    } catch (e) {
+      err = String(e && e.stack ? e.stack : e).slice(0, 300);
+    }
+    const alive = window.__tk.filter((e) => !e.dead && !e.gone);
+    const ok = alive.every((e) => [e.pos.x, e.pos.y, e.pos.z, e.yaw].every(Number.isFinite));
+    const spun = window.__tk.filter((e) => {
+      const q = e.model.legs.find((z) => z.wheel > 0);
+      return q && Math.abs(q.foot.rotation.x) > 0.5;
+    }).length;
+    const e = alive[0];
+    if (e) e.takeDamage(1e9, 0, p, e.pos.clone());
+    window.__pump(2);
+    return { err, ok, alive: alive.length, spun, a0, dmg: Math.round(hp0 - p.hp), dead: !e || e.dead };
+  });
+  check(!run.err && run.ok, `交戰 20 秒沒有出錯（還活著 ${run.alive} 台；${run.err}）`);
+  check(run.spun >= 3, `移動時後輪跟著轉（${run.spun} 台的輪子轉過）`);
+  check(run.dmg > 0, `玩家受到 ${run.dmg} 傷害`);
+  check(run.dead, '擊破一台');
+  await thawLoop(page);
+  if (fs.existsSync(LIBRARY)) {
+    await page.goto(base + 'model-library.html?test#mech/foe_welder');
+    await page.waitForFunction(
+      () => window.__inspect && window.__inspect.bodyRig && window.__inspect.bodyRig(),
+      null,
+      { timeout: 30000 },
+    );
+    await wait(800);
+    const lib = await page.evaluate(() => {
+      const rig = window.__inspect.bodyRig();
+      return { legs: rig.legs.length, side: !!rig.arms.r.sideMount };
+    });
+    check(lib.legs === 3 && lib.side, '模型庫的完整機甲：電焊步行機（三足、左右的掛點）');
+    await page.screenshot({ path: 'test-results/trike-library.png' });
+  }
+  await ctx.close();
+}
 // 無人機換成四足的小型機（外殼 quaddrone，data/foe-drone.js）：12 種各自的配色與兩側的武器／設備、照舊在空中飛、
 // 各自的行為跑一段時間不出錯
 async function testQdrone(browser, base) {
@@ -23704,8 +23848,9 @@ async function testVolcano(browser, base) {
   const F = r.foes;
   for (const k in F)
     check(
-      // 熔岩潛行無人機換成四足小型機的外殼：和重裝 MT 一樣是機甲
-      F[k].tris <= (k === 'heatguard' || k === 'magmadrone' ? MECH_FOE_TRI + 2000 : FOE_TRI) &&
+      // 熔岩潛行無人機換成四足小型機的外殼：和重裝 MT 一樣是機甲；耐熱重裝步行機＝三足機＋左右與上方三把配件（約 3.1 萬面）
+      F[k].tris <=
+        (k === 'heatguard' ? MECH_FOE_TRI + 8000 : k === 'magmadrone' ? MECH_FOE_TRI + 2000 : FOE_TRI) &&
         (F[k].dmg || k === 'heatguard' || k === 'magmadrone'),
       `${k}：模型 ${F[k].tris} 面、有受損資料（重裝 MT 用機甲共用的）；狀態 ${F[k].vis}；傷害 ${F[k].hurt}`,
     );
@@ -33479,7 +33624,7 @@ async function testHitReact(browser, base) {
   await fast(false);
   check(
     // 七種車換成砲車的外殼（機甲）之後不在這張表裡
-    !fr.noTable.length && !fr.bad.length && fr.ok === fr.n && fr.n >= 36,
+    !fr.noTable.length && !fr.bad.length && fr.ok === fr.n && fr.n >= 30,
     `專屬敵人 ${fr.ok}／${fr.n} 種：整台與零件各自的受擊動作、結束後歸零${fr.noTable.length ? '；沒有表 ' + fr.noTable.join(' ') : ''}${fr.bad.length ? '；' + fr.bad.join('、') : ''}`,
   );
   // 第 5 期：屬性反應、弱點、蓄力強力彈、客機的幅度
@@ -36913,7 +37058,7 @@ async function testFoeModelsD1(browser, base) {
     // 炸藥礦車改用四足砲車的外殼（testCart 檢查）
     ['drill', 'junk', 'burrow'], // 結晶寄生無人機、沙暴干擾機改用四足小型機的外殼（testQdrone）
     // 壩頂巡邏砲車改用四足砲車的外殼（testCart 檢查），這裡只看程式模型的
-    ['forklift', 'gategun', 'gunboat', 'sprayer', 'crane'],
+    ['gategun', 'gunboat', 'crane'], // 叉架、汙染噴射步行機改用三足機的外殼（testTrike）
   ];
   for (let gi = 0; gi < groups.length; gi++) {
     const res = await page.evaluate(
@@ -36978,16 +37123,13 @@ async function testFoeModelsD2(browser, base) {
   fs.mkdirSync(dir, { recursive: true });
   // [主題, 種類, 預警／攻擊的旗標（FB_D2：16 開火、32 預警、64 攻擊；試車台用低位 2＝噴火）, 離地高度]
   const LIST = [
-    ['snow', 'lurker', 48, 0],
     ['institute', 'blob', 32, 0],
     ['institute', 'chimera', 32, 0],
     ['institute', 'laserpost', 32, 0],
     ['grid086', 'crawler', 48, 0],
     ['grid086', 'underturret', 16, 3],
     ['spaceport', 'testrig', 2, 0],
-    ['spaceport', 'spacemt', 16, 0],
     ['xylem', 'flak', 112, 0],
-    ['orbit', 'vacuum', 16, 3],
     ['orbit', 'marker', 32, 4],
   ];
   let theme = '';
@@ -40637,6 +40779,7 @@ const STEPS = [
   ['testCart', (c) => testCart(c.browser, c.base)], // 各地圖專屬的砲車換成四足的砲車（可以換的主砲）
   ['testHexcart', (c) => testHexcart(c.browser, c.base)], // 六足的砲車（外殼 hexcart：六隻腳、蠍型機獸式的步態）
   ['testQdrone', (c) => testQdrone(c.browser, c.base)], // 無人機換成四足的小型機（兩側的武器與設備、照舊飛行）
+  ['testTrike', (c) => testTrike(c.browser, c.base)], // 步行機與作業機換成三足的機體（左右與上方的配件、後輪）
   ['testViewTr', (c) => testViewTr(c.browser, c.base)], // 視角切換（game/view-tr.js）
   ['testMaps', (c) => testMaps(c.browser, c.base + '?test')],
   ['testDestruct', (c) => testDestruct(c.browser, c.base + '?test')],

@@ -1,6 +1,7 @@
 // 地圖專屬敵人（E1 組）：火山熔爐帶（主線第 7 章；docs/campaign-expansion-design.md 第 10 節）。欄位同 data/foes.js 的 FOES。
 // 行為在 entities/mech-foe-e1.js，模型在 render/foe-models-e1.js。res＝[實彈, 爆發, 能量] 的額外減傷（−0.25＝弱點）。
 
+import { trike } from './foe-trike.js';
 import { qdrone } from './foe-drone.js';
 const HEAVY = {
   head: 'h_hv',
@@ -60,19 +61,18 @@ export const FOES_E1 = {
     cost: 2.5,
     max: 3,
     name: '耐熱重裝步行機',
-    pal: 'mt',
-    scale: 1.05,
+    pal: 'tk_heat',
     hpMul: 0.9,
     dmgMul: 0.8,
     stabMul: 1.6,
     ai: 'heatguard',
-    radius: 1.6,
     wantDist: 10,
     speedMul: 0.85,
     res: [0.2, 0, -0.25],
     intro:
       '耐熱重裝步行機：踩熔岩不會受傷，貼近用火焰噴射器燒你；噴完會過熱一下——這時打它最痛，能量武器特別有效',
-    gen: () => ({ ...MID, rarm: 'w_mg' }),
+    // 三足的機體：右側原本的機槍、左側火焰噴射器、上方加特林
+    ...trike({ ...MID }, { r: 'w_mg', sides: { l: 'flame' }, top: 'bw_gat' }),
   },
   magmadrone: {
     theme: 'volcano',

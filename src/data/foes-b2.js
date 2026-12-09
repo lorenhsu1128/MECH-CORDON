@@ -2,6 +2,7 @@
 // 欄位同 data/foes.js 的 FOES（由 FOES 尾端展開登記）；行為在 entities/mech-foe-b2.js，模型在 render/foe-models-b2.js。
 // res＝[實彈, 爆發, 能量] 的額外減傷（−0.25 弱點、＋0.2 抗性，data/attrs.js）。
 
+import { trike } from './foe-trike.js';
 import { qdrone } from './foe-drone.js';
 import { cart } from './foe-cart.js';
 
@@ -26,15 +27,11 @@ export const FOES_b2 = {
     foe: 'riveter',
     cost: 1.5,
     name: '鉚釘槍步行機',
-    pal: 'yard',
-    scale: 1,
+    pal: 'tk_rivet',
     hpMul: 0.45,
     dmgMul: 0.6,
     stabMul: 1,
     ai: 'riveter',
-    modelKind: 'boss',
-    vehKey: 'riveter',
-    radius: 1.4,
     wantDist: 18,
     group: 2,
     speedMul: 0.9,
@@ -42,29 +39,27 @@ export const FOES_b2 = {
     res: [0.2, 0, -0.25],
     intro:
       '鉚釘槍步行機：槍口亮橘光後射出黏性鉚釘，黏上 3 秒後爆炸——看到瞄準線就 QB 閃開，黏上了連按兩次 QB 甩掉',
-    gen: () => ({ ...BASE }),
+    // 三足的機體：兩側是鉚釘槍
+    ...trike({ ...BASE }, { sides: { r: 'rivet', l: 'rivet' } }),
   },
   welder: {
     theme: 'industrial',
     foe: 'welder',
     cost: 1.5,
     name: '電焊步行機',
-    pal: 'yard',
-    scale: 1,
+    pal: 'tk_weld',
     hpMul: 0.5,
     dmgMul: 0.6,
     stabMul: 0.9,
     ai: 'welder',
-    modelKind: 'boss',
-    vehKey: 'welder',
-    radius: 1.4,
     wantDist: 6,
     group: 2,
     speedMul: 1.15,
     turnRate: 4,
     res: [0, -0.25, 0.2],
     intro: '電焊步行機：貼近後焊槍亮起藍光，電弧連上就會吸走 EN——拉開 12 m 以上電弧就斷，爆發武器特別有效',
-    gen: () => ({ ...BASE }),
+    // 三足的機體：兩側是電焊的焊槍
+    ...trike({ ...BASE }, { sides: { r: 'weld', l: 'weld' } }),
   },
   // ---- 階梯水壩 ----
   watercannon: {

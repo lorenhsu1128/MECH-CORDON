@@ -82,15 +82,12 @@ import { p_tmp_quaddrone_br_qfootPrims } from './tmp_quaddrone_br_qfoot.js';
 import { TMP_TRIKE_JOINTS } from './tmp_trike_joints.js';
 import { p_tmp_trike_bodyPrims } from './tmp_trike_body.js';
 import { p_tmp_trike_headPrims } from './tmp_trike_head.js';
-import { p_tmp_trike_r_upperPrims } from './tmp_trike_r_upper.js';
-import { p_tmp_trike_r_forePrims } from './tmp_trike_r_fore.js';
-import { p_tmp_trike_r_handPrims } from './tmp_trike_r_hand.js';
 import { p_tmp_trike_fr_thighPrims } from './tmp_trike_fr_thigh.js';
 import { p_tmp_trike_fr_qshinPrims } from './tmp_trike_fr_qshin.js';
 import { p_tmp_trike_fr_qfootPrims } from './tmp_trike_fr_qfoot.js';
 import { p_tmp_trike_c_thighPrims } from './tmp_trike_c_thigh.js';
 import { p_tmp_trike_c_shinPrims } from './tmp_trike_c_shin.js';
-import { p_tmp_trike_c_footPrims } from './tmp_trike_c_foot.js';
+import { p_trike_wheelPrims } from './trike_wheel.js';
 import { EYE_COLS, withEyes } from './head_eyes.js';
 import { FOOT_EXTRA, FOOT_WHEELS, mirrorWheels, stripWheels } from './foot_wheels.js';
 import { p_head_h_spdPrims, p_head_h_spdCols } from './head_h_spd.js';
@@ -508,8 +505,10 @@ export const PROC_SHELLS = {
     },
   ),
   // 三足的機體（tools/mech-src/trike）：前面兩隻腳（四足骨架的前腳；後腳是空的）＋後面中央一隻帶雙輪的腳
-  // （tri：buildMech 另外建，鍵 bc_；wheelR＝輪子的半徑，滾動時轉腳掌）、根＝機身（腳接在它上面）、核心是空的、
-  // 頭＝方盒形的頭、手臂＝前下方的兩隻小手。暫時：只在模型庫的暫時分類，等使用者檢查
+  // （tri：buildMech 另外建，鍵 bc_；wheelR＝輪子的半徑，滾動時轉腳掌；輪子是手寫的旋轉體 trike_wheel.js）、
+  // 根＝機身（腳接在它上面；前下方的兩隻小手也在機身上）、核心是空的、頭＝方盒形的頭。
+  // 配件：身體左右＝手臂的位置（sideMount：手上的武器掛在頭的兩側、朝正前方；opts.shellSide 換成設備）、
+  // 上方＝肩上武器的位置（後面艙體的頂上）。各地圖專屬的步行機與作業機的外觀（data/foe-trike.js）
   trike: shell(
     {
       body: p_tmp_trike_bodyPrims,
@@ -517,12 +516,12 @@ export const PROC_SHELLS = {
       head: p_tmp_trike_headPrims,
       bc_thigh: p_tmp_trike_c_thighPrims,
       bc_qshin: p_tmp_trike_c_shinPrims,
-      bc_qfoot: p_tmp_trike_c_footPrims,
+      bc_qfoot: p_trike_wheelPrims,
     },
     {
-      upper: p_tmp_trike_r_upperPrims,
-      fore: p_tmp_trike_r_forePrims,
-      hand: p_tmp_trike_r_handPrims,
+      upper: [],
+      fore: [],
+      hand: [],
       fr_thigh: p_tmp_trike_fr_thighPrims,
       fr_qshin: p_tmp_trike_fr_qshinPrims,
       fr_qfoot: p_tmp_trike_fr_qfootPrims,
@@ -531,6 +530,18 @@ export const PROC_SHELLS = {
       br_qfoot: [],
     },
     TMP_TRIKE_JOINTS,
-    { tri: { wheelR: 0.955 } },
+    {
+      tri: { wheelR: 0.955 },
+      sideMount: true,
+      // 身體左右換成的設備（data/foe-trike.js 的 sides；{ slot＝現成的程式模型, scale }）
+      sides: {
+        weld: { slot: 'weapon/w_emp/r', scale: 1.2 }, // 電焊步行機：電焊的焊槍
+        rivet: { slot: 'weapon/w_pile/r', scale: 1.1 }, // 鉚釘槍步行機：鉚釘槍
+        spray: { slot: 'weapon/w_bz/r', scale: 1.1 }, // 汙染噴射步行機：噴射筒
+        fork: { slot: 'back/bw_sh/r', scale: 1.1 }, // 叉架步行機：叉架
+        flame: { slot: 'weapon/w_lsg/r', scale: 1.2 }, // 耐熱重裝步行機：火焰噴射器
+        claw: { slot: 'weapon/w_claw/r', scale: 1.2 }, // 拾荒步行機：破碎爪
+      },
+    },
   ),
 };

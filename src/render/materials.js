@@ -1105,6 +1105,17 @@ Object.assign(PALETTES, {
   gw_cmd: gw(0x2e3036, 0xe8b830, 0x15161a),
   // 三足的機體 trike（暫時：模型庫的暫時分類）：來源 GLB 原本的外觀——白色的裝甲、深色的輪胎與管線、紅色的警示條紋
   tk_a: gw(0xa9aba6, 0xd83020, 0x1c1d20),
+  // 三足機換掉的步行機與作業機，各自的配色（data/foe-trike.js）：拾荒（廢鐵棕）、叉架（工地黃）、鉚釘槍（橘）、電焊（鋼藍）、
+  // 汙染噴射（毒綠）、雪中潛伏（冷灰）、舊式宇宙用（米白橘）、真空作業（藍灰）、耐熱重裝（暗紅）
+  tk_scav: gw(0x7a5a40, 0xffb020, 0x241e1a),
+  tk_yard: gw(0xb0922c, 0xff5020, 0x24221a),
+  tk_rivet: gw(0xb0622a, 0xffd020, 0x241c16),
+  tk_weld: gw(0x486888, 0x60e0ff, 0x161c24),
+  tk_toxic: gw(0x58783a, 0xb0ff40, 0x161c14),
+  tk_snow: gw(0xaab4bc, 0x6fc0e8, 0x38404a),
+  tk_space: gw(0xa29e94, 0xff6a20, 0x26241f),
+  tk_orbit: gw(0x8e9aac, 0x60c8ff, 0x1c2028),
+  tk_heat: gw(0x6a3a30, 0xff6a10, 0x1a1210),
   // 四足的小型機 quaddrone（暫時：模型庫的暫時分類）：來源 GLB 原本的外觀——灰色的裝甲、黑色的機械結構、黃色的警示
   qd_a: gw(0x70747a, 0xe8b818, 0x17181b),
   // 各種無人機（data/foe-drone.js）：偵察機、導彈（紅）、布雷（暗黃）、修理（白綠）、沙暴干擾機（沙色）、結晶寄生（紫）、
@@ -1281,7 +1292,8 @@ for (const k of ['a', 'b', 'c', 'd']) RIVAL_PALS.add(PALETTES['qc_' + k]);
 for (const k of ['a', 'tank', 'dam', 'water', 'rust']) RIVAL_PALS.add(PALETTES['hk_' + k]);
 for (const k of 'a scout swarm mine repair sand crystal eel net blade ram ark magma'.split(' '))
   RIVAL_PALS.add(PALETTES['qd_' + k]);
-RIVAL_PALS.add(PALETTES.tk_a);
+for (const k of 'a scav yard rivet weld toxic snow space orbit heat'.split(' '))
+  RIVAL_PALS.add(PALETTES['tk_' + k]);
 for (const k of ['a', 'dam', 'water', 'snow', 'rust', 'ash', 'fuel', 'bomb'])
   RIVAL_PALS.add(PALETTES['qk_' + k]);
 for (const k of ['mt', 'mth', 'shot', 'gren', 'shield', 'mortar', 'stomp', 'cmd'])

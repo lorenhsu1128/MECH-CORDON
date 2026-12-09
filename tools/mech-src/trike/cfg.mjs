@@ -16,9 +16,11 @@ export const GROUND = -0.45; // 腳底
 export const JOINTS = {
   neck: [0, 0.222, 0.12],
   waist: [0, 0.0, 0.11],
-  shoulder: [-0.05, 0.0, 0.12],
-  elbow: [-0.05, -0.1, 0.25],
-  wrist: [-0.05, -0.1, 0.385],
+  // 手臂＝身體左右掛配件的位置（頭的兩側、肩上方塊的上面；上臂、前臂、手都是空的區塊：外殼的 sideMount）。
+  // 機身前下方的兩隻小手留在機身上（不另外切）
+  shoulder: [-0.2, 0.28, 0.12],
+  elbow: [-0.2, 0.28, 0.13],
+  wrist: [-0.2, 0.28, 0.14],
   hip_f: [-0.12, 0.15, 0.14],
   knee_f: [-0.19, 0.02, 0.13],
   ankle_f: [-0.33, -0.385, 0.38],
@@ -37,19 +39,9 @@ const Y_HIP_C = 0.03, // 後腳吊在艙體底下
   Z_REAR = 0.03; // 後腳在這之後
 const Y_WHEEL = -0.27,
   Z_WHEEL = -0.235;
-// 小手：機身前下方
-const inArm = (x, y, z) => x > -0.095 && z > 0.06 && y < 0.0 && y > -0.25;
 const inRear = (x, y, z) => x > -0.1 && z < Z_REAR && y < Y_HIP_C;
 const inLegF = (x) => x < X_LEG;
 const inWheel = (x, y, z) => inRear(x, y, z) && y < Y_WHEEL && z < Z_WHEEL;
-// 手肘：垂直於上臂方向的面；手腕：垂直的面
-const NE = (() => {
-  const d = [0, -0.1, 0.13],
-    l = Math.hypot(...d);
-  return d.map((v) => v / l);
-})();
-const DE = NE[1] * -0.1 + NE[2] * 0.25;
-const Z_WRIST = 0.385;
 export const CUTS = [
   // ── 頭 ──
   // 頭的底面；後面艙體的頂（z −0.09 以後）比這個面高一點，不切
@@ -63,15 +55,6 @@ export const CUTS = [
   { name: 'hipF', n: [1, 0, 0], d: X_LEG, where: () => true },
   { name: 'kneeF', n: [0, 1, 0], d: Y_KNEE_F, where: (x) => inLegF(x) },
   { name: 'ankleF', n: [0, 1, 0], d: Y_ANKLE_F, where: (x) => inLegF(x) },
-  // ── 小手 ──
-  {
-    name: 'shoulder',
-    n: [0, 1, 0],
-    d: 0.0,
-    where: (x, y, z) => x > -0.095 && z > 0.06 && z < 0.3 && y > -0.05 && y < 0.05,
-  },
-  { name: 'elbow', n: NE, d: DE, where: inArm },
-  { name: 'wrist', n: [0, 0, 1], d: Z_WRIST, where: inArm },
   // ── 後腳（中央）──
   {
     name: 'hipC',
@@ -87,9 +70,6 @@ export const CUTS = [
 export const SEEDS = {
   head: [[-0.03, 0.33, 0.15]],
   body: [[-0.03, 0.12, 0.0]],
-  upper: [[-0.05, -0.05, 0.18]],
-  fore: [[-0.05, -0.1, 0.32]],
-  hand: [[-0.05, -0.1, 0.42]],
   f_thigh: [[-0.22, 0.16, 0.2]],
   f_shin: [[-0.28, -0.2, 0.3]],
   f_foot: [[-0.33, -0.4, 0.38]],
@@ -103,7 +83,6 @@ export function fallback(x, y, z) {
   if (x > -0.1 && y > Y_NECK && z > -0.09) return 'head';
   if (inWheel(x, y, z)) return 'c_foot';
   if (inRear(x, y, z)) return y > -0.11 && z > -0.2 ? 'c_thigh' : 'c_shin';
-  if (inArm(x, y, z)) return z > Z_WRIST ? 'hand' : NE[1] * y + NE[2] * z > DE ? 'fore' : 'upper';
   return 'body';
 }
 // 色槽（使用者的定案：身體的裝甲都是單一色系）：白色的裝甲＝main、深色的輪胎、管線、窗＝joint、紅白的警示條紋＝acc
@@ -121,12 +100,12 @@ export const SLOT_COL = [
 ];
 // 區塊：central＝左右對稱的中央區塊；empty＝空的
 export const PIECES = {
-  body: { central: true, origin: [0, GROUND, 0], tris: 5200 },
+  body: { central: true, origin: [0, GROUND, 0], tris: 6000 },
   core: { empty: true, origin: 'waist' },
   head: { central: true, origin: 'neck', tris: 1600 },
-  upper: { origin: 'shoulder', tris: 400 },
-  fore: { origin: 'elbow', tris: 400 },
-  hand: { origin: 'wrist', tris: 400 },
+  upper: { empty: true, origin: 'shoulder' },
+  fore: { empty: true, origin: 'elbow' },
+  hand: { empty: true, origin: 'wrist' },
   f_thigh: { key: 'fr_thigh', origin: 'hip_f', tris: 1600 },
   f_shin: { key: 'fr_qshin', origin: 'knee_f', tris: 2000 },
   f_foot: { key: 'fr_qfoot', origin: 'ankle_f', tris: 500 },
@@ -140,6 +119,6 @@ export const PIECES = {
 // 其他的連接點：背包座、肩上武器座、握點
 export const EXTRA = {
   backpack: [0, 0.15, -0.3],
-  back: [-0.1, 0.26, -0.15],
-  grip: { p: [0, 0, 0.3], r: [0, 0, 0] },
+  back: [-0.06, 0.235, -0.18], // 上方的配件：後面艙體的頂上（頭的後面）
+  grip: { p: [0, 0, 0], r: [0, 0, 0] }, // 左右的配件：槍管朝正前方
 };

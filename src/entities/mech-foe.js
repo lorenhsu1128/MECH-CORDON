@@ -1103,6 +1103,17 @@ Object.assign(MechEntity.prototype, {
     if (this.ai === 'specimen' && this.bossVis & 4 && Math.random() < 0.3)
       this.game.fx.spark(this.center().add(new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1))), 0xff3a30);
     if (this.model.wheel && this.bossVis & 1) this.model.wheel.rotation.x += 0.15; // 閘門砲台開閘前轉動捲揚輪
+    // 叉架步行機換成三足的機體（外殼）之後沒有舊模型的貨櫃：在機身前面（兩隻小手的位置）放一個
+    if (!this.model.crate && this.ai === 'forklift' && this.opts.shell) {
+      const c = new THREE.Mesh(
+        new THREE.BoxGeometry(3.4, 3.2, 4.6),
+        new THREE.MeshStandardMaterial({ color: 0x8a4a2a, roughness: 0.8, metalness: 0.2 }),
+      );
+      c.position.set(0, 3.4, -5.6);
+      c.castShadow = true;
+      this.model.group.add(c);
+      this.model.crate = c;
+    }
     if (this.model.crate) this.model.crate.visible = !!(this.bossVis & 1) && !this.dead; // 吊著／舉著的貨櫃
     if (this.model.animD1) this.foeAnimD1(dt);
   },

@@ -705,6 +705,18 @@ for (const [key, label, carrier, palKey = 'player', sc = 1] of [
     rback: 'bw_none',
     lback: 'bw_none',
   };
+  // 三足的機體：配件裝在身體左右（手上的武器）與上方（肩上的武器）；三隻腳靠輪子滾動
+  if (T.tri) {
+    mk('mech', '整台（沒有配件）', '三隻腳靠輪子滾動；下方的動作按鈕可以看目前的機甲動作', bare);
+    mk('armed', '整台（左右與上方的配件）', '右側機槍、左側雷射步槍、上方導彈莢艙與榴彈砲', {
+      ...bare,
+      rarm: 'w_mg',
+      larm: 'w_lr',
+      rback: 'bw_ms',
+      lback: 'bw_gr',
+    });
+    continue;
+  }
   // 兩側可以換的外殼（四足的小型機）：原本的莢艙、兩側換成武器（拿著武器的那一側莢艙不建，武器掛在那個位置）、
   // 一側武器一側設備、兩側都拆下來
   if (T.sideMount) {
@@ -749,11 +761,6 @@ for (const [key, label, carrier, palKey = 'player', sc = 1] of [
       rarm: T.armGun,
       larm: T.armGun,
     });
-    continue;
-  }
-  // 小手的外殼（三足的機體）：手很小，不列持武器的
-  if (T.tri) {
-    mk('mech', '整台', '前面的兩隻小手是手臂；三隻腳靠輪子滾動；下方的動作按鈕可以看目前的機甲動作', bare);
     continue;
   }
   mk('mech', '整台（空手）', '下方的動作按鈕可以看目前的機甲動作', bare);
@@ -1624,6 +1631,14 @@ const RETIRED = {
   'vehicle/foe_rammer': '衝撞無人機換成四足小型機（mech/foe_rammer）',
   'vehicle/foe_spotter': '艦橋觀測無人機換成四足小型機（mech/foe_spotter）',
   'vehicle/foe_magmadrone': '熔岩潛行無人機換成四足小型機（mech/foe_magmadrone）',
+  // 步行機與作業機換成三足的機體（data/foe-trike.js）
+  'vehicle/foe_forklift': '叉架步行機換成三足機（mech/foe_forklift）',
+  'vehicle/foe_sprayer': '汙染噴射步行機換成三足機（mech/foe_sprayer）',
+  'vehicle/foe_lurker': '雪中潛伏步行機換成三足機（mech/foe_lurker）',
+  'vehicle/foe_spacemt': '舊式宇宙用步行機換成三足機（mech/foe_spacemt）',
+  'vehicle/foe_riveter': '鉚釘槍步行機換成三足機（mech/foe_riveter）',
+  'vehicle/foe_welder': '電焊步行機換成三足機（mech/foe_welder）',
+  'vehicle/foe_vacuum': '真空作業機換成三足機（mech/foe_vacuum）',
 };
 for (const e of entries) {
   const k = Object.keys(RETIRED).find((id) => e.id === id || e.id.startsWith(id + '/'));
@@ -1638,6 +1653,7 @@ const SHELL_USE = {
   quadcart: '冰面滑行砲車、煙幕投射車、燃料洩漏車、炸藥礦車',
   hexcart: '裝甲車、壩頂巡邏砲車、高壓水砲車、魚叉拖車',
   quaddrone: '偵察機、導彈／布雷／修理無人機與各地圖專屬的無人機（共 12 種）',
+  trike: '各地圖專屬的步行機與作業機（共 9 種）',
 };
 for (const e of entries) {
   const m = /^temp\/([a-z0-9]+)_/.exec(e.id);

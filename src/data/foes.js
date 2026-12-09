@@ -6,6 +6,7 @@
 // 自由出擊的該主題地圖在主線遇過之後才會出現（save.story.foesSeen）。
 // 專屬 AC 是劇情角色：speaker＝通訊的說話者（data/story.js）、randomAsm＝每次出現的組裝不同、amphib＝兩棲（水中不減速）。
 
+import { trike } from './foe-trike.js';
 import { qdrone } from './foe-drone.js';
 import { cart } from './foe-cart.js';
 import { FOES_b1 } from './foes-b1.js';
@@ -50,8 +51,7 @@ export const FOES = {
     cost: 1.5,
     name: '拾荒步行機',
     res: [-0.25, 0, 0], // 輕裝的拼裝機體：實彈打穿
-    pal: 'scav',
-    scale: 0.85,
+    pal: 'tk_scav',
     hpMul: 0.3,
     dmgMul: 0.45,
     stabMul: 0.6,
@@ -60,7 +60,8 @@ export const FOES = {
     group: 3,
     speedMul: 1.15,
     intro: '拾荒步行機：會撿起被擊破同伴的零件變強，優先擊破落單的',
-    gen: () => ({ ...LIGHT, rarm: Math.random() < 0.5 ? 'w_mg' : 'w_sg' }),
+    // 三足的機體（data/foe-trike.js）：右側機槍、左側破碎爪、上方榴彈砲
+    ...trike({ ...LIGHT }, { r: 'w_mg', sides: { l: 'claw' }, top: 'bw_gr' }),
   },
   junk: {
     theme: 'wasteland',
@@ -112,21 +113,18 @@ export const FOES = {
     cost: 2,
     name: '叉架步行機',
     res: [0, 0, -0.25], // 外露的液壓與電路：能量
-    pal: 'yard',
-    scale: 1,
+    pal: 'tk_yard',
     hpMul: 0.6,
     dmgMul: 0.6,
     stabMul: 1.2,
     ai: 'forklift',
-    modelKind: 'boss',
-    vehKey: 'forklift',
-    radius: 1.8,
     wantDist: 10,
     group: 2,
     speedMul: 0.9,
     turnRate: 2.5,
     intro: '叉架步行機：舉著貨櫃當盾牌，正面打不太動——繞到側面、用近戰打掉貨櫃，或等它把貨櫃丟出來',
-    gen: () => ({ ...HEAVY, rarm: 'w_mg' }),
+    // 三足的機體：右側原本的機槍、左側叉架；舉著的貨櫃在機身前面（mech-foe.js）
+    ...trike({ ...HEAVY }, { r: 'w_mg', sides: { l: 'fork' } }),
   },
   // ---- 階梯水壩 ----
   gategun: {
@@ -197,20 +195,17 @@ export const FOES = {
     cost: 2,
     name: '汙染噴射步行機',
     res: [-0.25, 0, 0], // 背著藥劑槽：實彈打穿
-    pal: 'toxic',
-    scale: 1,
+    pal: 'tk_toxic',
     hpMul: 0.6,
     dmgMul: 0.6,
     stabMul: 1.1,
     ai: 'sprayer',
-    modelKind: 'boss',
-    vehKey: 'sprayer',
-    radius: 1.6,
     wantDist: 14,
     speedMul: 0.85,
     turnRate: 2.5,
     intro: '汙染噴射步行機：噴出的汙染液留下腐蝕區，站在裡面會持續損傷、BAL 也回復得很慢',
-    gen: () => ({ ...HEAVY, rarm: 'w_mg' }),
+    // 三足的機體：右側原本的機槍、左側噴射筒
+    ...trike({ ...HEAVY }, { r: 'w_mg', sides: { l: 'spray' } }),
   },
   // ---- 冰原 ----
   lurker: {
@@ -219,21 +214,18 @@ export const FOES = {
     cost: 2,
     name: '雪中潛伏步行機',
     res: [0, -0.25, 0], // 埋在雪裡：爆發把它炸出來
-    pal: 'snowcamo',
-    scale: 1,
+    pal: 'tk_snow',
     hpMul: 0.55,
     dmgMul: 0.7,
     stabMul: 1,
     ai: 'lurker',
-    modelKind: 'boss',
-    vehKey: 'lurker',
-    radius: 1.6,
     wantDist: 10,
     group: 2,
     speedMul: 1.1,
     turnRate: 3,
     intro: '雪中潛伏步行機：埋在雪裡看不到也鎖定不到，只有熱源的白煙——靠近 16 m 才會現身',
-    gen: () => ({ ...HEAVY, rarm: 'w_sg' }),
+    // 三足的機體：右側原本的霰彈槍
+    ...trike({ ...HEAVY }, { r: 'w_sg' }),
   },
   skater: {
     theme: 'snow',
@@ -395,21 +387,18 @@ export const FOES = {
     cost: 1.5,
     name: '舊式宇宙用步行機',
     res: [0, -0.25, 0], // 老舊的氣密外殼：爆發
-    pal: 'spacemt',
-    scale: 1,
+    pal: 'tk_space',
     hpMul: 0.4,
     dmgMul: 0.55,
     stabMul: 0.8,
     ai: 'hopper',
-    modelKind: 'boss',
-    vehKey: 'spacemt',
-    radius: 1.3,
     wantDist: 16,
     group: 2,
     speedMul: 1,
     turnRate: 3,
     intro: '舊式宇宙用步行機：為低重力設計，跳得高、滯空久，打的時候注意它的落點',
-    gen: () => ({ ...LIGHT, rarm: 'w_rifle' }),
+    // 三足的機體：右側原本的步槍、上方導彈莢艙
+    ...trike({ ...LIGHT }, { r: 'w_rifle', top: 'bw_ms' }),
   },
   // ---- 洋上都市 ----
   rammer: {
@@ -462,23 +451,20 @@ export const FOES = {
     cost: 1.5,
     name: '真空作業機',
     res: [0, 0, -0.25], // 無人作業機：能量
-    pal: 'orbitbot',
-    scale: 1,
+    pal: 'tk_orbit',
     hpMul: 0.4,
     dmgMul: 0.6,
     stabMul: 0.6,
     ai: 'vacuum',
     flying: true,
     hoverH: 7,
-    modelKind: 'boss',
-    vehKey: 'vacuum',
-    radius: 1.2,
     wantDist: 20,
     group: 2,
     speedMul: 1.1,
     turnRate: 4,
     intro: '真空作業機：全程懸浮，會忽高忽低地閃避——往它的移動方向預判',
-    gen: () => ({ ...LIGHT, rarm: 'w_lr' }),
+    // 三足的機體：右側原本的雷射步槍（照舊懸浮）
+    ...trike({ ...LIGHT }, { r: 'w_lr' }),
   },
   marker: {
     theme: 'orbit',
