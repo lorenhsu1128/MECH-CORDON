@@ -643,6 +643,8 @@ for (const [key, label, carrier, palKey = 'player', sc = 1] of [
   ['quadcannon', '四足砲擊機', { head: 'h_scan', core: 'c_std', arms: 'a_std', legs: 'l_qd' }, 'qc_a', 0.8],
   // 四足的砲車：骨架借四足的零件；區塊照建模尺寸（高 10 m），整台 ×0.6＝使用者指定的 6 m。沒有手臂；機身的主砲（頭）可以換
   ['quadcart', '四足砲車', { head: 'h_scan', core: 'c_std', arms: 'a_std', legs: 'l_qd' }, 'qk_a', 0.6],
+  // 六足的砲車：骨架借四足的零件（中間那一對腳是外殼自己多建的）；區塊照建模尺寸（高 10 m），整台 ×0.6＝使用者指定的 6 m
+  ['hexcart', '六足砲車', { head: 'h_scan', core: 'c_std', arms: 'a_std', legs: 'l_qd' }, 'hk_a', 0.6],
 ]) {
   const T = PROC_SHELLS[key];
   // o＝buildMech 另外的選項（shellHead：頭換掉或拆下來）

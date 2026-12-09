@@ -56,6 +56,19 @@ import { p_tmp_quadcart_fr_qfootPrims } from './tmp_quadcart_fr_qfoot.js';
 import { p_tmp_quadcart_br_thighPrims } from './tmp_quadcart_br_thigh.js';
 import { p_tmp_quadcart_br_qshinPrims } from './tmp_quadcart_br_qshin.js';
 import { p_tmp_quadcart_br_qfootPrims } from './tmp_quadcart_br_qfoot.js';
+import { TMP_HEXCART_JOINTS } from './tmp_hexcart_joints.js';
+import { p_tmp_hexcart_bodyPrims } from './tmp_hexcart_body.js';
+import { p_tmp_hexcart_corePrims } from './tmp_hexcart_core.js';
+import { p_tmp_hexcart_headPrims } from './tmp_hexcart_head.js';
+import { p_tmp_hexcart_fr_thighPrims } from './tmp_hexcart_fr_thigh.js';
+import { p_tmp_hexcart_fr_qshinPrims } from './tmp_hexcart_fr_qshin.js';
+import { p_tmp_hexcart_fr_qfootPrims } from './tmp_hexcart_fr_qfoot.js';
+import { p_tmp_hexcart_mr_thighPrims } from './tmp_hexcart_mr_thigh.js';
+import { p_tmp_hexcart_mr_qshinPrims } from './tmp_hexcart_mr_qshin.js';
+import { p_tmp_hexcart_mr_qfootPrims } from './tmp_hexcart_mr_qfoot.js';
+import { p_tmp_hexcart_br_thighPrims } from './tmp_hexcart_br_thigh.js';
+import { p_tmp_hexcart_br_qshinPrims } from './tmp_hexcart_br_qshin.js';
+import { p_tmp_hexcart_br_qfootPrims } from './tmp_hexcart_br_qfoot.js';
 import { EYE_COLS, withEyes } from './head_eyes.js';
 import { FOOT_EXTRA, FOOT_WHEELS, mirrorWheels, stripWheels } from './foot_wheels.js';
 import { p_head_h_spdPrims, p_head_h_spdCols } from './head_h_spd.js';
@@ -308,9 +321,9 @@ for (const k in WEAPONS) {
 const shell = (central, right, joints, extra = {}) => {
   const prims = { ...central };
   for (const k in right) {
-    const q = /^(f|b)r_/.test(k);
+    const q = /^(f|b|m)r_/.test(k); // 四足的右前／右後、六足的右中
     prims[q ? k : 'r_' + k] = right[k];
-    prims[q ? k.replace(/^(f|b)r_/, '$1l_') : 'l_' + k] = mirrorPrims(right[k]);
+    prims[q ? k.replace(/^(f|b|m)r_/, '$1l_') : 'l_' + k] = mirrorPrims(right[k]);
   }
   return { prims, joints, ...extra };
 };
@@ -405,5 +418,27 @@ export const PROC_SHELLS = {
         bomb: { slot: 'back/bw_ms8/r', scale: 1.2 }, // 炸藥礦車：一綑紅色彈頭的炸藥
       },
     },
+  ),
+  // 六足的砲車（tools/mech-src/hexcart）：六足（mid＝中間多一對腳，buildMech 另外建；步態照蠍型機獸）、沒有手臂、
+  // 核心＝砲塔、頭＝砲塔前面伸出來的主砲（可以換：heads，同四足的砲車）。
+  // 暫時：只在模型庫的暫時分類，等使用者檢查
+  hexcart: shell(
+    { body: p_tmp_hexcart_bodyPrims, core: p_tmp_hexcart_corePrims, head: p_tmp_hexcart_headPrims },
+    {
+      upper: [],
+      fore: [],
+      hand: [],
+      fr_thigh: p_tmp_hexcart_fr_thighPrims,
+      fr_qshin: p_tmp_hexcart_fr_qshinPrims,
+      fr_qfoot: p_tmp_hexcart_fr_qfootPrims,
+      mr_thigh: p_tmp_hexcart_mr_thighPrims,
+      mr_qshin: p_tmp_hexcart_mr_qshinPrims,
+      mr_qfoot: p_tmp_hexcart_mr_qfootPrims,
+      br_thigh: p_tmp_hexcart_br_thighPrims,
+      br_qshin: p_tmp_hexcart_br_qshinPrims,
+      br_qfoot: p_tmp_hexcart_br_qfootPrims,
+    },
+    TMP_HEXCART_JOINTS,
+    { headGun: 'lback', noArms: true, mid: true, heads: {} },
   ),
 };

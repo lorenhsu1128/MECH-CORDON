@@ -1103,6 +1103,8 @@ Object.assign(PALETTES, {
   gw_mortar: gw(0x76604a, 0x40c8f0),
   gw_stomp: gw(0x5c4c70, 0xff8a20),
   gw_cmd: gw(0x2e3036, 0xe8b830, 0x15161a),
+  // 六足的砲車 hexcart（暫時：模型庫的暫時分類）：來源 GLB 原本的外觀——深灰的裝甲（槍鐵灰）、更暗的機械結構
+  hk_a: gw(0x5a606a, 0xe0b020, 0x1e2024),
   // 四足的砲車 quadcart（各地圖專屬的砲車，data/foe-cart.js）：qk_a＝來源 GLB 原本的外觀（白色的裝甲、深灰的機械結構；
   // 模型庫的暫時分類），其他是各地圖的——水壩的混凝土灰綠、水砲車的藍灰、冰原的冷灰（純白會過曝）
   qk_a: gw(0xa9aba6, 0xe0b020, 0x2c2e33),
@@ -1253,6 +1255,7 @@ for (const k of Object.keys(BEAST_PALS)) RIVAL_PALS.add(PALETTES['beast_' + k]);
 for (const k of ['a', 'b', 'c', 'd', 'e']) RIVAL_PALS.add(PALETTES['mauler_' + k]);
 // 步兵機甲 HOPLITE、逆足的步行機（各種 MT）、步行砲台也一樣
 for (const k of ['a', 'b', 'c', 'd']) RIVAL_PALS.add(PALETTES['qc_' + k]);
+RIVAL_PALS.add(PALETTES.hk_a);
 for (const k of ['a', 'dam', 'water', 'snow', 'rust', 'ash', 'fuel', 'bomb'])
   RIVAL_PALS.add(PALETTES['qk_' + k]);
 for (const k of ['mt', 'mth', 'shot', 'gren', 'shield', 'mortar', 'stomp', 'cmd'])

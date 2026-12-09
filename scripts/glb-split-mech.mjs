@@ -549,6 +549,9 @@ const LABEL_COL = {
   b_thigh: [0.1, 0.5, 0.9],
   b_shin: [0.9, 0.4, 0.5],
   b_foot: [0.4, 0.7, 0.3],
+  m_thigh: [0.75, 0.9, 0.2],
+  m_shin: [0.5, 0.2, 0.8],
+  m_foot: [0.2, 0.45, 0.2],
   foot: [0.6, 0.6, 0.2],
   none: [0.35, 0.35, 0.35],
 };
@@ -885,7 +888,7 @@ if (!only) {
   const mir = (c) => ({ p: [-c.p[0], c.p[1], c.p[2]], r: [c.r[0], -c.r[1], -c.r[2]] });
   const extra = (piece, p, r = [0, 0, 0]) => ({ p: toPiece(P[piece], p).map(r4), r });
   const X = cfg.EXTRA;
-  const QUAD = !!P.body; // 四足：根區塊是 body，腳是 f_／b_ 開頭的三節（右前、右後；左側是鏡像）
+  const QUAD = !!P.body; // 四足：根區塊是 body，腳是 f_／b_ 開頭的三節（右前、右後；左側是鏡像）；六足多 m_（右中）
   const joints = {
     ...(QUAD
       ? {
@@ -895,6 +898,8 @@ if (!only) {
             hip_fl: mir(conn('body', 'hip_f')),
             hip_br: conn('body', 'hip_b'),
             hip_bl: mir(conn('body', 'hip_b')),
+            // 六足（設定檔有 m_ 開頭的腳）：中間那一對
+            ...(P.m_thigh ? { hip_mr: conn('body', 'hip_m'), hip_ml: mir(conn('body', 'hip_m')) } : {}),
           },
         }
       : {
@@ -921,6 +926,12 @@ if (!only) {
           fr_qshin: { ankle: conn('f_shin', 'ankle_f') },
           br_thigh: { knee: conn('b_thigh', 'knee_b') },
           br_qshin: { ankle: conn('b_shin', 'ankle_b') },
+          ...(P.m_thigh
+            ? {
+                mr_thigh: { knee: conn('m_thigh', 'knee_m') },
+                mr_qshin: { ankle: conn('m_shin', 'ankle_m') },
+              }
+            : {}),
         }
       : {
           r_thigh: { knee: conn('thigh', 'knee') },
@@ -940,8 +951,8 @@ if (!only) {
     joints.head = Object.fromEntries(
       ['tip', 'mid', 'rear'].map((k) => ['gun_' + k, { p: X.headGun[k], r: [0, 0, 0] }]),
     );
-  const mirKey = (k) => (k.startsWith('r_') ? 'l_' + k.slice(2) : k.replace(/^(f|b)r_/, '$1l_'));
-  for (const k of Object.keys(joints).filter((k) => /^(r|fr|br)_/.test(k)))
+  const mirKey = (k) => (k.startsWith('r_') ? 'l_' + k.slice(2) : k.replace(/^(f|b|m)r_/, '$1l_'));
+  for (const k of Object.keys(joints).filter((k) => /^(r|fr|br|mr)_/.test(k)))
     joints[mirKey(k)] = Object.fromEntries(Object.entries(joints[k]).map(([n, c]) => [n, mir(c)]));
   fs.writeFileSync(path.join(OUT, 'joints.json'), JSON.stringify(joints, null, 1) + '\n');
   // 也寫成模組（cfg.JOINTS_JS＝[相對於專案根目錄的路徑, 匯出名稱]），給模型庫的暫時分類與之後的登記用

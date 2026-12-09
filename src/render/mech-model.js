@@ -627,6 +627,10 @@ const TK = { waist: [0, 1.3013, 0.3597] };
 const qdV = (a, sx) => V(sx * a[0], a[1], a[2]); // 左側（sx −1）x 為負
 const qdLeg = (key) => QUAD_LEGS.find((q) => q[0] === key); // [key, sx, sz]（sz −1＝前腳）
 const qdFB = (key) => (key[0] === 'f' ? 'f' : 'b');
+// 六足（外殼的中間腳）的步態：著地期佔一個循環的比例、著地期最多走的距離（建模尺寸的公尺）、抬腳的高度（× MB）
+const HEX_DUTY = 0.62,
+  HEX_STRIDE = 4.2,
+  HEX_LIFT = 0.6;
 // 蹠骨的角度和膝連動：膝多彎 1 rad，蹠骨往前折 HOCK_K rad（鳥腿式的逆關節）
 export const HOCK_K = 0.9;
 // 逆關節（四段）的 GLB 站姿兩腳往外斜：走路時大腿往內收（rad），腳踝的側傾補償讓腳掌照樣貼地
@@ -2353,6 +2357,45 @@ export function buildMech(asm, pal, scale = 1, opts = {}) {
       // 站姿＝關節角度全部 0（GLB 的姿勢就是待機姿勢）；步行由 animateMech 的螃蟹步伐解兩段骨頭
       legs.push({ thigh, knee, foot, side: sx, sz, quad: true });
     }
+    // 六足（外殼的 mid：六足的砲車）：中間多一對腳。不是零件的區塊（骨架的零件只有四隻腳），直接照外殼的清單與
+    // 連接點建，放進 legs（動作、IK、貼地都照 legs 走）與 pieces（部位判定的外框：槽位 legs/<id>/m<r|l>_<節>）。
+    // 六隻腳各自的步態相位 hph（animateMech：照蠍型機獸的步態）
+    const shx = ctx.shell && PROC_SHELLS[ctx.shell];
+    if (shx && shx.mid) {
+      const SJ = shx.joints;
+      const at = (parent, piece, name) => {
+        const c = gltfToGame(SJ[piece][name]);
+        const g = new THREE.Group();
+        g.position.copy(c.p);
+        g.rotation.copy(c.r);
+        parent.add(g);
+        return joint(g);
+      };
+      const put = (parent, key) => {
+        const o = procPrimPiece(shx.prims[key], ctx.M, 'shell/' + ctx.shell);
+        o.userData.proc = true;
+        o.userData.slot = `legs/${p.legs.id}/${key}`;
+        parent.add(o);
+        pieces[o.userData.slot] = o;
+      };
+      for (const [k, sx] of [
+        ['ml', -1],
+        ['mr', 1],
+      ]) {
+        const thigh = at(legsG, 'body', 'hip_' + k);
+        put(thigh, k + '_thigh');
+        const knee = at(thigh, k + '_thigh', 'knee');
+        put(knee, k + '_qshin');
+        const foot = at(knee, k + '_qshin', 'ankle');
+        put(foot, k + '_qfoot');
+        legs.push({ thigh, knee, foot, side: sx, sz: 0, quad: true });
+      }
+      // 相位（0～1）：同側相鄰的腳交替、左右相反，由前往後每隻慢 0.07（beast-anim-scorpion.js 的 init）
+      for (const L of legs) {
+        const i = L.sz + 2; // 前 1、中 2、後 3
+        L.hph = (L.side < 0 === (i % 2 === 1) ? 0 : 0.5) + (i - 1) * 0.07;
+      }
+    }
   }
   // ===== 軀幹：腰部連接點下的 torso 群組（動作改它的旋轉與上下起伏）=====
   const torso = joint(mountAt(lift, base, 'waist'));
@@ -3421,20 +3464,48 @@ export function animateMech(m, dt, st) {
     const dl = Math.hypot(dx, dz);
     if (dl > 1) ((dx /= dl), (dz /= dl));
     m.legsG.updateWorldMatrix(true, false);
+    // 六足（外殼的中間腳，腳上有 hph）：照蠍型機獸的步態（beast-anim-scorpion.js）——著地期腳貼著地面往後退、
+    // 走過的距離和機體一致（不滑），擺動期平滑地收回並抬腳。步頻依一步的長度調整：著地期走的距離不超過 HEX_STRIDE
+    let hx = null;
+    if (m.legs[0].hph !== undefined) {
+      const H = m.hx || (m.hx = { ph: 0, gp });
+      let dg = gp - H.gp;
+      H.gp = gp;
+      if (!(Math.abs(dg) < 3)) dg = 0; // 相位繞回、剛生成
+      // 一個步伐相位的循環機體走的距離（MechEntity.ikGait；建模尺寸）
+      const cyc = Math.max(0.6, 6.5 * Math.sin(0.6 * Math.min(1, fa))) * MB;
+      const rate = Math.max(0.8, (HEX_DUTY * cyc) / HEX_STRIDE);
+      if (qmoving) H.ph = (H.ph + (dg * rate) / (Math.PI * 2) + 1) % 1;
+      hx = { ph: H.ph, len: (HEX_DUTY * cyc) / rate };
+    }
     for (const L of m.legs) {
       const ph = gp * 0.8 + (L.side * L.sz > 0 ? 0 : Math.PI);
-      const sw = Math.sin(ph),
+      let sw = Math.sin(ph),
         up = Math.max(0, Math.cos(ph));
+      let stride = 0.55 * Math.min(1.4, fa) * MB,
+        lift = 0.38;
+      if (hx) {
+        const c = (hx.ph + L.hph) % 1;
+        if (c < HEX_DUTY) {
+          sw = 0.5 - c / HEX_DUTY; // 著地：由前往後，等速
+          up = 0;
+        } else {
+          const u = (c - HEX_DUTY) / (1 - HEX_DUTY);
+          sw = u * u * (3 - 2 * u) - 0.5; // 擺動：由後往前
+          up = Math.sin(Math.PI * Math.pow(u, 0.8));
+        }
+        stride = hx.len;
+        lift = HEX_LIFT;
+      }
       // 這隻腳的步伐方向：移動方向＋轉向的切線（繞身體中心）
       const r = L.rest;
       let ox = dx - ((turn * r.z) / MB) * 0.35,
         oz = dz + ((turn * r.x) / MB) * 0.35;
       const ol = Math.hypot(ox, oz);
       if (ol > 1) ((ox /= ol), (oz /= ol));
-      const stride = 0.55 * Math.min(1.4, fa) * (qmoving ? 1 : 0);
-      const tx = qmoving ? ox * stride * sw * MB : 0,
-        tz = qmoving ? oz * stride * sw * MB : 0,
-        ty = ((qmoving && ol > 0.05 ? up * 0.38 : 0) + (grounded ? 0 : 0.3) + squat * 0.45) * MB;
+      const tx = qmoving ? ox * stride * sw : 0,
+        tz = qmoving ? oz * stride * sw : 0,
+        ty = ((qmoving && ol > 0.05 ? up * lift : 0) + (grounded ? 0 : 0.3) + squat * 0.45) * MB;
       L.qo = L.qo || new THREE.Vector3();
       L.qo.x = lerp(L.qo.x, tx, k);
       L.qo.y = lerp(L.qo.y, ty, k);

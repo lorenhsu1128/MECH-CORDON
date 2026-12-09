@@ -3871,6 +3871,193 @@ async function testCart(browser, base) {
   }
   await ctx.close();
 }
+// 六足的砲車（外殼 hexcart；還沒接成敵人，只在模型庫的暫時分類）：直接以外殼生成一台，檢查六隻腳的組裝、
+// 照蠍型機獸做的步態（著地的腳貼著地面往後、同側相鄰的腳交替）、主砲開火、合併網格之後中間的腳還在
+async function testHexcart(browser, base) {
+  console.log('六足的砲車：外殼 hexcart 的六隻腳、步態、主砲');
+  const { ctx, page } = await newPage(browser, 'hexcart');
+  await page.goto(base + '?test');
+  check(await waitVisible(page, 'title'), '標題畫面顯示');
+  await newCareer(page);
+  await page.waitForFunction(() => window.__game.state === 'garage');
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.save.level = 2;
+    g.startMission();
+  });
+  await page.waitForFunction(() => {
+    const g = window.__game;
+    return g.state === 'play' && g.player && g.warmWorld === g.world && !g.warmBusy;
+  });
+  await freezeLoop(page);
+  const v = await page.evaluate(() => {
+    const g = window.__game;
+    for (const e of g.enemies) e.cleanup();
+    g.enemies = [];
+    g.waves = [];
+    g.wavePend = null;
+    g.encGroups = null;
+    g.guardPend = null;
+    const p = g.player;
+    p.hp = p.maxHp = 1e7;
+    const at = p.pos.clone().add(new THREE.Vector3(0, 0, -20));
+    at.y = g.world.groundAt(at.x, at.z, 999);
+    const asm = {
+      head: 'h_scan',
+      core: 'c_std',
+      arms: 'a_std',
+      legs: 'l_qd',
+      booster: 'b_std',
+      generator: 'g_std',
+      fcs: 'f_std',
+      rarm: 'w_none',
+      larm: 'w_none',
+      rback: 'bw_none',
+      lback: 'bw_none',
+    };
+    const e = g.spawnEnemy({
+      name: '六足砲車',
+      asm,
+      pal: 'hk_a',
+      scale: 0.6,
+      hpMul: 1,
+      dmgMul: 1,
+      stabMul: 1,
+      ai: 'strider',
+      shell: 'hexcart',
+      extraWeapons: { lback: 'nw_hcan' },
+      wantDist: 30,
+      speedMul: 0.8,
+      turnRate: 2,
+      etype: 'strider',
+      grunt: true,
+      at,
+    });
+    e.pos.copy(at);
+    e.mesh.position.copy(at);
+    e.yaw = Math.PI;
+    e.mesh.rotation.y = Math.PI;
+    e.mesh.updateMatrixWorld(true);
+    const bx = new THREE.Box3().setFromObject(e.mesh);
+    const mh = e.muzzle('lback');
+    const L = e.model.legs;
+    // 每隻腳的腳掌有沒有畫出來：腳掌關節底下最低的點（合併網格之後用整台的外框分區看）
+    const feet = L.map((q) => {
+      const w = q.foot.getWorldPosition(new THREE.Vector3());
+      return +(w.y - at.y).toFixed(2);
+    });
+    window.__hx = e;
+    return {
+      legs: L.length,
+      hph: L.map((q) => q.hph).every((x) => x >= 0 && x < 1),
+      mid: L.filter((q) => q.sz === 0).length,
+      hb: Object.keys(e.model.pieces || {}).filter((k) => /\/m[rl]_/.test(k)).length,
+      h: +(bx.max.y - at.y).toFixed(2),
+      foot: +(bx.min.y - at.y).toFixed(2),
+      w: +(bx.max.x - bx.min.x).toFixed(1),
+      feet,
+      mhH: +(mh.y - at.y).toFixed(1),
+      mhFwd: +Math.hypot(mh.x - at.x, mh.z - at.z).toFixed(1),
+      noArms: !!e.model.arms.r.noArms,
+    };
+  });
+  check(
+    v.legs === 6 && v.mid === 2 && v.hph && v.hb === 6,
+    `六隻腳（中間一對是外殼多建的，區塊 ${v.hb} 個）、各自的步態相位`,
+  );
+  check(
+    Math.abs(v.foot) < 0.3 && v.h > 5.6 && v.h < 6.6 && v.w > 8,
+    `腳貼地（最低點 ${v.foot} m）、高 ${v.h} m、寬 ${v.w} m（中間的腳往兩側伸出去）`,
+  );
+  check(
+    v.noArms && v.mhH > 3.5 && v.mhFwd > 4,
+    `沒有手臂、主砲的砲口在砲管前端（離地 ${v.mhH} m、前方 ${v.mhFwd} m）`,
+  );
+  const walk = await page.evaluate(() => {
+    const g = window.__game,
+      e = window.__hx,
+      p = g.player;
+    let fires = 0;
+    const f0 = e.fire.bind(e);
+    e.fire = (slot, ...a) => {
+      const ok = f0(slot, ...a);
+      if (ok !== false && slot === 'lback') fires++;
+      return ok;
+    };
+    // 走一段：記每隻腳的腳踝離地高度的變化（有抬腳）與同一時刻抬著的腳數
+    const L = e.model.legs;
+    const lift = L.map(() => 0);
+    let maxUp = 0,
+      moved = 0;
+    const p0 = e.pos.clone();
+    const hist = [0, 0, 0, 0, 0, 0, 0];
+    // 直直往前走（不靠 AI：AI 會衝刺、跳躍、繞障礙物），先拿掉地圖的障礙物與物件
+    const w = g.world,
+      ob = w.obstacles,
+      pr = w.props,
+      ai = e.updateAI;
+    w.obstacles = [];
+    w.props = [];
+    w._og = null;
+    const dir = new THREE.Vector3(0.4, 0, 0); // 慢慢走（全速時步頻到上限）
+    e.updateAI = (dt) => e.move(dt, dir, false, false, false, null);
+    for (let i = 0; i < 240; i++) {
+      window.__pump(1 / 30);
+      if (i < 30 || !e.grounded) continue; // 起步的前 1 秒不算
+      let up = 0;
+      L.forEach((q, k) => {
+        // 步態給這隻腳的抬腳量（建模尺寸；不看實際離地的高度：地形有高低）
+        const y = q.qo ? q.qo.y : 0;
+        if (y > lift[k]) lift[k] = y;
+        if (y > 0.55) up++;
+      });
+      hist[up]++;
+      if (up > maxUp) maxUp = up;
+    }
+    moved = e.pos.distanceTo(p0);
+    w.obstacles = ob;
+    w.props = pr;
+    w._og = null;
+    const ok = [e.pos.x, e.pos.y, e.pos.z, e.yaw].every(Number.isFinite);
+    // 截圖：玩家移到它旁邊，它繼續慢慢走（還沒換回 AI）
+    p.pos.copy(e.pos).add(new THREE.Vector3(6, 0, 12));
+    p.pos.y = w.groundAt(p.pos.x, p.pos.z, 999);
+    window.__pump(1.2);
+    window.__hxAi = ai;
+    window.__hxFires = () => fires;
+    return { lift: lift.map((x) => +x.toFixed(2)), maxUp, hist, moved: +moved.toFixed(1), ok };
+  });
+  await page.screenshot({ path: 'test-results/hexcart.png' });
+  const fight = await page.evaluate(() => {
+    const g = window.__game,
+      e = window.__hx,
+      p = g.player;
+    e.updateAI = window.__hxAi;
+    const hp0 = p.hp;
+    p.pos.copy(e.pos).add(new THREE.Vector3(0, 0, 28));
+    p.pos.y = g.world.groundAt(p.pos.x, p.pos.z, 999);
+    window.__pump(10);
+    const dmg = Math.round(hp0 - p.hp);
+    e.takeDamage(1e9, 0, p, e.pos.clone());
+    window.__pump(2);
+    return { fires: window.__hxFires(), dmg, dead: e.dead };
+  });
+  check(
+    walk.ok && walk.moved > 5 && walk.lift.every((x) => x > 0.6),
+    `走了 ${walk.moved} m：六隻腳都有抬腳（${walk.lift.join('／')} m）`,
+  );
+  // 走路的格子裡，絕大多數同時離地的腳不超過 3 隻（三隻一組交替；偶爾過地形的落差時多一隻）
+  const steps = walk.hist.reduce((a, b) => a + b, 0),
+    many = walk.hist.slice(4).reduce((a, b) => a + b, 0);
+  check(
+    steps > 30 && walk.hist[1] + walk.hist[2] + walk.hist[3] > steps * 0.5 && many < steps * 0.1,
+    `走路時同時離地的腳數（0～6 隻的格數：${walk.hist.join('／')}）：三隻一組交替、其他的撐著`,
+  );
+  check(fight.fires > 0 && fight.dmg > 0, `主砲開火 ${fight.fires} 次、玩家受到 ${fight.dmg} 傷害`);
+  check(fight.dead, '擊破');
+  await thawLoop(page);
+  await ctx.close();
+}
 async function testStrider(browser, base) {
   console.log('步行砲台：四足砲擊機的外殼、四種配色與右肩的武器、頭頂主砲與手臂砲');
   const { ctx, page } = await newPage(browser, 'strider');
@@ -40193,6 +40380,7 @@ const STEPS = [
   ['testWalker', (c) => testWalker(c.browser, c.base)], // 逆足步行機取代所有種類的步行機（MT）、頭頂機槍
   ['testStrider', (c) => testStrider(c.browser, c.base)], // 步行砲台換成四足的砲擊機（頭頂主砲、雙手是砲、外觀的變化）
   ['testCart', (c) => testCart(c.browser, c.base)], // 各地圖專屬的砲車換成四足的砲車（可以換的主砲）
+  ['testHexcart', (c) => testHexcart(c.browser, c.base)], // 六足的砲車（外殼 hexcart：六隻腳、蠍型機獸式的步態）
   ['testViewTr', (c) => testViewTr(c.browser, c.base)], // 視角切換（game/view-tr.js）
   ['testMaps', (c) => testMaps(c.browser, c.base + '?test')],
   ['testDestruct', (c) => testDestruct(c.browser, c.base + '?test')],
