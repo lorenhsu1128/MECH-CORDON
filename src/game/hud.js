@@ -790,9 +790,10 @@ Object.assign(Game.prototype, {
       if (a.dead) continue;
       const top = a.center();
       top.y = a.pos.y + a.model.height + 0.6;
-      const s = this.proj(top);
-      if (!s.in) continue;
+      const s0 = this.proj(top);
+      if (!s0.in) continue;
       const R = 20;
+      const s = this.hudTagAnchor(a, s0, R); // 輪廓上緣的外面（lock-mark.js）
       c.lineWidth = 3;
       c.strokeStyle = 'rgba(0,0,0,.45)';
       c.beginPath();
@@ -810,13 +811,15 @@ Object.assign(Game.prototype, {
       c.fillText(a.name + left, s.x, s.y - 4);
     }
     p.lockT = (p.lockT || 0) + dt;
+    if (!p.lock) p.lockFxE = null;
+    this.lockGlowTick(p); // 鎖定標示「描邊」的發光外殼（lock-mark.js）
     const tt = this.time;
     const rich = !!(this.fx && this.fx.rich);
     for (const e of this.hostilesOfEnt(p)) {
       if (e.dead || e.noLock) continue; // 迷彩中、分離中、在隧道裡的 Boss 不顯示名牌與畫面外指示
       const top = e.center();
       top.y = e.pos.y + e.model.height + 0.6;
-      const s = this.proj(top);
+      let s = this.proj(top);
       const isLock = e === p.lock;
       if (!s.in || s.x < 0 || s.x > W || s.y < 0 || s.y > H) {
         // off-screen: edge arrow with name+distance
@@ -873,6 +876,7 @@ Object.assign(Game.prototype, {
         c.fill();
         c.restore();
         if (isLock) {
+          p.lockFxOff = true; // 回到畫面時再播一次旋轉方框（lock-mark.js）
           // 鎖定的目標：脈動的外圈（和一般的畫面外箭頭分得出來）
           const pu = 0.5 + 0.5 * Math.sin(tt * 6);
           c.save();
@@ -911,6 +915,8 @@ Object.assign(Game.prototype, {
         continue;
       }
       const R = e.isBoss ? 34 : 22;
+      // 名牌的弧線、警戒標示、詞綴排在輪廓上緣的外面（以前在頭頂＋0.6 m，俯視時正好落在機體上；lock-mark.js）
+      s = this.hudTagAnchor(e, s, R);
       const hp = clamp(e.hp / e.maxHp, 0, 1),
         acs = clamp(e.acs / e.acsMax, 0, 1);
       c.lineWidth = 3;
@@ -939,81 +945,12 @@ Object.assign(Game.prototype, {
       }
       this.drawAwareMark(c, e, s); // 警戒標示與主攻（ai-director.js）
       this.afDrawTag(c, e, s, R); // 詞綴（affix.js）
-      // 砲火特效「華麗」：攻擊距離內、還沒鎖定的敵人身上一個橘色菱形（參考 Oh! Robot 的鎖定標記）
-      if (rich && !isLock && e.pos.distanceTo(p.pos) < (p.stats.lockRange || 0)) {
-        const cs = this.proj(e.center());
-        const r = 8 + 1.5 * Math.sin(tt * 5 + e.id);
-        c.save();
-        c.strokeStyle = 'rgba(255,140,40,.9)';
-        c.lineWidth = 2;
-        c.shadowColor = 'rgba(0,0,0,.7)';
-        c.shadowBlur = 3;
-        c.beginPath();
-        c.moveTo(cs.x, cs.y - r);
-        c.lineTo(cs.x + r, cs.y);
-        c.lineTo(cs.x, cs.y + r);
-        c.lineTo(cs.x - r, cs.y);
-        c.closePath();
-        c.stroke();
-        c.restore();
-      }
+      // 砲火特效「華麗」：攻擊距離內、還沒鎖定的敵人＝輪廓外的淡橘色小框角（以前是身上的菱形；lock-mark.js）
+      if (rich && !isLock && e.pos.distanceTo(p.pos) < (p.stats.lockRange || 0)) this.drawLockable(c, e, tt);
       if (isLock) {
-        const cs = this.proj(e.center());
-        const base = (e.isBoss ? 56 : 34) * Math.min(1.6, e.scale || 1);
-        const bx = base * (1 + Math.max(0, 0.5 - p.lockT) * 1.2) * (1 - 0.35 * p.rbOrbK()); // 繞射：框縮小
-        const L = bx * 0.45; // animated shrink-in lock box
-        c.save();
-        c.shadowColor = 'rgba(0,0,0,.8)';
-        c.shadowBlur = 4;
-        c.strokeStyle = '#ffb020';
-        c.lineWidth = 3.5;
-        c.beginPath();
-        for (const [sx, sy] of [
-          [-1, -1],
-          [1, -1],
-          [-1, 1],
-          [1, 1],
-        ]) {
-          c.moveTo(cs.x + sx * bx, cs.y + sy * bx - sy * L);
-          c.lineTo(cs.x + sx * bx, cs.y + sy * bx);
-          c.lineTo(cs.x + sx * bx - sx * L, cs.y + sy * bx);
-        }
-        c.stroke();
-        c.lineWidth = 1.5;
-        c.strokeStyle = 'rgba(255,176,32,.55)';
-        c.beginPath();
-        c.arc(cs.x, cs.y, bx * 1.25, tt * 2, tt * 2 + Math.PI * 0.5);
-        c.stroke();
-        c.beginPath();
-        c.arc(cs.x, cs.y, bx * 1.25, tt * 2 + Math.PI, tt * 2 + Math.PI * 1.5);
-        c.stroke();
-        if (rich) {
-          // 華麗：旋轉的黃色方框（鎖上時從大縮進來）＋反方向轉的淡框
-          const q = bx * 1.05;
-          c.lineWidth = 2.5;
-          c.strokeStyle = '#ffd23a';
-          c.save();
-          c.translate(cs.x, cs.y);
-          c.rotate(Math.PI / 4 + tt * 1.6);
-          c.strokeRect(-q, -q, q * 2, q * 2);
-          c.rotate(-tt * 3.2);
-          c.strokeStyle = 'rgba(255,210,58,.35)';
-          c.lineWidth = 1.5;
-          c.strokeRect(-q * 0.72, -q * 0.72, q * 1.44, q * 1.44);
-          c.restore();
-        }
-        c.fillStyle = '#ffb020';
-        c.font = 'bold 13px Rubik, Noto Sans TC';
-        c.textAlign = 'left';
-        c.fillText(e.name + '  ' + Math.round(e.pos.distanceTo(p.pos)) + 'm', cs.x + bx + 8, cs.y - bx + 12);
-        // 零件品級：身上最高的品級（gear-loot.js）
+        // 鎖定框貼在輪廓外、依設定「鎖定標示」（lock-mark.js）；零件品級：身上最高的品級（gear-loot.js）
         const gq = this.gearMaxQ(e);
-        if (gq) {
-          c.fillStyle = GRADES[gq].c;
-          c.font = 'bold 11px Rubik, Noto Sans TC';
-          c.fillText('◆ ' + GRADES[gq].n + '裝備', cs.x + bx + 8, cs.y - bx + 27);
-        }
-        c.restore();
+        this.drawLockMark(c, e, p, tt, gq ? GRADES[gq] : null);
       }
     }
     this.drawShotHud(c, p); // 可以打掉的投射物的血條與鎖定框（hazards2.js）
