@@ -1015,6 +1015,10 @@ Object.assign(Game.prototype, {
       this.ctrl.hangarFx = e.target.value;
       this.saveKeys();
     };
+    document.getElementById('ctrlLockMark').onchange = (e) => {
+      this.ctrl.lockMark = e.target.value; // 鎖定標示（hud.js 的 lockMarkMode，下一格就生效）
+      this.saveKeys();
+    };
     document.getElementById('ctrlDmgNum').onchange = (e) => {
       this.ctrl.dmgNum = e.target.value;
       this.saveKeys();

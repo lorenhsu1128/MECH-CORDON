@@ -16,6 +16,7 @@ import './game/mission.js';
 import './game/player.js';
 import './game/camera.js';
 import './game/hud.js';
+import './game/lock-mark.js';
 import './game/mp-lobby.js';
 import './game/mp-host.js';
 import './game/mp-client.js';

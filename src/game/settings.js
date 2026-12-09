@@ -422,6 +422,7 @@ Object.assign(Game.prototype, {
     $('ctrlCharge').value = this.ctrl.chargeMode || 'auto';
     $('ctrlAR').value = this.ctrl.activeReload || 'on';
     $('ctrlDmgNum').value = this.ctrl.dmgNum || 'full';
+    $('ctrlLockMark').value = ['slim', 'glow'].includes(this.ctrl.lockMark) ? this.ctrl.lockMark : 'rich';
     $('ctrlPopTag').value = this.ctrl.popTag || 'imp';
     $('ctrlDestruct').value = this.ctrl.destruct || 'easy';
     $('ctrlDodge').value = this.ctrl.dodge || 'std';
