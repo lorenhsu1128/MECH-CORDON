@@ -1082,16 +1082,57 @@ export const PALETTES = {
 for (const [k, n] of Object.entries(BEAST_PALS)) PALETTES['beast_' + k] = beastPal(n);
 // 重裝機甲 MAULER 的五種變化型（data/enemies.js 的 mauler_*）：突擊＝鐵灰藍、砲擊＝沙黃、格鬥＝暗紅、光束＝白與青、導彈＝橄欖綠
 Object.assign(PALETTES, {
-  // 迷彩機型 trooper（暫時：模型庫的暫時分類）：橄欖綠的裝甲（整台同一個色系）、黑色的關節、紅色的頭罩後半
-  trooper: {
+  // 步兵機甲 HOPLITE 的五種變化型（data/enemies.js 的 hoplite_*；外殼 trooper：裝甲整台同一個色系 main、關節 joint、頭罩後半 acc）：
+  // 步槍＝橄欖綠（來源 GLB 原本的顏色）、機槍＝鏽褐、斬擊＝灰黑＋橘、電戰＝海軍藍＋青、飛彈＝雪白＋紅
+  hoplite_a: {
     main: 0x6b6a42,
     main2: 0x54532f,
     main3: 0x807f55,
-    sub: 0x70757a,
+    sub: 0x3a3a28,
     acc: 0xc8241c,
     joint: 0x1b1c1f,
     visor: 0xfff0a0,
     glow: 0xffe890,
+  },
+  hoplite_b: {
+    main: 0x8a5a38,
+    main2: 0x6c4429,
+    main3: 0xa06e48,
+    sub: 0x3a2a20,
+    acc: 0xf0c040,
+    joint: 0x1d1a18,
+    visor: 0xffd060,
+    glow: 0xffe090,
+  },
+  hoplite_c: {
+    main: 0x474c54,
+    main2: 0x353940,
+    main3: 0x596068,
+    sub: 0x202226,
+    acc: 0xff7a1a,
+    joint: 0x141518,
+    visor: 0xff9030,
+    glow: 0xffb060,
+  },
+  hoplite_d: {
+    main: 0x2f4a78,
+    main2: 0x233a60,
+    main3: 0x3d5c90,
+    sub: 0x1c2638,
+    acc: 0x40e0ff,
+    joint: 0x161a22,
+    visor: 0x60e8ff,
+    glow: 0x90f0ff,
+  },
+  hoplite_e: {
+    main: 0xd4d8dc,
+    main2: 0xb0b6bc,
+    main3: 0xe6eaee,
+    sub: 0x6a7078,
+    acc: 0xd02828,
+    joint: 0x22252a,
+    visor: 0xff5050,
+    glow: 0xff8080,
   },
   mauler_a: {
     main: 0x5a6a7e,
@@ -1172,6 +1213,8 @@ export const RIVAL_PALS = new Set(
 for (const k of Object.keys(BEAST_PALS)) RIVAL_PALS.add(PALETTES['beast_' + k]);
 // 重裝機甲 MAULER：變化型靠配色分辨（使用者要求每種不同配色），也不換成敵人配色
 for (const k of ['a', 'b', 'c', 'd', 'e']) RIVAL_PALS.add(PALETTES['mauler_' + k]);
+// 步兵機甲 HOPLITE 也一樣
+for (const k of ['a', 'b', 'c', 'd', 'e']) RIVAL_PALS.add(PALETTES['hoplite_' + k]);
 
 // 顏色的大致名稱（模型庫的配色選單用）：依色值（設計時挑的顏色）的色相／彩度／亮度命名；
 // 彩度低的叫「沙灰、藍灰…」這類偏色的灰

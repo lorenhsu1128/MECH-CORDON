@@ -391,7 +391,7 @@ node scripts/proc-batch.js --dir=tools/mech-src/heavy2/pieces --prefix=tmp_heavy
 - **區塊**：頭＝頂上的罩子（y 0.322 以上）；肩甲塊歸核心、手臂掛在它底下；腰在 y 0.165（腹部與髖部兩側的大裝甲塊歸襠部）；髖 y −0.085、膝 −0.27、踝 −0.435。手臂和髖部的裝甲在俯視圖上斜著貼在一起，所以它們之間的切面是斜的垂直面（`AH`）。
 - **乾淨的分色**（同一天使用者回饋「機甲的身體裝甲都要單一色系，現在上半部是灰的」之後的版本）：裝甲一律 `main`——下半身的橄欖迷彩，以及上半身在貼圖上是灰色、深灰色的肩甲塊、頭罩、胸甲（上半身的亮度門檻放低到 0.1，比下半身暗也算裝甲）；黑的（關節、手、腳掌、背包、裝甲之間的凹處）＝`joint`、紅的頭罩後半＝`acc`；不用 `sub`。`slotOf` 的位置規則＋`SLOT_SMOOTH`（半徑 0.024、4 輪）。配色 `PALETTES.trooper`（橄欖綠；可以換任何配色）。**之後照整台 GLB 重建時也照這個原則：身體的裝甲分成同一個色槽，不照貼圖把上下半身分成兩種顏色。**
 - 身高 9.69 m（倍率 10.35，去掉背後的武器之後 0.936）；整台 17,824 個三角形（來源是低面數的，沒有減面）；9 個區塊和各自的區塊 GLB 比對：線 99.2～100%、輪廓 99.8～99.9%、顏色 99.3～100%。
-- 骨架借 HAWK 的 `h_hv`／`c_hv`／`a_hv`／`l_hv`。只登記成外殼 `PROC_SHELLS.trooper` 與模型庫的暫時分類 `temp/trooper_mech`（空手）、`temp/trooper_armed`（持武器）、各區塊；**還沒有接成敵人或零件，等使用者檢查**。
+- 骨架借 HAWK 的 `h_hv`／`c_hv`／`a_hv`／`l_hv`。外殼 `PROC_SHELLS.trooper`；模型庫的暫時分類 `temp/trooper_mech`（空手）、`temp/trooper_armed`（持武器）、各區塊。同一天接成敵人「步兵機甲 HOPLITE」（最後一小節）。
 
 ### 重裝機甲 MAULER（heavy2 接成敵人）
 
@@ -412,3 +412,23 @@ node scripts/proc-batch.js --dir=tools/mech-src/heavy2/pieces --prefix=tmp_heavy
 - **每一關出現**（`game/mission.js` 的 `shellMix`，`waves.js` 的 `spawnComp` 開頭呼叫）：每一關的主要編成換進 1 台（等級 6 起一半機率 2 台、多人再加 1 台），每台隨機一種變化型；換掉的是一般的雜兵（總數不變，支援類與敵對機甲不換），據點的守衛與零星的增援不放，Boss 關與空域不放。它們不在 `rollComp` 一般的抽選裡。要調出現的數量改 `shellMix` 的 `n`。
 - **自動化測試**只在 `g.shellForce` 時放（其他測試的編成照舊）；冒煙測試 `testMauler`（編成、五種的外殼／配色／武器／生成紀錄、交戰與擊破，截圖 `test-results/mauler.png`）。
 - 模型比一般機甲重（含描邊與武器約 5 萬個三角形，一般的約 3 萬），所以一關只放 1～3 台。
+
+### 步兵機甲 HOPLITE（trooper 接成敵人）
+
+2026-12-09 使用者要求：依樣（和 MAULER 一樣）替迷彩機型設計多種配色與武器搭配，變成每一關隨機出現的一般敵人。
+
+- **類型**（`data/enemies.js`）：五種變化型 `hoplite_a`～`hoplite_e`（`hopliteType`：共用的數值 `HOPLITE`、`shell: 'trooper'`、`variantOf: 'hoplite'`）＋總稱 `hoplite`（`variants`）。MAULER 與 HOPLITE 的變化型都由 `shellType(共用數值, 外殼, 家族, 弱點)` 產生。
+
+| 類型 | 名稱 | 配色（裝甲整台同一個色系＋點綴） | 武器（右手／左手／右肩／左肩） | AI 與打法 |
+| --- | --- | --- | --- | --- |
+| `hoplite_a` | 步槍型 HOPLITE | 橄欖綠＋紅（來源原本的顏色） | 突擊步槍／手槍 | `mt`，中距離；點放 |
+| `hoplite_b` | 機槍型 HOPLITE | 鏽褐＋黃 | 機槍／—／背部加特林 | `mt`，中近距離；掃射（之後過熱）、點放 |
+| `hoplite_c` | 斬擊型 HOPLITE | 灰黑＋橘 | 光束大劍／霰彈槍 | `rusher`，霰彈衝刺接近戰（最快、AP 最少） |
+| `hoplite_d` | 電戰型 HOPLITE | 海軍藍＋青 | 電磁槍／突擊步槍／小型電磁脈衝 | `mt`，貼近打 BAL；點放 |
+| `hoplite_e` | 飛彈型 HOPLITE | 雪白＋紅 | 火箭筒／—／電漿導彈 | `mt`，遠距離；導彈齊射、架砲 |
+
+- **數值**：成本 2.5、AP 倍率 0.7、火力 0.5、失衡門檻 1.0、速度 1.0（比 MAULER 輕、快）；怕實彈、抗爆發（`res`，和 MAULER 的「抗實彈、怕能量」相反）；弱點 `data/weak.js`、乘員 `data/crew.js`、預警招式與攻擊權杖（權重 1.5）`data/ai.js`、重武器掉落 `data/devices.js`。
+- **配色**（`render/materials.js` 的 `hoplite_a`～`e`）加進 `RIVAL_PALS`。照使用者的定案，裝甲整台同一個色系（`main`），所以每種只換主色與點綴色。
+- **每一關出現**：`game/mission.js` 的 `shellMix` 改成照 `data/enemies.js` 的 `SHELL_FAMILIES` 逐個家族處理——每個家族各換進 1 台（MAULER 等級 6 起、HOPLITE 等級 5 起一半機率 2 台；多人各再加 1 台），換掉的是一般的雜兵（總數不變），外殼機甲彼此不互換；Boss 關與空域不放。**再接一台外殼機甲時在 `SHELL_FAMILIES` 加一項就好。**
+- **自動化測試**只在 `g.shellForce` 時放；冒煙測試 `testHoplite`（和 `testMauler` 同一個函式、不同的家族；截圖 `test-results/hoplite.png`）。
+- 模型庫：「完整機甲」的量產敵機 `mech/enemy_hoplite_a`～`e`；暫時分類的 `temp/trooper_*` 還留著（預設配色＝`hoplite_a`）。

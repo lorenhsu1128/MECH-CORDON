@@ -75,6 +75,11 @@ export const TOKEN_W = {
   mauler_c: 2,
   mauler_d: 2,
   mauler_e: 2,
+  hoplite_a: 1.5,
+  hoplite_b: 1.5,
+  hoplite_c: 1.5,
+  hoplite_d: 1.5,
+  hoplite_e: 1.5,
 }; // 其他＝1
 export const SUP_FIRE = 0.3; // 壓制時的開火機率倍率
 export const SUP_SPREAD = 1.7; // 壓制時的擴散倍率
@@ -112,6 +117,12 @@ export const MOVES = {
   mauler_b: ['aimShot', 'lob'],
   mauler_d: ['charge'],
   mauler_e: ['volley', 'burst'],
+  // 步兵機甲 HOPLITE
+  hoplite_a: ['burst'],
+  hoplite_b: ['sweep', 'burst'],
+  hoplite_c: ['dash'],
+  hoplite_d: ['burst'],
+  hoplite_e: ['volley', 'aimShot'],
 };
 // 節奏導演：最近 STRESS_T 秒受到的傷害（AP 比例）與目前 AP 決定壓力 0～1
 export const STRESS_T = 6;

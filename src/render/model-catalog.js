@@ -635,7 +635,7 @@ for (const [key, label, st] of [
 // 第 4 個＝預設的配色（接近來源 GLB 原本的外觀；沒給＝玩家的）
 for (const [key, label, carrier, palKey = 'player'] of [
   ['heavy2', '重裝機型（第二台）', { head: 'h_hv', core: 'c_hv', arms: 'a_hv', legs: 'l_hv' }],
-  ['trooper', '迷彩機型', { head: 'h_hv', core: 'c_hv', arms: 'a_hv', legs: 'l_hv' }, 'trooper'],
+  ['trooper', '迷彩機型', { head: 'h_hv', core: 'c_hv', arms: 'a_hv', legs: 'l_hv' }, 'hoplite_a'],
 ]) {
   const T = PROC_SHELLS[key];
   const mk = (id, name, note, asm) =>

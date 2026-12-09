@@ -54,6 +54,12 @@ export const WEAK_OF = {
   mauler_c: ['thr', 'rad'],
   mauler_d: ['thr', 'rad'],
   mauler_e: ['ammo', 'sen'],
+  // 步兵機甲 HOPLITE：背後的背包；機槍與飛彈型是彈藥箱、電戰型是感測器
+  hoplite_a: ['thr', 'sen'],
+  hoplite_b: ['ammo', 'rad'],
+  hoplite_c: ['thr', 'rad'],
+  hoplite_d: ['sen', 'rad'],
+  hoplite_e: ['ammo', 'sen'],
   ac: ['thr', 'sen'],
 };
 

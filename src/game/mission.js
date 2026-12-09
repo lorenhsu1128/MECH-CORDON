@@ -13,7 +13,7 @@ import {
   DUO_BOSS,
   ENEMY_TYPES,
   FOE_HP_K,
-  MAULER_VARIANTS,
+  SHELL_FAMILIES,
   bossForLevel,
   bossIndexForLevel,
   enemyScale,
@@ -640,8 +640,9 @@ Object.assign(Game.prototype, {
     }
     return comp;
   },
-  // 重裝機甲 MAULER（2026-12-08 使用者要求：每一關隨機出現、不同的配色與武器）：每一關的主要編成（waves.js 的
-  // spawnComp；據點的守衛與零星的增援不放）換進 1 台（等級 6 起有機會 2 台、多人再加 1 台），每台隨機抽一種變化型
+  // 整台外殼的敵人——重裝機甲 MAULER（2026-12-08）與步兵機甲 HOPLITE（2026-12-09）；使用者要求：每一關隨機出現、
+  // 不同的配色與武器：每一關的主要編成（waves.js 的 spawnComp；據點的守衛與零星的增援不放）每個家族各換進 1 台
+  // （等級到了有機會 2 台、多人再加 1 台），每台隨機抽一種變化型
   // （這裡就決定，增援的預先建模才知道要建哪一種）。換掉的是一般的雜兵（總數不變），敵對 AC 照舊排在最後；
   // Boss 關與空域不放。自動化測試只在 g.shellForce 時放（其他測試的編成照舊）
   shellMix(comp) {
@@ -649,18 +650,21 @@ Object.assign(Game.prototype, {
     if (navigator.webdriver && !this.shellForce) return comp;
     const L = (this.camp ? this.campLevel() : this.save.level) || 1;
     const np = this.net && this.net.role ? Math.max(1, (this.players || []).length) : 1;
-    const n = 1 + (L >= 6 && Math.random() < 0.5 ? 1 : 0) + (np > 1 ? 1 : 0);
     const out = comp.slice();
     const keep = (t) => {
       const d = ENEMY_TYPES[t] || {};
       return t === 'ac' || d.roster || d.variantOf || d.support;
     };
-    for (let k = 0; k < n; k++) {
-      // 換掉一台不是敵對 AC、不是支援類、也還不是 MAULER 的；沒有可以換的就插在最前面
-      const idx = out.map((t, i) => i).filter((i) => !keep(out[i]));
-      const v = pick(MAULER_VARIANTS);
-      if (idx.length > 1) out[pick(idx)] = v;
-      else out.unshift(v);
+    // 每個家族（MAULER、HOPLITE：data/enemies.js 的 SHELL_FAMILIES）各自換進 1 台（等級到了有機會 2 台、多人再加 1 台）
+    for (const F of SHELL_FAMILIES) {
+      const n = 1 + (L >= F.lv2 && Math.random() < 0.5 ? 1 : 0) + (np > 1 ? 1 : 0);
+      for (let k = 0; k < n; k++) {
+        // 換掉一台不是敵對 AC、不是支援類、也還不是外殼機甲的；沒有可以換的就插在最前面
+        const idx = out.map((t, i) => i).filter((i) => !keep(out[i]));
+        const v = pick(F.variants);
+        if (idx.length > 1) out[pick(idx)] = v;
+        else out.unshift(v);
+      }
     }
     return out;
   },

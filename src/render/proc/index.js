@@ -292,7 +292,7 @@ export const PROC_SHELLS = {
     },
     TMP_HEAVY2_JOINTS,
   ),
-  // 迷彩機型（tools/mech-src/trooper）：暫時，只在模型庫的暫時分類，等使用者檢查
+  // 迷彩機型（tools/mech-src/trooper）：敵人「HOPLITE」
   trooper: shell(
     { pelvis: p_tmp_trooper_pelvisPrims, core: p_tmp_trooper_corePrims, head: p_tmp_trooper_headPrims },
     {

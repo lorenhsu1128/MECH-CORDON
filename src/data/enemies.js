@@ -924,33 +924,47 @@ export const PART_DEFS = {
 // ---- 重裝機甲 MAULER 的共用數值與變化型（ENEMY_TYPES 的 mauler_*）----
 const MAULER = { cost: 3, hpMul: 0.9, dmgMul: 0.55, stabMul: 1.25, speedMul: 0.9 };
 export const MAULER_VARIANTS = ['mauler_a', 'mauler_b', 'mauler_c', 'mauler_d', 'mauler_e'];
+// ---- 步兵機甲 HOPLITE（迷彩機型的外殼 trooper）：比 MAULER 輕、快一點，數量也多一點 ----
+const HOPLITE = { cost: 2.5, hpMul: 0.7, dmgMul: 0.5, stabMul: 1.0, speedMul: 1.0 };
+export const HOPLITE_VARIANTS = ['hoplite_a', 'hoplite_b', 'hoplite_c', 'hoplite_d', 'hoplite_e'];
+// 整台外殼的敵人家族（每一關的主要編成固定混進幾台：game/mission.js 的 shellMix）：
+// key＝總稱的類型（variants）、lv2＝從這個等級起有一半的機率多一台
+export const SHELL_FAMILIES = [
+  { key: 'mauler', variants: MAULER_VARIANTS, lv2: 6 },
+  { key: 'hoplite', variants: HOPLITE_VARIANTS, lv2: 5 },
+];
+// 一個家族的變化型產生函式（共用的數值、外殼、家族、弱點）→
 // 一種變化型：名稱、配色、AI、想保持的距離、火控、[右手, 左手, 右肩, 左肩] 的武器、其他要覆寫的欄位
-const maulerType = (name, pal, ai, wantDist, fcs, [rarm, larm, rback, lback], over = {}) => ({
-  ...MAULER,
-  res: [0.2, 0, -0.25], // 抗實彈、怕能量
-  name,
-  pal,
-  scale: 1.0,
-  radius: 1.8,
-  ai,
-  wantDist,
-  shell: 'heavy2', // 整台的外殼（render/proc/index.js 的 PROC_SHELLS）
-  variantOf: 'mauler',
-  gen: () => ({
-    head: 'h_hv',
-    core: 'c_hv',
-    arms: 'a_hv',
-    legs: 'l_hv',
-    booster: 'b_hi',
-    generator: 'g_std',
-    fcs,
-    rarm,
-    larm,
-    rback,
-    lback,
-  }),
-  ...over,
-});
+const shellType =
+  (base, shell, family, res) =>
+  (name, pal, ai, wantDist, fcs, [rarm, larm, rback, lback], over = {}) => ({
+    ...base,
+    res,
+    name,
+    pal,
+    scale: 1.0,
+    radius: 1.8,
+    ai,
+    wantDist,
+    shell, // 整台的外殼（render/proc/index.js 的 PROC_SHELLS）
+    variantOf: family,
+    gen: () => ({
+      head: 'h_hv',
+      core: 'c_hv',
+      arms: 'a_hv',
+      legs: 'l_hv',
+      booster: 'b_hi',
+      generator: 'g_std',
+      fcs,
+      rarm,
+      larm,
+      rback,
+      lback,
+    }),
+    ...over,
+  });
+const maulerType = shellType(MAULER, 'heavy2', 'mauler', [0.2, 0, -0.25]); // 抗實彈、怕能量
+const hopliteType = shellType(HOPLITE, 'trooper', 'hoplite', [-0.25, 0.2, 0]); // 怕實彈、抗爆發
 // ---- 固定名字與配色的敵對 AC ----
 export const AC_ROSTER = {
   longshot: {
@@ -1833,6 +1847,75 @@ export const ENEMY_TYPES = {
     {
       speedMul: 0.85,
       intro: '導彈型 MAULER — 兩肩的導彈齊射，QB 甩掉或拉近距離打斷',
+    },
+  ),
+  // --- 步兵機甲 HOPLITE（2026-12-09 使用者提供的整台 GLB 重建的外殼 trooper；骨架借 HAWK 重裝的零件）---
+  // 和 MAULER 一樣：hoplite＝隨機的一種，每一關的編成固定混進幾台（shellMix），不在一般的抽選裡。
+  // 五種變化型：步槍（橄欖綠）、機槍（鏽褐）、斬擊（灰黑＋橘）、電戰（海軍藍）、飛彈（雪白）
+  hoplite: {
+    cost: HOPLITE.cost,
+    name: '步兵機甲 HOPLITE',
+    pal: 'hoplite_a',
+    scale: 1.0,
+    variants: HOPLITE_VARIANTS,
+  },
+  hoplite_a: hopliteType(
+    '步槍型 HOPLITE',
+    'hoplite_a',
+    'mt',
+    22,
+    'f_std',
+    ['w_rifle', 'w_hg', 'bw_none', 'bw_none'],
+    {
+      intro: '步兵機甲 HOPLITE — 中型的量產機，裝甲不厚、實彈打得動；爆炸類的武器效果差',
+    },
+  ),
+  hoplite_b: hopliteType(
+    '機槍型 HOPLITE',
+    'hoplite_b',
+    'mt',
+    18,
+    'f_near',
+    ['w_mg', 'w_none', 'bw_gat', 'bw_none'],
+    {
+      speedMul: 0.9,
+      intro: '機槍型 HOPLITE — 肩上的加特林會停下來掃射，看到兩條預警線就橫移離開；掃射完會過熱',
+    },
+  ),
+  hoplite_c: hopliteType(
+    '斬擊型 HOPLITE',
+    'hoplite_c',
+    'rusher',
+    5,
+    'f_near',
+    ['w_saber', 'w_sg', 'bw_none', 'bw_none'],
+    {
+      speedMul: 1.2,
+      hpMul: 0.6,
+      intro: '斬擊型 HOPLITE — 霰彈槍衝刺之後接光束大劍，預警線出現就往側面 QB；它的裝甲最薄',
+    },
+  ),
+  hoplite_d: hopliteType(
+    '電戰型 HOPLITE',
+    'hoplite_d',
+    'mt',
+    14,
+    'f_near',
+    ['w_emp', 'w_rifle', 'bw_emp_s', 'bw_none'],
+    {
+      intro: '電戰型 HOPLITE — 電磁槍與電磁脈衝會很快打滿你的 BAL，別讓它貼近，優先擊破',
+    },
+  ),
+  hoplite_e: hopliteType(
+    '飛彈型 HOPLITE',
+    'hoplite_e',
+    'mt',
+    34,
+    'f_far',
+    ['w_bz', 'w_none', 'bw_pm', 'bw_none'],
+    {
+      speedMul: 0.9,
+      intro: '飛彈型 HOPLITE — 電漿導彈齊射加火箭筒，QB 甩掉導彈；拉近距離它就沒轍',
     },
   ),
   // --- 固定名字的敵對 AC ---

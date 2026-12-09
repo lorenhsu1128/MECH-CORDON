@@ -838,6 +838,11 @@ export const HW_DROP = {
   mauler_c: 0.3,
   mauler_d: 0.3,
   mauler_e: 0.3,
+  hoplite_a: 0.2,
+  hoplite_b: 0.25,
+  hoplite_c: 0.2,
+  hoplite_d: 0.2,
+  hoplite_e: 0.25,
 };
 export const HW_DROP_ACE = 0.5;
 export const HW_DROP_PART = 0.3;
