@@ -374,7 +374,7 @@ async function testKinds() {
   console.log('種類、子類型、方向（假工作）');
   const types = await (await fetch(SRV.url + 'mechsheet/types.json')).json();
   check(
-    types.order.length === 6 && types.kinds.vehicle.subs.heli,
+    types.order.length === 7 && types.kinds.vehicle.subs.heli && types.kinds.anime.subs.tpose,
     `網頁讀得到 types.json（${types.order.join('、')}）`,
   );
   let r = await api('POST', 'new', {
@@ -506,7 +506,15 @@ async function testKinds() {
   g = Buffer.from(
     await (await fetch(SRV.url + `api/mechsheet/file?id=${r.j.id}&f=sheet%2Fmva.glb`)).arrayBuffer(),
   );
-  check(g.equals(raw), '角度是 0 時 GLB 原樣');
+  {
+    const J = glbJson(g);
+    check(
+      !J.nodes.some((n) => n.name === 'mechsheet_orient') &&
+        J.materials.every((m) => m.pbrMetallicRoughness.metallicFactor === 0) &&
+        g.length >= raw.length - 64,
+      '角度是 0 時 GLB 不加旋轉節點、金屬度歸零（TRELLIS 常把整個物體判成金屬，看起來發黑）',
+    );
+  }
   // 上傳主圖時選的種類
   r = await api('POST', 'main', {
     id: W,
@@ -520,7 +528,36 @@ async function testKinds() {
     p.meta.sheetKind === 'vehicle' && p.meta.sheetSub === 'tracked' && p.sheet.orient.mode === 'long',
     '上傳主圖照選的種類（履帶）',
   );
-  for (const id of [H, W, F, r.j.id]) await api('POST', 'delete', { id });
+  // 動漫人物：姿勢（T／A pose）、正面不轉、MV-Adapter 用動漫的提示詞
+  const up = r.j.id;
+  r = await api('POST', 'new', {
+    name: '動漫',
+    kind: 'anime',
+    sub: 'apose',
+    prompt: '1girl, silver hair',
+    n: 1,
+  });
+  const A = r.j.id;
+  await until(idle, 30, '動漫候選');
+  p = await proj(A);
+  check(
+    p.meta.kind === 'anime' && p.meta.sub === 'apose' && p.cands[0].sub === 'apose',
+    '動漫人物記下姿勢（A pose）',
+  );
+  r = await api('POST', 'main', {
+    id: A,
+    main: dataUrl(png(120, 160, [200, 180, 170])),
+    kind: 'anime',
+    sub: 'tpose',
+  });
+  await until(idle, 30, '動漫上傳');
+  p = await proj(A);
+  const ao = JSON.parse(fs.readFileSync(path.join(WORK, 'data', A, 'sheet', 'orient.json'), 'utf8'));
+  check(
+    p.sheet.orient.mode === 'front' && p.sheet.orient.auto === 0 && /anime/.test(ao.tex),
+    `動漫人物：正面不轉、貼圖的提示詞是動漫（${ao.tex}）`,
+  );
+  for (const id of [H, W, F, up, A]) await api('POST', 'delete', { id });
 }
 
 // 網頁：類型的選擇與方向的按鈕
@@ -532,7 +569,27 @@ async function testKindsUi(browser) {
   page.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
   await page.goto(SRV.url + 'mechsheet/#new');
   await page.waitForSelector('#fKind [data-k="vehicle"]');
-  check((await page.$$('#fKind [data-k]')).length === 6, '六種類型');
+  check((await page.$$('#fKind [data-k]')).length === 7, '七種類型');
+  await page.click('#fKind [data-k="anime"]');
+  check(
+    (await page.isVisible('#fKind .subLb')) && (await page.textContent('#fKind .subLb')) === '姿勢',
+    '動漫人物：出現「姿勢」選單',
+  );
+  check(
+    JSON.stringify(await page.$$eval('#fKind select option', (o) => o.map((x) => x.textContent))) ===
+      '["T pose","A pose"]',
+    '姿勢有 T pose 與 A pose',
+  );
+  await page.fill('#fPrompt', '銀髮的女孩');
+  check(await page.isVisible('.cjkWarn'), '動漫人物的文字寫中文時提醒用英文');
+  await page.fill('#fPrompt', '1girl, silver hair');
+  check(await page.isHidden('.cjkWarn'), '英文時不提醒');
+  await page.click('#fKind [data-k="mech"]');
+  await page.fill('#fPrompt', '銀色的機甲');
+  check(
+    (await page.isHidden('.cjkWarn')) && (await page.isHidden('#fKind .subLb')),
+    '機甲寫中文不提醒、沒有姿勢選單',
+  );
   check(await page.isHidden('#fKind select'), '機甲沒有子類型的選單');
   await page.click('#fKind [data-k="vehicle"]');
   check(await page.isVisible('#fKind select'), '載具：出現子類型的選單');

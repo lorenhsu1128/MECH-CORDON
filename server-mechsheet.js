@@ -64,18 +64,27 @@ function orientQuat(o) {
   if (!a && !p && !u) return null;
   return mul(mul(qy(u), qx(p)), qy(a));
 }
-function glbRotate(buf, q) {
+// 送出的 GLB：套上方向（q，null＝不轉），並把金屬度歸零（TRELLIS.2 常把整個物體判成金屬，看起來發黑；
+// 四面圖的算繪 render4.py 也是這樣處理）。都不用改時原樣回傳
+function glbPatch(buf, q) {
   if (buf.readUInt32LE(0) !== 0x46546c67) return buf;
   const jl = buf.readUInt32LE(12);
   const J = JSON.parse(buf.slice(20, 20 + jl).toString('utf8'));
-  const sc = J.scenes[J.scene || 0];
-  J.nodes = J.nodes || [];
-  J.nodes.push({
-    name: 'mechsheet_orient',
-    rotation: q,
-    children: sc.nodes || [],
-  });
-  sc.nodes = [J.nodes.length - 1];
+  const metal = (J.materials || []).filter(
+    (m) => m.pbrMetallicRoughness && m.pbrMetallicRoughness.metallicFactor !== 0,
+  );
+  if (!q && !metal.length) return buf;
+  for (const m of metal) m.pbrMetallicRoughness.metallicFactor = 0;
+  if (q) {
+    const sc = J.scenes[J.scene || 0];
+    J.nodes = J.nodes || [];
+    J.nodes.push({
+      name: 'mechsheet_orient',
+      rotation: q,
+      children: sc.nodes || [],
+    });
+    sc.nodes = [J.nodes.length - 1];
+  }
   let js = Buffer.from(JSON.stringify(J), 'utf8');
   const pad = (4 - (js.length % 4)) % 4;
   js = Buffer.concat([js, Buffer.alloc(pad, 0x20)]);
@@ -421,7 +430,10 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
         const m = meta(q.id) || {};
         const k = TYPES[m.sheetKind] ? m.sheetKind : TYPES[m.kind] ? m.kind : 'mech';
         fs.mkdirSync(path.dirname(of), { recursive: true });
-        fs.writeFileSync(of, JSON.stringify({ mode: TYPES[k].orient, user: 0, pitch: 0 }));
+        fs.writeFileSync(
+          of,
+          JSON.stringify({ mode: TYPES[k].orient, user: 0, pitch: 0, tex: TYPES[k].tex || '' }),
+        );
       }
       try {
         fs.unlinkSync(path.join(d, 'last_sheet.json'));
@@ -589,12 +601,12 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
         h['Content-Disposition'] =
           `attachment; filename="${id}.${path.extname(fp).slice(1)}"; filename*=UTF-8''${encodeURIComponent(nm)}`;
       }
-      // GLB：套上四面圖的方向（自動轉正＋使用者轉的角度），下載與 3D 檢視都和四面圖一致
-      const oq = fp.endsWith('.glb')
-        ? orientQuat(readJson(path.join(pdir(id), 'sheet', 'orient.json')))
-        : null;
-      if (oq) {
-        const out = glbRotate(fs.readFileSync(fp), oq);
+      // GLB：套上四面圖的方向（自動轉正＋使用者轉的角度）、金屬度歸零，下載與 3D 檢視都和四面圖一致
+      if (fp.endsWith('.glb')) {
+        const out = glbPatch(
+          fs.readFileSync(fp),
+          orientQuat(readJson(path.join(pdir(id), 'sheet', 'orient.json'))),
+        );
         h['Content-Length'] = out.length;
         resp.writeHead(200, h);
         resp.end(out);

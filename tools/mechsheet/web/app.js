@@ -17,15 +17,34 @@ const kindText = (k, sub) => {
   if (!t) return '';
   return t.subs && t.subs[sub] ? `${t.label}・${t.subs[sub][0]}` : t.label;
 };
+// 動漫人物的文字模式用 NoobAI（只懂英文的標籤）：文字有中日文時在文字欄下面提醒
+function cjkWarn(ta, st, hasRef) {
+  let el = ta.nextElementSibling;
+  if (!el || !el.classList.contains('cjkWarn')) {
+    ta.insertAdjacentHTML(
+      'afterend',
+      '<div class="cjkWarn" hidden>動漫人物的文字模式用 NoobAI，看不懂中文：請改用英文的 danbooru 標籤（有參考圖時中文可以）</div>',
+    );
+    el = ta.nextElementSibling;
+  }
+  const up = () =>
+    (el.hidden = !(TY.kinds[st.kind].model === 'noob' && !hasRef() && /[぀-ヿ㐀-鿿]/.test(ta.value)));
+  ta.addEventListener('input', up);
+  up();
+  return up;
+}
 // 類型的選擇：種類按鈕＋子類型的下拉選單；st＝{ kind, sub }，改了呼叫 onChange
 function kindPicker(box, st, onChange) {
   box.innerHTML = `<div class="seg kinds">${TY.order.map((k) => `<button data-k="${k}">${KIND[k]}</button>`).join('')}</div>
-    <select class="sub" hidden></select>`;
+    <span class="subLb dim" hidden></span><select class="sub" hidden></select>`;
   const sel = box.querySelector('select');
+  const lb = box.querySelector('.subLb');
   const ui = () => {
     for (const b of box.querySelectorAll('[data-k]')) b.classList.toggle('on', b.dataset.k === st.kind);
     const subs = TY.kinds[st.kind].subs;
     sel.hidden = !subs;
+    lb.hidden = !TY.kinds[st.kind].subLabel;
+    lb.textContent = TY.kinds[st.kind].subLabel || '';
     if (subs) {
       if (!subs[st.sub]) st.sub = Object.keys(subs)[0];
       sel.innerHTML = Object.entries(subs)
@@ -201,6 +220,8 @@ function renderHeader() {
     env_mva: 'conda mva',
     env_main: 'conda mechsheet',
     mvadapter: 'MV-Adapter',
+    noob: 'NoobAI（動漫人物）',
+    noob_pose: 'NoobAI 的 OpenPose ControlNet（動漫人物）',
     mva_weights: 'MV-Adapter 權重',
     sdxl: 'SDXL',
     blender: 'Blender',
@@ -284,7 +305,7 @@ function renderNew() {
   S.built = 'new';
   const F = S.form;
   $('main').innerHTML = `<div class="panel"><h2>新設計</h2>
-    <p class="dim">選類型、用文字描述（中文也可以）產生主圖候選；放一張參考圖時，會以它的造型與風格為參考、照文字設計新的。挑好主圖之後自動產生正、右、背、左四面圖。機甲與機獸的主圖是正面；武器、載具、裝備是 3/4 斜角（轉成 3D 之後自動轉正，方向不對時可以在結果裡轉）。「不限種類」不加任何假設，照你寫的產生。</p>
+    <p class="dim">選類型、用文字描述（中文也可以）產生主圖候選；放一張參考圖時，會以它的造型與風格為參考、照文字設計新的。挑好主圖之後自動產生正、右、背、左四面圖。機甲與機獸的主圖是正面；武器、載具、裝備是 3/4 斜角（轉成 3D 之後自動轉正，方向不對時可以在結果裡轉）。「不限種類」不加任何假設，照你寫的產生。「動漫人物」是遊戲立繪的畫風，可以選 T pose 或 A pose（只用文字時請寫英文的標籤）。</p>
     <div class="form">
       <label>名稱</label><input type="text" id="fName" maxlength="60" placeholder="例如：重裝砲擊機">
       <label>類型</label><div class="kindBox" id="fKind"></div>
@@ -298,11 +319,17 @@ function renderNew() {
       <p class="dim">直接上傳一張全身（整個物體）、背景單純的圖當主圖，跳過候選，馬上產生四面圖（名稱與類型照上面填的）。</p>
       <button id="fMain">上傳主圖並產生四面圖…</button></div>`;
   $('fN').value = String(F.n);
-  kindPicker($('fKind'), F, () => ($('fPrompt').placeholder = TY.kinds[F.kind].ph || ''));
+  let fWarn = () => {};
+  kindPicker($('fKind'), F, () => {
+    $('fPrompt').placeholder = TY.kinds[F.kind].ph || '';
+    fWarn();
+  });
+  fWarn = cjkWarn($('fPrompt'), F, () => !!F.ref);
   const dropUi = () => {
     $('fDrop').innerHTML = F.ref
       ? `<img src="${F.ref}" alt=""><div><div>已放參考圖</div><button class="small" id="fRefClr">移除</button></div>`
       : '<span class="dim">沒有參考圖（只用文字產生）</span>';
+    fWarn();
     const c = $('fRefClr');
     if (c)
       c.onclick = (e) => {
@@ -416,13 +443,20 @@ function candForm(p) {
     <label>參考圖</label><div class="row" style="margin:0" id="cRef"></div>
     <label>張數</label><div class="row" style="margin:0"><select id="cN"><option>2</option><option selected>4</option><option>6</option><option>8</option></select>
       <button class="primary" id="cGo">再產生一批</button><button id="cMain">上傳自己的主圖…</button></div></div>`;
-  kindPicker($('cKind'), st, () => ($('cPrompt').placeholder = TY.kinds[st.kind].ph || ''));
+  let cWarn = () => {};
+  kindPicker($('cKind'), st, () => {
+    $('cPrompt').placeholder = TY.kinds[st.kind].ph || '';
+    cWarn();
+  });
+  cWarn = cjkWarn($('cPrompt'), st, () => !!(st.ref || (p.ref && (!$('cUseRef') || $('cUseRef').checked))));
   const refUi = () => {
     const src = st.ref || (p.ref ? fileUrl(id, 'ref.png', m.rev) : null);
     $('cRef').innerHTML = src
       ? `<img src="${src}" style="height:90px;background:#fff;border-radius:6px" alt="">
          <label><input type="checkbox" id="cUseRef" checked> 用這張參考圖</label><button class="small" id="cRefNew">換一張…</button>`
       : '<span class="dim">沒有參考圖</span><button class="small" id="cRefNew">加一張…</button>';
+    cWarn();
+    if ($('cUseRef')) $('cUseRef').onchange = () => cWarn();
     $('cRefNew').onclick = () =>
       pickFile(async (f) => {
         try {

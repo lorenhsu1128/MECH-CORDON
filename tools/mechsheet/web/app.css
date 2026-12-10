@@ -521,6 +521,11 @@ pre.log {
 .kindBox .seg {
   flex-wrap: wrap;
 }
+.cjkWarn {
+  color: #ffb347;
+  font-size: 12px;
+  margin-top: 4px;
+}
 .kindBox select.sub {
   min-width: 150px;
 }

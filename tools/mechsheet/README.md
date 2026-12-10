@@ -1,6 +1,6 @@
 # 機甲設計圖（mechsheet）
 
-用文字（可以加一張參考圖）產生機甲、機獸、武器、載具、科幻裝備或不限種類的**主圖候選**，挑一張當主圖之後，自動產生**正面、右側、背面、左側四面圖**與 GLB。
+用文字（可以加一張參考圖）產生機甲、機獸、動漫人物、武器、載具、科幻裝備或不限種類的**主圖候選**，挑一張當主圖之後，自動產生**正面、右側、背面、左側四面圖**與 GLB。
 研究與流程比較見 `reports/機甲設計圖最佳流程驗證.html`（流程 B）。
 
 - 網頁：區網伺服器的 `/mechsheet/`（標題「工具與其他」的「機甲設計圖」開新分頁）；伺服器端 `server-mechsheet.js`（`/api/mechsheet/…`）。
@@ -12,12 +12,17 @@
 | 種類       | 子類型                                                                                   | 主圖                                 | 四面圖前的轉正 |
 | ---------- | ---------------------------------------------------------------------------------------- | ------------------------------------ | -------------- |
 | 機甲、機獸 | —                                                                                        | 正面（直立 1104×1472／方形）         | 不轉           |
+| 動漫人物   | 姿勢：T pose、A pose                                                                     | 正面全身（T 1024×1024、A 832×1216）  | 不轉           |
 | 武器裝備   | 手持槍械、重火器／砲、近戰武器、機甲用大型武器、飛彈／發射器、盾牌                       | 3/4 斜側（橫 1472×1104）             | 長軸轉成前後   |
 | 機動載具   | 輪型、履帶／戰車、懸浮車、機車、飛機、直升機、垂直起降機、太空船／戰機、星艦、船艦、列車 | 左前方 3/4（橫）                     | 長軸轉成前後   |
 | 科幻裝備   | 背包／推進器、護甲／頭盔、裝置／道具、無人機、砲塔／防禦設施、補給箱／貨櫃、建築／設施   | 3/4（方形）                          | 明顯細長時才轉 |
 | 不限種類   | —                                                                                        | 只加「全貌、置中、白底」，其餘照文字 | 明顯細長時才轉 |
 
 - 提示詞＝種類的開頭（子類型的英文）＋使用者的文字＋角度（`cands.py` 的 `VIEW`）＋共用的風格；參考圖模式每張另外加一個依種類的變化方向（`VARY`）。
+- **動漫人物**（2026-12-10）：遊戲立繪的畫風（立繪工房同一個底模 NoobAI-XL 1.1＋`(zenless zone zero:0.6)` 等提示詞）。
+  - 只有文字：NoobAI＋OpenPose ControlNet（`noob_openpose.safetensors`＝Laxhar/noob_openpose 的 `openpose_pre.safetensors`），骨架圖由 `wsl/pose.py` 畫（OpenPose 18 點、7.5 頭身；強度 0.9、作用到 85%）。只靠提示詞的 T pose 3 張只成功 1 張，加骨架之後全部正確。NoobAI 看不懂中文，網頁在文字有中日文、沒有參考圖時提醒改用英文的 danbooru 標籤。28 步，一張約 5 秒。
+  - 文字＋參考圖：Qwen-Image-Edit 2511 把參考圖的人物（立繪、半身也可以）改成 T／A pose 的全身設定圖，保留臉、髮型、服裝與畫風；變化方向是髮型、配色、裝備…（`VARY.anime`）。
+  - MV-Adapter 的提示詞改成動漫（`types.json` 的 `tex`，伺服器寫進 `sheet/orient.json`，`tex.py` 讀）。
 - **四面圖的方向**（`sheet/orient.json`）：`render4.py` 第一次算繪時依模型水平面的長軸（PCA）轉成前後、朝向主圖鏡頭的那一端當正面（`auto`）；結果頁可以再左右轉（`user`：±90、180、±15）與調俯仰（`pitch`：機頭抬高／壓低 5°，最多 ±45），只重新算繪、不重做 3D。下載的 GLB 與 3D 檢視由伺服器在場景外包一個旋轉節點（`mechsheet_orient`），和四面圖同一個方向。
 - 實測（2026-12-10）：TRELLIS.2 大多會自己把物體擺正（戰車、步槍只差幾度），自動轉正主要救機翼和機身一樣長的飛機這類；俯仰用形狀推算不可靠（星艦的艦橋讓長軸偏掉），所以只有手動。
 - 設定表：一排放不下（寬高比超過 5，飛機、列車、步槍的側面）時改成主圖＋2×2。
@@ -47,6 +52,7 @@
 | `wsl/comfy.sh`                 | 啟動 WSL 的 ComfyUI（conda env `mechsheet`）                                              |
 | `wsl/comfy.py`、`wsl/flows.py` | ComfyUI 的 API 與兩個工作流程                                                             |
 | `wsl/cands.py`                 | 產生一批候選（讀設計資料夾的 `req.json`）                                                 |
+| `wsl/pose.py`                  | 動漫人物的 T／A pose 骨架圖（OpenPose）                                                   |
 | `wsl/trellis.py`               | TRELLIS.2（conda env `trellis2`）                                                         |
 | `wsl/tex.py`                   | MV-Adapter 上貼圖（conda env `mva`）                                                      |
 | `wsl/render4.py`               | Blender 算繪四面圖                                                                        |
@@ -57,7 +63,7 @@
 
 ## WSL 環境（Ubuntu-22.04）
 
-`~/mechsheet/` 底下：`ComfyUI/`（Qwen-Image 2512、Qwen-Image-Edit 2511 GGUF、Lightning LoRA、文字編碼器）、`MV-Adapter/`、`blender-4.2.5-linux-x64/`；
+`~/mechsheet/` 底下：`ComfyUI/`（Qwen-Image 2512、Qwen-Image-Edit 2511 GGUF、Lightning LoRA、文字編碼器、NoobAI-XL 1.1（`checkpoints/`）、NoobAI 的 OpenPose ControlNet（`controlnet/noob_openpose.safetensors`，從 `https://huggingface.co/Laxhar/noob_openpose/resolve/main/openpose_pre.safetensors` 下載後改名））、`MV-Adapter/`、`blender-4.2.5-linux-x64/`；
 TRELLIS.2 的程式在 `C:\Users\ADMIN\Desktop\TRELLIS.2`（`/mnt/c/...`，`HF_HUB_OFFLINE=1`，DINOv3／RMBG 用鏡像）；
 conda env：`mechsheet`（ComfyUI）、`trellis2`、`mva`。網頁上方的狀態會列出缺少的項目。
 

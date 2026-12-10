@@ -1,6 +1,6 @@
 {
-  "_": "機甲設計圖的種類（網頁、server-mechsheet.js、wsl/cands.py、wsl/render4.py 共用）。head＝提示詞的開頭（{sub}＝子類型的英文）；view＝主圖的角度（cands.py 的 VIEW）；size＝候選的寬高；orient＝四面圖前的轉正方式（front＝不轉、long＝長軸轉成前後並讓朝向觀看者的一端當正面、auto＝明顯細長時才轉）；vary＝參考圖模式每張的變化方向（cands.py 的 VARY）；ph＝網頁的文字描述範例",
-  "order": ["mech", "beast", "weapon", "vehicle", "gear", "free"],
+  "_": "機甲設計圖的種類（網頁、server-mechsheet.js、wsl/cands.py、wsl/render4.py 共用）。head＝提示詞的開頭（{sub}＝子類型的英文）；view＝主圖的角度（cands.py 的 VIEW）；size＝候選的寬高；orient＝四面圖前的轉正方式（front＝不轉、long＝長軸轉成前後並讓朝向觀看者的一端當正面、auto＝明顯細長時才轉）；vary＝參考圖模式每張的變化方向（cands.py 的 VARY）；ph＝網頁的文字描述範例；subLabel＝子類型選單的名稱；sizes＝依子類型的寬高（取代 size）；model＝noob 時文字模式用 NoobAI（動漫畫風）；tex＝MV-Adapter 重新上貼圖的提示詞（沒有＝機械）",
+  "order": ["mech", "beast", "anime", "weapon", "vehicle", "gear", "free"],
   "kinds": {
     "mech": {
       "label": "機甲",
@@ -19,6 +19,26 @@
       "orient": "front",
       "vary": "beast",
       "ph": "例如：獅型的四足機獸，鬃毛是放熱鰭片，背上一門雙聯砲，深紅與黑色裝甲"
+    },
+    "anime": {
+      "label": "動漫人物",
+      "head": "",
+      "view": "anime",
+      "model": "noob",
+      "subLabel": "姿勢",
+      "subs": {
+        "tpose": ["T pose", "t"],
+        "apose": ["A pose", "a"]
+      },
+      "size": [832, 1216],
+      "sizes": {
+        "tpose": [1024, 1024],
+        "apose": [832, 1216]
+      },
+      "orient": "front",
+      "vary": "anime",
+      "tex": "anime style character, cel shading, clean flat colors, high quality",
+      "ph": "用英文的 danbooru 標籤（立繪同一個底模 NoobAI，看不懂中文），例如：1girl, short silver hair, red eyes, black tactical jacket with yellow accents, shorts, black boots, mechanic gloves"
     },
     "weapon": {
       "label": "武器裝備",

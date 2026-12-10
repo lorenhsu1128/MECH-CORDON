@@ -7,7 +7,8 @@ import json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from PIL import Image
 from comfy import run, put_input, wait_up, CUI
-from flows import qwen_t2i, qwen_edit
+from flows import qwen_t2i, qwen_edit, noob_t2i
+from pose import draw as draw_pose
 
 # 種類的定義（網頁、伺服器共用）：web/types.json
 TYPES = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'web', 'types.json'), encoding='utf-8'))['kinds']
@@ -21,6 +22,16 @@ VIEW = {
     'obj34': 'the entire object visible, three-quarter front view from slightly above, centered, single object, no people',
     'free': 'single subject, entirely visible, three-quarter view, centered',
 }
+# 動漫人物（立繪工房的畫風：NoobAI＋絕區零的提示詞），姿勢以 OpenPose ControlNet 固定
+ANIME_STYLE = '(zenless zone zero:0.6), thick outlines, vibrant colors, cel shading'
+ANIME_POSE = {'t': 't-pose, arms spread out horizontally, straight arms', 'a': 'a-pose, arms angled down away from the body, straight arms'}
+ANIME_COM = 'full body, from head to toe, solo, standing, facing viewer, front view, (white background:1.3), (simple background:1.3), (empty background:1.2), neutral expression'
+# T pose 兩側的空白容易被畫上文字、色塊、背景
+ANIME_NEG = ('cropped, out of frame, holding, weapon, multiple views, background, gradient background, text, letters, graphic design, banner, '
+             'shapes, floor, shadow, wings, cape, objects, props, items floating, mechanical wings')
+ANIME_EDIT_POSE = {'t': 'a T-pose: both arms stretched straight out horizontally to the sides at shoulder height, palms down, legs straight and together',
+                   'a': 'an A-pose: both arms straight and angled down about 45 degrees away from the body, legs straight and slightly apart'}
+POSE_CN = 'noob_openpose.safetensors'
 NEG = 'cropped, cut off, partial, text, watermark, logo, multiple views, blurry, low quality, background scenery, human pilot'
 # 參考圖模式在 4 步加速下換種子幾乎不變：同一批每張加一個不同的變化方向（第一張忠實照參考圖）
 VARY = {
@@ -28,6 +39,8 @@ VARY = {
              'redesign the head and chest with a different sensor and vent layout', 'more exposed mechanical joints, pistons and cables',
              'add extra armor panels, antennae and small surface details', 'simplified, cleaner large armor surfaces with bold panel lines',
              'change the weapon and backpack design while keeping the body'],
+    'anime': ['', 'a different hairstyle', 'a different color scheme for the outfit', 'more armor and tactical gear on the outfit',
+              'a simpler, cleaner outfit', 'add accessories such as a headset, belts and pouches', 'a longer coat or jacket', 'a different footwear and gloves'],
     'beast': ['', 'bulkier, heavier armored body', 'sleeker, more agile predatory silhouette', 'redesign the head with different sensors and jaws',
               'more exposed mechanical joints, pistons and cables', 'add extra armor plates, spikes and fins', 'simplified, cleaner large armor surfaces',
               'change the mounted weapons while keeping the body'],
@@ -47,9 +60,10 @@ kind = req.get('kind') if req.get('kind') in TYPES else 'mech'
 T = TYPES[kind]
 sub = req.get('sub') if req.get('sub') in T.get('subs', {}) else (next(iter(T['subs'])) if T.get('subs') else '')
 head = T['head'].replace('{sub}', T['subs'][sub][1]) if sub else T['head']
-style = VIEW[T['view']] + ', ' + COMMON
+style = VIEW.get(T['view'], VIEW['free']) + ', ' + COMMON  # 動漫人物不用（有自己的提示詞）
 vary = VARY.get(T['vary'], GENERIC)
-SW, SH = T['size']
+SW, SH = T.get('sizes', {}).get(sub) or T['size']
+pose = T['subs'][sub][1] if kind == 'anime' else ''
 text = (req.get('prompt') or '').strip()
 n = max(1, min(8, int(req.get('n', 4))))
 seed0 = int(req.get('seed', 1))
@@ -70,12 +84,32 @@ if req.get('ref'):
     if not os.path.exists(os.path.join(CUI, 'input', blank)):
         Image.new('RGB', (w, h), 'white').save(os.path.join(CUI, 'input', blank))
 
+# 動漫人物的姿勢骨架（文字模式給 ControlNet、參考圖模式當第 3 張圖給 Qwen）
+pf = ''
+if kind == 'anime':
+    pf = f'ms_pose_{pose}_{SW}x{SH}.png'
+    if not os.path.exists(os.path.join(CUI, 'input', pf)):
+        draw_pose(pose, SW, SH, path=os.path.join(CUI, 'input', pf))
+
 for i in range(n):
     idx = start + i
     seed = seed0 + i
     t1 = time.time()
     say(stage='cand', msg=f'產生第 {i + 1}／{n} 張', i=i, n=n)
-    if ref:
+    if ref and kind == 'anime':
+        # 參考圖的人物改成 T／A pose 的全身設定圖（Qwen-Image-Edit；保留角色的長相與服裝）
+        v = vary[idx % len(vary)]
+        prompt = (f'Draw on the blank white canvas of image 1 the character from image 2 as a full body anime character design sheet, '
+                  f'standing straight facing the viewer in {ANIME_EDIT_POSE[pose]}, exactly matching the pose of the stick figure skeleton in image 3. Keep the same face, hairstyle, outfit, colors and '
+                  f'anime cel shading art style as image 2, the whole body from head to feet visible, plain white background, nothing else. '
+                  f'{"Design notes: " + text + ". " if text else ""}{"Variation: " + v + ". " if v else ""}')
+        g = qwen_edit([blank, ref, pf], prompt, seed=seed, light=True, prefix='ms', mp=1.2)
+        model = 'qwen-image-edit-2511'
+    elif kind == 'anime':
+        prompt = ', '.join(x for x in [text, ANIME_POSE[pose], ANIME_COM, ANIME_STYLE] if x)
+        g = noob_t2i(prompt, ANIME_NEG, seed=seed, w=SW, h=SH, prefix='ms', pose=pf, pose_k=0.9, cn=POSE_CN)
+        model = 'noobai-xl-1.1'
+    elif ref:
         v = vary[idx % len(vary)]
         prompt = (f'Draw on the blank white canvas of image 1 a new {head or "design"}. Use the design in image 2 as the reference for '
                   f'style, shapes, proportions and details. Design brief: {text or "keep the design of image 2"}. '

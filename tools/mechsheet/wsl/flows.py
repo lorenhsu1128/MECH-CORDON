@@ -59,3 +59,31 @@ def qwen_edit(images, prompt, seed=1, light=True, prefix='edit', mp=None):
     dec = g.add('VAEDecode', samples=ks, vae=vae)
     g.add('SaveImage', images=dec, filename_prefix=prefix)
     return g.g
+
+
+# 動漫人物：NoobAI（立繪工房的主圖同一個底模與畫風提示詞，mech_cordon_studio/js/workflows.js）
+NOOB = 'NoobAI-XL-v1.1.safetensors'
+NOOB_PRE = 'masterpiece, best quality, newest, absurdres, highres'
+NOOB_NEG = ('worst quality, low quality, lowres, bad anatomy, bad hands, extra fingers, missing fingers, jpeg artifacts, signature, '
+            'watermark, text, logo, emblem, symbol, letters, username, artist name, blurry, censored, zzz, onomatopoeia')
+
+
+def noob_t2i(prompt, neg='', seed=1, w=832, h=1216, prefix='noob', pose=None, pose_k=0.8, cn=None):
+    """pose＝OpenPose 骨架圖的檔名（ComfyUI/input），有給而且有 ControlNet 時以它固定姿勢"""
+    g = G()
+    ck = g.add('CheckpointLoaderSimple', ckpt_name=NOOB)
+    model, clip, vae = [ck[0], 0], [ck[0], 1], [ck[0], 2]
+    pos = g.add('CLIPTextEncode', clip=clip, text=f'{NOOB_PRE}, {prompt}')
+    ng = g.add('CLIPTextEncode', clip=clip, text=', '.join(x for x in [NOOB_NEG, neg] if x))
+    if pose and cn:
+        cnm = g.add('ControlNetLoader', control_net_name=cn)
+        im = g.add('LoadImage', image=pose)
+        ap = g.add('ControlNetApplyAdvanced', positive=pos, negative=ng, control_net=cnm, image=im,
+                   strength=pose_k, start_percent=0.0, end_percent=0.85, vae=vae)
+        pos, ng = [ap[0], 0], [ap[0], 1]
+    lat = g.add('EmptyLatentImage', width=w, height=h, batch_size=1)
+    ks = g.add('KSampler', model=model, seed=seed, steps=28, cfg=5.5, sampler_name='euler_ancestral',
+               scheduler='normal', positive=pos, negative=ng, latent_image=lat, denoise=1.0)
+    dec = g.add('VAEDecode', samples=ks, vae=vae)
+    g.add('SaveImage', images=dec, filename_prefix=prefix)
+    return g.g

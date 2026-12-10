@@ -8,6 +8,8 @@ items=(
   "$(j qwen_image "$M/diffusion_models/qwen_image_2512_fp8_e4m3fn_scaled_comfyui_4steps_v1.0.safetensors")"
   "$(j qwen_edit "$M/unet/qwen-image-edit-2511-Q4_K_M.gguf")"
   "$(j lightning "$M/loras/Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors")"
+  "$(j noob "$M/checkpoints/NoobAI-XL-v1.1.safetensors")"
+  "$(j noob_pose "$M/controlnet/noob_openpose.safetensors")"
   "$(j text_encoder "$M/text_encoders/qwen_2.5_vl_7b_fp8_scaled.safetensors")"
   "$(j trellis "$TRELLIS_DIR/trellis2/pipelines/trellis2_image_to_3d.py")"
   "$(j env_trellis "$CONDA/envs/trellis2/bin/python")"

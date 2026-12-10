@@ -15,6 +15,12 @@ def say(**k):
 
 
 src, ref, dst, mv_out = [os.path.abspath(p) for p in sys.argv[1:5]]
+# 提示詞依種類（server-mechsheet.js 寫進 sheet/orient.json 的 tex，types.json 的 tex；沒有＝機械）
+try:
+    TEXT = json.load(open(os.path.join(os.path.dirname(dst), 'orient.json'), encoding='utf-8')).get('tex') or ''
+except Exception:
+    TEXT = ''
+TEXT = TEXT or 'mecha robot, clean mechanical design, high quality'
 t0 = time.time()
 say(stage='mva_load', msg='載入 SDXL 與 MV-Adapter')
 from diffusers import StableDiffusionXLPipeline, AutoencoderKL
@@ -52,7 +58,7 @@ say(stage='mva_mv', msg='依 3D 形狀產生六個視角的貼圖')
 mesh = os.path.join(work, 'src.glb')
 shutil.copy(src, mesh)
 imgs, _, _, _ = run_pipeline(pipe, mesh_path=mesh, num_views=NV,
-                             text='mecha robot, clean mechanical design, high quality',
+                             text=TEXT,
                              image=Image.open(ref).convert('RGBA'), height=768, width=768,
                              num_inference_steps=30, guidance_scale=3.0, seed=7,
                              reference_conditioning_scale=1.0,
