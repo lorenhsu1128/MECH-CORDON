@@ -22,8 +22,9 @@ Object.assign(Game.prototype, {
       qb: 'ShiftLeft',
       jump: 'Space',
       ab: 'KeyF',
-      fireR: 'Mouse0',
-      fireL: 'Mouse2',
+      // 左鍵＝左手、右鍵＝右手（2026-12-10 使用者回報左右相反；和手把的 LT／RT 一致。以前是左鍵＝右手）
+      fireR: 'Mouse2',
+      fireL: 'Mouse0',
       backL: 'KeyQ',
       backR: 'KeyE',
       lock: 'Tab',
@@ -68,6 +69,14 @@ Object.assign(Game.prototype, {
         if (this.ctrl.pace === 0.85) this.ctrl.pace = 0.75;
         else if (this.ctrl.pace === 0.7) this.ctrl.pace = 0.65;
         this.ctrl.paceV = 2;
+      }
+      // 滑鼠左右鍵對調（2026-12-10）：存下來的還是舊的預設（左鍵＝右手、右鍵＝左手）時跟著換；自己改過的不動
+      if (!this.ctrl.mouseV) {
+        if (k && k.fireR === 'Mouse0' && k.fireL === 'Mouse2') {
+          this.keymap.fireR = 'Mouse2';
+          this.keymap.fireL = 'Mouse0';
+        }
+        this.ctrl.mouseV = 1;
       }
       // 俯視的操作的預設改回傳統（2026-11-06：面向游標當過幾小時的預設，存下來的 aim 不是使用者自己選的）
       if (!this.ctrl.topV) {

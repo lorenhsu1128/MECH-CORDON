@@ -7,6 +7,8 @@ import { Game } from './game.js';
 
 // 已鎖住的 Boss 要離開攻擊距離的幾倍才解除（2026-11-16：高速飛行的 Boss 一下就飛出去，鎖定一直斷）
 const BOSS_LOCK_KEEP = 1.5;
+const RET_DWELL = 0.15; // 準星停在另一個敵人身上多久後改鎖它（第一人稱、追尾）
+const _rd = new THREE.Vector3();
 const OFF_K = 1e6; // 俯視的傳統操作：畫面外的候選排在畫面內的後面（加在排序用的距離上）
 
 Object.assign(Game.prototype, {
@@ -82,10 +84,66 @@ Object.assign(Game.prototype, {
     )
       p.lock = null;
     this.gazeLockTick(p); // 看哪鎖哪（game/gaze.js）
+    if (this.fp || this.chase) this.retLockSwitch(p); // 準星指到別的敵人：改鎖它
     if (this.chase || this.topAim()) return this.chaseAutoLock(p);
     if (!p.lock) {
       p.lock = this.lockCands(p).find((e) => !e.isTrap) || null; // 陷阱的弱點只用切換鎖定或點選
       if (p.lock && p === this.player) SFX.aiPlay('lock_acquire', 0.35, 1, 0.03, 0.15, null, 'ui');
+    }
+  },
+  // 準星改鎖（2026-12-10 使用者回報：第一人稱與追尾把準星移到新的敵人身上不會換鎖定——第一人稱只在沒有目標時才鎖、
+  // 追尾要等原本的目標離開鎖定框）：準星的射線落在另一個可以鎖定的敵人的輪廓裡、停留 RET_DWELL 秒就改鎖它；
+  // 準星還在原本的目標上時不換。目標輔助（鏡頭自己跟著目標）與眼動鎖定中不作用；陷阱的弱點照舊只用切換鍵
+  retLockSwitch(p) {
+    if (!p.lock || p.dead || this.spectator || this.assistOn() || this.gazeHolds(p)) {
+      this.retSw = null;
+      return;
+    }
+    let o, d;
+    if (this.fp) {
+      o = this.fpEye(p);
+      d = this.fpLookDir(this.fpYaw, this.fpPitch); // 瞄準方向（環視時鏡頭不是瞄準方向）
+    } else {
+      o = this.camera.position;
+      d = this.camera.getWorldDirection(_rd);
+    }
+    // 射線到目標中心的距離在輪廓內：回傳沿射線的距離，不在回傳 −1。遠的目標放寬一點（約 0.7°）
+    const under = (e) => {
+      const v = e.center().sub(o);
+      const t = v.dot(d);
+      if (t <= 0) return -1;
+      const miss = Math.sqrt(Math.max(0, v.lengthSq() - t * t));
+      const r = Math.max(e.radius || 0, ((e.model && e.model.height) || 0) * 0.5) * 0.9 + t * 0.012;
+      return miss <= r ? t : -1;
+    };
+    if (under(p.lock) >= 0) {
+      this.retSw = null;
+      return;
+    }
+    const reach = this.lockReach(p);
+    let best = null,
+      bt = Infinity;
+    for (const e of this.lockPool(p)) {
+      if (e.dead || e.noLock || e.isTrap || e === p.lock || e.pos.distanceTo(p.pos) > reach) continue;
+      if (this.smokeHides(p, e)) continue;
+      const t = under(e);
+      if (t >= 0 && t < bt) {
+        bt = t;
+        best = e;
+      }
+    }
+    if (!best) {
+      this.retSw = null;
+      return;
+    }
+    const now = performance.now();
+    if (!this.retSw || this.retSw.e !== best) this.retSw = { e: best, t: now };
+    else if (now - this.retSw.t >= RET_DWELL * 1000) {
+      p.lock = best;
+      p.lockT = 0;
+      this.lockLostT = 0;
+      this.retSw = null;
+      if (p === this.player && !SFX.aiPlay('lock_switch', 0.5, 1, 0.03, 0.05, null, 'ui')) SFX.ui();
     }
   },
   // 切換鍵：依 lockCands 的順序換下一個

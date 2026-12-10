@@ -5387,8 +5387,62 @@ async function testCockpit(browser, base) {
     g.setView('top', true);
     pump(0.1);
     out.top = !ck.rig.root.visible;
+    // 準星改鎖：鎖著 A，把準星移到 B 身上停一下就改鎖 B（第一人稱、追尾）；準星還在 A 身上時不換
+    const f2 = new THREE.Vector3(-Math.sin(g.fpYaw), 0, -Math.cos(g.fpYaw)),
+      rt = new THREE.Vector3(-f2.z, 0, f2.x);
+    const foes = [-1, 1].map((sx) => {
+      g.spawnType('mt', 1, 0.0001, undefined, 1);
+      const e = g.enemies[g.enemies.length - 1];
+      const x = p.pos.x + f2.x * 70 + rt.x * sx * 22,
+        z = p.pos.z + f2.z * 70 + rt.z * sx * 22;
+      e.pos.set(x, g.world.groundAt(x, z), z);
+      e.updateAI = () => {};
+      e.fire = () => {};
+      e.model.group.position.copy(e.pos);
+      return e;
+    });
+    const aimAt = (e, n) => {
+      for (let i = 0; i < n; i++) {
+        const v = e.center().project(g.camera);
+        g.fpYaw -= v.x * 0.35;
+        g.fpPitch += v.y * 0.22;
+        pump(1 / 60);
+      }
+    };
+    out.sw = {};
+    for (const view of ['fp', 'chase']) {
+      g.setView(view, true);
+      pump(0.2);
+      const [A, B] = foes;
+      aimAt(A, 40);
+      p.lock = A;
+      g.retSw = null;
+      pump(0.1);
+      const keep = p.lock === A;
+      aimAt(B, 40);
+      if (g.retSw) g.retSw.t -= 1000;
+      pump(1 / 30);
+      out.sw[view] = [keep, p.lock === B];
+    }
     g.setView('fp', true);
     pump(0.3);
+    // 滑鼠左右鍵：預設左鍵＝左手、右鍵＝右手；舊的預設存檔跟著換、自己改過的不動
+    out.mouse = [g.keymap.fireL, g.keymap.fireR];
+    const k0 = localStorage.getItem('mech_cordon_keys'),
+      c0 = localStorage.getItem('mech_cordon_ctrl');
+    const tryKeys = (fr, fl) => {
+      localStorage.setItem('mech_cordon_keys', JSON.stringify({ fireR: fr, fireL: fl }));
+      localStorage.setItem('mech_cordon_ctrl', JSON.stringify({}));
+      g.loadKeys();
+      return [g.keymap.fireL, g.keymap.fireR];
+    };
+    out.mig = tryKeys('Mouse0', 'Mouse2');
+    out.own = tryKeys('KeyJ', 'KeyK');
+    if (k0 === null) localStorage.removeItem('mech_cordon_keys');
+    else localStorage.setItem('mech_cordon_keys', k0);
+    if (c0 === null) localStorage.removeItem('mech_cordon_ctrl');
+    else localStorage.setItem('mech_cordon_ctrl', c0);
+    g.loadKeys();
     return out;
   });
   check(
@@ -5412,6 +5466,14 @@ async function testCockpit(browser, base) {
     `追尾：環落後瞄準（${r.chaseDx}px）、「HUD 的動態」關閉時不動（${r.offDx}）`,
   );
   check(r.top, '俯視：駕駛艙隱藏');
+  check(
+    r.sw.fp.every(Boolean) && r.sw.chase.every(Boolean),
+    `準星改鎖：準星在原本的目標上不換、移到另一台停一下就改鎖（第一人稱 ${r.sw.fp}、追尾 ${r.sw.chase}）`,
+  );
+  check(
+    r.mouse.join() === 'Mouse0,Mouse2' && r.mig.join() === 'Mouse0,Mouse2' && r.own.join() === 'KeyK,KeyJ',
+    `滑鼠：左鍵＝左手、右鍵＝右手（${r.mouse}）；舊的預設跟著換（${r.mig}）、自己改過的不動（${r.own}）`,
+  );
   await page.screenshot({ path: path.join(SHOT_DIR, 'cockpit-fp.png') });
   const s = await page.evaluate(() => {
     const g = window.__game;
@@ -36299,7 +36361,8 @@ async function testRangedTutDev(browser, base, dev) {
     g.tutExit(false);
     return t;
   }, dev);
-  const want = { kb: /滑鼠左鍵/, pad: /RT/, touch: /攻擊鍵/ }[dev];
+  // 教學的主武器在右手：滑鼠的右鍵（2026-12-10 起左鍵＝左手、右鍵＝右手）、手把的 RT
+  const want = { kb: /滑鼠右鍵/, pad: /RT/, touch: /攻擊鍵/ }[dev];
   check(want.test(txt), `開火的按鍵依裝置標出（${txt.slice(0, 40)}）`);
   const W = ['w_rifle', 'w_hg', 'w_sg', 'w_bz', 'w_mg'];
   const off = { kb: 1, pad: 2, touch: 3 }[dev];
