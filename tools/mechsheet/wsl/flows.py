@@ -8,6 +8,8 @@ QT_FAST = 'qwen_image_2512_fp8_e4m3fn_scaled_comfyui_4steps_v1.0.safetensors'
 TE = 'qwen_2.5_vl_7b_fp8_scaled.safetensors'
 VAE = 'qwen_image_vae.safetensors'
 L_LIGHT = 'Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors'
+# 換視角（fal/Qwen-Image-Edit-2511-Multiple-Angles-LoRA，Apache-2.0）：提示詞 <sks> [方位] [仰角] [距離]
+L_ANGLES = 'qwen-image-edit-2511-multiple-angles-lora.safetensors'
 
 
 def qwen_t2i(prompt, neg='', seed=1, w=1104, h=1472, fast=True, prefix='t2i'):
@@ -26,7 +28,7 @@ def qwen_t2i(prompt, neg='', seed=1, w=1104, h=1472, fast=True, prefix='t2i'):
     return g.g
 
 
-def qwen_edit(images, prompt, seed=1, light=True, prefix='edit', mp=None):
+def qwen_edit(images, prompt, seed=1, light=True, prefix='edit', mp=None, loras=()):
     """Qwen-Image-Edit-2511：images＝輸入圖檔名（1～3 張；第 1 張決定輸出大小）"""
     g = G()
     if os.path.exists(os.path.join(CUI, 'models', 'diffusion_models', QE)):
@@ -35,6 +37,8 @@ def qwen_edit(images, prompt, seed=1, light=True, prefix='edit', mp=None):
         model = g.add('UnetLoaderGGUF', unet_name=QE_GGUF)
     if light:
         model = g.add('LoraLoaderModelOnly', model=model, lora_name=L_LIGHT, strength_model=1.0)
+    for name, k in loras:  # 其他 LoRA（例如換視角的 L_ANGLES）
+        model = g.add('LoraLoaderModelOnly', model=model, lora_name=name, strength_model=k)
     model = g.add('ModelSamplingAuraFlow', model=model, shift=3.1)
     model = g.add('CFGNorm', model=model, strength=1.0)
     clip = g.add('CLIPLoader', clip_name=TE, type='qwen_image', device='default')

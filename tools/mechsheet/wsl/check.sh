@@ -19,6 +19,11 @@ items=(
   "$(j mva_weights "$MS_HOME/mvadapter/mvadapter_ig2mv_sdxl.safetensors")"
   "$(j sdxl "$MS_HOME/sdxl/sd_xl_base_1.0.safetensors")"
   "$(j blender "$BLENDER")"
+  "$(j angles "$M/loras/qwen-image-edit-2511-multiple-angles-lora.safetensors")"
+  "$(j eng_hunyuan21 "$MS_HOME/engines/hunyuan21/run.sh")"
+  "$(j eng_step1x3d "$MS_HOME/engines/step1x3d/run.sh")"
+  "$(j eng_stdgen "$MS_HOME/engines/stdgen/run.sh")"
+  "$(j eng_charactergen "$MS_HOME/engines/charactergen/run.sh")"
 )
 who=$(comfy_who)
 up=false; busy=false

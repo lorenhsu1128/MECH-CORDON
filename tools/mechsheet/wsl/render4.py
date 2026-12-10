@@ -1,6 +1,6 @@
 # 機甲設計圖：Blender 無頭算繪 GLB → 正交四視圖（正、右、背、左），白底、Cycles GPU、不描線
 # 用法：blender -b -P render4.py -- in.glb out_dir [解析度] [orient.json]（同資料夾的 main_rgba.png＝自動曝光的目標亮度）
-# orient.json＝{ mode: front|long|auto, user: 使用者轉的角度, pitch: 使用者調的俯仰（繞左右軸，正＝機頭往下）, auto: 自動轉正的角度（第一次算完寫回，之後沿用） }：
+# orient.json＝{ unlit: ''|'1'|'toon'（平塗，見下方）, mode: front|long|auto, user: 使用者轉的角度, pitch: 使用者調的俯仰（繞左右軸，正＝機頭往下）, auto: 自動轉正的角度（第一次算完寫回，之後沿用） }：
 #   模型繞垂直軸轉 auto＋user 度再算繪（3/4 斜角的主圖轉成 3D 後是斜放的：長軸轉成前後、朝向觀看者的一端當正面）
 # （Freestyle 描線會把 TRELLIS 網格的三角形邊也畫成雜線，所以不用）
 import bpy, sys, os, math, json, mathutils
@@ -30,6 +30,42 @@ if os.environ.get('MS_KEEP_METAL') != '1':
                 for ln in list(inp.links):
                     mat.node_tree.links.remove(ln)
                 inp.default_value = 0.0
+
+# 平塗（動漫人物）：MS_UNLIT=1＝材質換成強度 1 的 Emission（算出來的顏色＝貼圖的顏色，不受光照與曝光影響）；
+# MS_UNLIT=toon＝Emission 0.8＋原本的著色×0.3（保留一點立體感）
+UNLIT = os.environ.get('MS_UNLIT', '')
+if not UNLIT and ORI and os.path.exists(ORI):  # orient.json 的 unlit（伺服器依種類寫入：動漫人物＝'1'）
+    UNLIT = str(json.load(open(ORI, encoding='utf-8')).get('unlit') or '')
+if UNLIT in ('1', 'toon'):
+    for mat in bpy.data.materials:
+        if not mat.use_nodes:
+            continue
+        nt = mat.node_tree
+        bsdf = next((n for n in nt.nodes if n.type == 'BSDF_PRINCIPLED'), None)
+        mo = next((n for n in nt.nodes if n.type == 'OUTPUT_MATERIAL'), None)
+        if not bsdf or not mo:
+            continue
+        em = nt.nodes.new('ShaderNodeEmission')
+        bc = bsdf.inputs['Base Color']
+        if bc.links:
+            nt.links.new(bc.links[0].from_socket, em.inputs['Color'])
+        else:
+            em.inputs['Color'].default_value = bc.default_value
+        if UNLIT == '1':
+            em.inputs['Strength'].default_value = 1.0
+            nt.links.new(em.outputs[0], mo.inputs['Surface'])
+        else:
+            # toon：Emission 0.8＋原本的著色（Base Color 先乘 0.3，所以著色只佔一點）
+            em.inputs['Strength'].default_value = 0.8
+            add = nt.nodes.new('ShaderNodeAddShader')
+            nt.links.new(em.outputs[0], add.inputs[0])
+            nt.links.new(bsdf.outputs[0], add.inputs[1])
+            if bc.links:
+                mul = nt.nodes.new('ShaderNodeMixRGB'); mul.blend_type = 'MULTIPLY'; mul.inputs[0].default_value = 1.0
+                mul.inputs[2].default_value = (0.3, 0.3, 0.3, 1)
+                nt.links.new(bc.links[0].from_socket, mul.inputs[1])
+                nt.links.new(mul.outputs[0], bc)
+            nt.links.new(add.outputs[0], mo.inputs['Surface'])
 
 # ── 轉正 ──
 ori = {}
@@ -142,7 +178,7 @@ def lum(path, alpha=False):
 
 # 自動曝光：TRELLIS 的貼圖常比主圖暗（底色本身就暗），正面圖的亮度比主圖低時把曝光調高（只調亮、最多 +1.5 檔；白底照樣是白的）
 main = os.path.join(os.path.dirname(ORI), 'main_rgba.png') if ORI else ''
-target = lum(main, True) if main and os.path.exists(main) and os.environ.get('MS_NO_EXPOSE') != '1' else None
+target = lum(main, True) if main and os.path.exists(main) and os.environ.get('MS_NO_EXPOSE') != '1' and UNLIT != '1' else None
 if target:
     for it in range(3):
         shot('front', 0)

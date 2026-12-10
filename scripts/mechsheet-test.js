@@ -283,8 +283,13 @@ async function testApi() {
   await until(idle, 10, '停止後閒置');
   p = await proj(A);
   check(
-    p.sheet.status === 'incomplete' || p.sheet.status === 'failed',
-    `停止後的狀態：${p.sheet.status}（${p.sheet.last && p.sheet.last.error}）`,
+    p.sheet.status === 'incomplete' ||
+      p.sheet.status === 'failed' ||
+      // 動漫人物先做 2D 四面圖：停在 3D 時已經有一個版本
+      (p.sheet.status === 'partial' && p.sheet.files['sheet_2d.png'] > 0),
+    `停止後的狀態：${p.sheet.status}（${p.sheet.last && p.sheet.last.error}；${Object.keys(p.sheet.files)
+      .filter((k) => p.sheet.files[k])
+      .join(',')}）`,
   );
   check(p.sheet.last && p.sheet.last.code === -1 && p.sheet.last.error === '已停止', '記成「已停止」');
   r = await api('POST', 'sheet', { id: A, resume: true });
@@ -313,6 +318,20 @@ async function testApi() {
     p.sheet.files['sheet_trellis.png'] > 0 && !p.sheet.files['sheet_mva.png'],
     '原貼圖版的設定表在、MV-Adapter 版沒有',
   );
+  // 投影版略過（主圖和 3D 形狀對不上）＝照樣完成
+  r = await api('POST', 'new', {
+    name: 'PROJSKIP 測試',
+    prompt: 'x',
+    main: dataUrl(png(120, 160, [90, 90, 90])),
+  });
+  const PS = r.j.id;
+  await until(idle, 30, 'PROJSKIP');
+  p = await proj(PS);
+  check(
+    p.sheet.status === 'done' && /對不上/.test(p.sheet.projSkip) && !p.sheet.files['proj.glb'],
+    `投影版略過 → 其他版本完成（${p.sheet.status}，${p.sheet.projSkip}）`,
+  );
+  await api('POST', 'delete', { id: PS });
   // 換主圖（上傳）→ 重新產生
   await api('POST', 'rename', { id: C, name: '換主圖測試' });
   r = await api('POST', 'main', { id: C, main: dataUrl(png(130, 170, [10, 100, 10])) });
@@ -780,15 +799,18 @@ async function testUi(browser) {
     '四面圖結束',
   );
   check(st === 'done', `伺服器的狀態：${st}`);
-  await page.waitForFunction(() => document.querySelectorAll('#pResult [data-tab]').length === 2, null, {
+  await page.waitForFunction(() => document.querySelectorAll('#pResult [data-tab]').length >= 3, null, {
     timeout: 10000,
   });
   times.sheet = (Date.now() - t0) / 1000;
   check(true, `四面圖完成（${times.sheet.toFixed(0)} 秒）`);
   const tabs = await page.$$eval('#pResult [data-tab]', (els) => els.map((e) => e.textContent));
   check(
-    tabs.length === 2 && /MV-Adapter/.test(tabs[0]) && /TRELLIS/.test(tabs[1]),
-    `兩個版本的分頁：${tabs.join('／')}`,
+    tabs.length >= 3 &&
+      /投影|2D/.test(tabs[0]) &&
+      tabs.some((t) => /MV-Adapter/.test(t)) &&
+      /原貼圖/.test(tabs[tabs.length - 1]),
+    `各版本的分頁：${tabs.join('／')}`,
   );
   check((await page.$$('#pResult .views img')).length === 4, '四張單面圖');
   const imgsOk = await page.$$eval('#pResult img', (els) =>
@@ -834,7 +856,7 @@ async function testUi(browser) {
     null,
     { timeout: 60000 },
   );
-  check(/TRELLIS/.test(await page.textContent('.viewer .vInfo')), '切到原貼圖版，3D 換成它的 GLB');
+  check(/原貼圖/.test(await page.textContent('.viewer .vInfo')), '切到原貼圖版，3D 換成它的 GLB');
   check(/sheet_trellis/.test(await page.getAttribute('#pResult .sheetImg', 'src')), '設定表換成原貼圖版');
   // 下載
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#pResult a.btn >> nth=1')]);

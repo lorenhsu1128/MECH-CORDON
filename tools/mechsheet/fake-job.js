@@ -98,6 +98,18 @@ async function sheet() {
   const name = JSON.parse(fs.readFileSync(path.join(D, 'meta.json'), 'utf8')).name || '';
   const tl = (stage) =>
     fs.appendFileSync(path.join(S, 'time.jsonl'), JSON.stringify({ stage, sec: MS / 1000 }) + '\n');
+  const of0 = path.join(S, 'orient.json');
+  const ori = fs.existsSync(of0) ? JSON.parse(fs.readFileSync(of0, 'utf8')) : {};
+  // 0. 2D 四面圖（動漫人物）
+  if (ori.v2d && !fs.existsSync(path.join(S, 'sheet_2d.png'))) {
+    say({ stage: 'views2d', msg: '2D 四面圖', i: 1, n: 3 });
+    await sleep(MS);
+    fs.mkdirSync(path.join(S, 'views_2d'), { recursive: true });
+    for (const v of ['front', 'right', 'back', 'left'])
+      fs.writeFileSync(path.join(S, 'views_2d', v + '.png'), png(128, 128, [200, 120, 160]));
+    fs.writeFileSync(path.join(S, 'sheet_2d.png'), png(400, 120, [200, 120, 160]));
+    tl('views2d');
+  }
   if (!fs.existsSync(path.join(S, 'trellis.glb'))) {
     for (const st of ['trellis_load', 'trellis_gen', 'trellis_export']) {
       say({ stage: st, msg: st });
@@ -136,6 +148,28 @@ async function sheet() {
     tl('mva');
   }
   if (!fs.existsSync(path.join(S, 'sheet_mva.png'))) await views('mva', [60, 60, 120]);
+  // 投影貼圖（只有正面的主圖）
+  if (ori.mode && ori.mode !== 'front') return say({ stage: 'done', msg: '四面圖完成' });
+  const pj = path.join(S, 'proj.json');
+  if (fs.existsSync(pj) && JSON.parse(fs.readFileSync(pj, 'utf8')).skipped)
+    return say({ stage: 'done', msg: '四面圖完成（投影版略過）' });
+  if (!fs.existsSync(path.join(S, 'proj.glb'))) {
+    say({ stage: 'proj', msg: '投影貼圖' });
+    await sleep(MS);
+    if (/PROJSKIP/.test(name)) {
+      const r = '主圖和 3D 形狀的輪廓對不上（重疊 45%）';
+      fs.writeFileSync(path.join(S, 'proj.json'), JSON.stringify({ skipped: true, reason: r }));
+      return say({ stage: 'done', msg: '四面圖完成（投影版略過）' });
+    }
+    if (/PROJFAIL/.test(name)) {
+      say({ stage: 'error', msg: '投影貼圖失敗（其他版本已經完成）' });
+      process.exit(3);
+    }
+    fs.writeFileSync(path.join(S, 'proj_views6.png'), png(384, 64, [120, 120, 60]));
+    fs.copyFileSync(GLB, path.join(S, 'proj.glb'));
+    tl('proj');
+  }
+  if (!fs.existsSync(path.join(S, 'sheet_proj.png'))) await views('proj', [120, 120, 60]);
   say({ stage: 'done', msg: '四面圖完成' });
 }
 

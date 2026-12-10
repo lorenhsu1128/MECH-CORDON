@@ -66,7 +66,8 @@ function kindPicker(box, st, onChange) {
   ui();
 }
 const STEPS = [
-  ['trellis_load', '載入 TRELLIS.2', 100],
+  ['views2d', '2D 四面圖', 150],
+  ['trellis_load', '載入 3D 模型', 100],
   ['trellis_gen', '產生 3D', 26],
   ['trellis_export', '輸出 GLB', 18],
   ['render_trellis', '算繪原貼圖版', 15],
@@ -74,6 +75,8 @@ const STEPS = [
   ['mva_mv', '六視角貼圖', 15],
   ['mva_bake', '烘焙貼圖', 14],
   ['render_mva', '算繪 MV-Adapter 版', 15],
+  ['proj', '投影貼圖', 70],
+  ['render_proj', '算繪投影版', 15],
 ];
 const VIEWS = [
   ['front', '正面'],
@@ -81,7 +84,23 @@ const VIEWS = [
   ['back', '背面'],
   ['left', '左側'],
 ];
-const VER = { mva: 'MV-Adapter 版', trellis: 'TRELLIS 原貼圖版' };
+const VER = { '2d': '2D 四面圖', proj: '投影版', mva: 'MV-Adapter 版', trellis: '原貼圖版' };
+// 結果的分頁順序（預設選第一個有的）與說明
+const VER_ORDER = ['2d', 'proj', 'mva', 'trellis'];
+const VER_NOTE = {
+  '2d': '不經過 3D：用圖片編輯模型直接從主圖換視角畫出來，臉與畫風最接近主圖（左右兩側各自產生，細節可能不完全一致）',
+  proj: '正面用主圖、背面與左右用 2D 四面圖投影到 3D 形狀上，其他地方用 MV-Adapter 補並對齊主圖的顏色',
+  mva: '依主圖重新上貼圖：比較乾淨、左右一致，顏色可能偏淡、臉不像',
+  trellis: '3D 引擎自己的貼圖：背面與側面容易糊',
+};
+// 3D 形狀的引擎（server-mechsheet.js 的 ENGINES；沒裝的不列）
+const ENGINE_NAMES = {
+  trellis2: 'TRELLIS.2（預設）',
+  hunyuan21: 'Hunyuan3D 2.1',
+  step1x3d: 'Step1X-3D',
+  stdgen: 'StdGEN（動漫人物）',
+  charactergen: 'CharacterGen（動漫人物）',
+};
 const S = {
   st: null,
   p: null,
@@ -222,6 +241,7 @@ function renderHeader() {
     mvadapter: 'MV-Adapter',
     noob: 'NoobAI（動漫人物）',
     noob_pose: 'NoobAI 的 OpenPose ControlNet（動漫人物）',
+    angles: '換視角 LoRA（動漫人物的 2D 四面圖）',
     mva_weights: 'MV-Adapter 權重',
     sdxl: 'SDXL',
     blender: 'Blender',
@@ -563,7 +583,7 @@ function sheetStatus(p) {
   else {
     let info = '';
     if (sh.status === 'none')
-      info = '<p>主圖已選定。</p><button class="primary" id="sGo">產生四面圖</button>';
+      info = `<p>主圖已選定。</p><div class="row">${engineSel(p)}<button class="primary" id="sGo">產生四面圖</button></div>`;
     else if (sh.status === 'queued')
       info = '<p class="dim">排隊中，前一個工作做完就開始（產生四面圖前會關掉 ComfyUI）。</p>';
     else if (j) {
@@ -575,18 +595,22 @@ function sheetStatus(p) {
       if (cur >= 0) done += Math.min(STEPS[cur][2] * 0.95, (Date.now() - curStart) / 1000);
       // 接著跑時前面的步驟已經有檔案：算完成
       const skip = (k) =>
-        k.startsWith('trellis')
-          ? sh.files['trellis.glb']
-          : k === 'render_trellis'
-            ? sh.files['sheet_trellis.png']
-            : k.startsWith('mva')
-              ? sh.files['mva.glb']
-              : 0;
+        k === 'views2d'
+          ? sh.files['sheet_2d.png'] || !(sh.orient && sh.orient.v2d)
+          : k.startsWith('trellis')
+            ? sh.files['trellis.glb']
+            : k === 'render_trellis'
+              ? sh.files['sheet_trellis.png']
+              : k.startsWith('mva')
+                ? sh.files['mva.glb']
+                : k === 'proj' || k === 'render_proj'
+                  ? sh.files['proj.glb'] || sh.projSkip
+                  : 0;
       info = `<div class="steps">${STEPS.map((s, i) => `<span class="step ${i < cur || (cur < 0 && skip(s[0])) || (i > cur && skip(s[0])) ? 'done' : i === cur ? 'cur' : ''}">${s[1]}</span>`).join('')}</div>
         <div class="bar"><i style="width:${Math.round((done / tot) * 100)}%"></i></div>
         <p class="ok">${esc(j.msg || '')}　已經 ${fmtSec((Date.now() - j.start) / 1000)}（每台大約 3～5 分鐘，其中載入模型約 2 分鐘）</p>`;
     } else if (sh.status === 'done')
-      info = `<p class="ok">完成。</p>${timesTable(sh)}<div class="row"><button class="small" id="sRedo">從頭重新產生</button></div>`;
+      info = `<p class="ok">完成。${sh.orient && sh.orient.engine ? `<span class="dim">　3D 引擎：${esc(ENGINE_NAMES[sh.orient.engine] || sh.orient.engine)}</span>` : ''}${sh.projSkip ? `<br><span class="dim">投影版略過：${esc(sh.projSkip)}</span>` : ''}</p>${timesTable(sh)}<div class="row">${engineSel(p)}<button class="small" id="sRedo">從頭重新產生</button></div>`;
     else
       info = `<p class="${sh.status === 'incomplete' ? 'dim' : 'bad'}">${
         sh.status === 'partial'
@@ -594,7 +618,7 @@ function sheetStatus(p) {
           : sh.status === 'failed'
             ? '失敗：' + esc((sh.last && sh.last.error) || '')
             : '上次沒有跑完（停止或伺服器重新啟動）。'
-      }</p>${timesTable(sh)}<div class="row"><button class="primary" id="sResume">接著跑</button><button id="sRedo">從頭重新產生</button></div>`;
+      }</p>${timesTable(sh)}<div class="row"><button class="primary" id="sResume">接著跑</button>${engineSel(p)}<button id="sRedo">從頭重新產生</button></div>`;
     h = `<div class="mainRow">${mainImg}<div style="flex:1;min-width:300px">${info}</div></div>`;
   }
   const key = [h.replace(/已經 [^（]*/, ''), j ? Math.floor(Date.now() / 2000) : 0];
@@ -603,21 +627,35 @@ function sheetStatus(p) {
   const go = $('sGo'),
     rs = $('sResume'),
     rd = $('sRedo');
-  if (go) go.onclick = () => act(() => api('POST', 'sheet', { id }), '已排進工作');
+  const eng = () => ($('sEngine') ? $('sEngine').value : undefined);
+  if (go) go.onclick = () => act(() => api('POST', 'sheet', { id, engine: eng() }), '已排進工作');
   if (rs) rs.onclick = () => act(() => api('POST', 'sheet', { id, resume: true }), '已排進工作');
   if (rd)
     rd.onclick = () => {
       if (window.confirm('從頭重新產生四面圖？目前的結果會被取代。'))
-        act(() => api('POST', 'sheet', { id }), '已排進工作');
+        act(() => api('POST', 'sheet', { id, engine: eng() }), '已排進工作');
     };
+}
+// 3D 引擎的選單（只列 WSL 裡裝好的：check 的 eng_<引擎>）
+function engineSel(p) {
+  const ck = (S.st && S.st.check) || {};
+  const list = Object.keys(ENGINE_NAMES).filter((e) => e === 'trellis2' || ck['eng_' + e]);
+  if (list.length < 2) return '';
+  const cur = p.meta.engine || (p.sheet.orient && p.sheet.orient.engine) || 'trellis2';
+  return `<label class="dim">3D 引擎 <select id="sEngine">${list
+    .map((e) => `<option value="${e}"${e === cur ? ' selected' : ''}>${esc(ENGINE_NAMES[e])}</option>`)
+    .join('')}</select></label>`;
 }
 function timesTable(sh) {
   const t = sh.times;
   const rows = [
-    ['TRELLIS.2（含載入模型）', t.trellis],
+    ['2D 四面圖（含啟動 ComfyUI）', t.views2d],
+    ['3D 形狀（含載入模型）', t.trellis],
     ['算繪原貼圖版', t.render_trellis],
     ['MV-Adapter 上貼圖（含載入模型）', t.mva],
     ['算繪 MV-Adapter 版', t.render_mva],
+    ['投影貼圖', t.proj],
+    ['算繪投影版', t.render_proj],
   ].filter((r) => r[1] != null);
   if (!rows.length) return '';
   const tot = sh.last && sh.last.end ? (sh.last.end - sh.last.start) / 1000 : null;
@@ -629,9 +667,9 @@ function timesTable(sh) {
 function result(p) {
   const id = p.meta.id,
     f = p.sheet.files;
-  const avail = ['mva', 'trellis'].filter((k) => f[`sheet_${k}.png`]);
+  const avail = VER_ORDER.filter((k) => f[`sheet_${k}.png`]);
   if (avail.length && !avail.includes(S.tab)) S.tab = avail[0];
-  const v = `${p.meta.rev}_${(p.sheet.last && p.sheet.last.end) || 0}_${f['sheet_mva.png']}_${f['sheet_trellis.png']}`;
+  const v = `${p.meta.rev}_${(p.sheet.last && p.sheet.last.end) || 0}_${VER_ORDER.map((k) => f[`sheet_${k}.png`] || 0).join('_')}`;
   const busy = ['running', 'queued'].includes(p.sheet.status);
   const o = p.sheet.orient || {};
   if (!changed('res', [avail, S.tab, v, busy, o.auto, o.user, o.pitch])) return;
@@ -645,12 +683,8 @@ function result(p) {
   const glb = `${k}.glb`;
   $('pResult').innerHTML = `<div class="tabs">${avail
     .map((x) => `<button data-tab="${x}" class="${x === k ? 'on' : ''}">${VER[x]}</button>`)
-    .join('')}<span class="dim" style="align-self:center;margin-left:10px">${
-    k === 'mva'
-      ? '依主圖重新上貼圖：比較乾淨、左右一致，顏色可能偏淡'
-      : 'TRELLIS 自己的貼圖：顏色比較接近主圖，背面與側面容易糊'
-  }</span></div>
-    ${orientRow(o, busy)}
+    .join('')}<span class="dim" style="align-self:center;margin-left:10px">${VER_NOTE[k]}</span></div>
+    ${k === '2d' ? '' : orientRow(o, busy)}
     <img class="sheetImg" src="${fileUrl(id, `sheet/sheet_${k}.png`, v)}" data-full="${fileUrl(id, `sheet/sheet_${k}.png`, v)}" data-cap="設定表（${VER[k]}）" alt="">
     <div class="row"><a class="btn small" href="${fileUrl(id, `sheet/sheet_${k}.png`, v, true)}">下載設定表 PNG</a>
       ${f[glb] ? `<a class="btn small" href="${fileUrl(id, 'sheet/' + glb, v, true)}">下載 GLB（${fmtMB(f[glb])}）</a>` : ''}

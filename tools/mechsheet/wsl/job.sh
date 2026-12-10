@@ -1,8 +1,13 @@
 #!/usr/bin/env bash
 # 機甲設計圖的工作（server-mechsheet.js 以 wsl.exe 執行；進度是 stdout 上以「@@ 」開頭的 JSON 行）
 #   job.sh cands <設計資料夾>   主圖候選（ComfyUI 要已經在跑：伺服器另外開著 comfy.sh）
-#   job.sh sheet <設計資料夾>   流程 B：主圖 → TRELLIS.2 → 算繪（原貼圖版）→ MV-Adapter 上貼圖 → 算繪（MV-Adapter 版）
-#                               已經有的檔案略過（中途停止後可以接著跑；伺服器要重跑時先清掉 sheet/）
+#   job.sh sheet <設計資料夾>   四面圖：
+#     0. 2D 四面圖（sheet/orient.json 的 v2d＝1，動漫人物）：Qwen-Image-Edit＋換視角 LoRA 直接畫右、背、左（views2d.py）
+#     1. 3D 形狀（orient.json 的 engine：trellis2＝TRELLIS.2（預設）；其他＝~/mechsheet/engines/<引擎>/run.sh，見 engines.sh）
+#        → 算繪（原貼圖版；不論引擎，檔名一律 trellis.glb／sheet_trellis.png）
+#     2. MV-Adapter 依形狀重新上貼圖 → 算繪（MV-Adapter 版）
+#     3. 投影貼圖（proj.py：正面＝主圖、背面與左右＝2D 四面圖，其他用 MV-Adapter 補並對齊主圖的顏色）→ 算繪（投影版）
+#   已經有的檔案略過（中途停止後可以接著跑；伺服器要重跑時先清掉 sheet/）。用到顯示卡的步驟都拿 /tmp/msgpu.lock（和評測、其他工具輪流）
 set -o pipefail
 source "$(dirname "$0")/env.sh"
 type=$1; D=$2
@@ -19,13 +24,41 @@ fi
 [ "$type" = sheet ] || { say error "不認得的工作 $type"; exit 2; }
 S=$D/sheet; mkdir -p "$S"
 [ -f "$D/main.png" ] || { say error "還沒有主圖"; exit 2; }
+now() { date +%s.%N; }
+gpu() { flock /tmp/msgpu.lock "$@"; }
+tlog() { echo "{\"stage\":\"$1\",\"sec\":$(awk "BEGIN{printf \"%.1f\", $(now)-$2}")}" >> "$S/time.jsonl"; }
+oj() { python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get(sys.argv[2]) or '')" "$S/orient.json" "$1" 2> /dev/null; }
+ENGINE=$(oj engine); ENGINE=${ENGINE:-trellis2}
+V2D=$(oj v2d)
+
+# 0. 2D 四面圖（要 ComfyUI：自己開一個，做完關掉）
+if [ "$V2D" = 1 ] && [ ! -f "$S/sheet_2d.png" ]; then
+  t0=$(now)
+  say views2d "2D 四面圖：啟動 ComfyUI"
+  exec 8> /tmp/msgpu.lock; flock 8
+  if [ "$(comfy_who)" != wsl ]; then
+    ( cd "$MS_HOME/ComfyUI" && "$CONDA/envs/mechsheet/bin/python" main.py --listen 127.0.0.1 --port $COMFY_PORT --disable-auto-launch         > "$S/comfy.log" 2>&1 8>&- & )
+  fi
+  conda activate mechsheet
+  python "$HERE/views2d.py" "$S"; rc=$?
+  conda deactivate
+  pkill -f "main.py --listen 127.0.0.1 --port $COMFY_PORT"; sleep 3
+  flock -u 8; exec 8>&-
+  [ $rc = 0 ] || { say error "2D 四面圖失敗"; exit 1; }
+  # 去背後放回白底：清掉換視角畫出來的地面、陰影、雜點（失敗時照用原本的圖）
+  say views2d "2D 四面圖：去背"
+  V=$S/views_2d
+  ( cd "$TRELLIS_DIR" && HF_HUB_OFFLINE=1 gpu "$CONDA/envs/trellis2/bin/python" "$HERE/rmbg.py" --white       "$V/right.png" "$V/right.png" "$V/back.png" "$V/back.png" "$V/left.png" "$V/left.png" ) > /dev/null 2>&1     || echo "2D 四面圖的去背失敗，用原本的圖"
+  conda activate mechsheet
+  python "$HERE/sheet.py" "$S/views_2d" "$D/main.png" "$S/sheet_2d.png" "$D/meta.json" "2D" > /dev/null || { say error "合成設定表失敗"; exit 1; }
+  conda deactivate
+  tlog views2d $t0
+fi
 # ComfyUI 佔著顯示卡記憶體：伺服器已經關掉，這裡再確認一次
 pkill -f "main.py --listen 127.0.0.1 --port $COMFY_PORT" && sleep 3
-now() { date +%s.%N; }
-tlog() { echo "{\"stage\":\"$1\",\"sec\":$(awk "BEGIN{printf \"%.1f\", $(now)-$2}")}" >> "$S/time.jsonl"; }
 render() { # GLB 資料夾 → 四視圖
   local t0=$(now)
-  "$BLENDER" -b -P "$HERE/render4.py" -- "$1" "$2" 1024 "$S/orient.json" >> "$S/blender.log" 2>&1
+  gpu "$BLENDER" -b -P "$HERE/render4.py" -- "$1" "$2" 1024 "$S/orient.json" >> "$S/blender.log" 2>&1
   [ -f "$2/left.png" ] || { say error "Blender 算繪失敗（見 sheet/blender.log）"; return 1; }
   tlog "$3" $t0
 }
@@ -48,7 +81,7 @@ fi
 if [ ! -f "$S/mva.glb" ]; then
   t0=$(now)
   conda deactivate 2> /dev/null
-  PATH=$CONDA/envs/mva/bin:$CUDA_HOME/bin:$PATH "$CONDA/envs/mva/bin/python" "$HERE/tex.py" "$S/trellis.glb" "$S/main_rgba.png" "$S/mva.tmp.glb" "$S/mva_views6.png" \
+  PATH=$CONDA/envs/mva/bin:$CUDA_HOME/bin:$PATH gpu "$CONDA/envs/mva/bin/python" "$HERE/tex.py" "$S/trellis.glb" "$S/main_rgba.png" "$S/mva.tmp.glb" "$S/mva_views6.png" \
     || { say error "MV-Adapter 上貼圖失敗（原貼圖版已經完成）"; exit 3; }
   mv "$S/mva.tmp.glb" "$S/mva.glb"; tlog mva $t0
 fi
@@ -57,5 +90,22 @@ if [ ! -f "$S/sheet_mva.png" ]; then
   say render_mva "算繪四視圖（MV-Adapter 貼圖）"
   render "$S/mva.glb" "$S/views_mva" render_mva || exit 1
   sheet "$S/views_mva" "$S/sheet_mva.png" "MV-Adapter" || { say error "合成設定表失敗"; exit 1; }
+fi
+# 5. 投影貼圖（主圖與 2D 四面圖投影到形狀上）：只有正面的主圖（機甲、機獸、動漫人物）；3/4 斜角的主圖（載具、武器）投影不上去
+[ "$(oj mode)" = front ] || { say done "四面圖完成"; exit 0; }
+[ -f "$S/proj.json" ] && grep -q '"skipped": true' "$S/proj.json" && { say done "四面圖完成（投影版略過）"; exit 0; }
+if [ ! -f "$S/proj.glb" ]; then
+  t0=$(now)
+  conda deactivate 2> /dev/null
+  PATH=$CONDA/envs/mva/bin:$CUDA_HOME/bin:$PATH gpu "$CONDA/envs/mva/bin/python" "$HERE/proj.py" "$S/trellis.glb" "$S" "$S/proj.tmp.glb"; rc=$?
+  # 5＝略過（主圖和 3D 形狀對不上；proj.json 記原因）：其他版本照樣完成
+  [ $rc = 5 ] && { say done "四面圖完成（投影版略過）"; exit 0; }
+  [ $rc = 0 ] || { say error "投影貼圖失敗（其他版本已經完成）"; exit 3; }
+  mv "$S/proj.tmp.glb" "$S/proj.glb"; tlog proj $t0
+fi
+if [ ! -f "$S/sheet_proj.png" ]; then
+  say render_proj "算繪四視圖（投影版）"
+  render "$S/proj.glb" "$S/views_proj" render_proj || exit 1
+  sheet "$S/views_proj" "$S/sheet_proj.png" "投影" || { say error "合成設定表失敗"; exit 1; }
 fi
 say done "四面圖完成"

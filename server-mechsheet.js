@@ -29,7 +29,7 @@ const MIME = {
 };
 // 可以讀的檔案（設計資料夾裡的相對路徑）
 const FILE_RE =
-  /^(main\.png|ref\.png|cands\/c\d{1,4}\.png|sheet\/(trellis|mva)\.glb|sheet\/sheet_(trellis|mva)\.png|sheet\/views_(trellis|mva)\/(front|right|back|left)\.png|sheet\/main_rgba\.png|sheet\/mva_views6\.png)$/;
+  /^(main\.png|ref\.png|cands\/c\d{1,4}\.png|sheet\/(trellis|mva|proj)\.glb|sheet\/sheet_(trellis|mva|proj|2d)\.png|sheet\/views_(trellis|mva|proj|2d)\/(front|right|back|left)\.png|sheet\/main_rgba\.png|sheet\/(mva|proj)_views6\.png)$/;
 const ID_RE = /^ms[a-z0-9]{6,20}$/;
 // 種類與子類型（網頁、wsl/cands.py、wsl/render4.py 共用）
 // （exe 版沒有這個檔案，也不開放這個工具：讀不到時用只有機甲的預設，不能讓伺服器啟動失敗）
@@ -40,6 +40,8 @@ try {
   ).kinds;
 } catch (e) {}
 const KINDS = Object.keys(TYPES);
+// 3D 形狀的引擎（wsl/engines.sh；trellis2＝預設的 TRELLIS.2）。實際裝了哪些由 check.sh 回報（check 的 eng_<引擎>）
+const ENGINES = ['trellis2', 'hunyuan21', 'step1x3d', 'stdgen', 'charactergen'];
 const subOf = (kind, sub) => {
   const subs = TYPES[kind].subs;
   if (!subs) return '';
@@ -108,6 +110,9 @@ const STAGES = {
   mva_mv: 'MV-Adapter 六視角',
   mva_bake: '烘焙貼圖',
   render_mva: '算繪 MV-Adapter 版',
+  views2d: '2D 四面圖',
+  proj: '投影貼圖',
+  render_proj: '算繪投影版',
   done: '完成',
   error: '錯誤',
 };
@@ -303,6 +308,9 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
       'sheet_mva.png',
       'mva_views6.png',
       'main_rgba.png',
+      'proj.glb',
+      'sheet_proj.png',
+      'sheet_2d.png',
     ])
       files[k] = has(id, 'sheet/' + k) ? fs.statSync(path.join(pdir(id), 'sheet', k)).size : 0;
     const times = {};
@@ -314,13 +322,24 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
         }
     } catch (e) {}
     const last = readJson(path.join(pdir(id), 'last_sheet.json'));
+    const orient = readJson(path.join(pdir(id), 'sheet', 'orient.json'));
+    // 投影版略過（主圖和 3D 形狀的輪廓對不上）：proj.json 的 skipped／reason
+    const pj = readJson(path.join(pdir(id), 'sheet', 'proj.json'));
+    const projSkip = pj && pj.skipped ? String(pj.reason || '投影版略過') : '';
     let status = 'none';
     if (runningOn(id, 'sheet')) status = 'running';
     else if (inQueue(id, 'sheet')) status = 'queued';
-    else if (files['sheet_mva.png'] && files['sheet_trellis.png']) status = 'done';
-    else if (last && last.code !== 0) status = files['sheet_trellis.png'] ? 'partial' : 'failed';
+    else if (
+      files['sheet_mva.png'] &&
+      files['sheet_trellis.png'] &&
+      // 投影版只有正面的主圖才有（載具、武器的主圖是 3/4 斜角）
+      (files['sheet_proj.png'] || projSkip || (orient && orient.mode !== 'front'))
+    )
+      status = 'done';
+    else if (last && last.code !== 0)
+      status = files['sheet_trellis.png'] || files['sheet_2d.png'] ? 'partial' : 'failed';
     else if (files['trellis.glb'] || files['sheet_trellis.png']) status = 'incomplete';
-    return { status, files, times, last, orient: readJson(path.join(pdir(id), 'sheet', 'orient.json')) };
+    return { status, files, times, last, orient, projSkip };
   }
   function summary(id) {
     const m = meta(id);
@@ -432,7 +451,16 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
         fs.mkdirSync(path.dirname(of), { recursive: true });
         fs.writeFileSync(
           of,
-          JSON.stringify({ mode: TYPES[k].orient, user: 0, pitch: 0, tex: TYPES[k].tex || '' }),
+          JSON.stringify({
+            mode: TYPES[k].orient,
+            user: 0,
+            pitch: 0,
+            tex: TYPES[k].tex || '',
+            // 動漫人物：2D 四面圖（換視角）＋算繪平塗；3D 形狀的引擎（types.json 的 engine，網頁可以換）
+            v2d: TYPES[k].v2d ? 1 : 0,
+            unlit: TYPES[k].unlit || '',
+            engine: ENGINES.includes(m.engine) ? m.engine : TYPES[k].engine || 'trellis2',
+          }),
         );
       }
       try {
@@ -706,6 +734,12 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
     }
     if (cmd === 'sheet') {
       if (!has(id, 'main.png')) return json(resp, { error: '還沒有選主圖' }, 400);
+      // 3D 引擎：從頭產生時可以換（記在 meta，之後的重新產生沿用）
+      if (b.engine && !b.resume) {
+        if (!ENGINES.includes(b.engine)) return json(resp, { error: '不認得的 3D 引擎' }, 400);
+        m.engine = b.engine;
+        saveMeta(id, m);
+      }
       if (!enqueue('sheet', id, { resume: !!b.resume }))
         return json(resp, { error: '已經在產生或排隊中' }, 409);
       return json(resp, { ok: true });
@@ -726,7 +760,7 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
       u = Math.round((((u + 180) % 360) + 360) % 360) - 180;
       o.user = u;
       fs.writeFileSync(of, JSON.stringify(o));
-      for (const k of ['trellis', 'mva']) {
+      for (const k of ['trellis', 'mva', 'proj']) {
         fs.rmSync(path.join(S, 'views_' + k), { recursive: true, force: true });
         fs.rmSync(path.join(S, 'sheet_' + k + '.png'), { force: true });
       }

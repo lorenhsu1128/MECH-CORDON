@@ -33,33 +33,39 @@
    - 只有文字：Qwen-Image 2512（fp8、4 步的 Lightning），尺寸依類型。
    - 文字＋參考圖：Qwen-Image-Edit 2511（Q4 GGUF＋Lightning LoRA）：image1＝白色畫布（決定輸出大小）、image2＝參考圖。
    - 每批 1～8 張（預設 4），每張不同的種子；可以一直再產生下一批、換文字、換參考圖、或直接上傳自己的主圖。
-2. **四面圖**（選定主圖之後自動開始；會先關掉 ComfyUI 讓出顯示卡記憶體）
-   1. TRELLIS.2：去背（rembg）→ 3D → GLB（30 萬面、2048 貼圖）。
+2. **四面圖**（選定主圖之後自動開始；會先關掉候選用的 ComfyUI 讓出顯示卡記憶體）0. **2D 四面圖**（只有 `types.json` 的 `v2d`＝動漫人物，`wsl/views2d.py`，約 2.5 分鐘）：自己開 WSL 的 ComfyUI，Qwen-Image-Edit 2511＋Lightning＋換視角 LoRA（`qwen-image-edit-2511-multiple-angles-lora`，`<sks> back view eye-level shot wide shot`，強度 0.9）從主圖直接畫背面、右側、左側，每面 4 個候選（`MS_V2D_N`）挑分數最高的（顏色分布像主圖、身高一致、沒貼邊、側面的臉朝對的方向；兩側都朝錯時用另一側鏡像）；主圖送進去之前四周留白（腳不會被切），挑好的圖以 RMBG-2.0 去背放回白底。設定表 `sheet_2d.png`。**這個 LoRA 的「right side view」畫的是人物的左側**，所以我們的右側＝「left side view」。
+   1. **3D 形狀**：`orient.json` 的 `engine`（網頁「3D 引擎」選，預設 TRELLIS.2）：TRELLIS.2＝去背（RMBG-2.0）→ 3D → GLB（30 萬面、2048 貼圖）；其他引擎見下方「3D 引擎」。
    2. Blender 4.2 Cycles 算繪原貼圖版的四面圖＋設定表 `sheet_trellis.png`。
-   3. MV-Adapter（ig2mv SDXL，6 視角）沿用 TRELLIS 的 UV 重新上貼圖 → `mva.glb`。
+   3. MV-Adapter（ig2mv SDXL，6 視角）沿用 3D 形狀的 UV 重新上貼圖 → `mva.glb`。
    4. 算繪 MV-Adapter 版的四面圖＋設定表 `sheet_mva.png`。
-   - 約 3 分鐘（RTX 5090）。中途停止後可以「接著跑」（已經有的輸出略過）；MV-Adapter 失敗時保留原貼圖版（狀態「部分完成」）。
-3. 網頁：兩個版本的分頁、方向的調整、設定表、四張單面圖、GLB 的 3D 檢視（拖曳轉動、正／右／背／左、自動旋轉）、全部可以下載。
+   5. **投影版**（只有正面的主圖：`orient.json` 的 mode＝front；`wsl/proj.py`，約 75 秒）：正面＝主圖、背面＝2D 四面圖（有的話）投影到 3D 形狀上，側面、上下用 MV-Adapter 的視角並把顏色對齊主圖（最小平方的 3×4 色彩轉換）；對齊＝外框＋ECC 仿射＋DIS 光流（和 MV-Adapter 依網格算的視角比，最多移 3%），來源先用 RealESRGAN 放大 2 倍，投影視角 2048、貼圖 4096。2D 的側面預設不投影（側面的輪廓大多是頭髮，對不準時臉會重影；`MS_PROJ_2DV=back,left,right` 打開）。正面的輪廓和 3D 形狀重疊不到 85%（主圖其實是斜角、形狀走樣，例如機獸）時略過（結束碼 5、`proj.json` 的 `skipped`／`reason`，網頁顯示原因，狀態照樣「完成」）。
+   6. 算繪投影版 `sheet_proj.png`。動漫人物（`types.json` 的 `unlit`＝'1'）一律以不受光的材質算繪（顏色＝貼圖，賽璐璐的畫風不會被打光弄髒）。
+   - 機甲約 3 分鐘、動漫人物約 7.5 分鐘（RTX 5090）。中途停止後可以「接著跑」（已經有的輸出略過）；後面的版本失敗時保留前面的（狀態「部分完成」）。
+3. 網頁：各版本的分頁（2D 四面圖、投影版、MV-Adapter 版、原貼圖版）、方向的調整、設定表、四張單面圖、GLB 的 3D 檢視（拖曳轉動、正／右／背／左、自動旋轉）、全部可以下載。
 
 同一時間只跑一個工作，其他排隊。ComfyUI 在候選做完 15 分鐘沒有新工作時自動關閉。
 
 ## 檔案
 
-| 檔案                           | 說明                                                                                      |
-| ------------------------------ | ----------------------------------------------------------------------------------------- |
-| `wsl/env.sh`                   | 路徑設定（`MS_HOME`＝`~/mechsheet`、`TRELLIS_DIR`、`BLENDER`、`COMFY_PORT`…）             |
-| `wsl/check.sh`                 | 環境檢查（網頁上方的狀態）                                                                |
-| `wsl/comfy.sh`                 | 啟動 WSL 的 ComfyUI（conda env `mechsheet`）                                              |
-| `wsl/comfy.py`、`wsl/flows.py` | ComfyUI 的 API 與兩個工作流程                                                             |
-| `wsl/cands.py`                 | 產生一批候選（讀設計資料夾的 `req.json`）                                                 |
-| `wsl/pose.py`                  | 動漫人物的 T／A pose 骨架圖（OpenPose）                                                   |
-| `wsl/trellis.py`               | TRELLIS.2（conda env `trellis2`）                                                         |
-| `wsl/tex.py`                   | MV-Adapter 上貼圖（conda env `mva`）                                                      |
-| `wsl/render4.py`               | Blender 算繪四面圖                                                                        |
-| `wsl/sheet.py`                 | 拼成設定表                                                                                |
-| `wsl/job.sh`                   | 工作的入口：`job.sh cands <資料夾>`／`job.sh sheet <資料夾>`；進度以 `@@ {json}` 的行回報 |
-| `fake-job.js`                  | 測試用的假工作（`MECH_CORDON_MECHSHEET_FAKE=1`）                                          |
-| `web/`                         | 網頁（原生 ES modules；3D 檢視用遊戲的 `lib/three/three.js`）                             |
+| 檔案                            | 說明                                                                                      |
+| ------------------------------- | ----------------------------------------------------------------------------------------- |
+| `wsl/env.sh`                    | 路徑設定（`MS_HOME`＝`~/mechsheet`、`TRELLIS_DIR`、`BLENDER`、`COMFY_PORT`…）             |
+| `wsl/check.sh`                  | 環境檢查（網頁上方的狀態）                                                                |
+| `wsl/comfy.sh`                  | 啟動 WSL 的 ComfyUI（conda env `mechsheet`）                                              |
+| `wsl/comfy.py`、`wsl/flows.py`  | ComfyUI 的 API 與兩個工作流程                                                             |
+| `wsl/cands.py`                  | 產生一批候選（讀設計資料夾的 `req.json`）                                                 |
+| `wsl/pose.py`                   | 動漫人物的 T／A pose 骨架圖（OpenPose）                                                   |
+| `wsl/trellis.py`                | TRELLIS.2（conda env `trellis2`）                                                         |
+| `wsl/tex.py`                    | MV-Adapter 上貼圖（conda env `mva`）                                                      |
+| `wsl/views2d.py`                | 2D 四面圖（Qwen-Image-Edit＋換視角 LoRA；conda env `mechsheet`）                          |
+| `wsl/rmbg.py`                   | RMBG-2.0 去背（conda env `trellis2`；`--white` 去背後放回白底）                           |
+| `wsl/proj.py`                   | 投影版的貼圖（conda env `mva`）                                                           |
+| `wsl/engines.sh`、`wsl/norm.py` | TRELLIS.2 以外的 3D 引擎（`~/mechsheet/engines/<引擎>/run.sh`）＋換成 TRELLIS.2 的座標系  |
+| `wsl/render4.py`                | Blender 算繪四面圖                                                                        |
+| `wsl/sheet.py`                  | 拼成設定表                                                                                |
+| `wsl/job.sh`                    | 工作的入口：`job.sh cands <資料夾>`／`job.sh sheet <資料夾>`；進度以 `@@ {json}` 的行回報 |
+| `fake-job.js`                   | 測試用的假工作（`MECH_CORDON_MECHSHEET_FAKE=1`）                                          |
+| `web/`                          | 網頁（原生 ES modules；3D 檢視用遊戲的 `lib/three/three.js`）                             |
 
 ## WSL 環境（Ubuntu-22.04）
 
