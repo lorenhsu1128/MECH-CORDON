@@ -5424,6 +5424,34 @@ async function testCockpit(browser, base) {
       pump(1 / 30);
       out.sw[view] = [keep, p.lock === B];
     }
+    // 俯視的傳統操作：游標停在另一台身上就鎖它，機體轉身面向它
+    {
+      g.setView('top', true);
+      g.padActive = false;
+      g.touchActive = false;
+      const [A, B] = foes;
+      const hover = (e) => {
+        const s = g.proj(e.center());
+        g.mouse.x = s.x;
+        g.mouse.y = s.y;
+      };
+      const yawTo = (e) => Math.atan2(-(e.pos.x - p.pos.x), -(e.pos.z - p.pos.z));
+      const off = (e) => Math.abs(((p.yaw - yawTo(e) + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+      hover(A);
+      p.lock = A;
+      g.retSw = null;
+      pump(0.8);
+      const keep = p.lock === A,
+        faceA = off(A);
+      hover(B);
+      pump(1 / 30);
+      hover(B);
+      if (g.retSw) g.retSw.t -= 1000;
+      pump(1 / 30);
+      const sw = p.lock === B;
+      pump(0.9);
+      out.hover = [keep, sw, +faceA.toFixed(2), +off(B).toFixed(2)];
+    }
     g.setView('fp', true);
     pump(0.3);
     // 滑鼠左右鍵：預設左鍵＝左手、右鍵＝右手；舊的預設存檔跟著換、自己改過的不動
@@ -5469,6 +5497,10 @@ async function testCockpit(browser, base) {
   check(
     r.sw.fp.every(Boolean) && r.sw.chase.every(Boolean),
     `準星改鎖：準星在原本的目標上不換、移到另一台停一下就改鎖（第一人稱 ${r.sw.fp}、追尾 ${r.sw.chase}）`,
+  );
+  check(
+    r.hover[0] && r.hover[1] && r.hover[2] < 0.3 && r.hover[3] < 0.3,
+    `俯視的傳統操作：游標停在另一台身上就改鎖、機體轉身面向它（${r.hover}）`,
   );
   check(
     r.mouse.join() === 'Mouse0,Mouse2' && r.mig.join() === 'Mouse0,Mouse2' && r.own.join() === 'KeyK,KeyJ',

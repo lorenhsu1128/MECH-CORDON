@@ -84,7 +84,9 @@ Object.assign(Game.prototype, {
     )
       p.lock = null;
     this.gazeLockTick(p); // 看哪鎖哪（game/gaze.js）
-    if (this.fp || this.chase) this.retLockSwitch(p); // 準星指到別的敵人：改鎖它
+    if (this.fp || this.chase)
+      this.retLockSwitch(p); // 準星指到別的敵人：改鎖它
+    else if (!this.topAim()) this.hoverLockSwitch(p); // 俯視的傳統操作：游標停在敵人身上就鎖它
     if (this.chase || this.topAim()) return this.chaseAutoLock(p);
     if (!p.lock) {
       p.lock = this.lockCands(p).find((e) => !e.isTrap) || null; // 陷阱的弱點只用切換鎖定或點選
@@ -144,6 +146,62 @@ Object.assign(Game.prototype, {
       this.lockLostT = 0;
       this.retSw = null;
       if (p === this.player && !SFX.aiPlay('lock_switch', 0.5, 1, 0.03, 0.05, null, 'ui')) SFX.ui();
+    }
+  },
+  // 俯視的傳統操作（2026-12-10 使用者定案）：滑鼠游標停在敵人身上 RET_DWELL 秒就鎖它（不必點擊），背後的也可以——
+  // 鎖上之後機體照有目標時的規則轉身面向它（MechEntity.move 的 faceAim）。游標還在原本的目標上時不換；
+  // 用手把、觸控時沒有游標，不作用；攻擊距離外的不鎖（鎖了也會馬上被 autoLock 放掉）
+  hoverLockSwitch(p) {
+    if (
+      p !== this.player ||
+      p.dead ||
+      this.spectator ||
+      this.padActive ||
+      this.touchActive ||
+      this.gazeHolds(p)
+    ) {
+      this.retSw = null;
+      return;
+    }
+    const mx = this.mouse.x,
+      my = this.mouse.y;
+    // 游標在敵人的畫面範圍裡（外框四周放寬 10 px、小的目標至少 ±22 px）：回傳離範圍中心的距離，不在回傳 −1
+    const under = (e) => {
+      const sb = this.hudScreenBox(e);
+      if (!sb) return -1;
+      const hw = Math.max(22, (sb.x1 - sb.x0) / 2 + 10),
+        hh = Math.max(22, (sb.y1 - sb.y0) / 2 + 10);
+      const dx = mx - sb.cx,
+        dy = my - sb.cy;
+      return Math.abs(dx) <= hw && Math.abs(dy) <= hh ? Math.hypot(dx, dy) : -1;
+    };
+    if (p.lock && !p.lock.dead && under(p.lock) >= 0) {
+      this.retSw = null;
+      return;
+    }
+    const reach = this.lockReach(p);
+    let best = null,
+      bd = Infinity;
+    for (const e of this.lockPool(p)) {
+      if (e.dead || e.noLock || e.isTrap || e === p.lock || e.pos.distanceTo(p.pos) > reach) continue;
+      if (this.smokeHides(p, e)) continue;
+      const d = under(e);
+      if (d >= 0 && d < bd) {
+        bd = d;
+        best = e;
+      }
+    }
+    if (!best) {
+      this.retSw = null;
+      return;
+    }
+    const now = performance.now();
+    if (!this.retSw || this.retSw.e !== best) this.retSw = { e: best, t: now };
+    else if (now - this.retSw.t >= RET_DWELL * 1000) {
+      p.lock = best;
+      p.lockT = 0;
+      this.retSw = null;
+      if (!SFX.aiPlay('lock_switch', 0.5, 1, 0.03, 0.05, null, 'ui')) SFX.ui();
     }
   },
   // 切換鍵：依 lockCands 的順序換下一個
