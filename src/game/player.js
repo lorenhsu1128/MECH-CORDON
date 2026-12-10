@@ -235,6 +235,16 @@ Object.assign(Game.prototype, {
     if (!SFX.aiPlay('lock_switch', 0.5, 1, 0.03, 0.05, null, 'ui')) SFX.ui();
   },
 
+  // 俯視的傳統操作：游標離機體太近時方向會瞬間翻轉（上半身跟著甩），這時維持原本的瞄準方向
+  cursorDead(p) {
+    const dx = this.mouseWorld.x - p.pos.x,
+      dz = this.mouseWorld.z - p.pos.z,
+      R = p.model.height * 0.3;
+    if (dx * dx + dz * dz >= R * R) return;
+    this.mouseWorld.x = p.pos.x - Math.sin(p.aimYaw) * R;
+    this.mouseWorld.z = p.pos.z - Math.cos(p.aimYaw) * R;
+  },
+
   // ---------- player control ----------
   updatePlayer(dt) {
     const p = this.player,
@@ -259,12 +269,16 @@ Object.assign(Game.prototype, {
       );
       const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(p.pos.y + p.model.height * 0.5));
       ray.ray.intersectPlane(plane, this.mouseWorld) || this.mouseWorld.set(p.pos.x, p.pos.y, p.pos.z - 10);
+      this.cursorDead(p);
       // lock-on
       this.autoLock(p);
     }
+    // 俯視的傳統操作：瞄準點來自滑鼠游標或右搖桿時，上半身一律面向它、下半身照移動方向（2026-12-10）
+    let cur = !byCam;
     if (this.touchActive && byCam) this.padActive = true;
     else if (this.touchActive) {
       this.padActive = true;
+      cur = false;
       if (!p.lock) {
         const dir =
           this.touchMove && this.touchMove.lengthSq() > 0.02
@@ -284,10 +298,12 @@ Object.assign(Game.prototype, {
     } else if (this.padActive && !this.mouseMovedT && !p.lock) {
       const fwd = new THREE.Vector3(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
       this.mouseWorld.copy(p.center()).addScaledVector(fwd, 20);
+      cur = false; // 手把沒推右搖桿：沒有游標，照舊跑動時面向移動方向
     }
     if (this.ctrl.aim === 'auto' && !p.lock && !byCam) {
       const fwd = new THREE.Vector3(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
       this.mouseWorld.copy(p.center()).addScaledVector(fwd, 20);
+      cur = false;
     } // 自動瞄準：無鎖定時朝機體前方
     let aimPos0 = this.mouseWorld.clone();
     let aimEnt0 = null;
@@ -338,7 +354,7 @@ Object.assign(Game.prototype, {
       p.fpFace = true;
       p.aimYaw = this.fpYaw;
       p.aimPitch = this.fpPitch;
-    } else p.fpFace = this.chase || this.topAim() || !!p.air; // 追尾、俯視的面向游標：機體面向準星（瞄準方向由 setAim 決定）
+    } else p.fpFace = this.chase || this.topAim() || !!p.air || cur; // 追尾、俯視：機體面向準星／游標（瞄準方向由 setAim 決定）
     // 空域：右搖桿推到底＝急轉彎（game/air.js 的 airStickTurn）
     p.move(dt, wish, this.act('jump') || !!(p.air && this.airStickG), qb, this.act('ab'), p.lock);
     // weapons

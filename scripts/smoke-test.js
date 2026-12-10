@@ -5452,6 +5452,38 @@ async function testCockpit(browser, base) {
       pump(0.9);
       out.hover = [keep, sw, +faceA.toFixed(2), +off(B).toFixed(2)];
     }
+    // 俯視的傳統操作、沒有鎖定、移動中：上半身面向游標、下半身轉向移動方向；游標貼著機體時方向不翻轉；
+    // 手把沒推右搖桿（沒有游標）照舊面向移動方向
+    {
+      const nl = g.enemies.map((e) => e.noLock);
+      g.enemies.forEach((e) => (e.noLock = true));
+      p.lock = null;
+      const rel = (a, b) => Math.abs(((a - b + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+      const mvYaw = () => Math.atan2(-p.vel.x, -p.vel.z);
+      const key = g.keymap.up;
+      const c = g.proj(p.center());
+      g.mouse.x = c.x + 300; // 游標在機體右邊，往畫面上方走
+      g.mouse.y = c.y;
+      g.down[key] = true;
+      pump(0.8);
+      const aim = p.aimYaw;
+      const v = [rel(p.yaw, aim), rel(aim, mvYaw()), Math.abs(p.model.legsG.rotation.y)];
+      for (let i = 0; i < 4; i++) {
+        const c2 = g.proj(p.center());
+        g.mouse.x = c2.x;
+        g.mouse.y = c2.y;
+        pump(1 / 30);
+      }
+      v.push(rel(p.aimYaw, aim));
+      g.padActive = true;
+      pump(0.8);
+      v.push(rel(p.yaw, mvYaw()));
+      g.padActive = false;
+      g.down[key] = false;
+      g.enemies.forEach((e, i) => (e.noLock = nl[i]));
+      pump(0.2);
+      out.faceCur = v.map((x) => +x.toFixed(2));
+    }
     g.setView('fp', true);
     pump(0.3);
     // 滑鼠左右鍵：預設左鍵＝左手、右鍵＝右手；舊的預設存檔跟著換、自己改過的不動
@@ -5501,6 +5533,14 @@ async function testCockpit(browser, base) {
   check(
     r.hover[0] && r.hover[1] && r.hover[2] < 0.3 && r.hover[3] < 0.3,
     `俯視的傳統操作：游標停在另一台身上就改鎖、機體轉身面向它（${r.hover}）`,
+  );
+  check(
+    r.faceCur[0] < 0.2 &&
+      r.faceCur[1] > 1.2 &&
+      r.faceCur[2] > 0.3 &&
+      r.faceCur[3] < 0.3 &&
+      r.faceCur[4] < 0.25,
+    `俯視的傳統操作：跑動時上半身面向游標、下半身轉向移動方向、游標貼著機體不翻轉、手把照舊面向移動方向（${r.faceCur}）`,
   );
   check(
     r.mouse.join() === 'Mouse0,Mouse2' && r.mig.join() === 'Mouse0,Mouse2' && r.own.join() === 'KeyK,KeyJ',

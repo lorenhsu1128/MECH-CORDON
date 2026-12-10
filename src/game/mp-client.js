@@ -650,11 +650,14 @@ Object.assign(Game.prototype, {
       );
       const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -(p.pos.y + p.model.height * 0.5));
       ray.ray.intersectPlane(plane, this.mouseWorld) || this.mouseWorld.set(p.pos.x, p.pos.y, p.pos.z - 10);
+      this.cursorDead(p);
       this.autoLock(p);
     }
+    let cur = !byCam; // 俯視的傳統操作：瞄準點來自游標或右搖桿時機體面向它（player.js 的 updatePlayer）
     if (this.touchActive && byCam) this.padActive = true;
     else if (this.touchActive) {
       this.padActive = true;
+      cur = false;
       if (!p.lock) {
         const dir =
           this.touchMove && this.touchMove.lengthSq() > 0.02
@@ -672,11 +675,14 @@ Object.assign(Game.prototype, {
     } else if (this.padActive && !p.lock) {
       const fwd = new THREE.Vector3(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
       this.mouseWorld.copy(p.center()).addScaledVector(fwd, 20);
+      cur = false;
     }
     if (this.ctrl.aim === 'auto' && !p.lock && !byCam) {
       const fwd = new THREE.Vector3(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
       this.mouseWorld.copy(p.center()).addScaledVector(fwd, 20);
+      cur = false;
     }
+    if (cur) p.fpFace = true;
     const aimR = this.chase ? this.mouseWorld.clone() : this.reticlePoint(p);
     this.aimRet = aimR;
     let aimPos = this.mouseWorld.clone();
@@ -754,8 +760,9 @@ Object.assign(Game.prototype, {
     const cs = [this.save.asm.c1, this.save.asm.c2].map((id) => ((this.save.items[id] || 0) > 0 ? id : null));
     return {
       t: 'in',
-      // 2＝追尾（機體面向準星；有鎖定時光束對準目標）、3＝俯視的面向游標（機體面向準星；光束照俯視）
-      fp: this.fp ? 1 : this.chase ? 2 : this.topAim() ? 3 : 0,
+      // 2＝追尾（機體面向準星；有鎖定時光束對準目標）、3＝俯視的面向游標（機體面向準星；光束照俯視）、
+      // 4＝俯視的傳統操作而且瞄準點來自游標／右搖桿（機體面向它；房主只看是不是 0，舊版房主也認得）
+      fp: this.fp ? 1 : this.chase ? 2 : this.topAim() ? 3 : cur ? 4 : 0,
       mv: [+wish.x.toFixed(3), +wish.z.toFixed(3)],
       aim: [+aimPos.x.toFixed(2), +aimPos.y.toFixed(2), +aimPos.z.toFixed(2)],
       aimR: [+aimR.x.toFixed(2), +aimR.y.toFixed(2), +aimR.z.toFixed(2)],
