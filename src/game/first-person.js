@@ -134,6 +134,9 @@ Object.assign(Game.prototype, {
       // 第一人稱只留雙臂（肩部連接點以下），核心、頭、背包、肩上武器都隱藏
       const keep = m.arms ? [m.arms.l.mount, m.arms.r.mount].filter(Boolean) : [];
       for (const ch of m.torso.children) if (!keep.includes(ch)) hide(ch);
+      // 駕駛艙的 HUD：手臂平常也收起來（手上的武器與槍口會擋住視野），近戰時才顯示（cockpit.js 的 fpArmsTick）
+      this._fpArms = e === this.player && this.ckOn() ? keep : null;
+      if (this._fpArms) for (const a of keep) this._fpVis.push([a, a.visible]);
     }
     if (e.glare) for (const g of e.glare) hide(g);
   },
@@ -142,7 +145,9 @@ Object.assign(Game.prototype, {
       for (const [o, v] of this._fpVis) o.visible = v;
     }
     this._fpVis = null;
+    this._fpArms = null;
     this.fpHidden = null;
+    this.ckOff();
   },
   fpEye(p) {
     const fwd = new THREE.Vector3(-Math.sin(this.fpYaw), 0, -Math.cos(this.fpYaw));
@@ -154,6 +159,15 @@ Object.assign(Game.prototype, {
   // 第一人稱鏡頭（玩家或觀戰對象 ent）
   fpCamera(ent, dt, yaw, pitch) {
     const eye = this.fpEye(ent);
+    // 駕駛艙的 HUD（game/cockpit.js）：HUD 的動態、環視（鏡頭的方向可以和瞄準不同）、側傾
+    const ck = ent === this.player && this.ckOn();
+    let roll = 0;
+    if (ck) {
+      const o = this.ckAim(ent, dt, yaw, pitch);
+      yaw = o.yaw;
+      pitch = o.pitch;
+      roll = o.roll;
+    } else this.ckOff();
     const look = this.fpLookDir(yaw, pitch);
     if (this.camShake > 0) {
       this.camShake -= dt;
@@ -165,19 +179,29 @@ Object.assign(Game.prototype, {
     this.camKickTick(eye, dt, 0.25 * MS); // 近戰命中的鏡頭推動（juice.js）
     this.camera.position.copy(eye);
     this.camera.lookAt(eye.clone().add(look));
+    if (roll) this.camera.rotateZ(roll);
     this.camTarget.copy(ent.pos);
     this.sunFit(ent.pos, 70 * DS, 90 * DS); // 陰影範圍貼合畫面（camera.js）：地平線方向的陰影最遠 270 m
     this.fpHide(ent);
+    if (ck) this.ckFrame(ent, eye, dt);
     this.rangeRing.visible = false;
   },
   // 雷達與羅盤
   drawFpHud(c, W, H, p, noRet) {
     const yaw = this.fpYaw; // 羅盤
     const vp = document.body.classList.contains('vpad');
+    const ck = !noRet && this.ckOn() && this.ck && this.ck.ok; // 駕駛艙的 HUD：方位帶與準星在 drawCockpit
+    if (ck) this.drawCockpit(c, W, H, p);
     // 追尾視角的觸控版面：上方是武器欄，羅盤放到下方中央
     const cw = noRet && vp ? Math.min(300, W * 0.36) : Math.min(420, W * 0.5),
       cx = W / 2,
       cy = noRet && vp ? H - 18 : vp ? 52 : 28;
+    if (!ck) this.fpCompass(c, p, yaw, cx, cy, cw);
+    this.fpRadar(c, W, H, p, yaw, noRet, vp);
+    if (noRet || ck) return; // 追尾視角：準星與鎖定框另外畫
+    this.fpReticle(c, W, H);
+  },
+  fpCompass(c, p, yaw, cx, cy, cw) {
     // 絕區零式：黑色膠囊的羅盤、黃綠的中心線
     c.fillStyle = 'rgba(0,0,0,.72)';
     c.beginPath();
@@ -215,6 +239,8 @@ Object.assign(Game.prototype, {
         c.fillRect(x - 2, cy - 7, 4, 14);
       }
     }
+  },
+  fpRadar(c, W, H, p, yaw, noRet, vp) {
     // 雷達（半徑 60 m）；追尾視角的觸控版面放在左側中間（右側是按鈕）
     const R = noRet && vp ? Math.min(48, H * 0.12) : 62,
       rx = vp ? (noRet ? R + 14 : W - 90) : 96,
@@ -282,7 +308,8 @@ Object.assign(Game.prototype, {
     c.lineTo(rx + 4, ry + 4);
     c.closePath();
     c.fill();
-    if (noRet) return; // 追尾視角：準星與鎖定框另外畫
+  },
+  fpReticle(c, W, H) {
     // 中央準星
     c.strokeStyle = 'rgba(255,255,255,.85)';
     c.lineWidth = 1.5;

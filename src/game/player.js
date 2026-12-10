@@ -47,8 +47,11 @@ Object.assign(Game.prototype, {
         if (e.dead || e.noLock) continue;
         const d = e.center().sub(eye);
         const dist = d.length();
-        if (dist > reach || dist < 0.5 * p.dk || !this.onScreen(e)) continue;
-        out.push({ e, k: Math.acos(clamp(d.normalize().dot(look), -1, 1)) });
+        if (dist > reach || dist < 0.5 * p.dk) continue;
+        const k = Math.acos(clamp(d.normalize().dot(look), -1, 1));
+        // 環視中（cockpit.js）鏡頭不是瞄準方向：改看離準星的角度
+        if (this.ckLookOn() ? k > 0.95 : !this.onScreen(e)) continue;
+        out.push({ e, k });
       }
     } else if (this.chase || this.topAim()) {
       out.push(...this.chaseLockCands(p, reach)); // 俯視的面向游標：框跟著準星（top-aim.js）

@@ -1173,9 +1173,17 @@ Object.assign(Game.prototype, {
     // 速度（左）、高度（右）
     const kmh = Math.round((p.airV || 0) * 3.6),
       alt = Math.round(p.pos.y);
+    // 排在追尾 HUD 的環（chase-hud.js）外側；整組是座艙層：落後瞄準、跟著加速回彈、跟著側傾轉
+    const ring = this.lockBox(p).hw + 40 * clamp(Math.min(W / 1500, H / 850), 0.6, 1.6);
+    const F = this.hudF || { dx: 0, dy: 0, roll: 0 };
+    c.save();
+    c.translate(W / 2 + F.dx, H / 2 + F.dy);
+    c.rotate(-F.roll);
+    c.translate(-W / 2, -H / 2);
     const yC = H * 0.5,
-      xl = W * 0.5 - 380 * S,
-      xr = W * 0.5 + 380 * S;
+      xl = W * 0.5 - ring - 250 * S,
+      xr = W * 0.5 + ring + 250 * S,
+      lx = ring + 125 * S;
     const box = (x, txt, lbl, al) => {
       c.strokeRect(x - 52 * S, yC - 16 * S, 104 * S, 32 * S);
       c.textAlign = 'center';
@@ -1188,7 +1196,6 @@ Object.assign(Game.prototype, {
     };
     box(xl, String(kmh), 'SPEED km/h');
     box(xr, String(alt), 'ALT m');
-    this.drawAirOps(c, W, H, S); // 分數、連擊、限時（air-ops.js）
     // 推力的狀態
     const st =
       p.abT > 0 ? 'ASSAULT' : p.airG ? 'HIGH-G' : p.airV < 20 ? 'HOVER' : p.boost ? 'BOOST' : 'CRUISE';
@@ -1216,14 +1223,16 @@ Object.assign(Game.prototype, {
       const half = d === 0 ? 70 * S : 38 * S;
       c.globalAlpha = d === 0 ? 0.8 : 0.45;
       c.beginPath();
-      c.moveTo(W / 2 - 250 * S - half, y);
-      c.lineTo(W / 2 - 250 * S, y);
-      c.moveTo(W / 2 + 250 * S, y);
-      c.lineTo(W / 2 + 250 * S + half, y);
+      c.moveTo(W / 2 - lx - half, y);
+      c.lineTo(W / 2 - lx, y);
+      c.moveTo(W / 2 + lx, y);
+      c.lineTo(W / 2 + lx + half, y);
       c.stroke();
-      if (d) c.fillText(String(d), W / 2 + 250 * S + half + 4 * S, y);
+      if (d) c.fillText(String(d), W / 2 + lx + half + 4 * S, y);
     }
     c.globalAlpha = 1;
+    c.restore(); // 座艙層到這裡；下面的機首標記、導彈、雷達站照世界的投影
+    this.drawAirOps(c, W, H, S); // 分數、連擊、限時（air-ops.js）
     // 機首標記（機體往哪裡飛）：沿機首方向 600 m 投影到畫面
     const f = p.airDirNow ? p.airDirNow() : null;
     if (f) {

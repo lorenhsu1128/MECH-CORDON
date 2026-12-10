@@ -1572,6 +1572,22 @@ export class Effects {
   // rear：火箭筒的尾端（後焰的位置；沒給時在槍口往後 2.2 m）
   muzzle(p, dir, color = 0xffd080, size = 1, kind, rear) {
     if (this.skip(p, size)) return;
+    // 第一人稱的駕駛艙（game/cockpit.js 設定 fpNear＝眼睛）：自己的槍口火焰就在鏡頭旁邊、會蓋住畫面，
+    // 只留一個小而短的閃光（沒有槍口火焰、煙、側焰、火星、後焰）。各端自己判斷，不用改轉送的參數
+    if (this.fpNear && p.distanceToSquared(this.fpNear) < this.fpNearR * this.fpNearR) {
+      const z = size * this.k * 0.3;
+      this.g.gl.emit({
+        p,
+        life: 0.045,
+        s0: z * 1.1,
+        s1: z * 0.5,
+        c0: 0xffffff,
+        c1: color,
+        a: 0.55,
+        cell: SOFT,
+      });
+      return;
+    }
     const sz = size * this.k;
     if (kind === 'ms') {
       this.g.gl.emit({
@@ -1737,6 +1753,7 @@ export class Effects {
   }
   casing(p, side, dir) {
     if (this.skip(p, 3)) return;
+    if (this.fpNear && p.distanceToSquared(this.fpNear) < this.fpNearR * this.fpNearR) return; // 第一人稱：自己的彈殼不畫
     const R = this.rich;
     const K = this.k;
     // 華麗：彈殼大一點、彈出來時閃一下，落地彈跳後在地上留一下（ground 有設定時）

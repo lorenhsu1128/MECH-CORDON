@@ -1238,6 +1238,39 @@
                   <option value="1.5">大</option>
                 </select>
               </div>
+              <div
+                class="krow"
+                data-desc="追尾與第一人稱的 HUD 分成幾層，轉向、加速、QB、落地、開火、受擊時各層有不同的位移與回彈（只是畫面，準星與瞄準不受影響）。覺得晃就調小或關閉"
+              >
+                <span>HUD 的動態（追尾／第一人稱）</span
+                ><select id="ctrlHudDyn">
+                  <option value="off">關閉</option>
+                  <option value="low">小</option>
+                  <option value="std">標準（預設）</option>
+                  <option value="high">大</option>
+                </select>
+              </div>
+              <div
+                class="krow"
+                data-desc="駕駛艙：全周天螢幕的六角框、地平線與俯仰刻度、方位帶，低頭看得到面板與握桿的手，按住環視鍵（預設左 Alt／手把 LS）可以自由轉頭。舊版＝只有羅盤、雷達與準星"
+              >
+                <span>第一人稱的 HUD</span
+                ><select id="ctrlFpHud">
+                  <option value="cockpit">駕駛艙（預設）</option>
+                  <option value="classic">舊版</option>
+                </select>
+              </div>
+              <div
+                class="krow"
+                data-desc="第一人稱時自己的手臂與手上的武器會擋住視野（駕駛艙的 HUD 才有作用）：平常收起來、近戰時才顯示；自己的槍口火焰一律縮小"
+              >
+                <span>第一人稱的手臂</span
+                ><select id="ctrlFpArms">
+                  <option value="melee">只在近戰時顯示（預設）</option>
+                  <option value="on">一直顯示</option>
+                  <option value="off">不顯示</option>
+                </select>
+              </div>
             </section>
             <section class="setPage" data-st="gfx" data-intro="畫面風格、解析度、特效與機甲動作的 IK 修正">
               <h4>渲染風格</h4>

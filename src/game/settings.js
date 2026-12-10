@@ -341,6 +341,7 @@ Object.assign(Game.prototype, {
       ['interact', '互動（地圖裝置，按住）'],
       ['wing', '僚機的指令（主線，依序切換）'],
       ['view', '切換視角（空域以外）'],
+      ['look', '環視（第一人稱，按住）'],
       ['pause', '暫停'],
       ['gzCenter', '眼動：頭部置中'],
       ['gzPause', '眼動：暫停頭部追蹤'],
@@ -377,6 +378,9 @@ Object.assign(Game.prototype, {
     $('ctrlViewTr').value = this.ctrl.viewTr || 'on';
     $('ctrlSens').value = this.ctrl.sens || 1;
     $('ctrlSway').value = String(this.ctrl.chaseSway === undefined ? 1 : this.ctrl.chaseSway);
+    $('ctrlHudDyn').value = ['off', 'low', 'high'].includes(this.ctrl.hudDyn) ? this.ctrl.hudDyn : 'std';
+    $('ctrlFpHud').value = this.ctrl.fpHud === 'classic' ? 'classic' : 'cockpit';
+    $('ctrlFpArms').value = ['on', 'off'].includes(this.ctrl.fpArms) ? this.ctrl.fpArms : 'melee';
     $('ctrlChaseDist').value = String(this.ctrl.chaseDist || 1);
     $('ctrlChaseFov').value = String(this.ctrl.chaseFov || 62);
     $('ctrlInvY').checked = !!this.ctrl.invY;

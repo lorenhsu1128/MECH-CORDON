@@ -4,7 +4,6 @@
 //  視角：this.fp（第一人稱）、this.chase（追尾），兩者都不是＝俯視。鏡頭方向共用 fpYaw／fpPitch。
 // ============================================================
 import { SFX } from '../audio/audio.js';
-import { usesAmmo } from '../data/parts.js';
 import { angLerp, clamp, lerp, rnd } from '../core/math.js';
 import { DS, MS } from '../core/scale.js';
 import { CHASE_FOV, FP_FOV, TP_FOV } from './constants.js';
@@ -131,6 +130,7 @@ Object.assign(Game.prototype, {
   // 鏡頭轉動（滑鼠、觸控拖曳、右搖桿的增量，像素／每格的量）；目標輔助中改成甩動換目標
   camTurn(dx, dy, s) {
     const p = this.player;
+    if (this.ckLookTurn(dx * s, dy * s * (this.ctrl.invY ? -1 : 1))) return; // 第一人稱的環視（cockpit.js）
     if (this.assistOn() && p && p.lock && !p.lock.dead) {
       const now = performance.now();
       if (!this.flickT || now - this.flickT > 250) {
@@ -160,7 +160,14 @@ Object.assign(Game.prototype, {
     if (pa) {
       if (air)
         this.airStickTurn(p, pa.x, pa.z, dt); // 空域：右搖桿直接控制機首（game/air.js）
-      else if (this.assistOn() && p.lock && !p.lock.dead) {
+      else if (
+        this.ckLookTurn(
+          pa.x * dt * 2.6 * (this.ctrl.sens || 1),
+          pa.z * dt * 1.8 * (this.ctrl.sens || 1) * (this.ctrl.invY ? -1 : 1),
+        )
+      ) {
+        // 第一人稱的環視（cockpit.js）：右搖桿轉頭
+      } else if (this.assistOn() && p.lock && !p.lock.dead) {
         if (Math.abs(pa.x) > 0.75) {
           if (!this.padFlick) this.chaseFlick(Math.sign(pa.x));
           this.padFlick = true;
@@ -205,6 +212,7 @@ Object.assign(Game.prototype, {
   },
   // 追尾鏡頭：ent＝跟著的機體；yaw／pitch＝鏡頭方向
   chaseCamera(ent, dt, yaw, pitch) {
+    if (ent === this.player && !this.spectator) this.hmTick(ent, dt, yaw, pitch); // HUD 的動態（hud-motion.js）
     if (this.airMode && ent.air) return this.airCamera(ent, dt, yaw, pitch); // 空域（game/air.js）
     const w = this.world;
     const h = (ent.model && ent.model.height) || 4.5;
@@ -423,128 +431,4 @@ Object.assign(Game.prototype, {
     }
   },
   // ---------- HUD：準星、鎖定框、四把武器、EN／ACS、目標資訊 ----------
-  drawChaseHud(c, W, H, p) {
-    this.drawFpHud(c, W, H, p, true);
-    const cx = W / 2,
-      cy = H / 2;
-    const bx = this.lockBox(p);
-    const lk = p.lock && !p.lock.dead ? p.lock : null;
-    const amber = '#ffb020';
-    // 鎖定框的四個角
-    c.strokeStyle = lk ? 'rgba(255,176,32,.9)' : 'rgba(255,255,255,.45)';
-    c.lineWidth = 2;
-    const cl = Math.min(22, bx.hw * 0.25);
-    c.beginPath();
-    for (const [sx, sy] of [
-      [-1, -1],
-      [1, -1],
-      [-1, 1],
-      [1, 1],
-    ]) {
-      const x = cx + sx * bx.hw,
-        y = cy + sy * bx.hh;
-      c.moveTo(x, y - sy * cl);
-      c.lineTo(x, y);
-      c.lineTo(x - sx * cl, y);
-    }
-    c.stroke();
-    // 中央準星
-    c.strokeStyle = 'rgba(255,255,255,.9)';
-    c.lineWidth = 1.5;
-    c.beginPath();
-    c.arc(cx, cy, 5, 0, Math.PI * 2);
-    c.moveTo(cx - 20, cy);
-    c.lineTo(cx - 10, cy);
-    c.moveTo(cx + 10, cy);
-    c.lineTo(cx + 20, cy);
-    c.moveTo(cx, cy + 10);
-    c.lineTo(cx, cy + 20);
-    c.stroke();
-    // 四把武器：左右手在框的下方兩側、背部在上方兩側
-    const slot = (s, x, y, al) => {
-      const wp = p.weapons[s];
-      if (!wp || !wp.def || wp.def.type === 'none') return;
-      const d = wp.def;
-      let txt;
-      if (d.type === 'melee') txt = 'MELEE';
-      else if (d.type === 'shield') txt = 'SHIELD';
-      else if (!usesAmmo(d))
-        txt = wp.charging
-          ? Math.round(clamp(wp.charge / (d.chargeT || 1), 0, 1) * 100) + '%'
-          : wp.cd > 0
-            ? '…'
-            : 'READY';
-      else txt = wp.reloadT > 0 ? 'RELOAD' : String(wp.mag);
-      const low = usesAmmo(d) && wp.ammo <= 0 && wp.mag <= 0;
-      c.textAlign = al;
-      c.font = 'bold 15px Rubik, Noto Sans TC';
-      c.fillStyle = low ? '#ff5a5a' : wp.reloadT > 0 ? amber : '#e6edf3';
-      c.fillText(txt, x, y);
-      c.font = '10px Rubik, Noto Sans TC';
-      c.fillStyle = 'rgba(230,237,243,.65)';
-      const sub = usesAmmo(d) ? '×' + wp.ammo : '';
-      c.fillText(d.name.split(' ')[0] + (sub ? '  ' + sub : ''), x, y + 13);
-      const k =
-        wp.reloadT > 0 ? 1 - wp.reloadT / (d.reload || 1) : wp.cd > 0 && d.rof ? 1 - wp.cd / d.rof : 1;
-      if (k < 1) {
-        const bw = 54,
-          bx0 = al === 'right' ? x - bw : x;
-        c.fillStyle = 'rgba(255,255,255,.18)';
-        c.fillRect(bx0, y + 17, bw, 3);
-        c.fillStyle = amber;
-        c.fillRect(bx0, y + 17, bw * clamp(k, 0, 1), 3);
-      }
-    };
-    const gx = bx.hw + 14;
-    slot('larm', cx - gx, cy + bx.hh * 0.45, 'right');
-    slot('rarm', cx + gx, cy + bx.hh * 0.45, 'left');
-    slot('lback', cx - gx, cy - bx.hh * 0.55, 'right');
-    slot('rback', cx + gx, cy - bx.hh * 0.55, 'left');
-    // EN 與 ACS（框的下方）
-    const bw = Math.min(220, bx.hw * 1.6),
-      by = cy + bx.hh + 16;
-    const en = clamp(p.en / (p.enMax || 1), 0, 1);
-    c.fillStyle = 'rgba(8,12,18,.5)';
-    c.fillRect(cx - bw / 2, by, bw, 5);
-    c.fillStyle = en < 0.25 ? '#ff5a5a' : '#7fd4ff';
-    c.fillRect(cx - bw / 2, by, bw * en, 5);
-    const acs = clamp(p.acs / (p.acsMax || 1), 0, 1);
-    if (acs > 0.01) {
-      c.fillStyle = 'rgba(8,12,18,.5)';
-      c.fillRect(cx - bw / 2, by + 8, bw, 3);
-      c.fillStyle = acs > 0.75 ? '#ff7a3a' : amber;
-      c.fillRect(cx - bw / 2, by + 8, bw * acs, 3);
-    }
-    // 目標資訊（框的上方）：名稱、距離、AP、ACS
-    if (lk) {
-      const ty = cy - bx.hh - 30,
-        tw = Math.min(200, bx.hw * 1.4);
-      c.textAlign = 'center';
-      c.font = 'bold 12px Rubik, Noto Sans TC';
-      c.fillStyle = amber;
-      c.fillText(`${lk.name || ''}  ${Math.round(lk.pos.distanceTo(p.pos))} m`, cx, ty);
-      const hp = clamp(lk.hp / (lk.maxHp || 1), 0, 1);
-      c.fillStyle = 'rgba(8,12,18,.55)';
-      c.fillRect(cx - tw / 2, ty + 5, tw, 5);
-      c.fillStyle = '#ff5a5a';
-      c.fillRect(cx - tw / 2, ty + 5, tw * hp, 5);
-      const ta = clamp(lk.acs / (lk.acsMax || 1), 0, 1);
-      c.fillStyle = 'rgba(8,12,18,.55)';
-      c.fillRect(cx - tw / 2, ty + 12, tw, 3);
-      c.fillStyle = lk.staggerT > 0 ? '#ffe36a' : '#ffa040';
-      c.fillRect(cx - tw / 2, ty + 12, tw * (lk.staggerT > 0 ? 1 : ta), 3);
-    }
-    if (this.assistOn()) {
-      c.textAlign = 'center';
-      c.font = 'bold 11px Rubik, Noto Sans TC';
-      c.fillStyle = amber;
-      c.fillText('TARGET ASSIST', cx, cy + bx.hh + 38);
-    }
-    if (!this.plocked && !this.touchActive && !this.padActive && !this.spectator) {
-      c.font = 'bold 13px Rubik, Noto Sans TC';
-      c.textAlign = 'center';
-      c.fillStyle = amber;
-      c.fillText('點擊畫面鎖定滑鼠以轉動視角（Esc 釋放）', cx, cy + bx.hh + 58);
-    }
-  },
 });

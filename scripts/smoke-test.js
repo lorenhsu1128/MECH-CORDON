@@ -5288,6 +5288,159 @@ async function testViewTr(browser, base) {
   await ctx.close();
 }
 
+// 分層 HUD（docs/cockpit-hud-design.md）：第一人稱的駕駛艙（座艙落後瞄準、環視、手臂與槍口）、追尾的環、設定
+async function testCockpit(browser, base) {
+  console.log('分層 HUD：第一人稱的駕駛艙、環視、手臂與槍口、追尾的環、設定');
+  const { ctx, page } = await newPage(browser, 'cockpit');
+  await page.goto(base + '?test');
+  check(await waitVisible(page, 'title'), '標題畫面顯示');
+  await newCareer(page);
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.save.level = 1;
+    g.startMission();
+  });
+  await page.waitForFunction(() => {
+    const g = window.__game;
+    return g.state === 'play' && g.player && g.warmWorld === g.world && !g.warmBusy;
+  });
+  await freezeLoop(page);
+  const r = await page.evaluate(() => {
+    const g = window.__game,
+      p = g.player,
+      out = {};
+    const pump = (s) => window.__pump(s);
+    const turn = () => {
+      for (let i = 0; i < 6; i++) {
+        g.fpYaw -= 0.06;
+        pump(1 / 60);
+      }
+    };
+    g.waves = [];
+    g.wavePend = null;
+    for (const e of [...g.enemies]) if (e.depart) e.depart();
+    g.enemies.length = 0;
+    out.keys = [g.keymap.look, g.padmap.look];
+    g.setView('fp', true);
+    pump(0.3);
+    const ck = g.ck;
+    out.on = !!(ck && ck.ok && ck.rig.root.visible && ck.rig.root.parent === g.scene);
+    const arms = [p.model.arms.l.mount, p.model.arms.r.mount];
+    out.armsHid = arms.every((a) => a && !a.visible);
+    out.near = !!g.fx.fpNear;
+    // 轉向：座艙落後瞄準，停下來追上
+    turn();
+    out.lag = +(g.hm.gy - g.hm.yawU).toFixed(3);
+    pump(0.6);
+    out.settle = Math.abs(g.hm.gy - g.hm.yawU) < 0.01;
+    // 環視：鏡頭轉走，瞄準方向與瞄準點不變；放開彈回
+    const aim0 = [g.fpYaw, g.fpPitch];
+    g.down[g.keymap.look] = true;
+    g.camTurn(200, 100, 0.0022);
+    pump(0.05);
+    out.look = [+ck.look.yaw.toFixed(2), +ck.look.pitch.toFixed(2)];
+    out.aimKept = g.fpYaw === aim0[0] && g.fpPitch === aim0[1];
+    const fw = new THREE.Vector3();
+    g.camera.getWorldDirection(fw);
+    const aimDir = g.fpLookDir(g.fpYaw, g.fpPitch);
+    out.camOff = +fw.angleTo(aimDir).toFixed(2);
+    out.mw = g.mouseWorld.clone().sub(g.fpEye(p)).normalize().angleTo(aimDir) < 0.02;
+    g.down[g.keymap.look] = false;
+    pump(0.9);
+    out.back = Math.abs(ck.look.yaw) + Math.abs(ck.look.pitch) < 0.01;
+    // 手臂：近戰時顯示、設定「一直顯示」
+    const ma = p.melee.active;
+    p.melee.active = true;
+    g.fpArmsTick(p);
+    out.armsMelee = arms.every((a) => a.visible);
+    p.melee.active = ma;
+    g._fpArmT = 0;
+    g.fpArmsTick(p);
+    out.armsBack = arms.every((a) => !a.visible);
+    g.ctrl.fpArms = 'on';
+    g.fpArmsTick(p);
+    out.armsOn = arms.every((a) => a.visible);
+    g.ctrl.fpArms = 'melee';
+    // 受擊的雜訊
+    g.hmOnHit(p, 1, 0, 1);
+    out.glitch = g.hm.glitch > 0.3;
+    // 舊版的 HUD：沒有駕駛艙、手臂照舊顯示
+    g.ctrl.fpHud = 'classic';
+    g.fpShow();
+    pump(0.1);
+    out.classic = !ck.rig.root.visible && !g.fx.fpNear && arms.every((a) => a.visible);
+    g.ctrl.fpHud = 'cockpit';
+    g.fpShow();
+    pump(0.1);
+    out.again = ck.rig.root.visible && arms.every((a) => !a.visible);
+    // 追尾：環跟著落後、關掉動態就不動
+    g.setView('chase', true);
+    pump(0.3);
+    out.chase = !ck.rig.root.visible && !g.fx.fpNear && !!g.hudF && g.hm.ent === p;
+    turn();
+    out.chaseDx = +g.hudF.dx.toFixed(1);
+    g.ctrl.hudDyn = 'off';
+    pump(0.4);
+    turn();
+    out.offDx = +g.hudF.dx.toFixed(2);
+    g.ctrl.hudDyn = 'std';
+    g.setView('top', true);
+    pump(0.1);
+    out.top = !ck.rig.root.visible;
+    g.setView('fp', true);
+    pump(0.3);
+    return out;
+  });
+  check(
+    r.keys[0] === 'AltLeft' && r.keys[1] === 'Pad10',
+    `環視在按鍵設定裡（鍵盤 ${r.keys[0]}、手把 ${r.keys[1]}）`,
+  );
+  check(
+    r.on && r.armsHid && r.near,
+    `第一人稱：駕駛艙顯示、手臂收起、自己的槍口火焰縮小（${JSON.stringify([r.on, r.armsHid, r.near])}）`,
+  );
+  check(r.lag > 0.03 && r.settle, `轉向時座艙落後瞄準、停下來追上（落後 ${r.lag} rad）`);
+  check(
+    Math.abs(r.look[0]) > 0.3 && Math.abs(r.look[1]) > 0.1 && r.aimKept && r.camOff > 0.3 && r.mw && r.back,
+    `環視：鏡頭轉走（${r.look}）、瞄準方向與瞄準點不變、放開彈回`,
+  );
+  check(r.armsMelee && r.armsBack && r.armsOn, '手臂：近戰時顯示、之後收起；設定「一直顯示」');
+  check(r.glitch, '受擊：HUD 的雜訊');
+  check(r.classic && r.again, '設定「第一人稱的 HUD」舊版：沒有駕駛艙、手臂照舊；切回來恢復');
+  check(
+    r.chase && r.chaseDx < -3 && Math.abs(r.offDx) < 0.5,
+    `追尾：環落後瞄準（${r.chaseDx}px）、「HUD 的動態」關閉時不動（${r.offDx}）`,
+  );
+  check(r.top, '俯視：駕駛艙隱藏');
+  await page.screenshot({ path: path.join(SHOT_DIR, 'cockpit-fp.png') });
+  const s = await page.evaluate(() => {
+    const g = window.__game;
+    g.openSettings('play', 'cam');
+    const rows = [...document.querySelectorAll('.krow span:first-child')].map((x) => x.textContent);
+    const out = {
+      sel: ['ctrlHudDyn', 'ctrlFpHud', 'ctrlFpArms'].every((id) => !!document.getElementById(id)),
+      val: [
+        document.getElementById('ctrlHudDyn').value,
+        document.getElementById('ctrlFpHud').value,
+        document.getElementById('ctrlFpArms').value,
+      ],
+    };
+    g.openSettings('play', 'keys');
+    out.row = [...document.querySelectorAll('#keyRows .krow span:first-child')].some((x) =>
+      /環視/.test(x.textContent),
+    );
+    void rows;
+    g.closeSettings();
+    return out;
+  });
+  check(
+    s.sel && s.row && s.val.join() === 'std,cockpit,melee',
+    `設定畫面：三個選項與「環視」的按鍵（${s.val}）`,
+  );
+  await thawLoop(page);
+  await ctx.close();
+}
+
 // 載入畫面與轉場畫面的提示（game/tips.js、data/tips.js）：提示卡、依裝置的鍵帽、沒遇過的情報不出現、設定關閉
 async function testTips(browser, base) {
   console.log('載入提示：提示卡、鍵帽、情報的隱藏、設定');
@@ -41300,6 +41453,7 @@ const STEPS = [
   ['testShellMoves:1', (c) => testShellMoves(c.browser, c.base, 1), { family: 'testShellMoves' }],
   ['testShellMoves:2', (c) => testShellMoves(c.browser, c.base, 2), { family: 'testShellMoves' }],
   ['testViewTr', (c) => testViewTr(c.browser, c.base)], // 視角切換（game/view-tr.js）
+  ['testCockpit', (c) => testCockpit(c.browser, c.base)], // 分層 HUD（game/cockpit.js、chase-hud.js）
   ['testMaps', (c) => testMaps(c.browser, c.base + '?test')],
   ['testDestruct', (c) => testDestruct(c.browser, c.base + '?test')],
   ['testDestructCollapse', (c) => testDestructCollapse(c.browser, c.base + '?test')],

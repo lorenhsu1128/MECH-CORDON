@@ -35,6 +35,7 @@ Object.assign(Game.prototype, {
       interact: 'KeyX',
       wing: 'KeyZ', // 僚機的指令（game/wing.js）
       view: 'KeyV', // 切換視角（以前寫死 V，2026-11-16 加進按鍵設定）
+      look: 'AltLeft', // 環視（第一人稱，按住；game/cockpit.js）
       pause: 'Escape',
       gzCenter: 'KeyG',
       gzPause: '',
@@ -142,6 +143,7 @@ Object.assign(Game.prototype, {
       interact: 'Pad15',
       wing: 'Pad14', // 十字鍵左：僚機的指令（多人時是信號，沒有僚機）
       view: 'Pad8', // Back：切換視角（空域只有追尾視角，那裡 Back 是空戰導彈；VIEW_SHARE）
+      look: 'Pad10', // LS 按住：環視（第一人稱；目標輔助只有追尾視角用，兩個不衝突）
       pause: 'Pad9',
       gzCenter: '',
       gzPause: '',
@@ -913,6 +915,16 @@ Object.assign(Game.prototype, {
       this.ctrl.viewTr = e.target.value; // 視角切換的運鏡（view-tr.js）
       this.saveKeys();
     };
+    for (const [id, key] of [
+      ['ctrlHudDyn', 'hudDyn'], // HUD 的動態（hud-motion.js）
+      ['ctrlFpHud', 'fpHud'], // 第一人稱的 HUD（cockpit.js）
+      ['ctrlFpArms', 'fpArms'], // 第一人稱的手臂
+    ])
+      document.getElementById(id).onchange = (e) => {
+        this.ctrl[key] = e.target.value;
+        this.saveKeys();
+        if (key !== 'hudDyn') this.fpShow(); // 下一格照新的設定重新隱藏機體
+      };
     document.getElementById('ctrlSway').onchange = (e) => {
       this.ctrl.chaseSway = clamp(parseFloat(e.target.value), 0, 2);
       this.saveKeys();
@@ -1154,7 +1166,8 @@ Object.assign(Game.prototype, {
       this.down[e.code] = true;
       const km = this.keymap;
       if (this.lab && this.lab.mode === 'watch' && e.code !== km.pause) return; // 實驗室觀看模式：WASD 給自由鏡頭
-      if (e.code === km.lock || e.code === 'Tab') e.preventDefault();
+      if (e.code === km.lock || e.code === 'Tab' || e.code === km.look || e.code.startsWith('Alt'))
+        e.preventDefault();
       if (e.code === km.view && this.state === 'play' && !this.airMode) {
         this.cycleView();
       }
@@ -1219,6 +1232,7 @@ Object.assign(Game.prototype, {
       if (e.code === km.cs2 && this.state === 'play') this.useConsumable('c2');
     });
     addEventListener('keyup', (e) => {
+      if (e.code.startsWith('Alt')) e.preventDefault(); // Alt 放開時瀏覽器會把焦點移到選單列（環視鍵預設是左 Alt）
       if (this.lab) this.labKeyUp(e);
       this.keys[e.code] = false;
       this.down[e.code] = false;
