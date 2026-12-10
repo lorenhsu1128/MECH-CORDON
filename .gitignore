@@ -25,3 +25,6 @@ studio-data/
 
 # 整台 GLB 切成區塊的預覽（scripts/glb-split-mech.mjs；區塊與 joints.json 要提交）
 tools/mech-src/*/pieces/_preview.glb
+
+# 機甲設計圖的設計資料（tools/mechsheet/README.md；各台電腦自己的）
+mechsheet-data/

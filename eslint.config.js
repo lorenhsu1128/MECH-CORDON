@@ -26,8 +26,19 @@ module.exports = [
       'server-studio-gpu.js',
       'server-studio-export.js',
       'server-bgmgen.js',
+      'server-mechsheet.js',
+      'tools/mechsheet/*.js',
     ],
     languageOptions: { ecmaVersion: 2022, sourceType: 'commonjs', globals: { ...globals.node } },
+  },
+  {
+    // 機甲設計圖的網頁（tools/mechsheet/README.md）：原生 ES modules，THREE 是遊戲的 three.js 打包（全域）
+    files: ['tools/mechsheet/web/**/*.js'],
+    languageOptions: {
+      ecmaVersion: 2022,
+      sourceType: 'module',
+      globals: { ...globals.browser, THREE: 'readonly' },
+    },
   },
   {
     // 遊戲原始碼：ES modules，由 esbuild 打包；THREE／Peer 等函式庫從 CDN 以全域變數載入

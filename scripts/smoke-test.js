@@ -39711,6 +39711,34 @@ async function ensureTemplates(browser, base) {
 // family＝拆細的測試（testStyleThemes:1、testMpBosses:halberd…）：SMOKE_ONLY 寫整個名稱或單一步驟都可以
 const LIB_FILE = () => 'file:///' + LIBRARY.split(path.sep).join('/');
 // 伺服器啟動時自動匯入伺服器預設組的內建來源（dist/server-default/，server.js 的 seedDefaults）
+// 機甲設計圖（tools/mechsheet/README.md）：scripts/mechsheet-test.js 的 API 部分（假工作、自己的伺服器與暫存資料夾）；
+// 網頁與 WSL 的實際執行另外跑 node scripts/mechsheet-test.js [--real]
+async function testMechSheet() {
+  console.log('機甲設計圖：伺服器 API（假工作）');
+  const r = await new Promise((res) => {
+    const p = spawn(process.execPath, ['scripts/mechsheet-test.js', '--only=api'], {
+      cwd: ROOT,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let out = '';
+    p.stdout.on('data', (d) => (out += d));
+    p.stderr.on('data', (d) => (out += d));
+    p.on('close', (code) => res({ code, out }));
+  });
+  const m = r.out.match(/通過 (\d+)、失敗 (\d+)/);
+  check(
+    r.code === 0 && m && +m[2] === 0,
+    `機甲設計圖的 API 測試（${m ? `通過 ${m[1]}、失敗 ${m[2]}` : '沒有結果'}）`,
+  );
+  if (r.code !== 0)
+    console.log(
+      r.out
+        .split('\n')
+        .filter((l) => /✗|例外/.test(l))
+        .join('\n'),
+    );
+}
+
 async function testServerSeed() {
   console.log('伺服器預設組的自動匯入：第一次匯入、刪掉不補回、來源更新與移除');
   // 2026-11-13 起地圖物件先改用程式模型（GLB 搬到 src/assets/server-default-off/）：內建來源沒有 GLB 時用那一份測
@@ -41872,6 +41900,7 @@ const STEPS = [
   ['testDevicesMp', (c) => testDevicesMp(c.browser, c.base + '?lan=local&test')],
   ['testMpLevels', (c) => testMpLevels(c.browser, c.base + '?lan=local&test')],
   ['testServerSeed', () => testServerSeed()],
+  ['testMechSheet', () => testMechSheet()],
   ['server', (c) => testServerBasics(c.browser, c.game), { server: true }],
   [
     'server:testServerModels',

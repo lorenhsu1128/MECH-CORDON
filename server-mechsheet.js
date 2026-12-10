@@ -1,0 +1,667 @@
+// 機甲設計圖（tools/mechsheet/README.md）的伺服器端：server.js 載入。網頁在 /mechsheet/（tools/mechsheet/web/）。
+// 文字（＋參考圖）→ 主圖候選（WSL 的 ComfyUI：Qwen-Image 2512／Qwen-Image-Edit 2511）→ 使用者挑一張 →
+// 流程 B：TRELLIS.2 產生 3D → Blender 正交四視圖（原貼圖版）→ MV-Adapter 依幾何重新上貼圖 → 四視圖（MV-Adapter 版）。
+// 全部在 WSL 裡跑（tools/mechsheet/wsl/）：只在開發模式（從專案執行 server.js、沒有用 MECH_CORDON_MODELS_DIR）而且是 Windows。
+// 設計的資料在 mechsheet-data/<id>/（gitignore；MECH_CORDON_MECHSHEET_DIR 可改），同時只跑一個工作、其他排隊。
+// - GET  /api/mechsheet/state：環境、顯示卡、ComfyUI、目前的工作與排隊、設計清單
+// - GET  /api/mechsheet/project?id=：一個設計的候選、主圖、四面圖的進度與結果、記錄
+// - GET  /api/mechsheet/file?id=&f=[&dl=1]：圖片與 GLB（f 只接受固定的幾種路徑）
+// - POST /api/mechsheet/new { name, kind, prompt, ref?, main?, n }：建立設計（ref＝參考圖、main＝直接當主圖，PNG 的 data URL）
+// - POST /api/mechsheet/cands { id, n, prompt, kind, useRef, ref? }：再產生一批候選
+// - POST /api/mechsheet/pick { id, idx }、/main { id, main }：選定主圖（候選或上傳）並開始產生四面圖
+// - POST /api/mechsheet/sheet { id, resume }：重新產生（resume＝接著上次停下來的地方）
+// - POST /api/mechsheet/stop、/delete { id }、/rename { id, name }、/comfy-stop、/recheck
+// 環境變數 MECH_CORDON_MECHSHEET_DISTRO（預設 Ubuntu-22.04）、MECH_CORDON_MECHSHEET_TRELLIS（TRELLIS.2 原始碼的 Windows 路徑）、
+// MECH_CORDON_MECHSHEET＝1：強制開放（測試）；MECH_CORDON_MECHSHEET_FAKE＝1：不呼叫 WSL，改跑 tools/mechsheet/fake-job.js（自動化測試）。
+'use strict';
+const fs = require('fs'),
+  path = require('path'),
+  { spawn, spawnSync } = require('child_process');
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.png': 'image/png',
+  '.glb': 'model/gltf-binary',
+  '.json': 'application/json; charset=utf-8',
+};
+// 可以讀的檔案（設計資料夾裡的相對路徑）
+const FILE_RE =
+  /^(main\.png|ref\.png|cands\/c\d{1,4}\.png|sheet\/(trellis|mva)\.glb|sheet\/sheet_(trellis|mva)\.png|sheet\/views_(trellis|mva)\/(front|right|back|left)\.png|sheet\/main_rgba\.png|sheet\/mva_views6\.png)$/;
+const ID_RE = /^ms[a-z0-9]{6,20}$/;
+const KINDS = ['mech', 'beast'];
+const STAGES = {
+  comfy: '啟動 ComfyUI',
+  cand: '產生候選',
+  trellis_load: '載入 TRELLIS.2',
+  trellis_gen: 'TRELLIS.2 產生 3D',
+  trellis_export: '輸出 GLB',
+  render_trellis: '算繪原貼圖版',
+  mva_load: '載入 MV-Adapter',
+  mva_mv: 'MV-Adapter 六視角',
+  mva_bake: '烘焙貼圖',
+  render_mva: '算繪 MV-Adapter 版',
+  done: '完成',
+  error: '錯誤',
+};
+// Windows 的系統程式用完整路徑：有些環境（例如從 Git Bash 啟動）的 PATH 沒有 System32，taskkill 會找不到、停止工作沒有作用
+const SYS32 = path.join(process.env.SystemRoot || process.env.windir || 'C:/Windows', 'System32');
+const sysExe = (n) => (fs.existsSync(path.join(SYS32, n + '.exe')) ? path.join(SYS32, n + '.exe') : n);
+const TASKKILL = sysExe('taskkill'),
+  WSL = sysExe('wsl');
+const killTree = (pid) =>
+  spawnSync(TASKKILL, ['/PID', String(pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true });
+const COMFY_IDLE = 15 * 60 * 1000; // 候選做完、閒置這麼久就關掉 ComfyUI（讓出顯示卡記憶體）
+
+module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
+  const WIN = process.platform === 'win32';
+  const FAKE = env('MECHSHEET_FAKE') === '1';
+  // MECH_CORDON_MECHSHEET＝1：測試的伺服器（指定了別的模型資料夾）也開放
+  const DEV = (env('MECHSHEET') === '1' || (!process.pkg && !env('MODELS_DIR'))) && (WIN || FAKE);
+  const WEB = path.join(base, 'tools', 'mechsheet', 'web');
+  const WSLD = path.join(base, 'tools', 'mechsheet', 'wsl');
+  const DATA = path.resolve(env('MECHSHEET_DIR') || path.join(base, 'mechsheet-data'));
+  const DISTRO = env('MECHSHEET_DISTRO') || 'Ubuntu-22.04';
+  const TRELLIS = env('MECHSHEET_TRELLIS');
+  const COMFY_PAT = 'main.py --listen 127.0.0.1 --port 8288';
+  let job = null; // 目前或上一個工作 { type, id, proc, start, end, code, stage, msg, stages, lines }
+  const queue = [];
+  let check = null,
+    checking = false;
+  let comfy = null; // { proc, start, ext }
+  let comfyTimer = null;
+  let gpuAt = 0,
+    gpu = null;
+
+  const toWsl = (p) => {
+    const m = /^([a-zA-Z]):[\\/](.*)$/.exec(p);
+    if (!m) throw new Error('資料夾要在磁碟機上（WSL 以 /mnt/<槽>/ 讀取）：' + p);
+    return '/mnt/' + m[1].toLowerCase() + '/' + m[2].replace(/\\/g, '/');
+  };
+  const pdir = (id) => path.join(DATA, id);
+  const json = (resp, o, code = 200) => {
+    resp.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    resp.end(JSON.stringify(o));
+  };
+  const readJson = (f, d = null) => {
+    try {
+      return JSON.parse(fs.readFileSync(f, 'utf8'));
+    } catch (e) {
+      return d;
+    }
+  };
+  const body = async (req) => {
+    const b = await readBody(req, 40 << 20);
+    if (!b) return null;
+    try {
+      return JSON.parse(b.toString('utf8'));
+    } catch (e) {
+      return null;
+    }
+  };
+  // PNG 的 data URL → Buffer（網頁先以 canvas 轉成 PNG、限制大小）
+  function pngOf(u) {
+    if (typeof u !== 'string') return null;
+    const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(u);
+    if (!m) return null;
+    const b = Buffer.from(m[1], 'base64');
+    if (b.length < 64 || b.readUInt32BE(0) !== 0x89504e47) return null;
+    const w = b.readUInt32BE(16),
+      h = b.readUInt32BE(20);
+    if (w < 64 || h < 64 || w > 4096 || h > 4096) return null;
+    return b;
+  }
+  const clean = (s, n) =>
+    String(s == null ? '' : s)
+      .replace(/\s+/g, ' ') // 換行、跳格等一律變成一個空白（ComfyUI 的提示詞與檔名都是一行）
+      .trim()
+      .slice(0, n);
+
+  function wslArgs(script, args) {
+    const a = ['-d', DISTRO, '--exec', 'env'];
+    if (TRELLIS) a.push('TRELLIS_DIR=' + toWsl(TRELLIS));
+    return a.concat(['bash', toWsl(path.join(WSLD, script))], args);
+  }
+  function wslRun(args, timeout = 30000) {
+    return spawnSync(WSL, ['-d', DISTRO, '--exec', ...args], {
+      encoding: 'utf8',
+      timeout,
+      windowsHide: true,
+    });
+  }
+
+  // ── 環境與顯示卡 ──
+  function recheck() {
+    if (checking) return;
+    if (FAKE) {
+      check = { ok: true, fake: true };
+      return;
+    }
+    checking = true;
+    const p = spawn(WSL, wslArgs('check.sh', []), { windowsHide: true });
+    let out = '';
+    p.stdout.on('data', (d) => (out += d));
+    const done = (err) => {
+      checking = false;
+      try {
+        check = JSON.parse(out.trim().split('\n').pop());
+      } catch (e) {
+        check = { ok: false, error: err || '讀不到 WSL 的環境（' + DISTRO + '）：' + out.slice(-300) };
+      }
+    };
+    p.on('error', (e) => done('執行 wsl.exe 失敗：' + e.message));
+    p.on('close', () => done());
+  }
+  function gpuInfo() {
+    if (Date.now() - gpuAt < 4000) return gpu;
+    gpuAt = Date.now();
+    try {
+      const r = spawnSync(
+        sysExe('nvidia-smi'),
+        ['--query-gpu=name,memory.used,memory.total,utilization.gpu', '--format=csv,noheader,nounits'],
+        { encoding: 'utf8', timeout: 3000, windowsHide: true },
+      );
+      const [name, used, total, util] = (r.stdout || '').trim().split('\n')[0].split(', ');
+      gpu = name ? { name, used: +used, total: +total, util: +util } : null;
+    } catch (e) {
+      gpu = null;
+    }
+    return gpu;
+  }
+
+  // ── ComfyUI（產生候選用；一直開著的 wsl.exe，結束它 ComfyUI 也跟著結束）──
+  function comfyStart() {
+    clearTimeout(comfyTimer);
+    if (FAKE || (comfy && !comfy.exited)) return;
+    fs.mkdirSync(DATA, { recursive: true });
+    const lf = fs.openSync(path.join(DATA, 'comfy.log'), 'w');
+    const proc = spawn(WSL, wslArgs('comfy.sh', []), { windowsHide: true, stdio: ['ignore', lf, lf] });
+    const c = (comfy = { proc, start: Date.now(), exited: false });
+    proc.on('error', () => (c.exited = true));
+    proc.on('close', (code) => {
+      c.exited = true;
+      c.code = code;
+      fs.closeSync(lf);
+      // 已經有別的 ComfyUI 在聽同一個 port：comfy.sh 馬上結束，照樣用它
+      if (code === 0 && Date.now() - c.start < 20000) c.ext = true;
+    });
+    log('[mechsheet] 啟動 WSL 的 ComfyUI');
+  }
+  function comfyStop() {
+    clearTimeout(comfyTimer);
+    if (FAKE) return;
+    if (comfy && !comfy.exited) killTree(comfy.proc.pid);
+    comfy = null;
+    wslRun(['pkill', '-f', COMFY_PAT]);
+  }
+  const comfyUp = () => !!(comfy && (!comfy.exited || comfy.ext));
+
+  // ── 設計 ──
+  function meta(id) {
+    return readJson(path.join(pdir(id), 'meta.json'));
+  }
+  function saveMeta(id, m) {
+    writeAtomic(path.join(pdir(id), 'meta.json'), JSON.stringify(m, null, 1));
+  }
+  function cands(id) {
+    const d = path.join(pdir(id), 'cands');
+    if (!fs.existsSync(d)) return [];
+    return fs
+      .readdirSync(d)
+      .filter((f) => /^c\d+\.png$/.test(f))
+      .map((f) => {
+        const idx = +f.slice(1, -4);
+        return Object.assign({ idx, file: 'cands/' + f }, readJson(path.join(d, `c${idx}.json`), {}));
+      })
+      .sort((a, b) => a.idx - b.idx);
+  }
+  const has = (id, f) => fs.existsSync(path.join(pdir(id), f));
+  function inQueue(id, type) {
+    return queue.some((q) => q.id === id && (!type || q.type === type));
+  }
+  const runningOn = (id, type) => !!(job && !job.end && job.id === id && (!type || job.type === type));
+  function sheetInfo(id) {
+    const files = {};
+    for (const k of [
+      'trellis.glb',
+      'sheet_trellis.png',
+      'mva.glb',
+      'sheet_mva.png',
+      'mva_views6.png',
+      'main_rgba.png',
+    ])
+      files[k] = has(id, 'sheet/' + k) ? fs.statSync(path.join(pdir(id), 'sheet', k)).size : 0;
+    const times = {};
+    try {
+      for (const l of fs.readFileSync(path.join(pdir(id), 'sheet', 'time.jsonl'), 'utf8').split('\n'))
+        if (l.trim()) {
+          const r = JSON.parse(l);
+          times[r.stage] = r.sec;
+        }
+    } catch (e) {}
+    const last = readJson(path.join(pdir(id), 'last_sheet.json'));
+    let status = 'none';
+    if (runningOn(id, 'sheet')) status = 'running';
+    else if (inQueue(id, 'sheet')) status = 'queued';
+    else if (files['sheet_mva.png'] && files['sheet_trellis.png']) status = 'done';
+    else if (last && last.code !== 0) status = files['sheet_trellis.png'] ? 'partial' : 'failed';
+    else if (files['trellis.glb'] || files['sheet_trellis.png']) status = 'incomplete';
+    return { status, files, times, last };
+  }
+  function summary(id) {
+    const m = meta(id);
+    if (!m) return null;
+    const cs = cands(id);
+    const sh = sheetInfo(id);
+    const lc = readJson(path.join(pdir(id), 'last_cands.json'));
+    return {
+      id,
+      name: m.name,
+      kind: m.kind,
+      created: m.created,
+      main: has(id, 'main.png'),
+      nCands: cs.length,
+      thumb: has(id, 'main.png') ? 'main.png' : cs.length ? cs[cs.length - 1].file : null,
+      sheet: sh.status,
+      cands: runningOn(id, 'cands')
+        ? 'running'
+        : inQueue(id, 'cands')
+          ? 'queued'
+          : lc && lc.code
+            ? 'failed'
+            : 'idle',
+      rev: m.rev || 0,
+    };
+  }
+  function list() {
+    if (!fs.existsSync(DATA)) return [];
+    return fs
+      .readdirSync(DATA)
+      .filter((f) => ID_RE.test(f))
+      .map(summary)
+      .filter(Boolean)
+      .sort((a, b) => b.created - a.created);
+  }
+  function tail(f, n) {
+    try {
+      const s = fs.readFileSync(f, 'utf8');
+      return s
+        .split('\n')
+        .slice(-n - 1)
+        .join('\n');
+    } catch (e) {
+      return '';
+    }
+  }
+  function project(id) {
+    const m = meta(id);
+    if (!m) return null;
+    return {
+      meta: m,
+      summary: summary(id),
+      ref: has(id, 'ref.png'),
+      main: has(id, 'main.png'),
+      cands: cands(id),
+      sheet: sheetInfo(id),
+      lastCands: readJson(path.join(pdir(id), 'last_cands.json')),
+      job: job && job.id === id ? jobView() : null,
+      log: tail(path.join(pdir(id), 'job.log'), 60),
+    };
+  }
+
+  // ── 工作 ──
+  function jobView() {
+    if (!job) return null;
+    return {
+      type: job.type,
+      id: job.id,
+      name: (meta(job.id) || {}).name || job.id,
+      start: job.start,
+      end: job.end || 0,
+      code: job.code,
+      running: !job.end,
+      stage: job.stage,
+      stageName: STAGES[job.stage] || job.stage,
+      msg: job.msg,
+      i: job.i,
+      n: job.n,
+      stages: job.stages,
+    };
+  }
+  function enqueue(type, id, opt = {}) {
+    if (inQueue(id, type) || runningOn(id, type)) return false;
+    queue.push(Object.assign({ type, id }, opt));
+    setImmediate(runNext);
+    return true;
+  }
+  function runNext() {
+    if (job && !job.end) return;
+    const q = queue.shift();
+    if (!q) return;
+    if (!meta(q.id)) return runNext();
+    startJob(q);
+  }
+  function startJob(q) {
+    const d = pdir(q.id);
+    if (q.type === 'cands') {
+      comfyStart();
+      writeAtomic(path.join(d, 'req.json'), JSON.stringify(q.req));
+    } else {
+      comfyStop();
+      if (!q.resume) fs.rmSync(path.join(d, 'sheet'), { recursive: true, force: true });
+      try {
+        fs.unlinkSync(path.join(d, 'last_sheet.json'));
+      } catch (e) {}
+    }
+    let proc;
+    if (FAKE)
+      proc = spawn(process.execPath, [path.join(base, 'tools', 'mechsheet', 'fake-job.js'), q.type, d]);
+    else proc = spawn(WSL, wslArgs('job.sh', [q.type, toWsl(d)]), { windowsHide: true });
+    const j = (job = {
+      type: q.type,
+      id: q.id,
+      proc,
+      start: Date.now(),
+      stage: '',
+      msg: '開始',
+      stages: [],
+      err: '',
+    });
+    const lf = path.join(d, 'job.log');
+    fs.appendFileSync(
+      lf,
+      `\n==== ${new Date().toLocaleString()} ${q.type}${q.resume ? '（接著跑）' : ''} ====\n`,
+    );
+    let buf = '';
+    const onData = (chunk) => {
+      buf += chunk.toString('utf8');
+      const parts = buf.split(/\r?\n|\r/);
+      buf = parts.pop();
+      const keep = [];
+      for (const l of parts) {
+        if (!l.trim()) continue;
+        if (l.startsWith('@@ ')) {
+          let o = null;
+          try {
+            o = JSON.parse(l.slice(3));
+          } catch (e) {}
+          if (o) {
+            if (o.stage !== j.stage)
+              j.stages.push({ stage: o.stage, name: STAGES[o.stage] || o.stage, t: Date.now() });
+            j.stage = o.stage;
+            j.msg = o.msg || '';
+            if (o.n) [j.i, j.n] = [o.i, o.n];
+            if (o.stage === 'error') j.err = o.msg;
+            keep.push(`[${new Date().toLocaleTimeString()}] ${o.msg || o.stage}`);
+            continue;
+          }
+        }
+        if (/\d+%\|/.test(l)) continue; // tqdm 的進度條不記
+        keep.push(l.slice(0, 400));
+      }
+      if (keep.length) fs.appendFileSync(lf, keep.join('\n') + '\n');
+    };
+    proc.stdout.on('data', onData);
+    proc.stderr.on('data', onData);
+    const finish = (code, emsg) => {
+      if (j.end) return;
+      j.end = Date.now();
+      j.code = j.stopped ? -1 : code;
+      if (emsg) j.err = emsg;
+      if (j.stopped) j.err = '已停止';
+      else if (code !== 0 && !j.err) j.err = `結束碼 ${code}（看記錄）`;
+      fs.appendFileSync(
+        lf,
+        `==== 結束：${j.code === 0 ? '完成' : j.err}（${((j.end - j.start) / 1000).toFixed(0)} 秒）====\n`,
+      );
+      try {
+        writeAtomic(
+          path.join(d, `last_${j.type}.json`),
+          JSON.stringify({
+            code: j.code,
+            error: j.code ? j.err : '',
+            start: j.start,
+            end: j.end,
+            stages: j.stages,
+          }),
+        );
+      } catch (e) {}
+      if (j.type === 'cands') {
+        clearTimeout(comfyTimer);
+        comfyTimer = setTimeout(() => {
+          if (!queue.some((x) => x.type === 'cands') && !(job && !job.end && job.type === 'cands'))
+            comfyStop();
+        }, COMFY_IDLE);
+      }
+      log(`[mechsheet] ${j.type} ${j.id} ${j.code === 0 ? '完成' : '結束：' + j.err}`);
+      setImmediate(runNext);
+    };
+    proc.on('error', (e) => finish(-2, '無法執行：' + e.message));
+    proc.on('close', (code) => finish(code));
+    log(`[mechsheet] 開始 ${q.type} ${q.id}`);
+  }
+  function stopAll() {
+    queue.length = 0;
+    if (!job || job.end) return false;
+    job.stopped = true;
+    if (WIN) killTree(job.proc.pid);
+    else job.proc.kill('SIGTERM');
+    // 結束 wsl.exe 不一定會結束 WSL 裡的程序：把這個工具的腳本（Python、Blender）也結束
+    if (!FAKE) wslRun(['pkill', '-f', 'tools/mechsheet/wsl/']);
+    return true;
+  }
+  process.on('exit', () => {
+    try {
+      if (job && !job.end) killTree(job.proc.pid);
+      if (comfy && !comfy.exited) killTree(comfy.proc.pid);
+    } catch (e) {}
+  });
+
+  function candReq(id, m, n, opt = {}) {
+    const cs = cands(id);
+    const round = cs.reduce((r, c) => Math.max(r, c.round || 0), 0) + 1;
+    return {
+      n,
+      seed: Math.floor(Math.random() * 1e9),
+      prompt: opt.prompt != null ? opt.prompt : m.prompt,
+      kind: opt.kind || m.kind,
+      ref: opt.useRef !== false && has(id, 'ref.png') ? 'ref.png' : null,
+      start: cs.reduce((x, c) => Math.max(x, c.idx + 1), 0),
+      round,
+    };
+  }
+
+  // ── 請求 ──
+  async function api(req, resp, u, q) {
+    const M = req.method;
+    if (u === '/api/mechsheet/state' && M === 'GET') {
+      if (!check && !checking) recheck();
+      return json(resp, {
+        dev: true,
+        fake: FAKE,
+        data: DATA,
+        distro: DISTRO,
+        check,
+        checking,
+        gpu: FAKE ? null : gpuInfo(),
+        comfy: { up: comfyUp(), ext: !!(comfy && comfy.ext), since: comfy ? comfy.start : 0 },
+        job: jobView(),
+        queue: queue.map((x) => ({ type: x.type, id: x.id, name: (meta(x.id) || {}).name || x.id })),
+        projects: list(),
+      });
+    }
+    if (u === '/api/mechsheet/project' && M === 'GET') {
+      const id = q.get('id');
+      const p = ID_RE.test(id || '') && project(id);
+      return p ? json(resp, p) : json(resp, { error: '找不到這個設計' }, 404);
+    }
+    if (u === '/api/mechsheet/file' && M === 'GET') {
+      const id = q.get('id'),
+        f = q.get('f') || '';
+      if (!ID_RE.test(id || '') || !FILE_RE.test(f)) return json(resp, { error: '不能讀這個檔案' }, 400);
+      const fp = path.join(pdir(id), ...f.split('/'));
+      if (!fs.existsSync(fp)) return json(resp, { error: '還沒有這個檔案' }, 404);
+      const h = {
+        'Content-Type': MIME[path.extname(fp)] || 'application/octet-stream',
+        'Cache-Control': 'no-cache',
+      };
+      if (q.get('dl')) {
+        const m = meta(id) || {};
+        const nm = `${m.name || id}_${f.replace(/^sheet\//, '').replace(/\//g, '_')}`.replace(
+          /[\\/:*?"<>|]/g,
+          '_',
+        );
+        h['Content-Disposition'] =
+          `attachment; filename="${id}.${path.extname(fp).slice(1)}"; filename*=UTF-8''${encodeURIComponent(nm)}`;
+      }
+      h['Content-Length'] = fs.statSync(fp).size;
+      resp.writeHead(200, h);
+      fs.createReadStream(fp).pipe(resp);
+      return;
+    }
+    if (M !== 'POST') return json(resp, { error: '不支援' }, 405);
+    const b = (await body(req)) || {};
+    const cmd = u.slice('/api/mechsheet/'.length);
+    if (cmd === 'recheck') {
+      check = null;
+      recheck();
+      return json(resp, { ok: true });
+    }
+    if (cmd === 'stop') return json(resp, { ok: stopAll() });
+    if (cmd === 'comfy-stop') {
+      if (job && !job.end && job.type === 'cands') return json(resp, { error: '正在產生候選' }, 409);
+      comfyStop();
+      return json(resp, { ok: true });
+    }
+    if (cmd === 'new') {
+      const name = clean(b.name, 60) || '未命名設計';
+      const prompt = clean(b.prompt, 2000);
+      const kind = KINDS.includes(b.kind) ? b.kind : 'mech';
+      const ref = b.ref ? pngOf(b.ref) : null;
+      const main = b.main ? pngOf(b.main) : null;
+      if (b.ref && !ref) return json(resp, { error: '參考圖要是 64～4096 像素的 PNG' }, 400);
+      if (b.main && !main) return json(resp, { error: '主圖要是 64～4096 像素的 PNG' }, 400);
+      if (!main && !prompt && !ref) return json(resp, { error: '請輸入文字描述或放一張參考圖' }, 400);
+      const n = Math.max(1, Math.min(8, +b.n || 4));
+      const id = 'ms' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      fs.mkdirSync(pdir(id), { recursive: true });
+      const m = { id, name, kind, prompt, created: Date.now(), rev: 1 };
+      if (ref) fs.writeFileSync(path.join(pdir(id), 'ref.png'), ref);
+      if (main) {
+        fs.writeFileSync(path.join(pdir(id), 'main.png'), main);
+        m.mainFrom = 'upload';
+      }
+      saveMeta(id, m);
+      if (main) enqueue('sheet', id);
+      else enqueue('cands', id, { req: candReq(id, m, n) });
+      return json(resp, { ok: true, id });
+    }
+    const id = b.id;
+    if (!ID_RE.test(id || '') || !meta(id)) return json(resp, { error: '找不到這個設計' }, 404);
+    const m = meta(id);
+    if (cmd === 'cands') {
+      if (inQueue(id, 'cands') || runningOn(id, 'cands'))
+        return json(resp, { error: '這個設計已經在產生候選' }, 409);
+      if (b.ref) {
+        const ref = pngOf(b.ref);
+        if (!ref) return json(resp, { error: '參考圖要是 64～4096 像素的 PNG' }, 400);
+        fs.writeFileSync(path.join(pdir(id), 'ref.png'), ref);
+      }
+      const prompt = b.prompt != null ? clean(b.prompt, 2000) : m.prompt;
+      const kind = KINDS.includes(b.kind) ? b.kind : m.kind;
+      if (!prompt && !(b.useRef !== false && has(id, 'ref.png')))
+        return json(resp, { error: '請輸入文字描述或使用參考圖' }, 400);
+      Object.assign(m, { prompt, kind, rev: (m.rev || 0) + 1 });
+      saveMeta(id, m);
+      const n = Math.max(1, Math.min(8, +b.n || 4));
+      enqueue('cands', id, { req: candReq(id, m, n, { prompt, kind, useRef: b.useRef }) });
+      return json(resp, { ok: true });
+    }
+    if (cmd === 'pick' || cmd === 'main') {
+      if (runningOn(id, 'sheet')) return json(resp, { error: '正在產生四面圖，先停止再換主圖' }, 409);
+      if (cmd === 'pick') {
+        const c = cands(id).find((x) => x.idx === +b.idx);
+        if (!c) return json(resp, { error: '找不到這張候選' }, 404);
+        fs.copyFileSync(path.join(pdir(id), c.file), path.join(pdir(id), 'main.png'));
+        Object.assign(m, { mainFrom: 'cand', mainIdx: c.idx });
+      } else {
+        const main = pngOf(b.main);
+        if (!main) return json(resp, { error: '主圖要是 64～4096 像素的 PNG' }, 400);
+        fs.writeFileSync(path.join(pdir(id), 'main.png'), main);
+        Object.assign(m, { mainFrom: 'upload', mainIdx: null });
+      }
+      m.rev = (m.rev || 0) + 1;
+      saveMeta(id, m);
+      const i = queue.findIndex((x) => x.id === id && x.type === 'sheet');
+      if (i >= 0) queue.splice(i, 1);
+      enqueue('sheet', id);
+      return json(resp, { ok: true });
+    }
+    if (cmd === 'sheet') {
+      if (!has(id, 'main.png')) return json(resp, { error: '還沒有選主圖' }, 400);
+      if (!enqueue('sheet', id, { resume: !!b.resume }))
+        return json(resp, { error: '已經在產生或排隊中' }, 409);
+      return json(resp, { ok: true });
+    }
+    if (cmd === 'rename') {
+      m.name = clean(b.name, 60) || m.name;
+      m.rev = (m.rev || 0) + 1;
+      saveMeta(id, m);
+      return json(resp, { ok: true });
+    }
+    if (cmd === 'delete') {
+      if (runningOn(id)) return json(resp, { error: '這個設計的工作還在跑，先停止' }, 409);
+      for (let i = queue.length - 1; i >= 0; i--) if (queue[i].id === id) queue.splice(i, 1);
+      fs.rmSync(pdir(id), { recursive: true, force: true });
+      return json(resp, { ok: true });
+    }
+    return json(resp, { error: '不認得的指令' }, 404);
+  }
+
+  function serveWeb(resp, u) {
+    let rel = '';
+    try {
+      rel = decodeURIComponent(u.slice('/mechsheet/'.length));
+    } catch (e) {
+      rel = '\0';
+    }
+    const f = path.resolve(WEB, rel || 'index.html');
+    if (!f.startsWith(WEB + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) {
+      resp.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return resp.end('not found');
+    }
+    resp.writeHead(200, {
+      'Content-Type': MIME[path.extname(f)] || 'application/octet-stream',
+      'Cache-Control': 'no-cache',
+    });
+    fs.createReadStream(f).pipe(resp);
+  }
+
+  return {
+    handle(req, resp, u) {
+      if (u === '/mechsheet') {
+        resp.writeHead(301, { Location: '/mechsheet/' });
+        resp.end();
+        return true;
+      }
+      if (u.startsWith('/mechsheet/')) {
+        serveWeb(resp, u);
+        return true;
+      }
+      if (!u.startsWith('/api/mechsheet/')) return false;
+      if (!DEV) {
+        json(resp, { dev: false });
+        return true;
+      }
+      const q = new URL(req.url, 'http://x').searchParams;
+      api(req, resp, u, q).catch((e) => {
+        log('[mechsheet] 錯誤：' + e.message);
+        try {
+          json(resp, { error: e.message }, 500);
+        } catch (e2) {}
+      });
+      return true;
+    },
+  };
+};

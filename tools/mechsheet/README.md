@@ -1,0 +1,58 @@
+# 機甲設計圖（mechsheet）
+
+用文字（可以加一張參考圖）產生機甲／機獸的**主圖候選**，挑一張當主圖之後，自動產生**正面、右側、背面、左側四面圖**與 GLB。
+研究與流程比較見 `reports/機甲設計圖最佳流程驗證.html`（流程 B）。
+
+- 網頁：區網伺服器的 `/mechsheet/`（標題「工具與其他」的「機甲設計圖」開新分頁）；伺服器端 `server-mechsheet.js`（`/api/mechsheet/…`）。
+- **只在開發模式**（從專案執行 `server.js`、Windows），而且要先在 WSL 準備好環境；exe 版與其他電腦不提供。
+- 資料在專案的 `mechsheet-data/<設計 id>/`（gitignore；環境變數 `MECH_CORDON_MECHSHEET_DIR` 可改位置）。
+
+## 流程
+
+1. **主圖候選**（WSL 的 ComfyUI，port 8288，和 Windows 的 ComfyUI 分開）
+   - 只有文字：Qwen-Image 2512（fp8、4 步的 Lightning），機甲 1104×1472、機獸 1328×1328。
+   - 文字＋參考圖：Qwen-Image-Edit 2511（Q4 GGUF＋Lightning LoRA）：image1＝白色畫布（決定輸出大小）、image2＝參考圖。
+   - 每批 1～8 張（預設 4），每張不同的種子；可以一直再產生下一批、換文字、換參考圖、或直接上傳自己的主圖。
+2. **四面圖**（選定主圖之後自動開始；會先關掉 ComfyUI 讓出顯示卡記憶體）
+   1. TRELLIS.2：去背（rembg）→ 3D → GLB（30 萬面、2048 貼圖）。
+   2. Blender 4.2 Cycles 算繪原貼圖版的四面圖＋設定表 `sheet_trellis.png`。
+   3. MV-Adapter（ig2mv SDXL，6 視角）沿用 TRELLIS 的 UV 重新上貼圖 → `mva.glb`。
+   4. 算繪 MV-Adapter 版的四面圖＋設定表 `sheet_mva.png`。
+   - 約 3 分鐘（RTX 5090）。中途停止後可以「接著跑」（已經有的輸出略過）；MV-Adapter 失敗時保留原貼圖版（狀態「部分完成」）。
+3. 網頁：兩個版本的分頁、設定表、四張單面圖、GLB 的 3D 檢視（拖曳轉動、正／右／背／左、自動旋轉）、全部可以下載。
+
+同一時間只跑一個工作，其他排隊。ComfyUI 在候選做完 15 分鐘沒有新工作時自動關閉。
+
+## 檔案
+
+| 檔案                           | 說明                                                                                      |
+| ------------------------------ | ----------------------------------------------------------------------------------------- |
+| `wsl/env.sh`                   | 路徑設定（`MS_HOME`＝`~/mechsheet`、`TRELLIS_DIR`、`BLENDER`、`COMFY_PORT`…）             |
+| `wsl/check.sh`                 | 環境檢查（網頁上方的狀態）                                                                |
+| `wsl/comfy.sh`                 | 啟動 WSL 的 ComfyUI（conda env `mechsheet`）                                              |
+| `wsl/comfy.py`、`wsl/flows.py` | ComfyUI 的 API 與兩個工作流程                                                             |
+| `wsl/cands.py`                 | 產生一批候選（讀設計資料夾的 `req.json`）                                                 |
+| `wsl/trellis.py`               | TRELLIS.2（conda env `trellis2`）                                                         |
+| `wsl/tex.py`                   | MV-Adapter 上貼圖（conda env `mva`）                                                      |
+| `wsl/render4.py`               | Blender 算繪四面圖                                                                        |
+| `wsl/sheet.py`                 | 拼成設定表                                                                                |
+| `wsl/job.sh`                   | 工作的入口：`job.sh cands <資料夾>`／`job.sh sheet <資料夾>`；進度以 `@@ {json}` 的行回報 |
+| `fake-job.js`                  | 測試用的假工作（`MECH_CORDON_MECHSHEET_FAKE=1`）                                          |
+| `web/`                         | 網頁（原生 ES modules；3D 檢視用遊戲的 `lib/three/three.js`）                             |
+
+## WSL 環境（Ubuntu-22.04）
+
+`~/mechsheet/` 底下：`ComfyUI/`（Qwen-Image 2512、Qwen-Image-Edit 2511 GGUF、Lightning LoRA、文字編碼器）、`MV-Adapter/`、`blender-4.2.5-linux-x64/`；
+TRELLIS.2 的程式在 `C:\Users\ADMIN\Desktop\TRELLIS.2`（`/mnt/c/...`，`HF_HUB_OFFLINE=1`，DINOv3／RMBG 用鏡像）；
+conda env：`mechsheet`（ComfyUI）、`trellis2`、`mva`。網頁上方的狀態會列出缺少的項目。
+
+環境變數：`MECH_CORDON_MECHSHEET_DISTRO`（預設 `Ubuntu-22.04`）、`MECH_CORDON_MECHSHEET_TRELLIS`（TRELLIS.2 的 Windows 路徑）。
+
+## 測試
+
+```bash
+node scripts/mechsheet-test.js           # 假工作：API、錯誤處理、網頁操作、3D 檢視、標題按鈕（約 1 分鐘）
+node scripts/mechsheet-test.js --real    # 真的在 WSL 跑完整流程（約 10～20 分鐘；--upload 多測直接上傳主圖、--keep 留下資料）
+```
+
+冒煙測試的 `testMechSheet` 跑 API 的部分。截圖在 `test-results/mechsheet/`。

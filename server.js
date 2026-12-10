@@ -186,6 +186,14 @@ const CHARGEN = require('./server-studio.js')({
 });
 // 配樂產生器：AI 配樂的歌曲設定、產生、試聽（server-bgmgen.js，只在開發模式）
 const BGMGEN = require('./server-bgmgen.js')({ base: BASE, env, readBody, writeAtomic, log: (s) => log(s) });
+// 機甲設計圖：文字＋參考圖 → 主圖 → 四面圖（server-mechsheet.js，只在開發模式；網頁 /mechsheet/）
+const MECHSHEET = require('./server-mechsheet.js')({
+  base: BASE,
+  env,
+  readBody,
+  writeAtomic,
+  log: (s) => log(s),
+});
 // 自製音效的試做試聽頁（docs/sfx-gen-design.md）：/sfx-trial/ 提供專案的 tools/sfx-trial/（進 git，唯讀）。
 // 開發時 BASE＝專案；exe 在專案的 dist/ 裡執行時往上一層找；也看目前的工作資料夾
 const SFX_DIRS = [
@@ -783,6 +791,7 @@ function startGame(port) {
       const u = req.url.split('?')[0];
       if (CHARGEN.handle(req, resp, u)) return;
       if (BGMGEN.handle(req, resp, u)) return;
+      if (MECHSHEET.handle(req, resp, u)) return;
       if (sfxTrial(req, resp, u)) return;
       if (
         u.startsWith('/api/models/') ||

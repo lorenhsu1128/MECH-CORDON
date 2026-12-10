@@ -1,0 +1,640 @@
+// 機甲設計圖的網頁（tools/mechsheet/README.md）：伺服器的 /api/mechsheet（server-mechsheet.js）。
+// 新設計（文字＋參考圖 → 主圖候選，或直接上傳主圖）→ 選主圖 → 四面圖（MV-Adapter 版／TRELLIS 原貼圖版、3D 檢視、下載）。
+// 網址的 # 是目前的畫面：#new＝新設計、#<設計 id>＝那個設計。每 2 秒讀一次狀態，只重畫有變的區塊（不打斷輸入與 3D 檢視）。
+import { Viewer } from './viewer.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) =>
+  String(s == null ? '' : s).replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
+  );
+const KIND = { mech: '機甲', beast: '機獸' };
+const STEPS = [
+  ['trellis_load', '載入 TRELLIS.2', 100],
+  ['trellis_gen', '產生 3D', 26],
+  ['trellis_export', '輸出 GLB', 18],
+  ['render_trellis', '算繪原貼圖版', 15],
+  ['mva_load', '載入 MV-Adapter', 15],
+  ['mva_mv', '六視角貼圖', 15],
+  ['mva_bake', '烘焙貼圖', 14],
+  ['render_mva', '算繪 MV-Adapter 版', 15],
+];
+const VIEWS = [
+  ['front', '正面'],
+  ['right', '右側'],
+  ['back', '背面'],
+  ['left', '左側'],
+];
+const VER = { mva: 'MV-Adapter 版', trellis: 'TRELLIS 原貼圖版' };
+const S = {
+  st: null,
+  p: null,
+  sig: {},
+  built: '',
+  form: { kind: 'mech', ref: null, n: 4 },
+  tab: 'mva',
+  viewer: null,
+  timer: 0,
+};
+window.__ms = S; // 自動化測試
+
+const fmtSec = (s) => (s < 60 ? `${Math.round(s)} 秒` : `${Math.floor(s / 60)} 分 ${Math.round(s % 60)} 秒`);
+const fmtMB = (b) => (b / 1048576).toFixed(1) + ' MB';
+const fileUrl = (id, f, v = '', dl = false) =>
+  `/api/mechsheet/file?id=${encodeURIComponent(id)}&f=${encodeURIComponent(f)}${v ? '&v=' + encodeURIComponent(v) : ''}${dl ? '&dl=1' : ''}`;
+
+async function api(method, url, body) {
+  const r = await fetch('/api/mechsheet/' + url, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  let j = {};
+  try {
+    j = await r.json();
+  } catch (e) {}
+  if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status);
+  return j;
+}
+function toast(msg, info) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = info ? 'info' : '';
+  t.style.display = 'block';
+  clearTimeout(toast.t);
+  toast.t = setTimeout(() => (t.style.display = 'none'), info ? 2500 : 6000);
+}
+async function act(fn, okMsg) {
+  try {
+    const r = await fn();
+    if (okMsg) toast(okMsg, true);
+    poll(true);
+    return r;
+  } catch (e) {
+    toast(e.message);
+  }
+}
+// 圖檔 → PNG 的 data URL（最長邊 2048，保留透明）
+async function toPng(file, max = 2048) {
+  if (!file || !/^image\//.test(file.type)) throw new Error('請選一個圖片檔');
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.round(img.naturalWidth * k),
+      h = Math.round(img.naturalHeight * k);
+    if (w < 64 || h < 64) throw new Error('圖片太小（至少 64 像素）');
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    c.getContext('2d').drawImage(img, 0, 0, w, h);
+    return c.toDataURL('image/png');
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+function pickFile(cb) {
+  const i = document.createElement('input');
+  i.type = 'file';
+  i.accept = 'image/*';
+  i.onchange = () => i.files[0] && cb(i.files[0]);
+  i.click();
+}
+const changed = (k, v) => {
+  const s = JSON.stringify(v);
+  if (S.sig[k] === s) return false;
+  S.sig[k] = s;
+  return true;
+};
+
+// ── 輪詢 ──
+async function poll(now) {
+  clearTimeout(S.timer);
+  try {
+    const st = await api('GET', 'state');
+    S.st = st;
+    if (!st.dev) {
+      $('main').innerHTML =
+        '<div class="panel"><h2>這台伺服器沒有開放機甲設計圖</h2><p class="dim">要在裝有 WSL（TRELLIS.2、MV-Adapter、ComfyUI）的 Windows 電腦上從專案執行 server.js（npm start），而且沒有用 MECH_CORDON_MODELS_DIR 指定別的資料夾。</p></div>';
+      return;
+    }
+    renderHeader();
+    renderList();
+    const cur = location.hash.slice(1);
+    if (cur && cur !== 'new') {
+      try {
+        const p = await api('GET', 'project?id=' + encodeURIComponent(cur));
+        S.p = p;
+        renderProject(p);
+      } catch (e) {
+        if (S.built !== 'missing') {
+          S.built = 'missing';
+          $('main').innerHTML =
+            `<div class="panel"><h2>找不到這個設計</h2><p class="dim">${esc(e.message)}</p></div>`;
+        }
+      }
+    } else if (S.built !== 'new') renderNew();
+  } catch (e) {
+    $('hdStatus').innerHTML = `<span class="chip bad">連不到伺服器：${esc(e.message)}</span>`;
+  }
+  S.timer = setTimeout(poll, 2000);
+}
+window.addEventListener('hashchange', () => {
+  S.built = '';
+  S.sig = {};
+  if (S.viewer) S.viewer.dispose();
+  S.viewer = null;
+  poll(true);
+});
+
+// ── 上方的狀態列 ──
+function renderHeader() {
+  const st = S.st;
+  const c = st.check;
+  const NEED = {
+    comfyui: 'ComfyUI',
+    qwen_image: 'Qwen-Image 2512',
+    qwen_edit: 'Qwen-Image-Edit 2511',
+    lightning: 'Lightning LoRA',
+    text_encoder: 'Qwen 文字編碼器',
+    trellis: 'TRELLIS.2 原始碼',
+    env_trellis: 'conda trellis2',
+    env_mva: 'conda mva',
+    env_main: 'conda mechsheet',
+    mvadapter: 'MV-Adapter',
+    mva_weights: 'MV-Adapter 權重',
+    sdxl: 'SDXL',
+    blender: 'Blender',
+  };
+  let env;
+  if (st.fake) env = '<span class="chip run">測試模式（假工作）</span>';
+  else if (!c) env = '<span class="chip">檢查 WSL 環境中…</span>';
+  else if (!c.ok) env = `<span class="chip bad" title="${esc(c.error)}">WSL 環境讀不到</span>`;
+  else {
+    const miss = Object.keys(NEED).filter((k) => c[k] === false);
+    env = miss.length
+      ? `<span class="chip bad" title="${esc(miss.map((k) => NEED[k]).join('、'))}">WSL 缺 ${miss.length} 項：${esc(miss.map((k) => NEED[k]).join('、'))}</span>`
+      : `<span class="chip ok" title="${esc(st.distro)}：${esc(c.ms_home)}">WSL 環境 OK</span>`;
+  }
+  const g = st.gpu;
+  const gpu = g
+    ? `<span class="chip" title="${esc(g.name)}">顯示卡 ${(g.used / 1024).toFixed(1)}／${(g.total / 1024).toFixed(0)} GB・${g.util}%</span>`
+    : '';
+  const cf = st.comfy.up
+    ? `<span class="chip run">ComfyUI 開著 <button class="small" id="btnComfyStop" title="關掉 WSL 的 ComfyUI，讓出顯示卡記憶體（產生候選時會自動再開）">關閉</button></span>`
+    : '';
+  const s1 = [env, gpu, cf].join('');
+  if (changed('hd1', s1)) {
+    $('hdStatus').innerHTML = s1;
+    const b = $('btnComfyStop');
+    if (b) b.onclick = () => act(() => api('POST', 'comfy-stop', {}), '已關閉 ComfyUI');
+  }
+  const j = st.job;
+  let s2 = '';
+  if (j && j.running) {
+    const prog = j.n ? `（${j.i || 0}／${j.n}）` : '';
+    s2 = `<span class="chip run">執行中：${esc(j.name)}・${j.type === 'cands' ? '主圖候選' : '四面圖'}・${esc(j.stageName || '')}${prog}・${fmtSec((Date.now() - j.start) / 1000)}</span>`;
+    if (st.queue.length) s2 += `<span class="chip">排隊 ${st.queue.length} 個</span>`;
+    s2 += '<button id="btnStop" class="danger small">停止</button>';
+  } else if (st.queue.length) s2 = `<span class="chip">排隊 ${st.queue.length} 個</span>`;
+  $('hdJob').innerHTML = s2;
+  const b = $('btnStop');
+  if (b) b.onclick = () => act(() => api('POST', 'stop', {}), '已停止');
+}
+
+// ── 左邊的清單 ──
+const STATUS = {
+  none: '',
+  queued: '四面圖排隊中',
+  running: '四面圖產生中…',
+  done: '四面圖完成',
+  partial: '只完成原貼圖版',
+  failed: '四面圖失敗',
+  incomplete: '四面圖未完成',
+};
+function renderList() {
+  const cur = location.hash.slice(1);
+  const ps = S.st.projects;
+  if (!changed('list', [ps, cur])) return;
+  $('list').innerHTML =
+    ps
+      .map((p) => {
+        const st =
+          p.cands === 'running'
+            ? '<span class="ok">產生候選中…</span>'
+            : p.cands === 'queued'
+              ? '候選排隊中'
+              : STATUS[p.sheet]
+                ? `<span class="${p.sheet === 'failed' ? 'bad' : p.sheet === 'done' ? 'ok' : ''}">${STATUS[p.sheet]}</span>`
+                : p.main
+                  ? '已選主圖'
+                  : `候選 ${p.nCands} 張`;
+        return `<div class="item${p.id === cur ? ' sel' : ''}" data-id="${esc(p.id)}">
+          ${p.thumb ? `<img src="${fileUrl(p.id, p.thumb, p.rev + '_' + p.nCands)}" alt="" loading="lazy">` : '<div class="noimg"></div>'}
+          <div><div class="nm">${esc(p.name)}</div><div class="st dim">${KIND[p.kind] || ''}・${st}</div></div></div>`;
+      })
+      .join('') || '<p class="dim">還沒有設計。</p>';
+  for (const el of $('list').querySelectorAll('.item')) el.onclick = () => (location.hash = el.dataset.id);
+}
+$('btnNew').onclick = () => (location.hash = 'new');
+
+// ── 新設計 ──
+function renderNew() {
+  S.built = 'new';
+  const F = S.form;
+  $('main').innerHTML = `<div class="panel"><h2>新設計</h2>
+    <p class="dim">用文字描述（中文也可以）產生正面全身的主圖候選；放一張參考圖時，會以它的造型與風格為參考、照文字設計新的一台。挑好主圖之後自動產生正、右、背、左四面圖。</p>
+    <div class="form">
+      <label>名稱</label><input type="text" id="fName" maxlength="60" placeholder="例如：重裝砲擊機">
+      <label>類型</label><div class="seg" id="fKind"><button data-k="mech">機甲</button><button data-k="beast">機獸</button></div>
+      <label>文字描述</label><textarea id="fPrompt" maxlength="2000" placeholder="例如：重裝二足機甲，厚重的多層裝甲，左肩一個大型導彈莢艙，右手格林機槍，橄欖綠與槍灰色，黃色警戒斜紋"></textarea>
+      <label>參考圖<br><span class="dim">（選用）</span></label>
+      <div><div class="drop" id="fDrop"></div><div class="dim" style="font-size:12px;margin-top:4px">點一下選檔、拖曳圖片進來，或直接貼上（Ctrl+V）</div></div>
+      <label>候選張數</label><div><select id="fN"><option>2</option><option>4</option><option>6</option><option>8</option></select></div>
+      <span></span><div class="row"><button class="primary" id="fGo">產生主圖候選</button></div>
+    </div></div>
+    <div class="panel"><h2>已經有主圖？</h2>
+      <p class="dim">直接上傳一張正面、全身、背景單純的圖當主圖，跳過候選，馬上產生四面圖（名稱與類型照上面填的）。</p>
+      <button id="fMain">上傳主圖並產生四面圖…</button></div>`;
+  $('fN').value = String(F.n);
+  const kindUi = () => {
+    for (const b of $('fKind').children) b.classList.toggle('on', b.dataset.k === F.kind);
+  };
+  for (const b of $('fKind').children)
+    b.onclick = () => {
+      F.kind = b.dataset.k;
+      kindUi();
+    };
+  kindUi();
+  const dropUi = () => {
+    $('fDrop').innerHTML = F.ref
+      ? `<img src="${F.ref}" alt=""><div><div>已放參考圖</div><button class="small" id="fRefClr">移除</button></div>`
+      : '<span class="dim">沒有參考圖（只用文字產生）</span>';
+    const c = $('fRefClr');
+    if (c)
+      c.onclick = (e) => {
+        e.stopPropagation();
+        F.ref = null;
+        dropUi();
+      };
+  };
+  const setRef = async (file) => {
+    try {
+      F.ref = await toPng(file);
+      dropUi();
+    } catch (e) {
+      toast(e.message);
+    }
+  };
+  dropUi();
+  const dz = $('fDrop');
+  dz.onclick = () => pickFile(setRef);
+  dz.ondragover = (e) => {
+    e.preventDefault();
+    dz.classList.add('over');
+  };
+  dz.ondragleave = () => dz.classList.remove('over');
+  dz.ondrop = (e) => {
+    e.preventDefault();
+    dz.classList.remove('over');
+    const f = e.dataTransfer.files[0];
+    if (f) setRef(f);
+  };
+  document.onpaste = (e) => {
+    if (S.built !== 'new') return;
+    const it = [...((e.clipboardData || {}).items || [])].find((x) => x.type.startsWith('image/'));
+    if (it) setRef(it.getAsFile());
+  };
+  const common = () => ({ name: $('fName').value.trim(), kind: F.kind, prompt: $('fPrompt').value.trim() });
+  $('fGo').onclick = async () => {
+    const b = common();
+    if (!b.prompt && !F.ref) return toast('請輸入文字描述或放一張參考圖');
+    F.n = +$('fN').value;
+    $('fGo').disabled = true;
+    const r = await act(() => api('POST', 'new', Object.assign(b, { ref: F.ref, n: F.n })));
+    $('fGo').disabled = false;
+    if (r && r.id) {
+      F.ref = null;
+      location.hash = r.id;
+    }
+  };
+  $('fMain').onclick = () =>
+    pickFile(async (file) => {
+      try {
+        const main = await toPng(file);
+        const r = await act(() => api('POST', 'new', Object.assign(common(), { main })));
+        if (r && r.id) location.hash = r.id;
+      } catch (e) {
+        toast(e.message);
+      }
+    });
+}
+
+// ── 一個設計 ──
+function renderProject(p) {
+  const id = p.meta.id;
+  if (S.built !== id) {
+    S.built = id;
+    S.sig = {};
+    $('main').innerHTML = `<div class="panel" id="pHead"></div>
+      <div class="panel"><h2>1. 主圖候選</h2><div id="pCandForm"></div><div id="pCandStatus"></div><div id="pCandGrid"></div></div>
+      <div class="panel"><h2>2. 四面圖</h2><div id="pSheetStatus"></div><div id="pResult"></div></div>
+      <details class="panel" id="pLogBox"><summary>工作記錄</summary><pre class="log" id="pLog"></pre></details>`;
+    candForm(p);
+  }
+  const m = p.meta;
+  if (changed('head', [m.name, m.kind, m.created])) {
+    $('pHead').innerHTML = `<div class="row" style="margin:0"><h2 style="margin:0">${esc(m.name)}</h2>
+      <span class="chip">${KIND[m.kind] || ''}</span><span class="dim">${new Date(m.created).toLocaleString()}</span>
+      <span style="flex:1"></span><button class="small" id="pRename">改名</button><button class="small danger" id="pDel">刪除</button></div>`;
+    $('pRename').onclick = () => {
+      const n = window.prompt('新的名稱', m.name);
+      if (n && n.trim()) act(() => api('POST', 'rename', { id, name: n.trim() }));
+    };
+    $('pDel').onclick = () => {
+      if (!window.confirm(`刪除「${m.name}」？候選、主圖、四面圖與 GLB 都會刪掉。`)) return;
+      act(() => api('POST', 'delete', { id }), '已刪除').then(() => (location.hash = 'new'));
+    };
+  }
+  candStatus(p);
+  candGrid(p);
+  sheetStatus(p);
+  result(p);
+  const lg = $('pLog');
+  if (changed('log', p.log)) {
+    const end = lg.scrollTop + lg.clientHeight >= lg.scrollHeight - 8;
+    lg.textContent = p.log || '（沒有記錄）';
+    if (end) lg.scrollTop = lg.scrollHeight;
+  }
+}
+
+function candForm(p) {
+  const m = p.meta,
+    id = m.id;
+  const st = { kind: m.kind, ref: null };
+  $('pCandForm').innerHTML = `<div class="form">
+    <label>文字描述</label><textarea id="cPrompt" maxlength="2000">${esc(m.prompt || '')}</textarea>
+    <label>類型</label><div class="seg" id="cKind"><button data-k="mech">機甲</button><button data-k="beast">機獸</button></div>
+    <label>參考圖</label><div class="row" style="margin:0" id="cRef"></div>
+    <label>張數</label><div class="row" style="margin:0"><select id="cN"><option>2</option><option selected>4</option><option>6</option><option>8</option></select>
+      <button class="primary" id="cGo">再產生一批</button><button id="cMain">上傳自己的主圖…</button></div></div>`;
+  const kindUi = () => {
+    for (const b of $('cKind').children) b.classList.toggle('on', b.dataset.k === st.kind);
+  };
+  for (const b of $('cKind').children)
+    b.onclick = () => {
+      st.kind = b.dataset.k;
+      kindUi();
+    };
+  kindUi();
+  const refUi = () => {
+    const src = st.ref || (p.ref ? fileUrl(id, 'ref.png', m.rev) : null);
+    $('cRef').innerHTML = src
+      ? `<img src="${src}" style="height:90px;background:#fff;border-radius:6px" alt="">
+         <label><input type="checkbox" id="cUseRef" checked> 用這張參考圖</label><button class="small" id="cRefNew">換一張…</button>`
+      : '<span class="dim">沒有參考圖</span><button class="small" id="cRefNew">加一張…</button>';
+    $('cRefNew').onclick = () =>
+      pickFile(async (f) => {
+        try {
+          st.ref = await toPng(f);
+          refUi();
+        } catch (e) {
+          toast(e.message);
+        }
+      });
+  };
+  refUi();
+  $('cGo').onclick = () => {
+    const use = $('cUseRef') ? $('cUseRef').checked : false;
+    const b = { id, prompt: $('cPrompt').value.trim(), kind: st.kind, n: +$('cN').value, useRef: use };
+    if (use && st.ref) b.ref = st.ref;
+    act(() => api('POST', 'cands', b), '已排進工作');
+  };
+  $('cMain').onclick = () =>
+    pickFile(async (f) => {
+      try {
+        const main = await toPng(f);
+        act(() => api('POST', 'main', { id, main }), '已換主圖，開始產生四面圖');
+      } catch (e) {
+        toast(e.message);
+      }
+    });
+}
+
+function candStatus(p) {
+  const j = p.job && p.job.type === 'cands' && p.job.running ? p.job : null;
+  const sm = p.summary;
+  let h = '';
+  if (j) {
+    const pct = j.n ? Math.round(((j.i || 0) / j.n) * 100) : 3;
+    h = `<p class="ok">${esc(j.msg || j.stageName)}（${fmtSec((Date.now() - j.start) / 1000)}）</p><div class="bar"><i style="width:${pct}%"></i></div>`;
+  } else if (sm.cands === 'queued') h = '<p class="dim">排隊中，前一個工作做完就開始。</p>';
+  else if (sm.cands === 'failed' && p.lastCands)
+    h = `<p class="bad">上一次產生候選失敗：${esc(p.lastCands.error)}</p>`;
+  if (changed('cst', h)) $('pCandStatus').innerHTML = h;
+}
+
+function candGrid(p) {
+  const id = p.meta.id,
+    m = p.meta;
+  const mainIdx = m.mainFrom === 'cand' ? m.mainIdx : null;
+  const sheetBusy = ['running', 'queued'].includes(p.sheet.status);
+  if (!changed('grid', [p.cands.map((c) => c.idx), mainIdx, sheetBusy, m.mainFrom])) return;
+  const rounds = {};
+  for (const c of p.cands) (rounds[c.round || 1] = rounds[c.round || 1] || []).push(c);
+  const keys = Object.keys(rounds).sort((a, b) => b - a);
+  $('pCandGrid').innerHTML = keys.length
+    ? keys
+        .map((r) => {
+          const cs = rounds[r];
+          const c0 = cs[0];
+          return `<div class="round">第 ${r} 批・${c0.model === 'qwen-image-edit-2511' ? '文字＋參考圖' : c0.model === 'fake' ? '測試' : '只有文字'}・${KIND[c0.kind] || ''}${c0.text ? '：' + esc(c0.text.slice(0, 80)) + (c0.text.length > 80 ? '…' : '') : ''}</div>
+          <div class="cands">${cs
+            .map(
+              (c) => `<div class="cand${c.idx === mainIdx ? ' main' : ''}">
+                <img src="${fileUrl(id, c.file)}" data-full="${fileUrl(id, c.file)}" data-cap="候選 #${c.idx}" alt="" loading="lazy">
+                <div class="meta" title="${esc(c.vary || '')}">#${c.idx}・種子 ${c.seed}${c.vary ? '・變化' : ''}${c.sec ? '・' + c.sec + ' 秒' : ''}</div>
+                <div class="act">${
+                  c.idx === mainIdx
+                    ? '<span class="badge">目前的主圖</span>'
+                    : `<button class="small primary" data-pick="${c.idx}"${sheetBusy ? ' disabled title="四面圖產生中，先停止"' : ''}>選這張 → 產生四面圖</button>`
+                }</div></div>`,
+            )
+            .join('')}</div>`;
+        })
+        .join('')
+    : m.mainFrom === 'upload'
+      ? '<p class="dim">主圖是上傳的，沒有候選。要產生候選請按「再產生一批」。</p>'
+      : '<p class="dim">還沒有候選。</p>';
+  for (const b of $('pCandGrid').querySelectorAll('[data-pick]'))
+    b.onclick = () => {
+      if (
+        p.sheet.status === 'done' &&
+        !window.confirm('換主圖會重新產生四面圖（目前的結果會被取代），繼續？')
+      )
+        return;
+      act(() => api('POST', 'pick', { id, idx: +b.dataset.pick }), '已選定主圖，開始產生四面圖').then(() =>
+        $('pSheetStatus').scrollIntoView({ behavior: 'smooth', block: 'start' }),
+      );
+    };
+}
+
+function sheetStatus(p) {
+  const id = p.meta.id,
+    sh = p.sheet;
+  const j = p.job && p.job.type === 'sheet' && p.job.running ? p.job : null;
+  const v = p.meta.rev;
+  let h = '';
+  const mainImg = p.main
+    ? `<img class="mainImg" src="${fileUrl(id, 'main.png', v)}" data-full="${fileUrl(id, 'main.png', v)}" data-cap="主圖" alt="">`
+    : '';
+  if (!p.main) h = '<p class="dim">先在上面選一張候選當主圖（或上傳自己的主圖）。</p>';
+  else {
+    let info = '';
+    if (sh.status === 'none')
+      info = '<p>主圖已選定。</p><button class="primary" id="sGo">產生四面圖</button>';
+    else if (sh.status === 'queued')
+      info = '<p class="dim">排隊中，前一個工作做完就開始（產生四面圖前會關掉 ComfyUI）。</p>';
+    else if (j) {
+      const cur = STEPS.findIndex((s) => s[0] === j.stage);
+      const tot = STEPS.reduce((a, s) => a + s[2], 0);
+      let done = 0;
+      STEPS.forEach((s, i) => i < cur && (done += s[2]));
+      const curStart = (j.stages.find((x) => x.stage === j.stage) || {}).t || j.start;
+      if (cur >= 0) done += Math.min(STEPS[cur][2] * 0.95, (Date.now() - curStart) / 1000);
+      // 接著跑時前面的步驟已經有檔案：算完成
+      const skip = (k) =>
+        k.startsWith('trellis')
+          ? sh.files['trellis.glb']
+          : k === 'render_trellis'
+            ? sh.files['sheet_trellis.png']
+            : 0;
+      info = `<div class="steps">${STEPS.map((s, i) => `<span class="step ${i < cur || (cur < 0 && skip(s[0])) || (i > cur && skip(s[0])) ? 'done' : i === cur ? 'cur' : ''}">${s[1]}</span>`).join('')}</div>
+        <div class="bar"><i style="width:${Math.round((done / tot) * 100)}%"></i></div>
+        <p class="ok">${esc(j.msg || '')}　已經 ${fmtSec((Date.now() - j.start) / 1000)}（每台大約 3～5 分鐘，其中載入模型約 2 分鐘）</p>`;
+    } else if (sh.status === 'done')
+      info = `<p class="ok">完成。</p>${timesTable(sh)}<div class="row"><button class="small" id="sRedo">從頭重新產生</button></div>`;
+    else
+      info = `<p class="${sh.status === 'incomplete' ? 'dim' : 'bad'}">${
+        sh.status === 'partial'
+          ? '只完成原貼圖版：' + esc((sh.last && sh.last.error) || '')
+          : sh.status === 'failed'
+            ? '失敗：' + esc((sh.last && sh.last.error) || '')
+            : '上次沒有跑完（停止或伺服器重新啟動）。'
+      }</p>${timesTable(sh)}<div class="row"><button class="primary" id="sResume">接著跑</button><button id="sRedo">從頭重新產生</button></div>`;
+    h = `<div class="mainRow">${mainImg}<div style="flex:1;min-width:300px">${info}</div></div>`;
+  }
+  const key = [h.replace(/已經 [^（]*/, ''), j ? Math.floor(Date.now() / 2000) : 0];
+  if (!changed('sst', key)) return;
+  $('pSheetStatus').innerHTML = h;
+  const go = $('sGo'),
+    rs = $('sResume'),
+    rd = $('sRedo');
+  if (go) go.onclick = () => act(() => api('POST', 'sheet', { id }), '已排進工作');
+  if (rs) rs.onclick = () => act(() => api('POST', 'sheet', { id, resume: true }), '已排進工作');
+  if (rd)
+    rd.onclick = () => {
+      if (window.confirm('從頭重新產生四面圖？目前的結果會被取代。'))
+        act(() => api('POST', 'sheet', { id }), '已排進工作');
+    };
+}
+function timesTable(sh) {
+  const t = sh.times;
+  const rows = [
+    ['TRELLIS.2（含載入模型）', t.trellis],
+    ['算繪原貼圖版', t.render_trellis],
+    ['MV-Adapter 上貼圖（含載入模型）', t.mva],
+    ['算繪 MV-Adapter 版', t.render_mva],
+  ].filter((r) => r[1] != null);
+  if (!rows.length) return '';
+  const tot = sh.last && sh.last.end ? (sh.last.end - sh.last.start) / 1000 : null;
+  return `<table class="times">${rows.map((r) => `<tr><td class="dim">${r[0]}</td><td>${fmtSec(r[1])}</td></tr>`).join('')}${
+    tot ? `<tr><td class="dim">整個工作</td><td><b>${fmtSec(tot)}</b></td></tr>` : ''
+  }</table>`;
+}
+
+function result(p) {
+  const id = p.meta.id,
+    f = p.sheet.files;
+  const avail = ['mva', 'trellis'].filter((k) => f[`sheet_${k}.png`]);
+  if (avail.length && !avail.includes(S.tab)) S.tab = avail[0];
+  const v = `${p.meta.rev}_${(p.sheet.last && p.sheet.last.end) || 0}_${f['sheet_mva.png']}_${f['sheet_trellis.png']}`;
+  if (!changed('res', [avail, S.tab, v])) return;
+  if (!avail.length) {
+    $('pResult').innerHTML = '';
+    if (S.viewer) S.viewer.dispose();
+    S.viewer = null;
+    return;
+  }
+  const k = S.tab;
+  const glb = `${k}.glb`;
+  $('pResult').innerHTML = `<div class="tabs">${avail
+    .map((x) => `<button data-tab="${x}" class="${x === k ? 'on' : ''}">${VER[x]}</button>`)
+    .join('')}<span class="dim" style="align-self:center;margin-left:10px">${
+    k === 'mva'
+      ? '依主圖重新上貼圖：比較乾淨、左右一致，顏色可能偏淡'
+      : 'TRELLIS 自己的貼圖：顏色比較接近主圖，背面與側面容易糊'
+  }</span></div>
+    <img class="sheetImg" src="${fileUrl(id, `sheet/sheet_${k}.png`, v)}" data-full="${fileUrl(id, `sheet/sheet_${k}.png`, v)}" data-cap="設定表（${VER[k]}）" alt="">
+    <div class="row"><a class="btn small" href="${fileUrl(id, `sheet/sheet_${k}.png`, v, true)}">下載設定表 PNG</a>
+      ${f[glb] ? `<a class="btn small" href="${fileUrl(id, 'sheet/' + glb, v, true)}">下載 GLB（${fmtMB(f[glb])}）</a>` : ''}
+      ${f[glb] ? `<button class="small" id="r3d">${S.viewer ? '重新載入 3D' : '3D 檢視（轉動觀看）'}</button>` : ''}</div>
+    <div class="views">${VIEWS.map(
+      ([
+        vk,
+        name,
+      ]) => `<figure><img src="${fileUrl(id, `sheet/views_${k}/${vk}.png`, v)}" data-full="${fileUrl(id, `sheet/views_${k}/${vk}.png`, v)}" data-cap="${name}（${VER[k]}）" alt="">
+        <figcaption>${name}<a href="${fileUrl(id, `sheet/views_${k}/${vk}.png`, v, true)}" style="color:var(--blue)">下載</a></figcaption></figure>`,
+    ).join('')}</div>
+    <div id="rViewer"></div>`;
+  for (const b of $('pResult').querySelectorAll('[data-tab]'))
+    b.onclick = () => {
+      S.tab = b.dataset.tab;
+      const keep = !!S.viewer;
+      if (S.viewer) S.viewer.dispose();
+      S.viewer = null;
+      result(p);
+      if (keep) open3d(p);
+    };
+  const b3 = $('r3d');
+  if (b3) b3.onclick = () => open3d(p);
+  if (S.viewer) {
+    // 結果更新了（重新產生）：舊的檢視窗換成新的模型
+    S.viewer.dispose();
+    S.viewer = null;
+    open3d(p);
+  }
+}
+function open3d(p) {
+  const id = p.meta.id,
+    k = S.tab;
+  if (typeof THREE === 'undefined')
+    return toast('讀不到 three.js（/lib/three/three.js）：要先 npm run build');
+  const box = $('rViewer');
+  if (!box) return;
+  if (S.viewer) S.viewer.dispose();
+  box.innerHTML = '<div class="viewer" id="v3"></div>';
+  S.viewer = new Viewer($('v3'));
+  S.viewer
+    .load(fileUrl(id, `sheet/${k}.glb`, `${p.meta.rev}_${(p.sheet.last && p.sheet.last.end) || 0}`), VER[k])
+    .catch((e) => toast('3D 載入失敗：' + e.message));
+}
+
+// 圖片放大
+document.addEventListener('click', (e) => {
+  const t = e.target;
+  if (t.tagName === 'IMG' && t.dataset.full) {
+    const lb = $('lightbox');
+    lb.querySelector('img').src = t.dataset.full;
+    lb.querySelector('.lbCap').textContent = t.dataset.cap || '';
+    lb.hidden = false;
+  }
+});
+$('lightbox').onclick = () => ($('lightbox').hidden = true);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') $('lightbox').hidden = true;
+});
+poll(true);

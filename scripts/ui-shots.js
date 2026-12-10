@@ -52,6 +52,13 @@ const SHOTS = {
   'title-tools': async (page) => {
     await page.click('#btnTitleTools');
   },
+  // 同一個面板、從伺服器開啟時才出現的按鈕也顯示（文字動畫、立繪工房、機甲設計圖、配樂產生器…）
+  'title-tools-srv': async (page) => {
+    await page.evaluate(() => {
+      for (const b of document.querySelectorAll('#titleTools button')) b.style.display = '';
+    });
+    await page.click('#btnTitleTools');
+  },
   settings: async (page) => {
     await page.click('#btnSettings');
   },

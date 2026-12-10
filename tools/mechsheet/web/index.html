@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>機甲設計圖 — MECH CORDON</title>
+    <link rel="stylesheet" href="app.css" />
+    <!-- three.js（遊戲的打包，全域 THREE：GLTFLoader、OrbitControls）：只有 3D 檢視用到 -->
+    <script src="/lib/three/three.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>機甲設計圖</h1>
+      <div id="hdStatus" class="hdStatus"></div>
+      <div id="hdJob" class="hdJob"></div>
+    </header>
+    <div id="app">
+      <aside>
+        <button id="btnNew" class="primary wide">＋ 新設計</button>
+        <div id="list"></div>
+      </aside>
+      <main id="main"><p class="dim">讀取中…</p></main>
+    </div>
+    <div id="lightbox" hidden>
+      <img alt="" />
+      <div class="lbCap"></div>
+    </div>
+    <div id="toast"></div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

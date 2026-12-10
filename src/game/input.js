@@ -787,6 +787,10 @@ Object.assign(Game.prototype, {
     const cg = document.getElementById('btnStudio');
     if (window.MECH_CORDON_SERVER) cg.style.display = '';
     cg.onclick = () => window.open('/studio/', '_blank');
+    // 機甲設計圖（tools/mechsheet/README.md）：伺服器的 /mechsheet/ 與 /api/mechsheet（server-mechsheet.js，開發模式），新分頁開啟
+    const ms = document.getElementById('btnMechSheet');
+    if (window.MECH_CORDON_SERVER) ms.style.display = '';
+    ms.onclick = () => window.open('/mechsheet/', 'mech-cordon-mechsheet');
     // 貼圖繪製（Mech Cordon Paint）：一般 script，直接開檔也能用（同資料夾的 paint/）
     document.getElementById('btnPaint').onclick = () =>
       window.open(window.MECH_CORDON_SERVER ? '/paint/' : 'paint/index.html', '_blank');
