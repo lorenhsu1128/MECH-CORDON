@@ -12,6 +12,7 @@ import { DEVICE_BUILDERS } from './device-models.js';
 import { WS } from '../core/scale.js';
 import { AC_ROSTER, BOSS_DEFS, DUO_BOSS, ENEMY_TYPES, PART_DEFS } from '../data/enemies.js';
 import { buildBossModel, BP_CATALOG } from './boss-models.js';
+import { buildViper2 } from './boss-remake.js';
 import { buildPod, buildStation } from './cine-sets.js';
 import { buildCineVeh } from './cine-vehicles.js';
 import { FOE_CATALOG } from './foe-models.js';
@@ -172,6 +173,34 @@ for (const [cat, list] of PART_LISTS)
           return { obj: wrap, scaleNode: wrap, scale: v3(1), rig: null, piece: info };
         },
       });
+
+// ---------- 暫時：Boss 改版的樣板（docs/boss-remodel-design.md；等使用者檢查方向，可以了才換進遊戲）----------
+add({
+  id: 'temp/boss_viper2',
+  cat: 'temp',
+  name: 'VIPER 高速突擊機（新模型的樣板）',
+  note: '暫時：Boss 改版的樣板。機身＝四足砲車的核心、機腹主砲＝四足砲擊機的主砲、翼下＝它的手臂砲、引擎艙＝六足砲車的主砲；機翼、垂尾、噴嘴、導彈手寫。舊的在「載具」的 VIPER 高速突擊機',
+  pal: 'viper',
+  gameScale: BOSS_DEFS.find((b) => b.vehKey === 'jet').scale,
+  spec: 'vehicle-boss',
+  noGlb: true,
+  build: (k) => wholeRig(buildViper2(pal(k), 1), BOSS_DEFS.find((b) => b.vehKey === 'jet').scale),
+});
+
+{
+  const B = BOSS_DEFS.find((b) => b.name.startsWith('MONOLITH'));
+  add({
+    id: 'temp/boss_monolith2',
+    cat: 'temp',
+    name: 'MONOLITH 戰略級移動要塞（專屬外裝的樣板）',
+    note: '暫時：Boss 改版的樣板。機甲型的 Boss 骨架與動作照舊，加一套專屬的外裝（衝角、側裙、副砲塔、垂直發射箱、砲塔環的城垛、引擎甲板與排氣管、胸甲、雷達桅、頭冠、肩盾）。舊的在「完整機甲」的 MONOLITH',
+    pal: B.pal || 'boss',
+    gameScale: B.scale,
+    spec: 'mech-boss',
+    noGlb: true,
+    build: (k) => wholeRig(buildMech(B.asm, pal(k), 1, { dress: 'monolith' }), B.scale),
+  });
+}
 
 // ---------- 暫時：獅型機獸（原創設計，之後當敵人／Boss；等使用者檢查品質）----------
 for (const [key, label, palKey] of [

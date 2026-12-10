@@ -37,6 +37,7 @@ import {
 } from './geometry.js';
 import { mechMats } from './materials.js';
 import { gltfToGame, jointSetting, resolveConn, setProcJoints, withJoints } from './mech-joints.js';
+import { applyDress } from './mech-dress.js';
 import PLAYER_MECH from 'virtual:player-mech';
 import { matsOf } from './glb.js';
 import { providedModel } from './model-provider.js';
@@ -2707,6 +2708,8 @@ export function buildMech(asm, pal, scale = 1, opts = {}) {
           (rig.wheels || (rig.wheels = [])).push({ g: o, r: o.userData.r, a: 0, v: 0 });
       });
   if (!opts.noGround) refreshGround(rig);
+  // 機甲型 Boss 的專屬外裝（render/mech-dress.js）：貼地量完之後才掛（外裝不影響腳底的高度）
+  if (opts.dress) applyDress(rig, opts.dress, M);
   root.scale.setScalar(scale);
   root.traverse((o) => {
     if (o.isMesh && o.material !== OUTLINE_MAT) o.castShadow = true;
