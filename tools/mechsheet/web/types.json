@@ -1,0 +1,90 @@
+{
+  "_": "機甲設計圖的種類（網頁、server-mechsheet.js、wsl/cands.py、wsl/render4.py 共用）。head＝提示詞的開頭（{sub}＝子類型的英文）；view＝主圖的角度（cands.py 的 VIEW）；size＝候選的寬高；orient＝四面圖前的轉正方式（front＝不轉、long＝長軸轉成前後並讓朝向觀看者的一端當正面、auto＝明顯細長時才轉）；vary＝參考圖模式每張的變化方向（cands.py 的 VARY）；ph＝網頁的文字描述範例",
+  "order": ["mech", "beast", "weapon", "vehicle", "gear", "free"],
+  "kinds": {
+    "mech": {
+      "label": "機甲",
+      "head": "original giant mecha robot design",
+      "view": "front_full",
+      "size": [1104, 1472],
+      "orient": "front",
+      "vary": "mech",
+      "ph": "例如：重裝二足機甲，厚重的多層裝甲，左肩一個大型導彈莢艙，右手格林機槍，橄欖綠與槍灰色，黃色警戒斜紋"
+    },
+    "beast": {
+      "label": "機獸",
+      "head": "original giant mechanical beast design, a robot animal",
+      "view": "front_beast",
+      "size": [1328, 1328],
+      "orient": "front",
+      "vary": "beast",
+      "ph": "例如：獅型的四足機獸，鬃毛是放熱鰭片，背上一門雙聯砲，深紅與黑色裝甲"
+    },
+    "weapon": {
+      "label": "武器裝備",
+      "head": "original sci-fi weapon design: {sub}",
+      "view": "side34",
+      "size": [1472, 1104],
+      "orient": "long",
+      "vary": "weapon",
+      "ph": "例如：重型電磁步槍，長槍管兩側有散熱鰭片，下掛榴彈發射器，槍灰色配橘色發光線條",
+      "subs": {
+        "gun": ["手持槍械", "a handheld firearm such as a rifle, carbine or pistol"],
+        "heavy": ["重火器／砲", "a heavy weapon such as a machine gun, cannon or railgun"],
+        "melee": ["近戰武器", "a melee weapon such as a sword, axe, blade or hammer"],
+        "mech": ["機甲用大型武器", "an oversized weapon for a giant robot to hold"],
+        "launcher": ["飛彈／發射器", "a missile or rocket launcher pod"],
+        "shield": ["盾牌", "a shield"]
+      }
+    },
+    "vehicle": {
+      "label": "機動載具",
+      "head": "original vehicle design: {sub}, a machine with no arms and no legs, not a robot",
+      "view": "front34",
+      "size": [1472, 1104],
+      "orient": "long",
+      "vary": "vehicle",
+      "ph": "例如：雙旋翼重型運輸直升機，機身下方掛一個貨櫃，機首有探照燈，沙色塗裝",
+      "subs": {
+        "wheeled": ["輪型車輛", "a wheeled vehicle such as an armored car, truck or rover"],
+        "tracked": ["履帶車輛／戰車", "a tracked vehicle such as a tank or tracked carrier"],
+        "hover": ["懸浮車", "a hover vehicle floating above the ground"],
+        "bike": ["機車", "a motorcycle or hoverbike"],
+        "aircraft": ["飛機", "a fixed-wing aircraft such as a jet fighter or transport plane"],
+        "heli": ["直升機", "a helicopter with main rotor blades"],
+        "vtol": ["垂直起降機", "a VTOL gunship with tilting engines"],
+        "spaceship": ["太空船／戰機", "a small spaceship or starfighter"],
+        "starship": ["星艦", "a huge starship, a capital ship"],
+        "ship": ["船艦", "a naval ship or boat"],
+        "train": ["列車", "an armored train locomotive"]
+      }
+    },
+    "gear": {
+      "label": "科幻裝備",
+      "head": "original sci-fi equipment design: {sub}",
+      "view": "obj34",
+      "size": [1328, 1328],
+      "orient": "auto",
+      "vary": "gear",
+      "ph": "例如：機甲用的背包推進器，兩個大型噴嘴、側面有燃料槽，白色與深藍色",
+      "subs": {
+        "backpack": ["背包／推進器", "a backpack thruster or jetpack unit"],
+        "armor": ["護甲／頭盔", "a piece of armor or a helmet"],
+        "device": ["裝置／道具", "a handheld or portable device or gadget"],
+        "drone": ["無人機", "a drone"],
+        "turret": ["砲塔／防禦設施", "a gun turret or defensive emplacement"],
+        "container": ["補給箱／貨櫃", "a supply crate or cargo container"],
+        "building": ["建築／設施", "a small building or facility module"]
+      }
+    },
+    "free": {
+      "label": "不限種類",
+      "head": "",
+      "view": "free",
+      "size": [1328, 1328],
+      "orient": "auto",
+      "vary": "generic",
+      "ph": "照你寫的內容產生，不加任何種類的假設。例如：一隻機械蜻蜓、一座太空站、一張未來風的椅子"
+    }
+  }
+}

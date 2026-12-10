@@ -25,7 +25,7 @@ now() { date +%s.%N; }
 tlog() { echo "{\"stage\":\"$1\",\"sec\":$(awk "BEGIN{printf \"%.1f\", $(now)-$2}")}" >> "$S/time.jsonl"; }
 render() { # GLB 資料夾 → 四視圖
   local t0=$(now)
-  "$BLENDER" -b -P "$HERE/render4.py" -- "$1" "$2" 1024 > "$S/blender.log" 2>&1
+  "$BLENDER" -b -P "$HERE/render4.py" -- "$1" "$2" 1024 "$S/orient.json" >> "$S/blender.log" 2>&1
   [ -f "$2/left.png" ] || { say error "Blender 算繪失敗（見 sheet/blender.log）"; return 1; }
   tlog "$3" $t0
 }

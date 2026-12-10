@@ -368,6 +368,258 @@ async function testApi() {
   check(!st.job && !st.queue.length, '重新啟動後沒有殘留的工作');
 }
 
+// ── 種類、子類型與四面圖的方向（假工作）──
+const glbJson = (b) => JSON.parse(b.slice(20, 20 + b.readUInt32LE(12)).toString('utf8'));
+async function testKinds() {
+  console.log('種類、子類型、方向（假工作）');
+  const types = await (await fetch(SRV.url + 'mechsheet/types.json')).json();
+  check(
+    types.order.length === 6 && types.kinds.vehicle.subs.heli,
+    `網頁讀得到 types.json（${types.order.join('、')}）`,
+  );
+  let r = await api('POST', 'new', {
+    name: '直升機',
+    kind: 'vehicle',
+    sub: 'heli',
+    prompt: '雙旋翼運輸直升機',
+    n: 2,
+  });
+  const H = r.j.id;
+  await until(idle, 30, '直升機候選');
+  let p = await proj(H);
+  check(p.meta.kind === 'vehicle' && p.meta.sub === 'heli', '設計記下種類與子類型（載具・直升機）');
+  check(
+    p.cands.every((c) => c.kind === 'vehicle' && c.sub === 'heli'),
+    '候選記下種類與子類型',
+  );
+  r = await api('POST', 'new', { name: '錯的子類型', kind: 'weapon', sub: '../x', prompt: 'a', n: 1 });
+  const W = r.j.id;
+  await until(idle, 30, '武器');
+  p = await proj(W);
+  check(p.meta.sub === 'gun' && p.cands[0].sub === 'gun', `不認得的子類型改成第一個（${p.meta.sub}）`);
+  r = await api('POST', 'new', { name: '不限', kind: 'free', sub: 'heli', prompt: '機械蜻蜓', n: 1 });
+  const F = r.j.id;
+  await until(idle, 30, '不限');
+  p = await proj(F);
+  check(p.meta.kind === 'free' && p.meta.sub === '', '不限種類沒有子類型');
+  r = await api('POST', 'new', { name: 'x', kind: 'nope', prompt: 'a', n: 1 });
+  await until(idle, 30, 'nope');
+  check((await proj(r.j.id)).meta.kind === 'mech', '不認得的種類改成機甲');
+  await api('POST', 'delete', { id: r.j.id });
+  // 同一個設計換種類再產生一批：四面圖照選的那張的種類
+  await api('POST', 'cands', { id: H, kind: 'mech', prompt: '機器人', n: 1 });
+  await until(idle, 30, '換種類');
+  p = await proj(H);
+  check(
+    p.meta.kind === 'mech' && p.cands.find((c) => c.round === 2).kind === 'mech',
+    '換種類再產生一批（第 2 批是機甲）',
+  );
+  r = await api('POST', 'pick', { id: H, idx: 0 });
+  await until(idle, 30, '直升機四面圖');
+  p = await proj(H);
+  check(
+    p.meta.sheetKind === 'vehicle' && p.meta.sheetSub === 'heli',
+    '四面圖照選的候選的種類（載具・直升機）',
+  );
+  check(
+    p.sheet.status === 'done' && p.sheet.orient && p.sheet.orient.mode === 'long',
+    `載具的轉正方式＝long（${JSON.stringify(p.sheet.orient)}）`,
+  );
+  check(p.sheet.orient.auto === 30 && p.sheet.orient.user === 0, '寫下自動轉正的角度');
+  // GLB 套上方向
+  const raw = fs.readFileSync(path.join(WORK, 'data', H, 'sheet', 'mva.glb'));
+  let g = Buffer.from(
+    await (await fetch(SRV.url + `api/mechsheet/file?id=${H}&f=sheet%2Fmva.glb`)).arrayBuffer(),
+  );
+  let J = glbJson(g);
+  let root = J.nodes[J.scenes[J.scene || 0].nodes[0]];
+  check(
+    root.name === 'mechsheet_orient' && Math.abs(root.rotation[1] - Math.sin(Math.PI / 12)) < 1e-6,
+    'GLB 包一個轉 30° 的節點',
+  );
+  check(
+    g.length >= raw.length && g.slice(-1000).equals(raw.slice(-1000)) && g.length % 4 === 0,
+    'GLB 的二進位部分不變、長度是 4 的倍數',
+  );
+  // 手動轉
+  const t0 = (await proj(H)).sheet.last.end;
+  r = await api('POST', 'orient', { id: H, turn: 90 });
+  check(r.status === 200 && r.j.user === 90, '轉 90°');
+  r = await api('POST', 'orient', { id: H, turn: 90 });
+  check(r.status === 409, '重新算繪中不能再轉 → 409');
+  await until(idle, 30, '重新算繪');
+  p = await proj(H);
+  check(
+    p.sheet.status === 'done' &&
+      p.sheet.last.end > t0 &&
+      p.sheet.orient.user === 90 &&
+      p.sheet.orient.auto === 30,
+    '只重新算繪：完成、自動角度保留',
+  );
+  check(
+    p.sheet.files['trellis.glb'] > 0 && p.sheet.files['sheet_mva.png'] > 0,
+    'GLB 沒有重做、設定表重新產生',
+  );
+  check(!/trellis_load/.test(p.log.split('====').pop()), '重新算繪沒有跑 TRELLIS');
+  await api('POST', 'orient', { id: H, turn: 180 });
+  await until(idle, 30, '轉 180');
+  p = await proj(H);
+  check(p.sheet.orient.user === -90, `角度維持在 −180～180（90＋180 → ${p.sheet.orient.user}）`);
+  g = Buffer.from(
+    await (await fetch(SRV.url + `api/mechsheet/file?id=${H}&f=sheet%2Ftrellis.glb&dl=1`)).arrayBuffer(),
+  );
+  root = glbJson(g).nodes.find((n) => n.name === 'mechsheet_orient');
+  check(
+    Math.abs(root.rotation[1] - Math.sin((-60 * Math.PI) / 360)) < 1e-6,
+    '下載的 GLB 是合計的角度（30 − 90 ＝ −60°）',
+  );
+  await api('POST', 'orient', { id: H, tilt: -10 });
+  await until(idle, 30, '俯仰');
+  p = await proj(H);
+  check(p.sheet.orient.pitch === -10 && p.sheet.orient.user === -90, '機頭抬高 10°（左右的角度保留）');
+  g = Buffer.from(
+    await (await fetch(SRV.url + `api/mechsheet/file?id=${H}&f=sheet%2Fmva.glb`)).arrayBuffer(),
+  );
+  root = glbJson(g).nodes.find((n) => n.name === 'mechsheet_orient');
+  check(
+    Math.abs(Math.hypot(...root.rotation) - 1) < 1e-9 && Math.abs(root.rotation[0]) > 0.01,
+    'GLB 的旋轉包含俯仰（單位四元數）',
+  );
+  await api('POST', 'orient', { id: H, tilt: 100 });
+  await until(idle, 30, '俯仰上限');
+  check((await proj(H)).sheet.orient.pitch === 45, '俯仰最多 ±45°');
+  await api('POST', 'orient', { id: H, set: 0 });
+  await until(idle, 30, '重設');
+  p = await proj(H);
+  check(p.sheet.orient.user === 0 && p.sheet.orient.pitch === 0, '重設（左右與俯仰都歸零）');
+  r = await api('POST', 'orient', { id: F, turn: 90 });
+  check(r.status === 400, '還沒有 3D 模型不能轉 → 400');
+  // 機甲：不轉、GLB 原樣
+  r = await api('POST', 'new', {
+    name: '機甲上傳',
+    kind: 'mech',
+    main: dataUrl(png(120, 160, [90, 90, 90])),
+  });
+  await until(idle, 30, '機甲上傳');
+  p = await proj(r.j.id);
+  check(p.sheet.orient.mode === 'front' && p.sheet.orient.auto === 0, '機甲：正面、不轉');
+  g = Buffer.from(
+    await (await fetch(SRV.url + `api/mechsheet/file?id=${r.j.id}&f=sheet%2Fmva.glb`)).arrayBuffer(),
+  );
+  check(g.equals(raw), '角度是 0 時 GLB 原樣');
+  // 上傳主圖時選的種類
+  r = await api('POST', 'main', {
+    id: W,
+    main: dataUrl(png(160, 120, [90, 90, 90])),
+    kind: 'vehicle',
+    sub: 'tracked',
+  });
+  await until(idle, 30, '上傳換種類');
+  p = await proj(W);
+  check(
+    p.meta.sheetKind === 'vehicle' && p.meta.sheetSub === 'tracked' && p.sheet.orient.mode === 'long',
+    '上傳主圖照選的種類（履帶）',
+  );
+  for (const id of [H, W, F, r.j.id]) await api('POST', 'delete', { id });
+}
+
+// 網頁：類型的選擇與方向的按鈕
+async function testKindsUi(browser) {
+  console.log(`網頁：類型與方向（${REAL ? 'WSL 實際執行' : '假工作'}）`);
+  const ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 } });
+  const page = await ctx.newPage();
+  const errs = [];
+  page.on('pageerror', (e) => errs.push('pageerror: ' + e.message));
+  await page.goto(SRV.url + 'mechsheet/#new');
+  await page.waitForSelector('#fKind [data-k="vehicle"]');
+  check((await page.$$('#fKind [data-k]')).length === 6, '六種類型');
+  check(await page.isHidden('#fKind select'), '機甲沒有子類型的選單');
+  await page.click('#fKind [data-k="vehicle"]');
+  check(await page.isVisible('#fKind select'), '載具：出現子類型的選單');
+  await page.selectOption('#fKind select', 'heli');
+  check(/直升機/.test(await page.getAttribute('#fPrompt', 'placeholder')), '文字描述的範例跟著類型換');
+  await page.fill('#fName', REAL ? '實測 直升機' : '網頁直升機');
+  await page.fill(
+    '#fPrompt',
+    '雙旋翼的重型運輸直升機，機身下方吊著一個貨櫃，機首有探照燈與機砲，沙色與深灰色塗裝',
+  );
+  await page.selectOption('#fN', '2');
+  await page.screenshot({ path: path.join(SHOTS, `${REAL ? 'real' : 'fake'}-k1-new.png`) });
+  await page.click('#fGo');
+  await page.waitForFunction(() => /^#ms/.test(location.hash), null, { timeout: 10000 });
+  const id = await page.evaluate(() => location.hash.slice(1));
+  await page.waitForFunction(() => document.querySelectorAll('#pCandGrid .cand').length >= 2, null, {
+    timeout: REAL ? 600000 : 30000,
+  });
+  check(/載具・直升機/.test(await page.textContent('#pCandGrid .round')), '候選的標題寫出「載具・直升機」');
+  check(/載具・直升機/.test(await page.textContent('#pHead')), '設計的標題寫出類型');
+  check((await page.$eval('#cKind select', (e) => e.value)) === 'heli', '設計頁的類型選單停在直升機');
+  await page.screenshot({ path: path.join(SHOTS, `${REAL ? 'real' : 'fake'}-k2-cands.png`), fullPage: true });
+  await (await page.$$('#pCandGrid [data-pick]'))[0].click();
+  const st = await until(
+    async () => {
+      const q = await proj(id);
+      return ['done', 'partial', 'failed'].includes(q.sheet.status) && q.sheet.status;
+    },
+    REAL ? 900 : 30,
+    '直升機四面圖',
+  );
+  check(st === 'done', `直升機的四面圖：${st}`);
+  await page.waitForSelector('.orient', { timeout: 10000 });
+  const note = await page.textContent('.orient');
+  check(/自動轉正|沒有自動轉正/.test(note), `方向列：${note.replace(/\s+/g, ' ').slice(0, 80)}`);
+  await page.screenshot({
+    path: path.join(SHOTS, `${REAL ? 'real' : 'fake'}-k3-result.png`),
+    fullPage: true,
+  });
+  const before = (await proj(id)).sheet.last.end;
+  await page.click('.orient [data-turn="180"]');
+  await until(
+    async () => (await proj(id)).sheet.orient.user === 180 || (await proj(id)).sheet.orient.user === -180,
+    10,
+    '轉',
+  );
+  await until(
+    async () => {
+      const q = await proj(id);
+      return q.sheet.status === 'done' && q.sheet.last.end > before;
+    },
+    REAL ? 300 : 30,
+    '重新算繪',
+  );
+  await page.waitForFunction(
+    () => document.querySelector('.orient button') && !document.querySelector('.orient button').disabled,
+    null,
+    { timeout: 15000 },
+  );
+  check(/手動/.test(await page.textContent('.orient')), '轉 180° 之後顯示手動的角度');
+  const b4 = (await proj(id)).sheet.last.end;
+  await page.click('.orient [data-turn="t-5"]');
+  await until(
+    async () => {
+      const q = await proj(id);
+      return q.sheet.status === 'done' && q.sheet.last.end > b4;
+    },
+    REAL ? 300 : 30,
+    '俯仰重新算繪',
+  );
+  await page.waitForFunction(
+    () => /機頭抬高 5°/.test((document.querySelector('.orient') || {}).textContent || ''),
+    null,
+    {
+      timeout: 15000,
+    },
+  );
+  check(true, '「機頭抬高 5°」之後顯示俯仰');
+  await page.screenshot({
+    path: path.join(SHOTS, `${REAL ? 'real' : 'fake'}-k4-turned.png`),
+    fullPage: true,
+  });
+  check(!errs.length, `頁面沒有錯誤${errs.length ? '：' + errs.join('｜') : ''}`);
+  await ctx.close();
+  return id;
+}
+
 // ── 網頁 ──
 async function testUi(browser) {
   console.log(`網頁的操作（${REAL ? 'WSL 實際執行' : '假工作'}）`);
@@ -652,7 +904,10 @@ async function testTitle(browser) {
     args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'],
   });
   try {
-    if (!REAL && ONLY !== 'ui') await testApi();
+    if (!REAL && ONLY !== 'ui' && ONLY !== 'kinds') await testApi();
+    if (!REAL && ONLY !== 'ui') await testKinds();
+    if (ONLY === 'kinds' || (ONLY !== 'api' && !REAL)) await testKindsUi(browser);
+    if (ONLY === 'kinds') return;
     if (ONLY !== 'api') await testUi(browser);
     if (ONLY !== 'api') await testTitle(browser);
   } catch (e) {

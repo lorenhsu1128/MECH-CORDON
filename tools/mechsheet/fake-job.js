@@ -79,6 +79,7 @@ async function cands() {
         seed: req.seed + i,
         round: req.round,
         kind: req.kind,
+        sub: req.sub || '',
         text: req.prompt,
         ref: !!req.ref,
         model: 'fake',
@@ -108,6 +109,11 @@ async function sheet() {
   }
   const views = async (k, col) => {
     say({ stage: 'render_' + k, msg: '算繪四視圖' });
+    // 和 render4.py 一樣：第一次算繪時寫下自動轉正的角度（假工作：long＝30 度、其他 0）
+    const of = path.join(S, 'orient.json');
+    const o = fs.existsSync(of) ? JSON.parse(fs.readFileSync(of, 'utf8')) : { mode: 'front' };
+    if (o.auto == null)
+      fs.writeFileSync(of, JSON.stringify(Object.assign(o, { auto: o.mode === 'long' ? 30 : 0, ratio: 1 })));
     await sleep(MS);
     fs.mkdirSync(path.join(S, 'views_' + k), { recursive: true });
     for (const v of ['front', 'right', 'back', 'left'])

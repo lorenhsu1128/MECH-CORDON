@@ -510,3 +510,36 @@ pre.log {
     grid-template-columns: 1fr;
   }
 }
+
+/* 類型：種類按鈕＋子類型 */
+.kindBox {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.kindBox .seg {
+  flex-wrap: wrap;
+}
+.kindBox select.sub {
+  min-width: 150px;
+}
+/* 四面圖的方向 */
+.orient {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 10px 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line, #2a3444);
+  border-radius: 8px;
+}
+.orient > span:first-child {
+  font-weight: 700;
+  margin-right: 4px;
+}
+.orient .dim {
+  font-size: 12px;
+  flex-basis: 100%;
+}

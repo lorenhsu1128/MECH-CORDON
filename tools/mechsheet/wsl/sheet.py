@@ -47,20 +47,43 @@ mi = Image.open(main).convert('RGB')
 mb = crop_white(mi) or (0, 0, mi.width, mi.height)
 mm = int((mb[3] - mb[1]) * 0.04)
 mi = mi.crop((max(0, mb[0] - mm), max(0, mb[1] - mm), min(mi.width, mb[2] + mm), min(mi.height, mb[3] + mm)))
+mi0 = mi
 mi = mi.resize((max(1, int(mi.width * H / mi.height)), H), Image.LANCZOS)
 
 G = 40; TOP = 90; LAB = 70
 W = G + mi.width + G * 2 + sum(c.width + G for c in cells)
-S = Image.new('RGB', (W, TOP + H + LAB), 'white')
-d = ImageDraw.Draw(S)
-d.text((G, 24), title, fill=(20, 20, 24), font=font(40))
-x = G
-S.paste(mi, (x, TOP)); d.text((x, TOP + H + 14), '主圖', fill=(90, 90, 100), font=font(32))
-x += mi.width + G
-d.line([(x, TOP), (x, TOP + H)], fill=(200, 200, 205), width=3)
-x += G
-for c, (_, lab) in zip(cells, NAMES):
-    S.paste(c, (x, TOP)); d.text((x + c.width // 2 - 32, TOP + H + 14), lab, fill=(20, 20, 24), font=font(32))
-    x += c.width + G
+if W / (TOP + H + LAB) <= 5:
+    # 一排：主圖＋正、右、背、左
+    S = Image.new('RGB', (W, TOP + H + LAB), 'white')
+    d = ImageDraw.Draw(S)
+    d.text((G, 24), title, fill=(20, 20, 24), font=font(40))
+    x = G
+    S.paste(mi, (x, TOP)); d.text((x, TOP + H + 14), '主圖', fill=(90, 90, 100), font=font(32))
+    x += mi.width + G
+    d.line([(x, TOP), (x, TOP + H)], fill=(200, 200, 205), width=3)
+    x += G
+    for c, (_, lab) in zip(cells, NAMES):
+        S.paste(c, (x, TOP)); d.text((x + c.width // 2 - 32, TOP + H + 14), lab, fill=(20, 20, 24), font=font(32))
+        x += c.width + G
+else:
+    # 很寬的東西（飛機、列車、步槍的側面）：一排會變成細長條，改成主圖＋2×2（上排正、右，下排背、左）
+    HR = 620
+    rs = [c.resize((max(1, int(c.width * HR / c.height)), HR), Image.LANCZOS) for c in cells]
+    MH = HR * 2 + LAB
+    mi = mi0.resize((max(1, int(mi0.width * MH / mi0.height)), MH), Image.LANCZOS)
+    cw = [max(rs[0].width, rs[2].width), max(rs[1].width, rs[3].width)]
+    W = G + mi.width + G * 2 + cw[0] + G + cw[1] + G
+    S = Image.new('RGB', (W, TOP + MH + LAB), 'white')
+    d = ImageDraw.Draw(S)
+    d.text((G, 24), title, fill=(20, 20, 24), font=font(40))
+    S.paste(mi, (G, TOP)); d.text((G, TOP + MH + 14), '主圖', fill=(90, 90, 100), font=font(32))
+    x0 = G + mi.width + G
+    d.line([(x0, TOP), (x0, TOP + MH)], fill=(200, 200, 205), width=3)
+    x0 += G
+    for i, (c, (_, lab)) in enumerate(zip(rs, NAMES)):
+        col, row = i % 2, i // 2
+        x = x0 + (0 if col == 0 else cw[0] + G) + (cw[col] - c.width) // 2
+        y = TOP + row * (HR + LAB)
+        S.paste(c, (x, y)); d.text((x + c.width // 2 - 32, y + HR + 10), lab, fill=(20, 20, 24), font=font(32))
 S.save(dst)
 print('SHEET_DONE', dst, S.size)

@@ -6,10 +6,11 @@
 // - GET  /api/mechsheet/state：環境、顯示卡、ComfyUI、目前的工作與排隊、設計清單
 // - GET  /api/mechsheet/project?id=：一個設計的候選、主圖、四面圖的進度與結果、記錄
 // - GET  /api/mechsheet/file?id=&f=[&dl=1]：圖片與 GLB（f 只接受固定的幾種路徑）
-// - POST /api/mechsheet/new { name, kind, prompt, ref?, main?, n }：建立設計（ref＝參考圖、main＝直接當主圖，PNG 的 data URL）
+// - POST /api/mechsheet/new { name, kind, sub, prompt, ref?, main?, n }：建立設計（ref＝參考圖、main＝直接當主圖，PNG 的 data URL）
 // - POST /api/mechsheet/cands { id, n, prompt, kind, useRef, ref? }：再產生一批候選
 // - POST /api/mechsheet/pick { id, idx }、/main { id, main }：選定主圖（候選或上傳）並開始產生四面圖
 // - POST /api/mechsheet/sheet { id, resume }：重新產生（resume＝接著上次停下來的地方）
+// - POST /api/mechsheet/orient { id, turn|tilt|set }：四面圖的方向（左右轉幾度、俯仰幾度，或 set＝重設），只重新算繪
 // - POST /api/mechsheet/stop、/delete { id }、/rename { id, name }、/comfy-stop、/recheck
 // 環境變數 MECH_CORDON_MECHSHEET_DISTRO（預設 Ubuntu-22.04）、MECH_CORDON_MECHSHEET_TRELLIS（TRELLIS.2 原始碼的 Windows 路徑）、
 // MECH_CORDON_MECHSHEET＝1：強制開放（測試）；MECH_CORDON_MECHSHEET_FAKE＝1：不呼叫 WSL，改跑 tools/mechsheet/fake-job.js（自動化測試）。
@@ -30,7 +31,63 @@ const MIME = {
 const FILE_RE =
   /^(main\.png|ref\.png|cands\/c\d{1,4}\.png|sheet\/(trellis|mva)\.glb|sheet\/sheet_(trellis|mva)\.png|sheet\/views_(trellis|mva)\/(front|right|back|left)\.png|sheet\/main_rgba\.png|sheet\/mva_views6\.png)$/;
 const ID_RE = /^ms[a-z0-9]{6,20}$/;
-const KINDS = ['mech', 'beast'];
+// 種類與子類型（網頁、wsl/cands.py、wsl/render4.py 共用）
+// （exe 版沒有這個檔案，也不開放這個工具：讀不到時用只有機甲的預設，不能讓伺服器啟動失敗）
+let TYPES = { mech: { label: '機甲', orient: 'front' } };
+try {
+  TYPES = JSON.parse(
+    fs.readFileSync(path.join(__dirname, 'tools', 'mechsheet', 'web', 'types.json'), 'utf8'),
+  ).kinds;
+} catch (e) {}
+const KINDS = Object.keys(TYPES);
+const subOf = (kind, sub) => {
+  const subs = TYPES[kind].subs;
+  if (!subs) return '';
+  return Object.prototype.hasOwnProperty.call(subs, sub) ? sub : Object.keys(subs)[0];
+};
+// GLB 套上方向（繞垂直軸轉 deg 度）：場景外面包一個旋轉的節點（只改 JSON 區塊）
+// 四面圖的方向（orient.json：auto＋user 繞垂直軸、pitch 使用者調的俯仰，繞左右軸）→ glTF 的四元數（Blender 的 Z＝glTF 的 Y、X＝X）
+// 順序和 render4.py 相同：先 auto、再 pitch、最後 user；沒有轉時回傳 null
+function orientQuat(o) {
+  if (!o) return null;
+  const qy = (d) => [0, Math.sin((d * Math.PI) / 360), 0, Math.cos((d * Math.PI) / 360)];
+  const qx = (d) => [Math.sin((d * Math.PI) / 360), 0, 0, Math.cos((d * Math.PI) / 360)];
+  const mul = (a, b) => [
+    a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1],
+    a[3] * b[1] - a[0] * b[2] + a[1] * b[3] + a[2] * b[0],
+    a[3] * b[2] + a[0] * b[1] - a[1] * b[0] + a[2] * b[3],
+    a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+  ];
+  const a = +o.auto || 0,
+    p = +o.pitch || 0,
+    u = +o.user || 0;
+  if (!a && !p && !u) return null;
+  return mul(mul(qy(u), qx(p)), qy(a));
+}
+function glbRotate(buf, q) {
+  if (buf.readUInt32LE(0) !== 0x46546c67) return buf;
+  const jl = buf.readUInt32LE(12);
+  const J = JSON.parse(buf.slice(20, 20 + jl).toString('utf8'));
+  const sc = J.scenes[J.scene || 0];
+  J.nodes = J.nodes || [];
+  J.nodes.push({
+    name: 'mechsheet_orient',
+    rotation: q,
+    children: sc.nodes || [],
+  });
+  sc.nodes = [J.nodes.length - 1];
+  let js = Buffer.from(JSON.stringify(J), 'utf8');
+  const pad = (4 - (js.length % 4)) % 4;
+  js = Buffer.concat([js, Buffer.alloc(pad, 0x20)]);
+  const rest = buf.slice(20 + jl);
+  const head = Buffer.alloc(20);
+  head.writeUInt32LE(0x46546c67, 0);
+  head.writeUInt32LE(2, 4);
+  head.writeUInt32LE(20 + js.length + rest.length, 8);
+  head.writeUInt32LE(js.length, 12);
+  head.writeUInt32LE(0x4e4f534a, 16);
+  return Buffer.concat([head, js, rest]);
+}
 const STAGES = {
   comfy: '啟動 ComfyUI',
   cand: '產生候選',
@@ -247,7 +304,7 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
     else if (files['sheet_mva.png'] && files['sheet_trellis.png']) status = 'done';
     else if (last && last.code !== 0) status = files['sheet_trellis.png'] ? 'partial' : 'failed';
     else if (files['trellis.glb'] || files['sheet_trellis.png']) status = 'incomplete';
-    return { status, files, times, last };
+    return { status, files, times, last, orient: readJson(path.join(pdir(id), 'sheet', 'orient.json')) };
   }
   function summary(id) {
     const m = meta(id);
@@ -258,7 +315,8 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
     return {
       id,
       name: m.name,
-      kind: m.kind,
+      kind: m.sheetKind || m.kind,
+      sub: m.sheetKind ? m.sheetSub : m.sub,
       created: m.created,
       main: has(id, 'main.png'),
       nCands: cs.length,
@@ -350,6 +408,14 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
     } else {
       comfyStop();
       if (!q.resume) fs.rmSync(path.join(d, 'sheet'), { recursive: true, force: true });
+      // 四面圖的轉正方式依主圖的種類（選的那張候選的種類、上傳時選的種類）
+      const of = path.join(d, 'sheet', 'orient.json');
+      if (!fs.existsSync(of)) {
+        const m = meta(q.id) || {};
+        const k = TYPES[m.sheetKind] ? m.sheetKind : TYPES[m.kind] ? m.kind : 'mech';
+        fs.mkdirSync(path.dirname(of), { recursive: true });
+        fs.writeFileSync(of, JSON.stringify({ mode: TYPES[k].orient, user: 0, pitch: 0 }));
+      }
       try {
         fs.unlinkSync(path.join(d, 'last_sheet.json'));
       } catch (e) {}
@@ -466,6 +532,7 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
       seed: Math.floor(Math.random() * 1e9),
       prompt: opt.prompt != null ? opt.prompt : m.prompt,
       kind: opt.kind || m.kind,
+      sub: opt.kind ? opt.sub : m.sub,
       ref: opt.useRef !== false && has(id, 'ref.png') ? 'ref.png' : null,
       start: cs.reduce((x, c) => Math.max(x, c.idx + 1), 0),
       round,
@@ -515,6 +582,17 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
         h['Content-Disposition'] =
           `attachment; filename="${id}.${path.extname(fp).slice(1)}"; filename*=UTF-8''${encodeURIComponent(nm)}`;
       }
+      // GLB：套上四面圖的方向（自動轉正＋使用者轉的角度），下載與 3D 檢視都和四面圖一致
+      const oq = fp.endsWith('.glb')
+        ? orientQuat(readJson(path.join(pdir(id), 'sheet', 'orient.json')))
+        : null;
+      if (oq) {
+        const out = glbRotate(fs.readFileSync(fp), oq);
+        h['Content-Length'] = out.length;
+        resp.writeHead(200, h);
+        resp.end(out);
+        return;
+      }
       h['Content-Length'] = fs.statSync(fp).size;
       resp.writeHead(200, h);
       fs.createReadStream(fp).pipe(resp);
@@ -538,6 +616,7 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
       const name = clean(b.name, 60) || '未命名設計';
       const prompt = clean(b.prompt, 2000);
       const kind = KINDS.includes(b.kind) ? b.kind : 'mech';
+      const sub = subOf(kind, b.sub);
       const ref = b.ref ? pngOf(b.ref) : null;
       const main = b.main ? pngOf(b.main) : null;
       if (b.ref && !ref) return json(resp, { error: '參考圖要是 64～4096 像素的 PNG' }, 400);
@@ -546,11 +625,11 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
       const n = Math.max(1, Math.min(8, +b.n || 4));
       const id = 'ms' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
       fs.mkdirSync(pdir(id), { recursive: true });
-      const m = { id, name, kind, prompt, created: Date.now(), rev: 1 };
+      const m = { id, name, kind, sub, prompt, created: Date.now(), rev: 1 };
       if (ref) fs.writeFileSync(path.join(pdir(id), 'ref.png'), ref);
       if (main) {
         fs.writeFileSync(path.join(pdir(id), 'main.png'), main);
-        m.mainFrom = 'upload';
+        Object.assign(m, { mainFrom: 'upload', sheetKind: kind, sheetSub: sub });
       }
       saveMeta(id, m);
       if (main) enqueue('sheet', id);
@@ -570,12 +649,13 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
       }
       const prompt = b.prompt != null ? clean(b.prompt, 2000) : m.prompt;
       const kind = KINDS.includes(b.kind) ? b.kind : m.kind;
+      const sub = subOf(kind, b.sub != null ? b.sub : m.sub);
       if (!prompt && !(b.useRef !== false && has(id, 'ref.png')))
         return json(resp, { error: '請輸入文字描述或使用參考圖' }, 400);
-      Object.assign(m, { prompt, kind, rev: (m.rev || 0) + 1 });
+      Object.assign(m, { prompt, kind, sub, rev: (m.rev || 0) + 1 });
       saveMeta(id, m);
       const n = Math.max(1, Math.min(8, +b.n || 4));
-      enqueue('cands', id, { req: candReq(id, m, n, { prompt, kind, useRef: b.useRef }) });
+      enqueue('cands', id, { req: candReq(id, m, n, { prompt, kind, sub, useRef: b.useRef }) });
       return json(resp, { ok: true });
     }
     if (cmd === 'pick' || cmd === 'main') {
@@ -584,12 +664,19 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
         const c = cands(id).find((x) => x.idx === +b.idx);
         if (!c) return json(resp, { error: '找不到這張候選' }, 404);
         fs.copyFileSync(path.join(pdir(id), c.file), path.join(pdir(id), 'main.png'));
-        Object.assign(m, { mainFrom: 'cand', mainIdx: c.idx });
+        const ck = TYPES[c.kind] ? c.kind : m.kind;
+        Object.assign(m, { mainFrom: 'cand', mainIdx: c.idx, sheetKind: ck, sheetSub: subOf(ck, c.sub) });
       } else {
         const main = pngOf(b.main);
         if (!main) return json(resp, { error: '主圖要是 64～4096 像素的 PNG' }, 400);
         fs.writeFileSync(path.join(pdir(id), 'main.png'), main);
-        Object.assign(m, { mainFrom: 'upload', mainIdx: null });
+        const uk = KINDS.includes(b.kind) ? b.kind : m.kind;
+        Object.assign(m, {
+          mainFrom: 'upload',
+          mainIdx: null,
+          sheetKind: uk,
+          sheetSub: subOf(uk, b.sub != null ? b.sub : m.sub),
+        });
       }
       m.rev = (m.rev || 0) + 1;
       saveMeta(id, m);
@@ -603,6 +690,29 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
       if (!enqueue('sheet', id, { resume: !!b.resume }))
         return json(resp, { error: '已經在產生或排隊中' }, 409);
       return json(resp, { ok: true });
+    }
+    if (cmd === 'orient') {
+      // 四面圖的方向：轉 b.turn 度（相對）或設成 b.set 度（使用者的部分），只重新算繪（GLB 不重做）
+      if (runningOn(id, 'sheet') || inQueue(id, 'sheet'))
+        return json(resp, { error: '四面圖還在產生中' }, 409);
+      const S = path.join(pdir(id), 'sheet');
+      if (!has(id, 'sheet/trellis.glb')) return json(resp, { error: '還沒有 3D 模型' }, 400);
+      const of = path.join(S, 'orient.json');
+      const o = readJson(of) || { mode: 'front' };
+      let u = b.set != null ? +b.set : (+o.user || 0) + (+b.turn || 0);
+      // 俯仰（繞左右軸，正＝機頭往下）：重設（set）時一起歸零，最多 ±45°
+      const pt = b.set != null ? 0 : (+o.pitch || 0) + (+b.tilt || 0);
+      if (!Number.isFinite(u) || !Number.isFinite(pt)) return json(resp, { error: '角度不對' }, 400);
+      o.pitch = Math.max(-45, Math.min(45, Math.round(pt)));
+      u = Math.round((((u + 180) % 360) + 360) % 360) - 180;
+      o.user = u;
+      fs.writeFileSync(of, JSON.stringify(o));
+      for (const k of ['trellis', 'mva']) {
+        fs.rmSync(path.join(S, 'views_' + k), { recursive: true, force: true });
+        fs.rmSync(path.join(S, 'sheet_' + k + '.png'), { force: true });
+      }
+      enqueue('sheet', id, { resume: true });
+      return json(resp, { ok: true, user: u });
     }
     if (cmd === 'rename') {
       m.name = clean(b.name, 60) || m.name;

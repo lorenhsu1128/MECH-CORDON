@@ -9,7 +9,43 @@ const esc = (s) =>
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
-const KIND = { mech: '機甲', beast: '機獸' };
+// 種類與子類型（types.json，伺服器與 WSL 的腳本共用）
+const TY = await fetch('types.json').then((r) => r.json());
+const KIND = Object.fromEntries(TY.order.map((k) => [k, TY.kinds[k].label]));
+const kindText = (k, sub) => {
+  const t = TY.kinds[k];
+  if (!t) return '';
+  return t.subs && t.subs[sub] ? `${t.label}・${t.subs[sub][0]}` : t.label;
+};
+// 類型的選擇：種類按鈕＋子類型的下拉選單；st＝{ kind, sub }，改了呼叫 onChange
+function kindPicker(box, st, onChange) {
+  box.innerHTML = `<div class="seg kinds">${TY.order.map((k) => `<button data-k="${k}">${KIND[k]}</button>`).join('')}</div>
+    <select class="sub" hidden></select>`;
+  const sel = box.querySelector('select');
+  const ui = () => {
+    for (const b of box.querySelectorAll('[data-k]')) b.classList.toggle('on', b.dataset.k === st.kind);
+    const subs = TY.kinds[st.kind].subs;
+    sel.hidden = !subs;
+    if (subs) {
+      if (!subs[st.sub]) st.sub = Object.keys(subs)[0];
+      sel.innerHTML = Object.entries(subs)
+        .map(([k, v]) => `<option value="${k}">${v[0]}</option>`)
+        .join('');
+      sel.value = st.sub;
+    } else st.sub = '';
+    if (onChange) onChange();
+  };
+  for (const b of box.querySelectorAll('[data-k]'))
+    b.onclick = () => {
+      st.kind = b.dataset.k;
+      ui();
+    };
+  sel.onchange = () => {
+    st.sub = sel.value;
+    if (onChange) onChange();
+  };
+  ui();
+}
 const STEPS = [
   ['trellis_load', '載入 TRELLIS.2', 100],
   ['trellis_gen', '產生 3D', 26],
@@ -32,7 +68,7 @@ const S = {
   p: null,
   sig: {},
   built: '',
-  form: { kind: 'mech', ref: null, n: 4 },
+  form: { kind: 'mech', sub: '', ref: null, n: 4 },
   tab: 'mva',
   viewer: null,
   timer: 0,
@@ -234,7 +270,7 @@ function renderList() {
                   : `候選 ${p.nCands} 張`;
         return `<div class="item${p.id === cur ? ' sel' : ''}" data-id="${esc(p.id)}">
           ${p.thumb ? `<img src="${fileUrl(p.id, p.thumb, p.rev + '_' + p.nCands)}" alt="" loading="lazy">` : '<div class="noimg"></div>'}
-          <div><div class="nm">${esc(p.name)}</div><div class="st dim">${KIND[p.kind] || ''}・${st}</div></div></div>`;
+          <div><div class="nm">${esc(p.name)}</div><div class="st dim">${kindText(p.kind, p.sub)}・${st}</div></div></div>`;
       })
       .join('') || '<p class="dim">還沒有設計。</p>';
   for (const el of $('list').querySelectorAll('.item')) el.onclick = () => (location.hash = el.dataset.id);
@@ -246,29 +282,21 @@ function renderNew() {
   S.built = 'new';
   const F = S.form;
   $('main').innerHTML = `<div class="panel"><h2>新設計</h2>
-    <p class="dim">用文字描述（中文也可以）產生正面全身的主圖候選；放一張參考圖時，會以它的造型與風格為參考、照文字設計新的一台。挑好主圖之後自動產生正、右、背、左四面圖。</p>
+    <p class="dim">選類型、用文字描述（中文也可以）產生主圖候選；放一張參考圖時，會以它的造型與風格為參考、照文字設計新的。挑好主圖之後自動產生正、右、背、左四面圖。機甲與機獸的主圖是正面；武器、載具、裝備是 3/4 斜角（轉成 3D 之後自動轉正，方向不對時可以在結果裡轉）。「不限種類」不加任何假設，照你寫的產生。</p>
     <div class="form">
       <label>名稱</label><input type="text" id="fName" maxlength="60" placeholder="例如：重裝砲擊機">
-      <label>類型</label><div class="seg" id="fKind"><button data-k="mech">機甲</button><button data-k="beast">機獸</button></div>
-      <label>文字描述</label><textarea id="fPrompt" maxlength="2000" placeholder="例如：重裝二足機甲，厚重的多層裝甲，左肩一個大型導彈莢艙，右手格林機槍，橄欖綠與槍灰色，黃色警戒斜紋"></textarea>
+      <label>類型</label><div class="kindBox" id="fKind"></div>
+      <label>文字描述</label><textarea id="fPrompt" maxlength="2000"></textarea>
       <label>參考圖<br><span class="dim">（選用）</span></label>
       <div><div class="drop" id="fDrop"></div><div class="dim" style="font-size:12px;margin-top:4px">點一下選檔、拖曳圖片進來，或直接貼上（Ctrl+V）</div></div>
       <label>候選張數</label><div><select id="fN"><option>2</option><option>4</option><option>6</option><option>8</option></select></div>
       <span></span><div class="row"><button class="primary" id="fGo">產生主圖候選</button></div>
     </div></div>
     <div class="panel"><h2>已經有主圖？</h2>
-      <p class="dim">直接上傳一張正面、全身、背景單純的圖當主圖，跳過候選，馬上產生四面圖（名稱與類型照上面填的）。</p>
+      <p class="dim">直接上傳一張全身（整個物體）、背景單純的圖當主圖，跳過候選，馬上產生四面圖（名稱與類型照上面填的）。</p>
       <button id="fMain">上傳主圖並產生四面圖…</button></div>`;
   $('fN').value = String(F.n);
-  const kindUi = () => {
-    for (const b of $('fKind').children) b.classList.toggle('on', b.dataset.k === F.kind);
-  };
-  for (const b of $('fKind').children)
-    b.onclick = () => {
-      F.kind = b.dataset.k;
-      kindUi();
-    };
-  kindUi();
+  kindPicker($('fKind'), F, () => ($('fPrompt').placeholder = TY.kinds[F.kind].ph || ''));
   const dropUi = () => {
     $('fDrop').innerHTML = F.ref
       ? `<img src="${F.ref}" alt=""><div><div>已放參考圖</div><button class="small" id="fRefClr">移除</button></div>`
@@ -308,7 +336,12 @@ function renderNew() {
     const it = [...((e.clipboardData || {}).items || [])].find((x) => x.type.startsWith('image/'));
     if (it) setRef(it.getAsFile());
   };
-  const common = () => ({ name: $('fName').value.trim(), kind: F.kind, prompt: $('fPrompt').value.trim() });
+  const common = () => ({
+    name: $('fName').value.trim(),
+    kind: F.kind,
+    sub: F.sub,
+    prompt: $('fPrompt').value.trim(),
+  });
   $('fGo').onclick = async () => {
     const b = common();
     if (!b.prompt && !F.ref) return toast('請輸入文字描述或放一張參考圖');
@@ -346,9 +379,9 @@ function renderProject(p) {
     candForm(p);
   }
   const m = p.meta;
-  if (changed('head', [m.name, m.kind, m.created])) {
+  if (changed('head', [m.name, m.kind, m.sub, m.created])) {
     $('pHead').innerHTML = `<div class="row" style="margin:0"><h2 style="margin:0">${esc(m.name)}</h2>
-      <span class="chip">${KIND[m.kind] || ''}</span><span class="dim">${new Date(m.created).toLocaleString()}</span>
+      <span class="chip">${kindText(m.kind, m.sub)}</span><span class="dim">${new Date(m.created).toLocaleString()}</span>
       <span style="flex:1"></span><button class="small" id="pRename">改名</button><button class="small danger" id="pDel">刪除</button></div>`;
     $('pRename').onclick = () => {
       const n = window.prompt('新的名稱', m.name);
@@ -374,22 +407,14 @@ function renderProject(p) {
 function candForm(p) {
   const m = p.meta,
     id = m.id;
-  const st = { kind: m.kind, ref: null };
+  const st = { kind: TY.kinds[m.kind] ? m.kind : 'mech', sub: m.sub || '', ref: null };
   $('pCandForm').innerHTML = `<div class="form">
     <label>文字描述</label><textarea id="cPrompt" maxlength="2000">${esc(m.prompt || '')}</textarea>
-    <label>類型</label><div class="seg" id="cKind"><button data-k="mech">機甲</button><button data-k="beast">機獸</button></div>
+    <label>類型</label><div class="kindBox" id="cKind"></div>
     <label>參考圖</label><div class="row" style="margin:0" id="cRef"></div>
     <label>張數</label><div class="row" style="margin:0"><select id="cN"><option>2</option><option selected>4</option><option>6</option><option>8</option></select>
       <button class="primary" id="cGo">再產生一批</button><button id="cMain">上傳自己的主圖…</button></div></div>`;
-  const kindUi = () => {
-    for (const b of $('cKind').children) b.classList.toggle('on', b.dataset.k === st.kind);
-  };
-  for (const b of $('cKind').children)
-    b.onclick = () => {
-      st.kind = b.dataset.k;
-      kindUi();
-    };
-  kindUi();
+  kindPicker($('cKind'), st, () => ($('cPrompt').placeholder = TY.kinds[st.kind].ph || ''));
   const refUi = () => {
     const src = st.ref || (p.ref ? fileUrl(id, 'ref.png', m.rev) : null);
     $('cRef').innerHTML = src
@@ -409,7 +434,14 @@ function candForm(p) {
   refUi();
   $('cGo').onclick = () => {
     const use = $('cUseRef') ? $('cUseRef').checked : false;
-    const b = { id, prompt: $('cPrompt').value.trim(), kind: st.kind, n: +$('cN').value, useRef: use };
+    const b = {
+      id,
+      prompt: $('cPrompt').value.trim(),
+      kind: st.kind,
+      sub: st.sub,
+      n: +$('cN').value,
+      useRef: use,
+    };
     if (use && st.ref) b.ref = st.ref;
     act(() => api('POST', 'cands', b), '已排進工作');
   };
@@ -417,7 +449,7 @@ function candForm(p) {
     pickFile(async (f) => {
       try {
         const main = await toPng(f);
-        act(() => api('POST', 'main', { id, main }), '已換主圖，開始產生四面圖');
+        act(() => api('POST', 'main', { id, main, kind: st.kind, sub: st.sub }), '已換主圖，開始產生四面圖');
       } catch (e) {
         toast(e.message);
       }
@@ -451,7 +483,7 @@ function candGrid(p) {
         .map((r) => {
           const cs = rounds[r];
           const c0 = cs[0];
-          return `<div class="round">第 ${r} 批・${c0.model === 'qwen-image-edit-2511' ? '文字＋參考圖' : c0.model === 'fake' ? '測試' : '只有文字'}・${KIND[c0.kind] || ''}${c0.text ? '：' + esc(c0.text.slice(0, 80)) + (c0.text.length > 80 ? '…' : '') : ''}</div>
+          return `<div class="round">第 ${r} 批・${c0.model === 'qwen-image-edit-2511' ? '文字＋參考圖' : c0.model === 'fake' ? '測試' : '只有文字'}・${kindText(c0.kind, c0.sub)}${c0.text ? '：' + esc(c0.text.slice(0, 80)) + (c0.text.length > 80 ? '…' : '') : ''}</div>
           <div class="cands">${cs
             .map(
               (c) => `<div class="cand${c.idx === mainIdx ? ' main' : ''}">
@@ -511,7 +543,9 @@ function sheetStatus(p) {
           ? sh.files['trellis.glb']
           : k === 'render_trellis'
             ? sh.files['sheet_trellis.png']
-            : 0;
+            : k.startsWith('mva')
+              ? sh.files['mva.glb']
+              : 0;
       info = `<div class="steps">${STEPS.map((s, i) => `<span class="step ${i < cur || (cur < 0 && skip(s[0])) || (i > cur && skip(s[0])) ? 'done' : i === cur ? 'cur' : ''}">${s[1]}</span>`).join('')}</div>
         <div class="bar"><i style="width:${Math.round((done / tot) * 100)}%"></i></div>
         <p class="ok">${esc(j.msg || '')}　已經 ${fmtSec((Date.now() - j.start) / 1000)}（每台大約 3～5 分鐘，其中載入模型約 2 分鐘）</p>`;
@@ -562,7 +596,9 @@ function result(p) {
   const avail = ['mva', 'trellis'].filter((k) => f[`sheet_${k}.png`]);
   if (avail.length && !avail.includes(S.tab)) S.tab = avail[0];
   const v = `${p.meta.rev}_${(p.sheet.last && p.sheet.last.end) || 0}_${f['sheet_mva.png']}_${f['sheet_trellis.png']}`;
-  if (!changed('res', [avail, S.tab, v])) return;
+  const busy = ['running', 'queued'].includes(p.sheet.status);
+  const o = p.sheet.orient || {};
+  if (!changed('res', [avail, S.tab, v, busy, o.auto, o.user, o.pitch])) return;
   if (!avail.length) {
     $('pResult').innerHTML = '';
     if (S.viewer) S.viewer.dispose();
@@ -578,6 +614,7 @@ function result(p) {
       ? '依主圖重新上貼圖：比較乾淨、左右一致，顏色可能偏淡'
       : 'TRELLIS 自己的貼圖：顏色比較接近主圖，背面與側面容易糊'
   }</span></div>
+    ${orientRow(o, busy)}
     <img class="sheetImg" src="${fileUrl(id, `sheet/sheet_${k}.png`, v)}" data-full="${fileUrl(id, `sheet/sheet_${k}.png`, v)}" data-cap="設定表（${VER[k]}）" alt="">
     <div class="row"><a class="btn small" href="${fileUrl(id, `sheet/sheet_${k}.png`, v, true)}">下載設定表 PNG</a>
       ${f[glb] ? `<a class="btn small" href="${fileUrl(id, 'sheet/' + glb, v, true)}">下載 GLB（${fmtMB(f[glb])}）</a>` : ''}
@@ -601,12 +638,46 @@ function result(p) {
     };
   const b3 = $('r3d');
   if (b3) b3.onclick = () => open3d(p);
+  for (const b of $('pResult').querySelectorAll('[data-turn]'))
+    b.onclick = () =>
+      act(
+        () =>
+          api(
+            'POST',
+            'orient',
+            b.dataset.turn === 'reset'
+              ? { id, set: 0 }
+              : b.dataset.turn[0] === 't'
+                ? { id, tilt: +b.dataset.turn.slice(1) }
+                : { id, turn: +b.dataset.turn },
+          ),
+        '重新算繪四面圖（約 30 秒）',
+      );
   if (S.viewer) {
     // 結果更新了（重新產生）：舊的檢視窗換成新的模型
     S.viewer.dispose();
     S.viewer = null;
     open3d(p);
   }
+}
+// 四面圖的方向：自動轉正的角度＋手動的角度；只重新算繪，不重做 3D
+function orientRow(o, busy) {
+  if (o.auto == null && !o.user && !o.pitch) return '';
+  const tot = (+o.auto || 0) + (+o.user || 0);
+  const note =
+    o.mode === 'front'
+      ? '主圖是正面：照 3D 模型原本的方向'
+      : o.auto
+        ? `自動轉正 ${o.auto}°（模型長寬比 ${o.ratio}）`
+        : '沒有自動轉正（模型不夠細長）';
+  const btn = (t, lb, tip) =>
+    `<button class="small" data-turn="${t}" title="${tip}" ${busy ? 'disabled' : ''}>${lb}</button>`;
+  return `<div class="orient"><span>方向</span>
+    ${btn(90, '↺ 90°', '模型往左轉 90 度（從上面看逆時針）')}${btn(-90, '↻ 90°', '模型往右轉 90 度')}${btn(180, '轉 180°', '前後對調')}
+    ${btn(15, '↺ 15°', '往左微調 15 度')}${btn(-15, '↻ 15°', '往右微調 15 度')}
+    ${btn('t-5', '機頭抬高 5°', '正面那一端往上抬（側面圖看得出來是不是水平）')}${btn('t5', '機頭壓低 5°', '正面那一端往下壓')}
+    ${btn('reset', '重設', '回到自動轉正的方向、俯仰歸零')}
+    <span class="dim">${note}${o.user ? `、手動 ${o.user > 0 ? '+' : ''}${o.user}°` : ''}${o.pitch ? `、機頭${o.pitch < 0 ? '抬高' : '壓低'} ${Math.abs(o.pitch)}°` : ''}（左右合計 ${Math.round(tot)}°）。正面圖不是機頭／正面時轉到對為止；斜放的用俯仰調到側面圖水平。下載的 GLB 與 3D 檢視也照這個方向</span></div>`;
 }
 function open3d(p) {
   const id = p.meta.id,
