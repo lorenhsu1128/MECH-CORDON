@@ -18,6 +18,8 @@ items=(
   "$(j sdxl "$MS_HOME/sdxl/sd_xl_base_1.0.safetensors")"
   "$(j blender "$BLENDER")"
 )
-up=false
-curl -s -m 2 127.0.0.1:$COMFY_PORT/system_stats > /dev/null && up=true
-IFS=,; echo "{\"ok\":true,${items[*]},\"comfy_up\":$up,\"ms_home\":\"$MS_HOME\"}"
+who=$(comfy_who)
+up=false; busy=false
+[ "$who" = wsl ] && up=true
+[ "$who" = other ] && busy=true
+IFS=,; echo "{\"ok\":true,${items[*]},\"comfy_up\":$up,\"port_busy\":$busy,\"comfy_port\":$COMFY_PORT,\"ms_home\":\"$MS_HOME\"}"

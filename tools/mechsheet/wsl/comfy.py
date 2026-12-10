@@ -1,7 +1,7 @@
 # 呼叫 WSL 裡的 ComfyUI（127.0.0.1:COMFY_PORT）：送出工作流程、等完成、取回輸出圖
-import json, os, shutil, subprocess, time, urllib.request, uuid
+import json, os, shutil, subprocess, time, urllib.error, urllib.request, uuid
 
-PORT = int(os.environ.get('COMFY_PORT', '8288'))
+PORT = int(os.environ.get('COMFY_PORT', '18288'))
 HOST = f'http://127.0.0.1:{PORT}'
 CUI = os.path.join(os.environ.get('MS_HOME', os.path.expanduser('~/mechsheet')), 'ComfyUI')
 
@@ -9,18 +9,27 @@ CUI = os.path.join(os.environ.get('MS_HOME', os.path.expanduser('~/mechsheet')),
 def _req(path, data=None, timeout=600):
     r = urllib.request.Request(HOST + path, data=json.dumps(data).encode() if data is not None else None,
                                headers={'Content-Type': 'application/json'})
-    with urllib.request.urlopen(r, timeout=timeout) as f:
-        return json.loads(f.read())
+    try:
+        with urllib.request.urlopen(r, timeout=timeout) as f:
+            return json.loads(f.read())
+    except urllib.error.HTTPError as e:
+        # ComfyUI 驗證失敗時，原因在回應的內容裡（哪個節點、哪個輸入）：一起印出來
+        body = e.read().decode('utf-8', 'replace')[:2000]
+        raise RuntimeError(f'ComfyUI {path} 回應 {e.code}：{body}') from None
 
 
 def wait_up(sec):
     t0 = time.time()
     while time.time() - t0 < sec:
         try:
-            _req('/system_stats', timeout=3)
-            return
+            st = _req('/system_stats', timeout=3)
         except Exception:
             time.sleep(2)
+            continue
+        # 鏡像網路下 Windows 的 ComfyUI 也聽得到：不是 WSL 自己的就不能用（模型與自訂節點都不一樣）
+        if (st.get('system') or {}).get('os') != 'linux':
+            raise RuntimeError(f'port {PORT} 上是別的 ComfyUI（{(st.get("system") or {}).get("os")}），不是 WSL 的；請改 env.sh 的 COMFY_PORT 或關掉它')
+        return
     raise RuntimeError(f'ComfyUI 在 {sec} 秒內沒有啟動（port {PORT}）')
 
 

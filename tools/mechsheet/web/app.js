@@ -214,6 +214,8 @@ function renderHeader() {
     env = miss.length
       ? `<span class="chip bad" title="${esc(miss.map((k) => NEED[k]).join('、'))}">WSL 缺 ${miss.length} 項：${esc(miss.map((k) => NEED[k]).join('、'))}</span>`
       : `<span class="chip ok" title="${esc(st.distro)}：${esc(c.ms_home)}">WSL 環境 OK</span>`;
+    if (c.port_busy)
+      env += `<span class="chip bad" title="WSL 是鏡像網路、和 Windows 共用 port：關掉佔用的程式，或改 tools/mechsheet/wsl/env.sh 的 COMFY_PORT（server-mechsheet.js 的 COMFY_PAT 一起改）">port ${c.comfy_port} 被別的程式佔用（例如 Windows 的 ComfyUI），不能產生候選</span>`;
   }
   const g = st.gpu;
   const gpu = g

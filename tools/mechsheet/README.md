@@ -24,7 +24,7 @@
 
 ## 流程
 
-1. **主圖候選**（WSL 的 ComfyUI，port 8288，和 Windows 的 ComfyUI 分開）
+1. **主圖候選**（WSL 的 ComfyUI，port 18288，和 Windows 的 ComfyUI 分開；WSL 是鏡像網路、兩邊共用 port，所以啟動與送工作前都確認那個 port 上是 WSL 自己的 ComfyUI（`system_stats` 的 os＝linux），被別的程式佔住時報錯、不會把工作送過去）
    - 只有文字：Qwen-Image 2512（fp8、4 步的 Lightning），尺寸依類型。
    - 文字＋參考圖：Qwen-Image-Edit 2511（Q4 GGUF＋Lightning LoRA）：image1＝白色畫布（決定輸出大小）、image2＝參考圖。
    - 每批 1～8 張（預設 4），每張不同的種子；可以一直再產生下一批、換文字、換參考圖、或直接上傳自己的主圖。

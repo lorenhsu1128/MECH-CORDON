@@ -121,7 +121,8 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
   const DATA = path.resolve(env('MECHSHEET_DIR') || path.join(base, 'mechsheet-data'));
   const DISTRO = env('MECHSHEET_DISTRO') || 'Ubuntu-22.04';
   const TRELLIS = env('MECHSHEET_TRELLIS');
-  const COMFY_PAT = 'main.py --listen 127.0.0.1 --port 8288';
+  // WSL 的 ComfyUI 的 port（wsl/env.sh 的 COMFY_PORT；和 Windows 的 ComfyUI 分開）
+  const COMFY_PAT = 'main.py --listen 127.0.0.1 --port 18288';
   let job = null; // 目前或上一個工作 { type, id, proc, start, end, code, stage, msg, stages, lines }
   const queue = [];
   let check = null,
@@ -240,8 +241,14 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
       c.exited = true;
       c.code = code;
       fs.closeSync(lf);
-      // 已經有別的 ComfyUI 在聽同一個 port：comfy.sh 馬上結束，照樣用它
+      // 已經有 WSL 的 ComfyUI 在聽同一個 port：comfy.sh 馬上結束，照樣用它；
+      // 結束碼 4＝port 被別的程式（Windows 的 ComfyUI）佔住：不能用，重新檢查環境讓網頁顯示
       if (code === 0 && Date.now() - c.start < 20000) c.ext = true;
+      if (code === 4) {
+        log('[mechsheet] WSL 的 ComfyUI 的 port 被別的程式佔用');
+        check = null;
+        recheck();
+      }
     });
     log('[mechsheet] 啟動 WSL 的 ComfyUI');
   }
@@ -724,6 +731,8 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
       if (runningOn(id)) return json(resp, { error: '這個設計的工作還在跑，先停止' }, 409);
       for (let i = queue.length - 1; i >= 0; i--) if (queue[i].id === id) queue.splice(i, 1);
       fs.rmSync(pdir(id), { recursive: true, force: true });
+      // 參考圖模式時複製進 WSL 的 ComfyUI/input 的那一份也刪掉（id 已經過 ID_RE 檢查）
+      if (!FAKE) wslRun(['bash', '-c', `rm -f "$HOME/mechsheet/ComfyUI/input/ms_${id}_ref.png"`]);
       return json(resp, { ok: true });
     }
     return json(resp, { error: '不認得的指令' }, 404);
