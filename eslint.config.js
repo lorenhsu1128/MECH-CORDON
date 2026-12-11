@@ -27,13 +27,15 @@ module.exports = [
       'server-studio-export.js',
       'server-bgmgen.js',
       'server-mechsheet.js',
+      'server-forge.js',
       'tools/mechsheet/*.js',
+      'tools/forge/*.js',
     ],
     languageOptions: { ecmaVersion: 2022, sourceType: 'commonjs', globals: { ...globals.node } },
   },
   {
     // 機甲設計圖的網頁（tools/mechsheet/README.md）：原生 ES modules，THREE 是遊戲的 three.js 打包（全域）
-    files: ['tools/mechsheet/web/**/*.js'],
+    files: ['tools/mechsheet/web/**/*.js', 'tools/forge/web/**/*.js'],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: 'module',

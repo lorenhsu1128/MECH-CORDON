@@ -19,6 +19,8 @@ if [ ! -f "$S/main_rgba.png" ]; then
 fi
 
 say trellis "3D 形狀（$E）"
+# Hunyuan3D 的貼圖用 8 個視角時顯示卡記憶體貼近 32 GB（實測會失敗）：預設 6 個
+export H21_VIEWS=${H21_VIEWS:-6}
 bash "$R/run.sh" "$S/main_rgba.png" "$W" || { say error "3D 引擎 $E 失敗"; exit 1; }
 M=$W/mesh.glb; [ -f "$M" ] || M=$(ls "$W"/*.glb 2> /dev/null | head -1)
 [ -f "$M" ] || { say error "3D 引擎 $E 沒有輸出 GLB"; exit 1; }

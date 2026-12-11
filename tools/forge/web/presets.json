@@ -1,0 +1,83 @@
+{
+  "list": [
+    {
+      "id": "shell_mech",
+      "name": "外殼機體的造型（人形）",
+      "note": "照現有外殼機體（HOPLITE／MAULER）的線條：Edit 模式＋兩張參考圖，產生新機型的正面全身圖，之後送「機甲整台 → 外殼」",
+      "mode": "edit",
+      "size": "1104x1472",
+      "prompt": "Design a new humanoid combat mech in the same style as these reference images: chunky armor plates, dark joints, small orange lights, standing straight facing the camera, full body, plain white background, front view, ",
+      "refs": ["refs/shell_trooper.webp", "refs/shell_heavy2.webp"]
+    },
+    {
+      "id": "shell_quad",
+      "name": "外殼機體的造型（多足）",
+      "note": "四足／六足的砲車與砲擊機：Edit 模式＋參考圖",
+      "mode": "edit",
+      "size": "1472x1104",
+      "prompt": "Design a new multi-legged combat walker in the same style as these reference images, heavy armor, dark joints, facing the camera at a slight angle, full body, plain white background, ",
+      "refs": ["refs/shell_quadcannon.webp", "refs/shell_hexcart.webp"]
+    },
+    {
+      "id": "shell_small",
+      "name": "外殼機體的造型（小型機）",
+      "note": "三足機、四足小型機的線條",
+      "mode": "edit",
+      "size": "1328x1328",
+      "prompt": "Design a new small combat drone walker in the same style as these reference images, compact body, full body, plain white background, ",
+      "refs": ["refs/shell_trike.webp", "refs/shell_quaddrone.webp"]
+    },
+    {
+      "id": "cine",
+      "name": "過場插畫（場景）",
+      "note": "和 tools/cine-art/scenes.json 一樣的寬幅、沒有人物；選定後按「定為過場插畫」寫進 src/assets/cine-art/",
+      "mode": "t2i",
+      "size": "1664x928",
+      "prompt": "no humans, scenery, cinematic wide shot, dramatic lighting, anime background art, ",
+      "neg": "people, text, watermark, logo"
+    },
+    {
+      "id": "zzz_ui",
+      "name": "介面素材（絕區零風）",
+      "note": "按鈕底紋、徽章、圖示：平面、粗描邊、黃綠與警戒黃",
+      "mode": "t2i",
+      "size": "1328x1328",
+      "prompt": "flat vector UI icon, bold black outline, lime green and warning yellow accents, graffiti sticker style, plain white background, centered, ",
+      "neg": "photo, 3d render, text, gradient background"
+    },
+    {
+      "id": "tile_metal",
+      "name": "無縫貼圖（金屬甲板）",
+      "note": "地圖物件、機體的材質：無縫＋法線、粗糙度",
+      "mode": "tile",
+      "size": "1024x1024",
+      "prompt": "worn painted metal deck plates, rivets, scratches, top-down orthographic texture, "
+    },
+    {
+      "id": "tile_ground",
+      "name": "無縫貼圖（地面）",
+      "note": "各主題的地面：沙、雪、岩、泥",
+      "mode": "tile",
+      "size": "1024x1024",
+      "prompt": "cracked dry desert ground with small rocks, top-down orthographic texture, "
+    },
+    {
+      "id": "theme",
+      "name": "地圖主題的概念圖",
+      "note": "新主題、變體、地標的概念",
+      "mode": "t2i",
+      "size": "1920x816",
+      "prompt": "concept art, sci-fi battlefield environment, giant industrial structures, mech scale, wide establishing shot, ",
+      "neg": "people, text, watermark"
+    },
+    {
+      "id": "anime_char",
+      "name": "動漫人物（立繪畫風，T pose）",
+      "note": "NoobAI＋OpenPose；之後可以送「機甲設計圖」做 2D 四面圖",
+      "mode": "noob",
+      "size": "832x1216",
+      "pose": "t",
+      "prompt": "1girl, solo, full body, standing, t-pose, white background, "
+    }
+  ]
+}

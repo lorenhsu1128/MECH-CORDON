@@ -194,6 +194,15 @@ const MECHSHEET = require('./server-mechsheet.js')({
   writeAtomic,
   log: (s) => log(s),
 });
+// 模型工坊：圖文生圖、引擎比較台、機甲 → 外殼、槽位素材化（server-forge.js，和機甲設計圖共用佇列；網頁 /forge/）
+const FORGE = require('./server-forge.js')({
+  base: BASE,
+  env,
+  readBody,
+  writeAtomic,
+  log: (s) => log(s),
+  mechsheet: MECHSHEET,
+});
 // 自製音效的試做試聽頁（docs/sfx-gen-design.md）：/sfx-trial/ 提供專案的 tools/sfx-trial/（進 git，唯讀）。
 // 開發時 BASE＝專案；exe 在專案的 dist/ 裡執行時往上一層找；也看目前的工作資料夾
 const SFX_DIRS = [
@@ -792,6 +801,7 @@ function startGame(port) {
       if (CHARGEN.handle(req, resp, u)) return;
       if (BGMGEN.handle(req, resp, u)) return;
       if (MECHSHEET.handle(req, resp, u)) return;
+      if (FORGE.handle(req, resp, u)) return;
       if (sfxTrial(req, resp, u)) return;
       if (
         u.startsWith('/api/models/') ||

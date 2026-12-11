@@ -195,6 +195,12 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
     if (TRELLIS) a.push('TRELLIS_DIR=' + toWsl(TRELLIS));
     return a.concat(['bash', toWsl(path.join(WSLD, script))], args);
   }
+  // 其他工具（模型工坊 server-forge.js）的腳本：絕對路徑
+  function wslArgsAbs(script, args) {
+    const a = ['-d', DISTRO, '--exec', 'env'];
+    if (TRELLIS) a.push('TRELLIS_DIR=' + toWsl(TRELLIS));
+    return a.concat(['bash', toWsl(script)], args);
+  }
   function wslRun(args, timeout = 30000) {
     return spawnSync(WSL, ['-d', DISTRO, '--exec', ...args], {
       encoding: 'utf8',
@@ -409,7 +415,8 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
     return {
       type: job.type,
       id: job.id,
-      name: (meta(job.id) || {}).name || job.id,
+      name: job.ext ? job.ext.name : (meta(job.id) || {}).name || job.id,
+      tool: job.ext ? job.ext.tool : 'mechsheet',
       start: job.start,
       end: job.end || 0,
       code: job.code,
@@ -432,12 +439,17 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
     if (job && !job.end) return;
     const q = queue.shift();
     if (!q) return;
-    if (!meta(q.id)) return runNext();
+    if (!q.ext && !meta(q.id)) return runNext();
     startJob(q);
   }
   function startJob(q) {
-    const d = pdir(q.id);
-    if (q.type === 'cands') {
+    const X = q.ext; // 其他工具的工作：{ tool, name, dir, script, args, comfy, fake, onDone }
+    const d = X ? X.dir : pdir(q.id);
+    if (X) {
+      // 用 ComfyUI 的工作先開它；用 3D 引擎的關掉（讓出顯示卡記憶體）
+      if (X.comfy) comfyStart();
+      else comfyStop();
+    } else if (q.type === 'cands') {
       comfyStart();
       writeAtomic(path.join(d, 'req.json'), JSON.stringify(q.req));
     } else {
@@ -468,10 +480,15 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
       } catch (e) {}
     }
     let proc;
-    if (FAKE)
+    if (X)
+      proc = FAKE
+        ? spawn(process.execPath, [X.fake, ...X.args])
+        : spawn(WSL, wslArgsAbs(X.script, X.args), { windowsHide: true });
+    else if (FAKE)
       proc = spawn(process.execPath, [path.join(base, 'tools', 'mechsheet', 'fake-job.js'), q.type, d]);
     else proc = spawn(WSL, wslArgs('job.sh', [q.type, toWsl(d)]), { windowsHide: true });
     const j = (job = {
+      ext: X,
       type: q.type,
       id: q.id,
       proc,
@@ -540,14 +557,23 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
           }),
         );
       } catch (e) {}
-      if (j.type === 'cands') {
+      if (X && X.onDone)
+        try {
+          X.onDone(j);
+        } catch (e) {
+          log('[forge] ' + e.message);
+        }
+      if (j.type === 'cands' || (X && X.comfy)) {
         clearTimeout(comfyTimer);
         comfyTimer = setTimeout(() => {
-          if (!queue.some((x) => x.type === 'cands') && !(job && !job.end && job.type === 'cands'))
+          if (
+            !queue.some((x) => x.type === 'cands' || (x.ext && x.ext.comfy)) &&
+            !(job && !job.end && (job.type === 'cands' || (job.ext && job.ext.comfy)))
+          )
             comfyStop();
         }, COMFY_IDLE);
       }
-      log(`[mechsheet] ${j.type} ${j.id} ${j.code === 0 ? '完成' : '結束：' + j.err}`);
+      log(`[${X ? X.tool : 'mechsheet'}] ${j.type} ${j.id} ${j.code === 0 ? '完成' : '結束：' + j.err}`);
       setImmediate(runNext);
     };
     proc.on('error', (e) => finish(-2, '無法執行：' + e.message));
@@ -561,7 +587,11 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
     if (WIN) killTree(job.proc.pid);
     else job.proc.kill('SIGTERM');
     // 結束 wsl.exe 不一定會結束 WSL 裡的程序：把這個工具的腳本（Python、Blender）也結束
-    if (!FAKE) wslRun(['pkill', '-f', 'tools/mechsheet/wsl/']);
+    if (!FAKE) {
+      wslRun(['pkill', '-f', 'tools/mechsheet/wsl/']);
+      wslRun(['pkill', '-f', 'tools/forge/wsl/']);
+      wslRun(['pkill', '-f', 'mechsheet/engines/']);
+    }
     return true;
   }
   process.on('exit', () => {
@@ -601,7 +631,12 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
         gpu: FAKE ? null : gpuInfo(),
         comfy: { up: comfyUp(), ext: !!(comfy && comfy.ext), since: comfy ? comfy.start : 0 },
         job: jobView(),
-        queue: queue.map((x) => ({ type: x.type, id: x.id, name: (meta(x.id) || {}).name || x.id })),
+        queue: queue.map((x) => ({
+          type: x.type,
+          id: x.id,
+          tool: x.ext ? x.ext.tool : 'mechsheet',
+          name: x.ext ? x.ext.name : (meta(x.id) || {}).name || x.id,
+        })),
         projects: list(),
       });
     }
@@ -803,7 +838,50 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
     fs.createReadStream(f).pipe(resp);
   }
 
+  // 給模型工坊（server-forge.js）共用：同一個佇列（一次一個工作、顯示卡輪流）、同一個 WSL 的 ComfyUI
+  const shared = {
+    dev: DEV,
+    fake: FAKE,
+    toWsl,
+    wslRun,
+    // 排一個工作：opt.ext＝{ tool, name, dir, script（WSL 的腳本的 Windows 路徑）, args, comfy, fake（假工作的 .js）, onDone }
+    enqueueExt(type, id, ext) {
+      if (queue.some((x) => x.id === id && x.type === type) || runningOn(id, type)) return false;
+      queue.push({ type, id, ext });
+      setImmediate(runNext);
+      return true;
+    },
+    // 這個工具的工作：running／queued／''
+    statusOf(id) {
+      if (job && !job.end && job.id === id) return 'running';
+      return queue.some((x) => x.id === id) ? 'queued' : '';
+    },
+    jobOf(id) {
+      return job && job.id === id ? jobView() : null;
+    },
+    dequeue(id) {
+      for (let i = queue.length - 1; i >= 0; i--) if (queue[i].id === id) queue.splice(i, 1);
+    },
+    stopAll,
+    state() {
+      if (!check && !checking) recheck();
+      return {
+        check,
+        checking,
+        gpu: FAKE ? null : gpuInfo(),
+        comfy: { up: comfyUp(), ext: !!(comfy && comfy.ext), since: comfy ? comfy.start : 0 },
+        job: jobView(),
+        queue: queue.map((x) => ({
+          type: x.type,
+          id: x.id,
+          tool: x.ext ? x.ext.tool : 'mechsheet',
+          name: x.ext ? x.ext.name : (meta(x.id) || {}).name || x.id,
+        })),
+      };
+    },
+  };
   return {
+    shared,
     handle(req, resp, u) {
       if (u === '/mechsheet') {
         resp.writeHead(301, { Location: '/mechsheet/' });

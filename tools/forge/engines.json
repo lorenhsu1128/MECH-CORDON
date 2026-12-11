@@ -1,0 +1,77 @@
+{
+  "_": "模型工坊的引擎登記表（docs/model-forge-design.md 第 3.1 節）：can＝能做什麼（shape 形狀／texture 自帶貼圖／paint_mesh 替現成網格上貼圖／pbr／apose 正規化姿勢／layers 分層／rig 骨架），vram＝顯示卡記憶體的高峰（GB，實測），sec＝一張的秒數（實測），release＝ok／restricted／research（使用者決定：都可以放進遊戲，只標示）；install＝WSL 的 ~/mechsheet/engines/<id>/run.sh（trellis2 包裝的是 tools/mechsheet/wsl/trellis.py）",
+  "order": ["trellis2", "step1x3d", "hunyuan21", "stdgen", "charactergen", "anigs", "mva"],
+  "engines": {
+    "trellis2": {
+      "name": "TRELLIS.2",
+      "can": ["shape", "texture"],
+      "vram": 24,
+      "sec": 60,
+      "license": "MIT",
+      "release": "ok",
+      "good": "形狀最穩定；配投影版的動漫人物最好",
+      "kinds": ["mech", "beast", "anime", "weapon", "vehicle", "gear", "free"]
+    },
+    "step1x3d": {
+      "name": "Step1X-3D",
+      "can": ["shape", "texture", "paint_mesh"],
+      "vram": 30,
+      "sec": 150,
+      "license": "Apache-2.0",
+      "release": "ok",
+      "good": "形狀和 TRELLIS.2 同等，自帶貼圖最好",
+      "kinds": ["mech", "beast", "anime", "weapon", "vehicle", "gear", "free"]
+    },
+    "hunyuan21": {
+      "name": "Hunyuan3D 2.1",
+      "can": ["shape", "texture", "paint_mesh", "pbr"],
+      "vram": 30,
+      "sec": 180,
+      "license": "Tencent Hunyuan 3D 2.1 Community",
+      "release": "restricted",
+      "note": "不適用歐盟、英國、南韓；月活躍使用者 100 萬以上要另外申請",
+      "good": "剪影最貼主圖；PBR 貼圖",
+      "kinds": ["mech", "beast", "anime", "weapon", "vehicle", "gear", "free"]
+    },
+    "stdgen": {
+      "name": "StdGEN",
+      "can": ["shape", "texture", "apose", "layers"],
+      "vram": 22,
+      "sec": 180,
+      "license": "Apache-2.0（權重只限研究）",
+      "release": "research",
+      "good": "動漫人物：A pose、頭髮／衣服／身體分層",
+      "kinds": ["anime"]
+    },
+    "charactergen": {
+      "name": "CharacterGen",
+      "can": ["shape", "texture", "apose"],
+      "vram": 8,
+      "sec": 40,
+      "license": "Apache-2.0",
+      "release": "ok",
+      "good": "最快最省；姿勢正規化",
+      "kinds": ["anime"]
+    },
+    "anigs": {
+      "name": "LHM",
+      "can": ["shape", "rig"],
+      "vram": 20,
+      "sec": 90,
+      "license": "Apache-2.0（SMPL-X、FLAME、Sapiens 非商業）",
+      "release": "research",
+      "good": "綁在 SMPL-X 骨架上的寫實人物",
+      "kinds": ["anime"]
+    },
+    "mva": {
+      "name": "MV-Adapter（只上貼圖）",
+      "can": ["paint_mesh"],
+      "vram": 20,
+      "sec": 120,
+      "license": "Apache-2.0",
+      "release": "ok",
+      "good": "照參考圖重畫六個視角再烘焙到現成的網格；色彩最貼參考圖",
+      "kinds": []
+    }
+  }
+}

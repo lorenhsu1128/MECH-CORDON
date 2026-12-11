@@ -1,0 +1,220 @@
+/* 模型工坊（tools/forge/web/）：機甲設計圖的 app.css 之外的部分 */
+.ftabs button {
+  min-width: 92px;
+}
+.modes {
+  flex-wrap: wrap;
+}
+.form .grid2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 8px 14px;
+}
+.form .grid2 label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+}
+.ins {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ins .drop {
+  width: 150px;
+  min-height: 150px;
+}
+.outs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+.out {
+  background: var(--pan2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.out.sel {
+  border-color: var(--acc);
+}
+.out .pic {
+  background: repeating-conic-gradient(#2a3440 0 25%, #1d2630 0 50%) 0 0 / 16px 16px;
+  border-radius: 6px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  aspect-ratio: 1;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.out .pic img {
+  max-width: 100%;
+  max-height: 100%;
+}
+.out .maps {
+  display: flex;
+  gap: 4px;
+}
+.out .maps img {
+  width: 33%;
+  border-radius: 4px;
+  cursor: zoom-in;
+}
+.out .acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.out .acts button {
+  font-size: 12px;
+  padding: 3px 7px;
+}
+.lbImgs {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  align-items: center;
+  max-width: 96vw;
+}
+.lbImgs img {
+  max-height: 86vh;
+  max-width: 47vw;
+  object-fit: contain;
+}
+.lbImgs img:only-child {
+  max-width: 94vw;
+}
+.maskWrap {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+.maskWrap img {
+  display: block;
+  max-width: min(100%, 640px);
+  max-height: 520px;
+}
+.maskWrap canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+  opacity: 0.55;
+}
+.engs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+}
+.eng {
+  background: var(--pan2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.eng.picked {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 1px var(--acc);
+}
+.eng h3 {
+  margin: 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.eng .front {
+  background: #fff;
+  border-radius: 6px;
+  aspect-ratio: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+.eng .front img {
+  max-width: 100%;
+  max-height: 100%;
+}
+.eng .vs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 3px;
+}
+.eng .vs img {
+  width: 100%;
+  background: #fff;
+  border-radius: 3px;
+  cursor: zoom-in;
+}
+.lic {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+}
+.lic.ok {
+  color: var(--ok);
+  border-color: var(--ok);
+}
+.lic.restricted {
+  color: var(--warn);
+  border-color: var(--warn);
+}
+.lic.research {
+  color: var(--bad);
+  border-color: var(--bad);
+}
+table.mt {
+  border-collapse: collapse;
+  font-size: 12px;
+  width: 100%;
+}
+table.mt td {
+  padding: 1px 4px;
+  border-bottom: 1px solid var(--line);
+}
+table.mt td.n {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.best {
+  color: var(--acc);
+  font-weight: 600;
+}
+.engPick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+.engPick label {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 13px;
+}
+.sendRow {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.preset {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.kindTag {
+  font-size: 11px;
+  color: var(--blue);
+}

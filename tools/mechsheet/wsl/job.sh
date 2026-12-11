@@ -64,11 +64,15 @@ render() { # GLB 資料夾 → 四視圖
 }
 sheet() { conda activate mechsheet; python "$HERE/sheet.py" "$1" "$D/main.png" "$2" "$D/meta.json" "$3" > /dev/null; }
 
-# 1. TRELLIS.2
+# 1. 3D 形狀（TRELLIS.2 或 orient.json 的 engine；其他引擎由 engines.sh 換成 TRELLIS.2 的座標系，檔名照舊 trellis.glb）
 if [ ! -f "$S/trellis.glb" ]; then
   t0=$(now)
-  ( cd "$TRELLIS_DIR" && HF_HUB_OFFLINE=1 "$CONDA/envs/trellis2/bin/python" "$HERE/trellis.py" "$D/main.png" "$S/main_rgba.png" "$S/trellis.tmp.glb" ) \
-    || { say error "TRELLIS.2 失敗"; exit 1; }
+  if [ "$ENGINE" = trellis2 ]; then
+    ( cd "$TRELLIS_DIR" && HF_HUB_OFFLINE=1 "$CONDA/envs/trellis2/bin/python" "$HERE/trellis.py" "$D/main.png" "$S/main_rgba.png" "$S/trellis.tmp.glb" ) \
+      || { say error "TRELLIS.2 失敗"; exit 1; }
+  else
+    bash "$HERE/engines.sh" "$ENGINE" "$D/main.png" "$S" "$S/trellis.tmp.glb" || exit 1
+  fi
   mv "$S/trellis.tmp.glb" "$S/trellis.glb"; tlog trellis $t0
 fi
 # 2. 原貼圖版的四視圖
@@ -77,6 +81,8 @@ if [ ! -f "$S/sheet_trellis.png" ]; then
   render "$S/trellis.glb" "$S/views_trellis" render_trellis || exit 1
   sheet "$S/views_trellis" "$S/sheet_trellis.png" "TRELLIS" || { say error "合成設定表失敗"; exit 1; }
 fi
+# 只要形狀（模型工坊的比較台不要貼圖的版本時：MS_SHAPE_ONLY=1）
+[ "$MS_SHAPE_ONLY" = 1 ] && { say done "形狀完成"; exit 0; }
 # 3. MV-Adapter 依幾何重新上貼圖
 if [ ! -f "$S/mva.glb" ]; then
   t0=$(now)

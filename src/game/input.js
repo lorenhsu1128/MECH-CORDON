@@ -791,6 +791,10 @@ Object.assign(Game.prototype, {
     const ms = document.getElementById('btnMechSheet');
     if (window.MECH_CORDON_SERVER) ms.style.display = '';
     ms.onclick = () => window.open('/mechsheet/', 'mech-cordon-mechsheet');
+    // 模型工坊（docs/model-forge-design.md）：伺服器的 /forge/ 與 /api/forge（server-forge.js，開發模式），新分頁開啟
+    const fg = document.getElementById('btnForge');
+    if (window.MECH_CORDON_SERVER) fg.style.display = '';
+    fg.onclick = () => window.open('/forge/', 'mech-cordon-forge');
     // 貼圖繪製（Mech Cordon Paint）：一般 script，直接開檔也能用（同資料夾的 paint/）
     document.getElementById('btnPaint').onclick = () =>
       window.open(window.MECH_CORDON_SERVER ? '/paint/' : 'paint/index.html', '_blank');
