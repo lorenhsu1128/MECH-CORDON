@@ -32,6 +32,8 @@ const KINDS = [
 // 第 0 期的實測（test-results/forge/phase0-report.md）：硬表面用三個形狀引擎，人物另外加動漫專用的
 const DEF_ENG = {
   anime: ['trellis2', 'step1x3d', 'stdgen', 'charactergen'],
+  // 第 0 期：硬表面機甲 TRELLIS.2 有一半壞掉，Step1X-3D 與 Hunyuan3D 2.1 都成形（test-results/forge/phase0-report.md）
+  mech: ['step1x3d', 'hunyuan21', 'trellis2'],
   _: ['trellis2', 'step1x3d', 'hunyuan21'],
 };
 const VAR_NAME = { trellis: '自帶貼圖', mva: 'MV-Adapter', proj: '投影版' };

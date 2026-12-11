@@ -311,3 +311,11 @@ A／B 是最直接的收益：**本機的引擎可以取代 Tripo 的那一步**
   原點、貼圖縮到 1024 存 WebP、金屬度 0、粗糙度 0.8；`tint: slots` 依面的顏色分 main／sub／joint／acc、各色槽的貼圖轉灰階並依平均亮度正規化）→ 檢查（預算、外框）。
 - **踩過的坑**：Blender 的 Decimate 減不動引擎的網格（貼圖接縫處頂點分開、一片一片的島：29.6 萬面只減到 2.9 萬，焊接頂點後也一樣），
   改用 MeshLab 後 29.6 萬 → 2,906 面、13 秒；減面會讓外框變大 6～9％，所以減面之後再縮放一次（實測外框誤差 0）。
+
+### 第 0 期（硬表面的引擎比較）— 2026-12-11
+
+13 張輸入（機甲 4、載具 3、武器 3、道具 3）× TRELLIS.2／Step1X-3D／Hunyuan3D 2.1，全部有輸出。
+**機甲**：TRELLIS.2 4 台壞 2 台（heavy2 糊成一團、gunwalker 散開），Step1X-3D、Hunyuan3D 2.1 都成形；和原模型比形狀（Chamfer）Hunyuan 3 台裡 2 台最好，
+但它的 PBR 貼圖偏亮（灰色變白），Step1X-3D 的自帶貼圖顏色最接近主圖。所以比較台／外殼的機甲預設改成 Step1X-3D＋Hunyuan3D 2.1＋TRELLIS.2（`DEF_ENG.mech`），
+顏色靠 MV-Adapter／投影版。**載具、武器、道具**：三個都成形、差不多，TRELLIS.2 最快（122 秒；Step1X-3D 179 秒、記憶體貼著 32 GB）。
+數字與比較圖在 `test-results/forge/phase0-report.md`（不進 git）。
