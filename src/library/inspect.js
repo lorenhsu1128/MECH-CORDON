@@ -800,8 +800,11 @@ export class Inspector {
           hid.push(o);
         }
       });
-    const bg = this.scene.background;
+    const bg = this.scene.background,
+      fog = this.scene.fog;
     this.scene.background = new THREE.Color(0xffffff);
+    this.scene.fog = null; // 霧會讓模型偏白
+
     // 鏡頭：和檢視窗預設相同的斜角，把模型填滿畫面
     const cam = new THREE.PerspectiveCamera(
       35,
@@ -816,11 +819,12 @@ export class Inspector {
     }
     try {
       this.renderer.render(this.scene, cam);
-      ref = this.canvas.toDataURL('image/png');
+      ref = cropToContent(this.canvas);
     } catch (e) {
       // 讀不到畫面：工坊那邊再放圖
     }
     this.scene.background = bg;
+    this.scene.fog = fog;
     for (const o of hid) o.visible = true;
     const sz = this.main && this.main.size;
     return { ref, size: sz ? { x: sz.x, y: sz.y, z: sz.z } : null };
@@ -846,4 +850,49 @@ export class Inspector {
       l.el.style.top = ((1 - v.y) / 2) * h + 'px';
     }
   }
+}
+
+// 截圖裁到模型（白底以外的範圍）並留邊、補成正方形：3D 引擎的主圖要物體填滿畫面
+function cropToContent(src) {
+  const w = src.width,
+    h = src.height;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d');
+  g.drawImage(src, 0, 0);
+  const d = g.getImageData(0, 0, w, h).data;
+  let x0 = w,
+    y0 = h,
+    x1 = -1,
+    y1 = -1;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (d[i] < 245 || d[i + 1] < 245 || d[i + 2] < 245) {
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+  if (x1 < 0) return src.toDataURL('image/png');
+  const s = Math.round(Math.max(x1 - x0, y1 - y0) * 1.12) + 2;
+  const o = document.createElement('canvas');
+  o.width = o.height = s;
+  const og = o.getContext('2d');
+  og.fillStyle = '#fff';
+  og.fillRect(0, 0, s, s);
+  og.drawImage(
+    c,
+    x0,
+    y0,
+    x1 - x0 + 1,
+    y1 - y0 + 1,
+    (s - (x1 - x0)) / 2,
+    (s - (y1 - y0)) / 2,
+    x1 - x0 + 1,
+    y1 - y0 + 1,
+  );
+  return o.toDataURL('image/png');
 }

@@ -13,6 +13,17 @@ H21=$(rq h21views)
 IN=$D/in/i0.png
 [ -f "$IN" ] || { say error "沒有輸入圖"; exit 2; }
 pkill -f "main.py --listen 127.0.0.1 --port $COMFY_PORT" && sleep 3
+# 重新上貼圖（op＝retex）：上傳的網格換成 TRELLIS.2 的座標系（Y 朝上、+Z 正面、最長邊 1）、參考圖去背，每個引擎沿用這個形狀
+if [ "$op" = retex ]; then
+  [ -f "$D/in/mesh.glb" ] || { say error "沒有網格（GLB）"; exit 2; }
+  if [ ! -f "$D/in/norm.glb" ]; then
+    "$CONDA/envs/mva/bin/python" "$MSW/norm.py" "$D/in/mesh.glb" "$D/in/norm.glb" up=y front=+z > /dev/null || { say error "網格讀不進來"; exit 1; }
+  fi
+  if [ ! -f "$D/in/ref_rgba.png" ]; then
+    ( cd "$TRELLIS_DIR" && HF_HUB_OFFLINE=1 flock /tmp/msgpu.lock "$CONDA/envs/trellis2/bin/python" "$MSW/rmbg.py" "$IN" "$D/in/ref_rgba.png" ) > /dev/null 2>&1 \
+      || { say error "參考圖去背失敗"; exit 1; }
+  fi
+fi
 n=$(echo $ENGS | wc -w); i=0; fails=0
 for E in $ENGS; do
   i=$((i + 1)); O=$D/$E
@@ -28,6 +39,20 @@ for E in $ENGS; do
   ( peak=0; while sleep 1; do v=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits 2> /dev/null | head -1); [ -n "$v" ] && [ "$v" -gt "$peak" ] && peak=$v && echo $peak > "$O/peak.txt"; done ) &
   SP=$!
   t0=$(date +%s.%N)
+  if [ "$op" = retex ]; then
+    cp -n "$D/in/ref_rgba.png" "$O/sheet/main_rgba.png"
+    if [ "$E" = hunyuan21 ]; then
+      # Hunyuan3D-Paint 2.1 只跑貼圖（STAGE=paint 沿用 shape.glb），結果換回 TRELLIS.2 的座標系當「原貼圖版」
+      W=$O/h21; mkdir -p "$W"; cp "$D/in/norm.glb" "$W/shape.glb"; echo '{"peak_vram_gb": 0}' > "$W/stage_shape.json"; echo "0 0" > "$W/wall_shape.txt"
+      [ -f "$O/sheet/trellis.glb" ] || { STAGE=paint H21_VIEWS=${H21:-6} bash "$MS_HOME/engines/hunyuan21/run.sh" "$O/sheet/main_rgba.png" "$W" > "$O/h21.log" 2>&1 \
+        && "$CONDA/envs/mva/bin/python" "$MSW/norm.py" "$W/mesh.glb" "$O/sheet/trellis.glb" up=y front=+z > /dev/null; }
+      PROJ=0
+    else
+      # MV-Adapter：上傳的網格（含它原本的貼圖）就是「原貼圖版」，之後照機甲設計圖的流程做 MV-Adapter 與投影版
+      cp -n "$D/in/norm.glb" "$O/sheet/trellis.glb"
+      PROJ=1
+    fi
+  fi
   shapeOnly=1; [ "$PROJ" = True ] || [ "$PROJ" = true ] || [ "$PROJ" = 1 ] && shapeOnly=0
   MS_SHAPE_ONLY=$shapeOnly H21_VIEWS=${H21:-6} bash "$MSW/job.sh" sheet "$O" 2>&1 | while IFS= read -r l; do
     case "$l" in "@@ "*) m=$(echo "${l#@@ }" | python3 -c "import json,sys;o=json.loads(sys.stdin.read());print(o.get('msg') or o.get('stage'))" 2> /dev/null); say "eng" "$E（$i／$n）：$m" ",\"i\":$i,\"n\":$n";; *) echo "$l" ;; esac

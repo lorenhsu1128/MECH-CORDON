@@ -35,12 +35,21 @@ for o in list(bpy.context.scene.objects):
         bpy.data.objects.remove(o, do_unlink=True)
 
 # 1. 轉正、縮放、原點（Blender 的 Z 朝上：遊戲的 y＝Blender 的 z，遊戲的 +z（正面）＝Blender 的 −y）
+FIT = {"uniform": False}
+
+
 def fit():
     vs = np.array([v.co[:] for v in ob.data.vertices])
     lo, hi = vs.min(0), vs.max(0)
     ext = np.maximum(hi - lo, 1e-6)
     W, Hh, Dp = [float(v) for v in C["size"]]
     k = np.array([W / ext[0], Dp / ext[1], Hh / ext[2]])
+    # 三個方向的比例差不多（12% 以內）才各自拉到槽位的外框；差很多＝形狀不一樣（例如細的天線在減面時消失），
+    # 硬拉會把機身拉變形：改成等比例縮放，取比例最接近的兩個方向的平均（檢查會報出差多少）
+    if k.max() / k.min() > 1.12:
+        i, j = min(((0, 1), (0, 2), (1, 2)), key=lambda p: abs(math.log(k[p[0]] / k[p[1]])))
+        k = np.full(3, (k[i] + k[j]) / 2)
+        FIT['uniform'] = True
     cx, cy = (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2
     cz = lo[2] if C.get("ground", True) else (lo[2] + hi[2]) / 2
     ob.data.transform(Matrix.Diagonal((k[0], k[1], k[2], 1)) @ Matrix.Translation((-cx, -cy, -cz)))
@@ -49,6 +58,13 @@ def fit():
 
 yaw = math.radians(float(C.get('yaw', 0)))
 ob.data.transform(Matrix.Rotation(yaw, 4, 'Z'))
+# 水平的長短邊和槽位相反時轉 90°（3/4 斜角的主圖自動轉正時，長邊會變成前後方向；槽位的長邊可能是左右）
+_v = np.array([v.co[:] for v in ob.data.vertices])
+_e = _v.max(0) - _v.min(0)
+_W, _D = float(C['size'][0]), float(C['size'][2])
+if max(_W, _D) / max(min(_W, _D), 1e-6) > 1.2 and (_W > _D) != (_e[0] > _e[1]):
+    ob.data.transform(Matrix.Rotation(math.pi / 2, 4, 'Z'))
+    FIT['turn90'] = True
 fit()
 
 # 2. 減面
@@ -156,7 +172,7 @@ vs = np.array([v.co[:] for v in ob.data.vertices])
 ext = vs.max(0) - vs.min(0)
 print('GAME', json.dumps({'tris': tris(ob), 'tris0': t0, 'size': [float(ext[0]), float(ext[2]), float(ext[1])],
                           'mats': [m.name for m in ob.data.materials if m], 'tex': list(img.size) if img else None,
-                          'slots': slots_info}), flush=True)
+                          'slots': slots_info, 'uniform': FIT['uniform']}), flush=True)
 
 # 預覽：正面斜上方、工作台算繪（Blender 的 −Y＝遊戲的正面）
 if len(argv) > 3:
@@ -175,7 +191,7 @@ if len(argv) > 3:
     cam = bpy.data.objects.new('cam', bpy.data.cameras.new('cam'))
     sc.collection.objects.link(cam)
     d = Vector((0.55, -1.0, 0.45)).normalized()
-    cam.location = Vector(c) + d * r * 2.3
+    cam.location = Vector(c) + d * r * 3.0  # 50 mm 鏡頭的半視角約 20°：外接球要放得進去
     cam.rotation_euler = (Vector(c) - cam.location).to_track_quat('-Z', 'Y').to_euler()
     cam.data.lens = 50
     sc.camera = cam

@@ -58,6 +58,8 @@ if i['tris'] > c['budget']:
 for a, b, n in zip(i['size'], c['size'], 'xyz'):
     if abs(a - b) > max(0.02 * b, 0.005):
         msgs.append(f'{n} 方向 {a:.3f} m，目標 {b:.3f} m')
+if i.get('uniform'):
+    msgs.insert(0, '形狀的比例和槽位的外框差很多（例如細的天線在減面時消失），改成等比例縮放，沒有硬拉')
 names = {'keep': '保留貼圖', 'slots': 'main／sub／joint／acc'}
 res = {'pick': p['pick'], 'glb': 'game/game.glb', 'preview': 'game/preview.png' if os.path.exists(f'{D}/game/preview.png') else '',
        'redraw': 'in/redraw.png' if os.path.exists(f'{D}/in/redraw.png') else '', 'tris': i['tris'], 'tris0': i['tris0'],

@@ -5,7 +5,7 @@
 #   job.sh shell <資料夾>   機甲整台 → 外殼：比較台＋選分數最好的（或 pick.json）→ 外殼的來源（Tripo 輸出的樣子）＋cfg.mjs 的草稿（shell.py）
 #   job.sh shellmk／gamemk <資料夾>：換了選定的引擎後只重做整理
 #   job.sh game <資料夾>    槽位素材化：比較台＋選定的 GLB → 縮放到外框、減面、貼圖縮小 → game.glb（game.sh）
-#   job.sh retex <資料夾>   現成網格重新上貼圖：in.glb＋參考圖 → <引擎>/mesh.glb
+#   job.sh retex <資料夾>   現成網格重新上貼圖：in/mesh.glb＋參考圖 in/i0.png → <引擎>/sheet/（MV-Adapter：原網格、MV-Adapter 版、投影版；Hunyuan3D-Paint：重新上的 PBR 貼圖）
 set -o pipefail
 source "$(dirname "$0")/env.sh"
 op=$1; D=$2

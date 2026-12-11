@@ -28,3 +28,14 @@ WSL 的環境（Ubuntu-22.04 的 `~/mechsheet`：ComfyUI、TRELLIS.2、MV-Adapte
 
 `cfg.mjs` 只是起點：關節高度是「三台手調機型的平均比例＋量到的胯下」，和手調的差平均約身高的 2～4%。照 `docs/glb-to-proc.md` 第 10 節，
 對著 `shell/preview.png`（正面點雲＋關節與切面）與 `glb-split-mech.mjs` 的輸出截圖逐項修。已經有 `cfg.mjs` 的機型，草稿另存 `cfg.draft.mjs`。
+
+## 槽位素材（模型庫的「用 AI 產生」）
+
+模型庫的檢視窗（伺服器網址才有按鈕）→ 開工坊的「槽位素材」分頁，帶入槽位、程式模型的截圖（`Inspector.forgeInfo`：只畫模型、白底、裁到模型並補成正方形）、
+遊戲尺寸、面數預算、原點與材質方式。勾「重畫草稿」時先用 Qwen-Image-Edit 把截圖重畫成精細版（`wsl/redraw.sh`）再做 3D。
+做好按「存回模型庫的槽位」：經 postMessage（`src/library/forge-link.js`）寫進模型庫目前的模型組，原本的 GLB 留成原始檔。
+
+## 重新上貼圖
+
+上傳的網格先換成 TRELLIS.2 的座標系（`norm.py up=y front=+z`），參考圖去背。MV-Adapter：網格原本的貼圖就是「原貼圖版」，之後做 MV-Adapter 版與投影版；
+Hunyuan3D-Paint 2.1：只跑貼圖那一段（`STAGE=paint`，沿用上傳的形狀），結果是 PBR 貼圖。
