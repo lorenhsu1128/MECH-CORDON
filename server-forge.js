@@ -1,7 +1,7 @@
 // 模型工坊（docs/model-forge-design.md）的伺服器端：server.js 載入。網頁在 /forge/（tools/forge/web/）。
 // 和機甲設計圖（server-mechsheet.js）共用工作佇列（一次一個、顯示卡輪流）與 WSL 的 ComfyUI；WSL 的腳本在 tools/forge/wsl/。
 // 只在開發模式＋Windows（和機甲設計圖相同的條件）。資料在 forge-data/<id>/（gitignore；MECH_CORDON_FORGE_DIR 可改）。
-// 一個「項目」＝一次工作：kind＝img（圖文生圖）／bench（引擎比較台）／shell（機甲整台 → 外殼）／game（槽位素材化）／retex（重新上貼圖）
+// 一個「項目」＝一次工作：kind＝img（圖文生圖）／bench（引擎比較台）／shell（機甲整台 → 外殼）／game（槽位素材化）／retex（重新上貼圖）／dec（減面）
 // - GET  /api/forge/state：環境、顯示卡、佇列、引擎登記表、項目清單
 // - GET  /api/forge/item?id=：一個項目的請求、輸出、記錄
 // - GET  /api/forge/file?id=&f=[&dl=1]：項目資料夾裡的圖片、GLB、JSON
@@ -52,13 +52,14 @@ const ID_RE = /^fg[a-z0-9]{6,20}$/;
 // 項目資料夾裡可以讀的檔案：最多三層、只有英數與 _ . -、固定的副檔名
 const FILE_RE =
   /^[a-z0-9_-]+(\/[a-z0-9_.-]+){0,3}\.(png|jpg|webp|glb|json|txt|mjs|log)$|^[a-z0-9_.-]+\.(png|jpg|webp|glb|json|txt|mjs|log)$/i;
-const KINDS = ['img', 'bench', 'shell', 'game', 'retex'];
+const KINDS = ['img', 'bench', 'shell', 'game', 'retex', 'dec'];
 const KIND_NAME = {
   img: '圖文生圖',
   bench: '引擎比較',
   shell: '機甲 → 外殼',
   game: '槽位素材',
   retex: '重新上貼圖',
+  dec: '減面',
 };
 const MODES = ['t2i', 'noob', 'edit', 'angle', 'inpaint', 'rmbg', 'up', 'tile'];
 const MODE_NAME = {
@@ -192,7 +193,9 @@ module.exports = function forge({ base, env, readBody, writeAtomic, log, mechshe
     const outs = outputs(id);
     const d = pdir(id);
     let thumb = outs.length ? outs[outs.length - 1].file : null;
-    if (!thumb) for (const f of ['in/i0.png', 'in.png']) if (fs.existsSync(path.join(d, f))) thumb = f;
+    if (!thumb)
+      for (const f of ['in/i0.png', 'in.png', 'dec/orig_color_q.png'])
+        if (fs.existsSync(path.join(d, f))) thumb = f;
     return {
       id,
       kind: m.kind,
@@ -306,6 +309,29 @@ module.exports = function forge({ base, env, readBody, writeAtomic, log, mechshe
     };
   }
 
+  // 減面（tools/forge/wsl/dec.sh）：目標三角形數（最多 6 級）、貼圖邊長、要不要法線貼圖
+  function decReq(b) {
+    const r = b.req || {};
+    const targets = [
+      ...new Set(
+        (Array.isArray(r.targets) ? r.targets : [])
+          .map((x) => Math.round(+x))
+          .filter((x) => x >= 100 && x <= 500000),
+      ),
+    ]
+      .sort((a, c) => c - a)
+      .slice(0, 6);
+    if (!targets.length) return { error: '請輸入目標面數（100～500000）' };
+    return {
+      req: {
+        targets,
+        tex: [1024, 2048, 4096].includes(+r.tex) ? +r.tex : 2048,
+        nrm: r.nrm !== false,
+        kind: clean(r.kind, 20),
+      },
+    };
+  }
+
   // ── 請求 ──
   async function api(req, resp, u, q) {
     const M = req.method;
@@ -355,7 +381,7 @@ module.exports = function forge({ base, env, readBody, writeAtomic, log, mechshe
     if (cmd === 'stop') return json(resp, { ok: S.stopAll() });
     if (cmd === 'new') {
       const kind = KINDS.includes(b.kind) ? b.kind : 'img';
-      const R = kind === 'img' ? imgReq(b) : benchReq(b);
+      const R = kind === 'img' ? imgReq(b) : kind === 'dec' ? decReq(b) : benchReq(b);
       if (R.error) return json(resp, { error: R.error }, 400);
       // 輸入圖：上傳的（PNG data URL）或其他項目的檔案
       const files = [];
@@ -378,6 +404,8 @@ module.exports = function forge({ base, env, readBody, writeAtomic, log, mechshe
       const needIn =
         (kind === 'img' && ['edit', 'angle', 'inpaint', 'rmbg', 'up'].includes(mode)) || kind !== 'img';
       if (needIn && !files.length) return json(resp, { error: '這個模式要輸入圖' }, 400);
+      if (kind === 'dec' && !files.some((x) => x.ext === '.glb'))
+        return json(resp, { error: '減面要一個 GLB' }, 400);
       let mask = null;
       if (kind === 'img' && mode === 'inpaint') {
         mask = pngOf(b.mask);

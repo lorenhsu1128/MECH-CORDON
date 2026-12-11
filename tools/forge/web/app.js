@@ -1,8 +1,9 @@
 // 模型工坊的網頁（docs/model-forge-design.md）：伺服器的 /api/forge（server-forge.js，和機甲設計圖共用佇列）。
-// 上方的分頁：圖文生圖（img.js）／3D 比較台、機甲 → 外殼、槽位素材、重新上貼圖（three.js）。
+// 上方的分頁：圖文生圖（img.js）／3D 比較台、機甲 → 外殼、槽位素材、重新上貼圖（model.js）／減面（dec.js）。
 // 網址的 #：#img、#bench…＝那一頁的「新的」表單；#<項目 id>＝那個項目。每 2 秒讀一次狀態，只重畫有變的區塊。
 import { imgForm, imgView } from './img.js';
 import { benchForm, benchView } from './model.js';
+import { decForm, decView } from './dec.js';
 
 export const $ = (id) => document.getElementById(id);
 export const esc = (s) =>
@@ -21,6 +22,7 @@ export const TABS = [
   ['shell', '機甲 → 外殼'],
   ['game', '槽位素材'],
   ['retex', '重新上貼圖'],
+  ['dec', '減面'],
 ];
 export const S = { st: null, it: null, sig: {}, built: '', timer: 0, tab: 'img', pending: null };
 
@@ -136,6 +138,7 @@ export async function poll(now) {
         S.built = 'new:' + cur;
         S.sig = { hd1: S.sig.hd1, hd2: S.sig.hd2, tabs: S.sig.tabs, list: S.sig.list };
         if (cur === 'img') imgForm($('main'));
+        else if (cur === 'dec') decForm($('main'));
         else benchForm($('main'), cur);
       }
     } else {
@@ -149,6 +152,7 @@ export async function poll(now) {
           renderList();
         }
         if (k === 'img') imgView($('main'), it);
+        else if (k === 'dec') decView($('main'), it);
         else benchView($('main'), it);
       } catch (e) {
         if (S.built !== 'missing') {

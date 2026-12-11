@@ -191,6 +191,60 @@ async function game() {
   });
 }
 
+// 減面：每一級複製輸入的 GLB、四方位的圖、和 dec.sh＋decmetrics.py 一樣的 result.json
+async function dec() {
+  const glbIn = path.join(D, 'in', 'mesh.glb');
+  if (!fs.existsSync(glbIn)) {
+    say({ stage: 'error', msg: '沒有輸入的 GLB' });
+    process.exit(1);
+  }
+  const T = R.targets || [20000];
+  const vw = (k, md) => 'fqsb'.split('').map((v) => `dec/${k}_${md}_${v}.png`);
+  for (const k of ['orig', ...T.map((n) => 'l' + n)])
+    for (const md of ['color', 'clay'])
+      for (const f of vw(k, md)) put(f, png(96, 96, md === 'color' ? [200, 120, 90] : [150, 150, 150]));
+  const levels = [];
+  for (let i = 0; i < T.length; i++) {
+    const n = T[i];
+    say({ stage: 'dec', msg: `減到 ${n} 面（${i + 1}／${T.length}）`, i: i + 1, n: T.length });
+    await sleep(MS);
+    fs.copyFileSync(glbIn, path.join(D, 'dec', `l${n}.glb`));
+    put(`dec/l${n}_col.png`, png(64, 64, [200, 120, 90]));
+    if (R.nrm) put(`dec/l${n}_nrm.png`, png(64, 64, [128, 128, 255]));
+    levels.push({
+      n,
+      tris: Math.round(n * 0.99),
+      glb: `dec/l${n}.glb`,
+      col: `dec/l${n}_col.png`,
+      nrm: R.nrm ? `dec/l${n}_nrm.png` : '',
+      views: vw('l' + n, 'color'),
+      clay: vw('l' + n, 'clay'),
+      tex: R.tex,
+      ss_color: 0.99 - i * 0.02,
+      ss_clay: 0.99 - i * 0.02,
+      cham: 0.12 + i * 0.02,
+      uv: { out: 0, overlap: 0.0001, cover: 0.55 },
+      miss: 0,
+      bytes: fs.statSync(glbIn).size,
+      check: { ok: true, msgs: [] },
+    });
+  }
+  putJson('result.json', {
+    orig: {
+      tris: 300000,
+      bytes: fs.statSync(glbIn).size,
+      views: vw('orig', 'color'),
+      clay: vw('orig', 'clay'),
+    },
+    levels,
+    targets: T,
+    tex: R.tex,
+    nrm: !!R.nrm,
+    sec: 1,
+    t: Date.now(),
+  });
+}
+
 (async () => {
   if (op === 'img') await img();
   else if (op === 'bench' || op === 'retex') await bench();
@@ -202,6 +256,7 @@ async function game() {
     await bench();
     await game();
   } else if (op === 'gamemk') await game();
+  else if (op === 'dec') await dec();
   else {
     say({ stage: 'error', msg: '不認得的工作' });
     process.exit(2);

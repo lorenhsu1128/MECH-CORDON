@@ -351,8 +351,8 @@ export function benchView(el, it) {
     };
   for (const b of el.querySelectorAll('[data-send]'))
     b.onclick = () => {
-      const [to, f] = b.dataset.send.split('|');
-      sendTo(to, { id, f });
+      const [to, f, k] = b.dataset.send.split('|');
+      sendTo(to, { id, f }, to === 'dec' ? { kind: k, name: it.meta.name } : null);
     };
   if (kind === 'shell') bindShell(el, it);
   if (kind === 'game') bindGame(el, it);
@@ -379,7 +379,8 @@ function engCard(it, e, r, pick) {
       <div class="vs">${v.views.map((f) => `<img src="${fileUrl(id, f)}" data-zoom="${esc(f)}" loading="lazy" />`).join('')}</div>
       <div class="sendRow"><button class="small" data-view="${esc(v.glb)}" data-title="${esc(x.name + '・' + VAR_NAME[v.v])}">3D 檢視</button>
       <a class="btn small" href="${fileUrl(id, v.glb, '', true)}">GLB</a>${v.sheet ? `<a class="btn small" href="${fileUrl(id, v.sheet)}" target="_blank">設定表</a>` : ''}
-      ${it.meta.kind === 'bench' ? `<button class="small" data-send="retex|${esc(v.glb)}" title="這個網格換一套貼圖">重新上貼圖</button>` : ''}</div></div>`,
+      ${it.meta.kind === 'bench' ? `<button class="small" data-send="retex|${esc(v.glb)}" title="這個網格換一套貼圖">重新上貼圖</button>` : ''}
+      <button class="small" data-send="dec|${esc(v.glb)}|${esc(it.meta.req.kind || '')}" title="面數太高：減面並重新烘焙貼圖">減面</button></div></div>`,
       )
       .join('')}
     ${r.proj_skip ? `<p class="dim" style="font-size:12px">投影版略過：${esc(r.proj_skip)}</p>` : ''}</div>`;

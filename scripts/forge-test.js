@@ -377,6 +377,48 @@ async function testApi() {
     '重新上貼圖：網格與參考圖都存下',
   );
 
+  // ── 減面 ──
+  r = await api('POST', 'new', {
+    kind: 'dec',
+    req: { targets: [20000] },
+    images: [dataUrl(png(64, 64, [1, 2, 3]))],
+  });
+  check(r.status === 400, '減面沒有 GLB → 400');
+  r = await api('POST', 'new', {
+    kind: 'dec',
+    req: { targets: [5, 900000] },
+    glb: 'data:model/gltf-binary;base64,' + GLB.toString('base64'),
+  });
+  check(r.status === 400, '減面的目標面數超出範圍 → 400');
+  const Dc = await mk({
+    kind: 'dec',
+    req: { targets: [8000, 20000, 8000, 2000], tex: 1024, nrm: true, kind: 'anime' },
+    glb: 'data:model/gltf-binary;base64,' + GLB.toString('base64'),
+  });
+  await until(idle, 30, '減面');
+  it = await item(Dc);
+  check(
+    JSON.stringify(it.meta.req.targets) === '[20000,8000,2000]' && it.meta.req.tex === 1024,
+    '減面的目標去重、由多到少排序',
+  );
+  check(
+    it.result &&
+      it.result.levels.length === 3 &&
+      it.result.levels.every((l) => l.glb && l.check.ok && l.uv && l.views.length === 4),
+    '減面：每一級都有 GLB、四方位的圖、UV 的檢查',
+  );
+  f = await fetch(SRV.url + `api/forge/file?id=${Dc}&f=${it.result.levels[0].glb}`);
+  check(f.ok && Buffer.from(await f.arrayBuffer()).readUInt32LE(0) === 0x46546c67, '讀得到減面的 GLB');
+  check(it.summary.thumb === 'dec/orig_color_q.png', '清單的縮圖是原模型的斜角');
+  const Dc2 = await mk({
+    kind: 'dec',
+    req: { targets: [50000] },
+    srcs: [{ id: E, f: en.trellis2.variants[0].glb }],
+  });
+  await until(idle, 30, '從比較台減面');
+  it = await item(Dc2);
+  check(it.inputs.includes('in/mesh.glb') && it.result.levels.length === 1, '比較台的 GLB 直接送去減面');
+
   // ── 過場插畫 ──
   r = await api('POST', 'cine', { id: A, f: 'out/o2.png', ch: '1', key: 'c1_test' });
   const sc = JSON.parse(fs.readFileSync(path.join(WORK, 'scenes.json'), 'utf8'));
@@ -433,7 +475,7 @@ async function testUi(browser) {
   await page.goto(SRV.url + 'forge/');
   await page.waitForSelector('#tabs button');
   const tabs = await page.$$eval('#tabs button', (b) => b.map((x) => x.textContent));
-  check(tabs.length === 5, `5 個分頁（${tabs.join('、')}）`);
+  check(tabs.length === 6, `6 個分頁（${tabs.join('、')}）`);
   check(/測試模式/.test(await page.textContent('#hdStatus')), '標題列顯示測試模式');
   // 圖文生圖的表單
   await page.click('#tabs button[data-t="img"]');
@@ -487,6 +529,41 @@ async function testUi(browser) {
   await wait(2500);
   await page.screenshot({ path: path.join(SHOTS, 'item-bench.png'), fullPage: true });
   check((await page.$$('.eng')).length >= 1, '比較台的引擎卡片');
+  // 引擎卡片的「減面」→ 減面的表單帶著這個 GLB 與建議的面數
+  await page.click('.eng [data-send^="dec|"]');
+  await page.waitForSelector('#dTargets');
+  const dv = await page.evaluate(() => ({
+    t: document.querySelector('#dTargets').value,
+    note: document.querySelector('#dGlbNote').textContent,
+  }));
+  check(
+    /\d/.test(dv.t) && /來自 fg/.test(dv.note),
+    `減面的表單帶著 GLB（${dv.note}）與建議的面數（${dv.t}）`,
+  );
+  await page.selectOption('#dKind', 'mech');
+  check((await page.inputValue('#dTargets')) === '100000, 50000, 20000', '換種類時換成那一種的建議面數');
+  await page.fill('#dTargets', '3萬, 8000');
+  await page.screenshot({ path: path.join(SHOTS, 'form-dec.png') });
+  await page.click('#dGo');
+  await page.waitForFunction(() => /^#fg/.test(location.hash));
+  await page.waitForSelector('[data-view^="dec/"]', { timeout: 30000 });
+  const lv = await page.$$eval('[data-view^="dec/"]', (b) => b.map((x) => x.dataset.view));
+  check(
+    lv.join() === 'dec/l30000.glb,dec/l8000.glb',
+    `減面的結果：每一級一列（${lv.join('、')}；「3萬」讀成 30000）`,
+  );
+  await wait(800);
+  await page.screenshot({ path: path.join(SHOTS, 'item-dec.png'), fullPage: true });
+  await page.click('[data-view="dec/l8000.glb"]');
+  await page.waitForSelector('#vBox:not([hidden]) canvas', { timeout: 10000 });
+  check(true, '減面的結果可以 3D 檢視');
+  await page.click('#dAgain');
+  await page.waitForSelector('#dTargets');
+  check(
+    (await page.inputValue('#dTargets')) === '30000, 8000' &&
+      /來自 fg.*in\/mesh\.glb/.test(await page.textContent('#dGlbNote')),
+    '「改設定再做一次」帶著同一個模型與上次的面數',
+  );
   // 外殼：送出 → 選另一個版本
   await page.goto(SRV.url + 'forge/#shell');
   await page.waitForSelector('#bGo');
