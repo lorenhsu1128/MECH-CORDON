@@ -251,3 +251,31 @@ A／B 是最直接的收益：**本機的引擎可以取代 Tripo 的那一步**
 | Boss 的 GLB 改用本機產生 | **以後再說**（M1 照做，Boss 要不要用它之後再決定） |
 | 劇情角色的 3D（M5） | **先不用**（不排進分期；M6 LHM 也跟著不做） |
 
+
+---
+
+## 7. 實作紀錄
+
+### 第 1 期（含 1.5、1.8）— 2026-12-11
+
+- `server-forge.js`＋`tools/forge/`（網頁 `web/`、WSL 端 `wsl/`、引擎登記表 `engines.json`、假工作 `fake-job.js`），說明 `tools/forge/README.md`。
+- **和機甲設計圖共用一個工作佇列**：`server-mechsheet.js` 回傳 `shared`（`enqueueExt`、`statusOf`、`jobOf`、`dequeue`、`stopAll`、`state`），
+  工坊的工作是「外部工作」`q.ext`＝{ tool, name, dir, script, args, comfy, fake }；ComfyUI 的開關照工作需不需要（`ext.comfy`）。
+- 機甲設計圖的修正：選了 TRELLIS.2 以外的引擎時第 1 步照樣跑 TRELLIS.2（`job.sh` 讀了 `ENGINE` 卻沒用）；`MS_SHAPE_ONLY=1` 只做形狀與原貼圖版。
+- 圖文生圖八種模式（`wsl/img.py`），放大用 RealESRGAN x4plus（BSD，放在 WSL 的 `ComfyUI/models/upscale_models/`）；
+  專案的預設 `web/presets.json`（外殼機體的參考圖＝`tools/mech-src/*/source.glb` 的正面算繪 `web/refs/`）。
+- 表單的競態：沒有 # 時預設就是圖文生圖，點同一個分頁會重建表單、蓋掉使用者剛選的預設（`app.js` 的 hashchange 只在目標不同時重建）。
+- 測試 `node scripts/forge-test.js`（假工作）；機甲設計圖的 `scripts/mechsheet-test.js` 照樣全過。
+
+### 第 2 期（M1 機甲整台 → 外殼）— 2026-12-11
+
+- `wsl/shell.py`：選定的版本（`pick.json`，沒有時依指標：IoU＋DINO－ΔE/100，同引擎優先投影版）→ 整理成 Tripo 輸出的樣子
+  （單一網格、高 1、腳底 −0.5、xz 置中）→ `cfg.mjs` 草稿＋`preview.png`（正面點雲＋關節線）。
+- **草稿的做法**：對稱面＝左右鏡像的點雲最吻合的 X0；水平切片的連通塊找胯下（中線沒有點的最高一層）；
+  關節高度＝三台手調機型（trooper、heavy2、gunwalker）的平均比例（ankle 0.07、knee 0.23、hip 0.43、wrist 0.47、waist 0.6、elbow 0.63、shoulder 0.72、neck 0.8），
+  胯下量得到時髖往量到的值靠一半；關節的 x 取那一層右側的連通塊中心；肩甲塊歸核心、頭限制在跨過中線那一塊的寬度（偏窄的 15%：寬的那幾層是肩甲連在一起）。
+  「最寬的一層＝肩」「最窄的一層＝脖子」兩個直覺做法實測都錯（肩甲最寬的一層常落在手的高度；頭埋在肩甲之間）。
+- **驗證**（拿 3 台的 Tripo 來源當答案，和手調的 cfg 比）：關節高度的誤差平均 2.1％／3.5％／4.3％（身高＝1），x 平均 1.5～5.8％；
+  草稿可以直接跑完 `scripts/glb-split-mech.mjs`（trooper：9 個區塊、15k 三角形、2 秒）。和手調的差：髖部的裝甲草稿分給大腿（手調分給襠部）、
+  手上的武器照樣黏在手上（手調用 `side: 'L'` 取另一邊的鏡像拿掉）。比較圖 `test-results/forge/shell-draft-vs-hand.png`。
+- 「寫進 tools/mech-src/」：`source.glb`＋`cfg.mjs`（名稱代進草稿）；已經有 `cfg.mjs` 時草稿另存 `cfg.draft.mjs`、不蓋掉手調的。
