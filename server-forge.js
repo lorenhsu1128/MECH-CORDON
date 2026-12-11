@@ -394,7 +394,26 @@ module.exports = function forge({ base, env, readBody, writeAtomic, log, mechshe
         inputs.push(rel);
       });
       if (mask) fs.writeFileSync(path.join(d, 'in', 'mask.png'), mask);
-      const rq = Object.assign(R.req, { inputs }, mask ? { mask: 'in/mask.png' } : {});
+      // 來源是機甲設計圖、而且已經畫好 2D 四面圖：一起帶過來（多視角引擎 trellis2mv 直接用，不再重畫）
+      const ms0 = !files[0] || files[0].buf ? null : (Array.isArray(b.srcs) ? b.srcs : [])[0];
+      let views = false;
+      if (kind !== 'img' && ms0 && ms0.ms) {
+        const V = path.join(path.dirname(files[0].file), 'sheet', 'views_2d');
+        const want = ['front', 'right', 'back', 'left'].flatMap((v) => [v + '.png', v + '_rgba.png']);
+        if (want.every((f) => fs.existsSync(path.join(V, f)) || f === 'front_rgba.png')) {
+          const O = path.join(d, 'in', 'views_2d');
+          fs.mkdirSync(O, { recursive: true });
+          for (const f of want)
+            if (fs.existsSync(path.join(V, f))) fs.copyFileSync(path.join(V, f), path.join(O, f));
+          views = true;
+        }
+      }
+      const rq = Object.assign(
+        R.req,
+        { inputs },
+        mask ? { mask: 'in/mask.png' } : {},
+        views ? { views: 'in/views_2d' } : {},
+      );
       // 其他欄位（槽位的外框、預算、外殼的名稱…）原樣帶著（之後的工作讀）
       if (b.extra && typeof b.extra === 'object')
         rq.extra = JSON.parse(JSON.stringify(b.extra).slice(0, 20000));

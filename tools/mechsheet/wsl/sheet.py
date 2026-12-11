@@ -33,6 +33,9 @@ def crop_white(im):
 
 
 views = [Image.open(os.path.join(vd, k + '.png')).convert('RGB') for k, _ in NAMES]
+# 尺寸不同時（2D 四面圖：正面＝主圖 1104×1472、換視角畫的 880×1184）先縮到同一個高度，
+# 否則用正面的上下範圍裁其他張會裁到圖外（黑色）
+views = [v if v.height == views[0].height else v.resize((max(1, round(v.width * views[0].height / v.height)), views[0].height), Image.LANCZOS) for v in views]
 # 四張共用的上下範圍＝各自範圍的聯集，所以比例一致、腳底對齊
 boxes = [crop_white(v) or (0, 0, v.width, v.height) for v in views]
 top = min(b[1] for b in boxes); bot = max(b[3] for b in boxes)

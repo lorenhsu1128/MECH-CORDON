@@ -164,7 +164,18 @@ export async function poll(now) {
   S.timer = setTimeout(poll, 2000);
   void now;
 }
+// 機甲設計圖交過來（/forge/#bench?ms=<設計圖 id>）：主圖＋已經畫好的 2D 四面圖（伺服器一起帶）進 3D 比較台
+function takeMs() {
+  const m = /^#bench\?ms=(ms[a-z0-9]{6,20})$/.exec(location.hash);
+  if (m) {
+    S.pending = { tab: 'bench', src: { ms: m[1], f: 'main.png' }, kind: 'mech' };
+    history.replaceState(null, '', '#bench');
+    S.built = '';
+  }
+}
+takeMs();
 window.addEventListener('hashchange', () => {
+  takeMs();
   // 沒有 # 時預設就是圖文生圖：點同一個分頁不要重建表單（使用者可能已經在填）
   if (S.built !== 'new:' + (location.hash.slice(1) || 'img')) S.built = '';
   S.sig = {};

@@ -95,7 +95,8 @@ const VER_NOTE = {
 };
 // 3D 形狀的引擎（server-mechsheet.js 的 ENGINES；沒裝的不列）
 const ENGINE_NAMES = {
-  trellis2: 'TRELLIS.2（預設）',
+  trellis2: 'TRELLIS.2',
+  trellis2mv: 'TRELLIS.2 多視角（主圖＋2D 四面圖）',
   hunyuan21: 'Hunyuan3D 2.1',
   step1x3d: 'Step1X-3D',
   stdgen: 'StdGEN（動漫人物）',
@@ -610,7 +611,7 @@ function sheetStatus(p) {
         <div class="bar"><i style="width:${Math.round((done / tot) * 100)}%"></i></div>
         <p class="ok">${esc(j.msg || '')}　已經 ${fmtSec((Date.now() - j.start) / 1000)}（每台大約 3～5 分鐘，其中載入模型約 2 分鐘）</p>`;
     } else if (sh.status === 'done')
-      info = `<p class="ok">完成。${sh.orient && sh.orient.engine ? `<span class="dim">　3D 引擎：${esc(ENGINE_NAMES[sh.orient.engine] || sh.orient.engine)}</span>` : ''}${sh.projSkip ? `<br><span class="dim">投影版略過：${esc(sh.projSkip)}</span>` : ''}</p>${timesTable(sh)}<div class="row">${engineSel(p)}<button class="small" id="sRedo">從頭重新產生</button></div>`;
+      info = `<p class="ok">完成。${sh.orient && sh.orient.engine ? `<span class="dim">　3D 引擎：${esc(ENGINE_NAMES[sh.orient.engine] || sh.orient.engine)}</span>` : ''}${sh.projSkip ? `<br><span class="dim">投影版略過：${esc(sh.projSkip)}</span>` : ''}</p>${timesTable(sh)}<div class="row"><button class="primary" id="sForge" title="把主圖與 2D 四面圖帶到模型工坊的 3D 比較台，用多視角引擎產生模型">交給模型工坊</button>${engineSel(p)}<button class="small" id="sRedo">從頭重新產生</button></div>`;
     else
       info = `<p class="${sh.status === 'incomplete' ? 'dim' : 'bad'}">${
         sh.status === 'partial'
@@ -629,6 +630,8 @@ function sheetStatus(p) {
     rd = $('sRedo');
   const eng = () => ($('sEngine') ? $('sEngine').value : undefined);
   if (go) go.onclick = () => act(() => api('POST', 'sheet', { id, engine: eng() }), '已排進工作');
+  const fg = $('sForge');
+  if (fg) fg.onclick = () => window.open('/forge/#bench?ms=' + encodeURIComponent(id), 'mech-cordon-forge');
   if (rs) rs.onclick = () => act(() => api('POST', 'sheet', { id, resume: true }), '已排進工作');
   if (rd)
     rd.onclick = () => {
@@ -639,9 +642,12 @@ function sheetStatus(p) {
 // 3D 引擎的選單（只列 WSL 裡裝好的：check 的 eng_<引擎>）
 function engineSel(p) {
   const ck = (S.st && S.st.check) || {};
-  const list = Object.keys(ENGINE_NAMES).filter((e) => e === 'trellis2' || ck['eng_' + e]);
+  const list = Object.keys(ENGINE_NAMES).filter(
+    (e) => e === 'trellis2' || e === 'trellis2mv' || ck['eng_' + e],
+  );
   if (list.length < 2) return '';
-  const cur = p.meta.engine || (p.sheet.orient && p.sheet.orient.engine) || 'trellis2';
+  const tk = TY.kinds[p.meta.sheetKind] || TY.kinds[p.meta.kind] || {};
+  const cur = p.meta.engine || (p.sheet.orient && p.sheet.orient.engine) || tk.engine || 'trellis2';
   return `<label class="dim">3D 引擎 <select id="sEngine">${list
     .map((e) => `<option value="${e}"${e === cur ? ' selected' : ''}>${esc(ENGINE_NAMES[e])}</option>`)
     .join('')}</select></label>`;

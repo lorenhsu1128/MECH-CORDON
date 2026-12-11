@@ -33,7 +33,8 @@ const KINDS = [
 const DEF_ENG = {
   anime: ['trellis2', 'step1x3d', 'stdgen', 'charactergen'],
   // 第 0 期：硬表面機甲 TRELLIS.2 有一半壞掉，Step1X-3D 與 Hunyuan3D 2.1 都成形（test-results/forge/phase0-report.md）
-  mech: ['step1x3d', 'hunyuan21', 'trellis2'],
+  // 2026-12-11 多視角實驗：TRELLIS.2 輪流吃主圖＋2D 四面圖最穩（test-results/forge/mv/）
+  mech: ['trellis2mv', 'step1x3d', 'hunyuan21'],
   _: ['trellis2', 'step1x3d', 'hunyuan21'],
 };
 const VAR_NAME = { trellis: '自帶貼圖', mva: 'MV-Adapter', proj: '投影版' };
@@ -78,7 +79,14 @@ export function benchForm(el, tab) {
   S.pending = null;
   const [title, note] = TAB_INFO[tab];
   const ins = [];
-  if (pend && pend.src) ins.push({ src: pend.src, url: fileUrl(pend.src.id, pend.src.f) });
+  if (pend && pend.src)
+    ins.push({
+      src: pend.src,
+      // 機甲設計圖的主圖（{ ms, f }）：從機甲設計圖的 API 讀
+      url: pend.src.ms
+        ? `/api/mechsheet/file?id=${encodeURIComponent(pend.src.ms)}&f=${encodeURIComponent(pend.src.f)}`
+        : fileUrl(pend.src.id, pend.src.f),
+    });
   if (pend && pend.data) ins.push({ data: pend.data, url: pend.data });
   let glb = pend && pend.glb ? pend.glb : null;
   const lib = (pend && pend.lib) || null; // 模型庫交過來的槽位：{ slot, name, size: [x, y, z], budget, cat, ground }

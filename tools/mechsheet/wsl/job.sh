@@ -30,7 +30,15 @@ tlog() { echo "{\"stage\":\"$1\",\"sec\":$(awk "BEGIN{printf \"%.1f\", $(now)-$2
 oj() { python3 -c "import json,sys;print(json.load(open(sys.argv[1])).get(sys.argv[2]) or '')" "$S/orient.json" "$1" 2> /dev/null; }
 ENGINE=$(oj engine); ENGINE=${ENGINE:-trellis2}
 V2D=$(oj v2d)
+# TRELLIS.2 多視角（trellis2mv）吃主圖＋2D 四面圖，所以一定要先畫 2D 四面圖
+[ "$ENGINE" = trellis2mv ] && V2D=1
 
+# 已經有 2D 四面圖（模型工坊從機甲設計圖帶過來）：只合成設定表，不重畫
+if [ "$V2D" = 1 ] && [ ! -f "$S/sheet_2d.png" ] && [ -f "$S/views_2d/back_rgba.png" ] && [ -f "$S/views_2d/front.png" ]; then
+  conda activate mechsheet
+  python "$HERE/sheet.py" "$S/views_2d" "$D/main.png" "$S/sheet_2d.png" "$D/meta.json" "2D" > /dev/null || { say error "合成設定表失敗"; exit 1; }
+  conda deactivate
+fi
 # 0. 2D 四面圖（要 ComfyUI：自己開一個，做完關掉）
 if [ "$V2D" = 1 ] && [ ! -f "$S/sheet_2d.png" ]; then
   t0=$(now)
@@ -48,6 +56,10 @@ if [ "$V2D" = 1 ] && [ ! -f "$S/sheet_2d.png" ]; then
   # 去背後放回白底：清掉換視角畫出來的地面、陰影、雜點（失敗時照用原本的圖）
   say views2d "2D 四面圖：去背"
   V=$S/views_2d
+  # 先留一份去背的 RGBA（*_rgba.png，給 TRELLIS.2 多視角當輸入），再放回白底
+  ( cd "$TRELLIS_DIR" && HF_HUB_OFFLINE=1 gpu "$CONDA/envs/trellis2/bin/python" "$HERE/rmbg.py" \
+      "$V/right.png" "$V/right_rgba.png" "$V/back.png" "$V/back_rgba.png" "$V/left.png" "$V/left_rgba.png" ) > /dev/null 2>&1 \
+    || echo "2D 四面圖的去背（RGBA）失敗"
   ( cd "$TRELLIS_DIR" && HF_HUB_OFFLINE=1 gpu "$CONDA/envs/trellis2/bin/python" "$HERE/rmbg.py" --white       "$V/right.png" "$V/right.png" "$V/back.png" "$V/back.png" "$V/left.png" "$V/left.png" ) > /dev/null 2>&1     || echo "2D 四面圖的去背失敗，用原本的圖"
   conda activate mechsheet
   python "$HERE/sheet.py" "$S/views_2d" "$D/main.png" "$S/sheet_2d.png" "$D/meta.json" "2D" > /dev/null || { say error "合成設定表失敗"; exit 1; }
@@ -67,7 +79,17 @@ sheet() { conda activate mechsheet; python "$HERE/sheet.py" "$1" "$D/main.png" "
 # 1. 3D 形狀（TRELLIS.2 或 orient.json 的 engine；其他引擎由 engines.sh 換成 TRELLIS.2 的座標系，檔名照舊 trellis.glb）
 if [ ! -f "$S/trellis.glb" ]; then
   t0=$(now)
-  if [ "$ENGINE" = trellis2 ]; then
+  V=$S/views_2d
+  if [ "$ENGINE" = trellis2mv ] && [ -f "$V/right_rgba.png" ] && [ -f "$V/back_rgba.png" ] && [ -f "$V/left_rgba.png" ]; then
+    # 多視角：取樣的每一步輪流用主圖與 2D 的右、背、左當條件（trellis_mv.py）；主圖要先去背
+    if [ ! -f "$S/main_rgba.png" ]; then
+      ( cd "$TRELLIS_DIR" && HF_HUB_OFFLINE=1 gpu "$CONDA/envs/trellis2/bin/python" "$HERE/rmbg.py" "$D/main.png" "$S/main_rgba.png" ) \
+        || { say error "去背失敗"; exit 1; }
+    fi
+    ( cd "$TRELLIS_DIR" && HF_HUB_OFFLINE=1 gpu "$CONDA/envs/trellis2/bin/python" "$HERE/trellis_mv.py" "$S/trellis.tmp.glb" \
+        "$S/main_rgba.png" "$V/right_rgba.png" "$V/back_rgba.png" "$V/left_rgba.png" ) \
+      || { say error "TRELLIS.2 多視角失敗"; exit 1; }
+  elif [ "$ENGINE" = trellis2 ] || [ "$ENGINE" = trellis2mv ]; then
     ( cd "$TRELLIS_DIR" && HF_HUB_OFFLINE=1 "$CONDA/envs/trellis2/bin/python" "$HERE/trellis.py" "$D/main.png" "$S/main_rgba.png" "$S/trellis.tmp.glb" ) \
       || { say error "TRELLIS.2 失敗"; exit 1; }
   else
@@ -83,6 +105,8 @@ if [ ! -f "$S/sheet_trellis.png" ]; then
 fi
 # 只要形狀（模型工坊的比較台不要貼圖的版本時：MS_SHAPE_ONLY=1）
 [ "$MS_SHAPE_ONLY" = 1 ] && { say done "形狀完成"; exit 0; }
+# 沒有 UV 的形狀（Hunyuan3D 等只出形狀的引擎）先展 UV，MV-Adapter 與投影貼圖才烘焙得了
+"$CONDA/envs/mva/bin/python" "$HERE/uvfix.py" "$S/trellis.glb" > /dev/null || { say error "展 UV 失敗"; exit 3; }
 # 3. MV-Adapter 依幾何重新上貼圖
 if [ ! -f "$S/mva.glb" ]; then
   t0=$(now)

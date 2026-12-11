@@ -8,6 +8,10 @@
       "view": "front_full",
       "size": [1104, 1472],
       "orient": "front",
+      "v2d": true,
+      "face": 0,
+      "refback": true,
+      "engine": "trellis2mv",
       "vary": "mech",
       "ph": "例如：重裝二足機甲，厚重的多層裝甲，左肩一個大型導彈莢艙，右手格林機槍，橄欖綠與槍灰色，黃色警戒斜紋"
     },

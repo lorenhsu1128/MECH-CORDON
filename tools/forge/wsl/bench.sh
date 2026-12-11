@@ -32,7 +32,13 @@ for E in $ENGS; do
   if [ -f "$O/result.json" ]; then continue; fi
   cp -n "$IN" "$O/main.png"
   echo "{\"name\": \"$E\"}" > "$O/meta.json"
-  [ -f "$O/sheet/orient.json" ] || echo "{\"mode\":\"$MODE\",\"user\":0,\"pitch\":0,\"tex\":\"\",\"v2d\":0,\"unlit\":\"$UNLIT\",\"engine\":\"$E\"}" > "$O/sheet/orient.json"
+  # 2D 四面圖（多視角引擎 trellis2mv 會畫）：機甲關掉膚色的臉朝向檢查、側面同時參考背面
+  FACE=1; RB=0; [ "$KIND" = mech ] && FACE=0 && RB=1
+  [ -f "$O/sheet/orient.json" ] || echo "{\"mode\":\"$MODE\",\"user\":0,\"pitch\":0,\"tex\":\"\",\"v2d\":0,\"unlit\":\"$UNLIT\",\"engine\":\"$E\",\"face\":$FACE,\"refback\":$RB}" > "$O/sheet/orient.json"
+  # 來源是機甲設計圖、已經有 2D 四面圖（伺服器帶進 in/views_2d）：直接用，不重畫
+  if [ "$E" = trellis2mv ] && [ -d "$D/in/views_2d" ] && [ ! -d "$O/sheet/views_2d" ]; then
+    cp -r "$D/in/views_2d" "$O/sheet/views_2d"
+  fi
   echo "{\"state\":\"running\",\"start\":$(date +%s)}" > "$O/status.json"
   say "eng" "$E（$i／$n）" ",\"i\":$i,\"n\":$n"
   # 顯示卡記憶體的高峰：背景每秒取樣

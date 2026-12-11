@@ -195,6 +195,31 @@ async function testApi() {
   });
   check(r.status === 400, '來源的檔案不存在 → 400');
 
+  // ── 機甲設計圖交過來：主圖＋已經畫好的 2D 四面圖一起帶進比較台（多視角引擎 trellis2mv 用） ──
+  {
+    const msd = path.join(WORK, 'ms', 'mstestviews01');
+    fs.mkdirSync(path.join(msd, 'sheet', 'views_2d'), { recursive: true });
+    fs.writeFileSync(path.join(msd, 'main.png'), png(64, 64, [90, 110, 70]));
+    for (const v of ['front', 'right', 'back', 'left'])
+      for (const sfx of v === 'front' ? [''] : ['', '_rgba'])
+        fs.writeFileSync(path.join(msd, 'sheet', 'views_2d', `${v}${sfx}.png`), png(32, 32, [90, 110, 70]));
+    const V = await mk({
+      kind: 'bench',
+      req: { engines: ['trellis2mv'], kind: 'mech' },
+      srcs: [{ ms: 'mstestviews01', f: 'main.png' }],
+    });
+    const vd = path.join(WORK, 'forge', V);
+    const rq = JSON.parse(fs.readFileSync(path.join(vd, 'req.json'), 'utf8'));
+    check(
+      rq.views === 'in/views_2d' &&
+        ['right', 'back', 'left'].every((v) =>
+          fs.existsSync(path.join(vd, 'in', 'views_2d', v + '_rgba.png')),
+        ),
+      '機甲設計圖的主圖 → 比較台一起帶 2D 四面圖（in/views_2d）',
+    );
+    await until(idle, 60, '多視角的比較台');
+  }
+
   // ── 圖文生圖 ──
   const A = await mk({ kind: 'img', req: { mode: 't2i', prompt: '重裝機甲', n: 3, seed: 100 } });
   await until(idle, 30, '文字生圖');

@@ -2,7 +2,11 @@
 # Qwen-Image-Edit 2511＋換視角 LoRA（fal/Qwen-Image-Edit-2511-Multiple-Angles-LoRA）從主圖產生右、背、左三張，
 # 每個視角產生幾張候選，依「白底、身高與主圖一致、配色接近主圖、側面的臉朝對的方向」自動挑一張。ComfyUI 要已經在跑。
 # 用法：python views2d.py <sheet 資料夾>（讀 main_rgba.png，沒有時讀上一層的 main.png；輸出 views_2d/{front,right,back,left}.png 與 cand/）
-#   環境變數 MS_V2D_N＝每個視角的候選數（預設 4）、MS_V2D_K＝LoRA 強度（預設 0.9）
+#   環境變數 MS_V2D_N＝每個視角的候選數（預設 4）、MS_V2D_K＝LoRA 強度（預設 0.9）、
+#   MS_V2D_VIEWS＝要畫的視角（逗號分隔，預設 back,right,left；另有 q34＝右前方 3/4、q34l＝左前方 3/4，給 3D 引擎當輸入）、
+#   MS_V2D_ELEV＝鏡頭高度（LoRA 的用語，預設 eye-level shot；elevated shot＝稍微俯看）、MS_V2D_OUT＝輸出的子資料夾（預設 views_2d）、
+#   MS_V2D_FACE＝側面的臉朝向檢查（1＝開、0＝關；沒給時看 sheet/orient.json 的 face，再沒有＝開）：
+#   用膚色找臉，只適合動漫人物；機甲的米色、沙色裝甲會被當成臉而誤判「朝錯邊」、改用另一側的左右翻轉（左右不對稱的設計會錯）
 import json, os, sys, time
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
@@ -16,14 +20,25 @@ def say(**k):
 
 
 S = os.path.abspath(sys.argv[1])
-OUT = os.path.join(S, 'views_2d')
+OUT = os.path.join(S, os.environ.get('MS_V2D_OUT', 'views_2d'))
 CAND = os.path.join(OUT, 'cand')
 os.makedirs(CAND, exist_ok=True)
 N = int(os.environ.get('MS_V2D_N', '4'))
 K = float(os.environ.get('MS_V2D_K', '0.9'))
+try:
+    _ori = json.load(open(os.path.join(S, 'orient.json'), encoding='utf-8'))
+except Exception:
+    _ori = {}
+FACE = os.environ.get('MS_V2D_FACE', str(_ori.get('face', 1))) not in ('0', 'False', 'false')
 # 這個 LoRA 的「right side view」＝鏡頭轉到觀看者的右邊＝看到人物的左側；設計圖的「右側」＝人物的右側
-VIEWS = [('back', 'back view'), ('right', 'left side view'), ('left', 'right side view')]
-PROMPT = '<sks> {v} eye-level shot wide shot'
+ALL_VIEWS = {'back': 'back view', 'right': 'left side view', 'left': 'right side view',
+             'q34': 'front-left quarter view', 'q34l': 'front-right quarter view'}
+VIEWS = [(k, ALL_VIEWS[k]) for k in os.environ.get('MS_V2D_VIEWS', 'back,right,left').split(',')]
+# MS_V2D_REFBACK＝1（沒給時看 orient.json 的 refback；機甲預設開）：先畫背面，左右側同時參考正面與背面（Qwen-Image-Edit 可以吃多張圖；前後的零件比較對得上）
+REFBACK = os.environ.get('MS_V2D_REFBACK', str(_ori.get('refback', 0))) in ('1', 'True', 'true')
+if REFBACK and 'back' in [k for k, _ in VIEWS]:
+    VIEWS.sort(key=lambda kv: kv[0] != 'back')
+PROMPT = '<sks> {v} ' +os.environ.get('MS_V2D_ELEV', 'eye-level shot') + ' wide shot'
 
 
 def on_white(im):
@@ -93,7 +108,7 @@ def facing(a, m):
 
 
 # 側面的臉應該朝的方向：右側（人物的右側）＝臉朝畫面右邊
-WANT = {'right': 1, 'left': -1, 'back': 0}
+WANT = {'right': 1, 'left': -1, 'back': 0, 'q34': 0, 'q34l': 0}
 
 
 def score(st, ref, key):
@@ -101,7 +116,7 @@ def score(st, ref, key):
     hsim = 1 - min(1, abs(st['height'] - ref['height']) / max(0.05, ref['height']))
     csim = float(np.minimum(st['hist'], ref['hist']).sum())  # 直方圖交集 0～1
     f = st['face'] * WANT[key]
-    wrong = WANT[key] != 0 and f < -0.03
+    wrong = FACE and WANT[key] != 0 and f < -0.03
     return (round(2.0 * csim + 1.0 * hsim - 6.0 * st['edge'] - (3.0 if wrong else 0) - (1.5 if st['touch'] else 0), 4), round(csim, 3), round(hsim, 3),
             round(st['edge'], 4), round(st['face'], 3), wrong)
 
@@ -124,8 +139,11 @@ for key, v in VIEWS:
     best = None
     for s in range(N):
         i += 1
-        say(stage='views2d', msg=f'2D 四面圖：{ {"back": "背面", "right": "右側", "left": "左側"}[key] }（{s + 1}／{N}）', i=i, n=total)
-        g = qwen_edit([name], PROMPT.format(v=v), seed=101 + s * 17, light=True, prefix='v2d', loras=[(L_ANGLES, K)])
+        say(stage='views2d', msg=f'2D 四面圖：{ {"back": "背面", "right": "右側", "left": "左側", "q34": "右前方 3/4", "q34l": "左前方 3/4"}[key] }（{s + 1}／{N}）', i=i, n=total)
+        ims = [name]
+        if REFBACK and key in ('right', 'left') and 'back' in pick:
+            ims = [name, back_name]  # 側面同時看正面與已經挑好的背面（前後一致）
+        g = qwen_edit(ims, PROMPT.format(v=v), seed=101 + s * 17, light=True, prefix='v2d', loras=[(L_ANGLES, K)])
         files, dt, pk = run(g, CAND, f'{key}_{s}')
         if not files:
             continue
@@ -137,13 +155,15 @@ for key, v in VIEWS:
     if best:
         Image.open(best[1]).convert('RGB').save(os.path.join(OUT, key + '.png'))
         pick[key] = dict(file=os.path.basename(best[1]), score=best[0], wrong=best[0][5])
+        if key == 'back' and REFBACK:
+            back_name = put_input(os.path.join(OUT, 'back.png'), f'ms_v2d_back_{os.path.basename(os.path.dirname(S))}.png')
 # 側面都朝錯邊：用另一側（朝對的）左右翻轉代替（細節的左右會相反，比朝錯邊好）
 for a, b in [('left', 'right'), ('right', 'left')]:
     if a in pick and pick[a]['wrong'] and b in pick and not pick[b]['wrong']:
         Image.open(os.path.join(OUT, b + '.png')).transpose(Image.FLIP_LEFT_RIGHT).save(os.path.join(OUT, a + '.png'))
         pick[a]['mirror'] = b
         print('V2D', a, '朝錯邊，改用', b, '的翻轉', flush=True)
-json.dump(dict(pick=pick, n=N, k=K, sec=round(time.time() - t0, 1)), open(os.path.join(OUT, 'pick.json'), 'w'), ensure_ascii=False, indent=1)
+json.dump(dict(pick=pick, n=N, k=K, face=FACE, elev=PROMPT, sec=round(time.time() - t0, 1)), open(os.path.join(OUT, 'pick.json'), 'w'), ensure_ascii=False, indent=1)
 missing = [k for k, _ in VIEWS if k not in pick]
 if missing:
     raise SystemExit('2D 四面圖沒有產生：' + ','.join(missing))

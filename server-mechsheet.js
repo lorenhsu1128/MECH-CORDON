@@ -40,8 +40,8 @@ try {
   ).kinds;
 } catch (e) {}
 const KINDS = Object.keys(TYPES);
-// 3D 形狀的引擎（wsl/engines.sh；trellis2＝預設的 TRELLIS.2）。實際裝了哪些由 check.sh 回報（check 的 eng_<引擎>）
-const ENGINES = ['trellis2', 'hunyuan21', 'step1x3d', 'stdgen', 'charactergen'];
+// 3D 形狀的引擎（wsl/engines.sh；trellis2＝預設的 TRELLIS.2、trellis2mv＝TRELLIS.2 輪流吃主圖＋2D 四面圖，job.sh 自己處理）。實際裝了哪些由 check.sh 回報（check 的 eng_<引擎>）
+const ENGINES = ['trellis2', 'trellis2mv', 'hunyuan21', 'step1x3d', 'stdgen', 'charactergen'];
 const subOf = (kind, sub) => {
   const subs = TYPES[kind].subs;
   if (!subs) return '';
@@ -470,6 +470,9 @@ module.exports = function mechsheet({ base, env, readBody, writeAtomic, log }) {
             tex: TYPES[k].tex || '',
             // 動漫人物：2D 四面圖（換視角）＋算繪平塗；3D 形狀的引擎（types.json 的 engine，網頁可以換）
             v2d: TYPES[k].v2d ? 1 : 0,
+            // 2D 四面圖的側面臉朝向檢查（膚色，只適合人物；機甲關掉）、側面同時參考背面
+            face: TYPES[k].face === 0 ? 0 : 1,
+            refback: TYPES[k].refback ? 1 : 0,
             unlit: TYPES[k].unlit || '',
             engine: ENGINES.includes(m.engine) ? m.engine : TYPES[k].engine || 'trellis2',
           }),

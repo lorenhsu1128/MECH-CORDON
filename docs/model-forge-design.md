@@ -335,3 +335,27 @@ A／B 是最直接的收益：**本機的引擎可以取代 Tripo 的那一步**
   - Hunyuan3D-Paint 2.1（`hunyuan21`）：只跑貼圖那一段（`STAGE=paint`，沿用上傳的形狀；它的包裝腳本會讀形狀那一段的紀錄，先放一份空的）。
 - 實測（trooper 的 Tripo 外殼＋它自己的正面算繪）：MV-Adapter 173 秒、19 GB，ΔE 12.9（投影版 11.4）、外觀相似 0.94；
   Hunyuan3D-Paint 103 秒、27 GB，ΔE 19.2（顏色偏亮，和第 0 期一樣）。重新上貼圖的預設維持 MV-Adapter。
+
+### 第 5 期（多視角：機甲設計圖 → 模型工坊）— 2026-12-11
+
+使用者的問題：比較台的機甲為什麼是正面圖、引擎能不能吃四個方向的圖；理想的生產流程＝機甲設計圖產生設計圖（主圖＋一致的 2D 四面圖）→ 交給模型工坊產生模型。
+實驗與腳本在 `test-results/forge/mv/`（gitignore），標準答案＝bench 的 3 台機甲（trooper、heavy2、gunwalker）的原始 GLB，
+指標＝和標準答案的 Chamfer 距離（身高正規化、搜尋偏航角，`chamfer_yaw.py`）。
+
+- **真的 3/4 斜角比正面準**：單圖引擎都變好（Step1X-3D 約減半）；引擎輸出一律是標準方向，不用手動轉回來。
+  **LoRA 從主圖畫的 3/4 斜角不穩**（trooper 0.039，真的 3/4 是 0.018），所以不做「單圖引擎改吃畫出來的斜角」。
+- **多視角的上限很高、瓶頸在 2D 四面圖的一致性**：Hunyuan3D-2mv（`tools/forge/wsl/h2mv.py`，權重在 `~/mechsheet/engines/hunyuan21/weights/tencent/Hunyuan3D-2mv`，
+  用 2.1 的程式碼）吃標準答案的四面圖 0.012～0.014（最好），吃工具畫的 2D 四面圖只剩 0.019～0.032（和單圖的 3/4 差不多），只吃正面最差。
+- **TRELLIS.2 多視角**（`tools/mechsheet/wsl/trellis_mv.py`：照第一代的 multi-image「stochastic」，條件一次算 N 張、取樣的每一步輪流用一張；
+  不改 TRELLIS.2 的原始碼，只換流程模型實例的 `forward`）：吃 2D 四面圖 0.017～0.024（只吃正面 0.020～0.038），gunwalker 不再散開、
+  背面的零件對得上 2D 背面圖，而且自帶貼圖 → **機甲的預設引擎**（`trellis2mv`）。
+- 2D 四面圖的參數掃描：同一組設定換種子本身就跳 ±0.003～0.006；LoRA 強度 0.7／0.9／1.0 分不出來；
+  側面同時參考背面（`refback`）小幅改善；膚色的臉朝向檢查在米色、沙色機甲會誤判（把左右不對稱的設計鏡像），機甲關掉（`face: 0`）。
+  只給正＋背很差（heavy2 0.040），正＋左右接近四張。
+- **主圖不是正面時 2D 四面圖會畫錯**（換視角 LoRA 把斜角當正面，畫出來的右、背、左都還是斜的）：多視角一定要從機甲設計圖的正面主圖開始。
+- 實作：
+  - 機甲設計圖：`types.json` 的機甲 `v2d`＋`face: 0`＋`refback`＋`engine: trellis2mv`（伺服器寫進 `orient.json`）；`job.sh` 的 `trellis2mv`
+    一定先畫 2D 四面圖，去背時另存 `*_rgba.png` 給 TRELLIS.2；結果頁的「交給模型工坊」開 `/forge/#bench?ms=<id>`。
+  - 模型工坊：引擎登記表加 `trellis2mv`（機甲的預設勾選改成 TRELLIS.2 多視角＋Step1X-3D＋Hunyuan3D 2.1）；比較台的來源是機甲設計圖的主圖時，
+    伺服器把它的 `sheet/views_2d` 一起帶進 `in/views_2d`（`req.views`），`bench.sh` 複製給 `trellis2mv`，`job.sh` 看到已有的 2D 四面圖就不重畫。
+  - 只出形狀的引擎（Hunyuan3D 等）沒有 UV：`job.sh` 在上貼圖前跑 `wsl/uvfix.py`（xatlas 展 UV＋灰色底圖；MV-Adapter 自己的 UVAtlas 不吃非流形網格）。

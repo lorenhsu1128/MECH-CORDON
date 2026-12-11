@@ -1,6 +1,6 @@
 {
   "_": "模型工坊的引擎登記表（docs/model-forge-design.md 第 3.1 節）：can＝能做什麼（shape 形狀／texture 自帶貼圖／paint_mesh 替現成網格上貼圖／pbr／apose 正規化姿勢／layers 分層／rig 骨架），vram＝顯示卡記憶體的高峰（GB，實測），sec＝一張的秒數（實測），release＝ok／restricted／research（使用者決定：都可以放進遊戲，只標示）；install＝WSL 的 ~/mechsheet/engines/<id>/run.sh（trellis2 包裝的是 tools/mechsheet/wsl/trellis.py）",
-  "order": ["trellis2", "step1x3d", "hunyuan21", "stdgen", "charactergen", "anigs", "mva"],
+  "order": ["trellis2", "trellis2mv", "step1x3d", "hunyuan21", "stdgen", "charactergen", "anigs", "mva"],
   "engines": {
     "trellis2": {
       "name": "TRELLIS.2",
@@ -11,6 +11,16 @@
       "release": "ok",
       "good": "道具、載具、武器很穩；動漫人物配投影版最好。第 0 期：硬表面機甲 4 台有 2 台壞掉（heavy2 糊成一團、gunwalker 散開）",
       "kinds": ["mech", "beast", "anime", "weapon", "vehicle", "gear", "free"]
+    },
+    "trellis2mv": {
+      "name": "TRELLIS.2 多視角（主圖＋2D 四面圖）",
+      "can": ["shape", "texture"],
+      "vram": 26,
+      "sec": 250,
+      "license": "MIT",
+      "release": "ok",
+      "good": "2026-12-11 多視角實驗：TRELLIS.2 取樣時輪流吃主圖與 2D 的右、背、左（trellis_mv.py，照第一代的 multi-image）。2D 四面圖由機甲設計圖帶來或自己畫（Qwen-Image-Edit＋換視角 LoRA，多約 2 分鐘）。3 台機甲的形狀誤差 0.017～0.024（只吃正面 0.020～0.038），gunwalker 不再散開；背面對得上 2D 背面圖",
+      "kinds": ["mech", "beast", "weapon", "vehicle", "gear", "free"]
     },
     "step1x3d": {
       "name": "Step1X-3D",
