@@ -88,7 +88,7 @@ const groundText = (y) =>
 
 export class Inspector {
   // store：GlbStore；onFile(entry, file)／onRemove(entry)：由模型庫處理儲存與格子更新
-  constructor({ store, onClose, onFile, onRemove, onJoints, onError, onEdit, onPaint }) {
+  constructor({ store, onClose, onFile, onRemove, onJoints, onError, onEdit, onPaint, onForge }) {
     this.store = store;
     this.onClose = onClose;
     this.onFile = onFile;
@@ -96,6 +96,7 @@ export class Inspector {
     this.onError = onError;
     this.onEdit = onEdit;
     this.onPaint = onPaint;
+    this.onForge = onForge;
     this.canvas = $('insGl');
     this.renderer = makeRenderer(this.canvas, true);
     manualShadows(this.renderer); // 陰影每格只畫一次（SSAO 的法線不再觸發）
@@ -288,6 +289,8 @@ export class Inspector {
     $('insTemplate').onclick = () => this.downloadTemplate();
     $('insEdit').onclick = () => this.onEdit && this.onEdit(this.entry.id);
     $('insPaint').onclick = () => this.onPaint && this.onPaint(this.entry);
+    $('insForge').hidden = !window.MECH_CORDON_SERVER || !this.onForge;
+    $('insForge').onclick = () => this.onForge && this.onForge(this.entry, this.forgeInfo());
   }
   markButtons() {
     for (const b of $('insAnims').querySelectorAll('button'))
@@ -633,6 +636,7 @@ export class Inspector {
     const glb = src.kind === 'glb';
     $('insLoad').disabled = $('insEdit').disabled = !!e.noGlb;
     $('insDownload').disabled = $('insPaint').disabled = !glb || !!src.fallback;
+    $('insForge').disabled = !!e.noGlb;
     $('insRemove').disabled = !(glb && src.origin === 'browser' && !src.fallback);
     $('insGlbHint').textContent = e.noGlb
       ? e.cat === 'mech'
@@ -773,6 +777,53 @@ export class Inspector {
     } else if (this.opts.post && this.composer) this.composer.render(dt);
     else this.renderer.render(this.scene, this.camera);
     this.updateLabels();
+  }
+  // 模型工坊的草稿：目前畫面的截圖（同一個工作階段裡畫完立刻讀，不需要 preserveDrawingBuffer）與遊戲尺寸
+  forgeInfo() {
+    let ref = '';
+    // 只畫這個模型（藏起並排的參考、格線、尺標、人形、標籤），白底
+    const keep = this.main && this.main.pivot;
+    const hid = [];
+    for (const o of this.scene.children)
+      if (o !== keep && !o.isLight && o.visible) {
+        o.visible = false;
+        hid.push(o);
+      }
+    if (keep)
+      keep.traverse((o) => {
+        if (
+          o !== keep &&
+          o.visible &&
+          (o.renderOrder >= 20 || o.isSprite || o.isLine || (o.userData && o.userData.helper))
+        ) {
+          o.visible = false;
+          hid.push(o);
+        }
+      });
+    const bg = this.scene.background;
+    this.scene.background = new THREE.Color(0xffffff);
+    // 鏡頭：和檢視窗預設相同的斜角，把模型填滿畫面
+    const cam = new THREE.PerspectiveCamera(
+      35,
+      this.canvas.width / Math.max(1, this.canvas.height),
+      0.01,
+      2000,
+    );
+    if (this.main && this.main.size) {
+      const t = fitCamera(cam, this.main.size, cam.aspect, 1.0);
+      cam.position.add(keep.position);
+      cam.lookAt(t.add(keep.position));
+    }
+    try {
+      this.renderer.render(this.scene, cam);
+      ref = this.canvas.toDataURL('image/png');
+    } catch (e) {
+      // 讀不到畫面：工坊那邊再放圖
+    }
+    this.scene.background = bg;
+    for (const o of hid) o.visible = true;
+    const sz = this.main && this.main.size;
+    return { ref, size: sz ? { x: sz.x, y: sz.y, z: sz.z } : null };
   }
   updateLabels() {
     const w = this.w,

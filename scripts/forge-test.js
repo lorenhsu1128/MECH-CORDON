@@ -474,6 +474,51 @@ async function testUi(browser) {
   await ctx.close();
 }
 
+async function testLibrary(browser) {
+  console.log('模型庫 → 工坊 → 存回槽位');
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  const page = await ctx.newPage();
+  const errs = [];
+  page.on('pageerror', (e) => errs.push(e.message));
+  await page.goto(SRV.url + 'models#prop/barrier');
+  await page.waitForSelector('#insForge:not([hidden])', { timeout: 60000 });
+  check(true, '伺服器網址的檢視窗有「用 AI 產生」');
+  const [fp] = await Promise.all([ctx.waitForEvent('page'), page.click('#insForge')]);
+  fp.on('pageerror', (e) => errs.push('工坊：' + e.message));
+  await fp.waitForFunction(
+    () => {
+      const s = document.querySelector('#bSlot');
+      return s && s.value === 'prop/barrier';
+    },
+    null,
+    { timeout: 20000 },
+  );
+  const f = await fp.evaluate(() => ({
+    size: document.querySelector('#bSize').value,
+    budget: document.querySelector('#bBudget').value,
+    img: !!document.querySelector('#bIns img'),
+    tint: document.querySelector('#bTint').value,
+  }));
+  check(
+    /\d.*×.*\d.*×.*\d/.test(f.size) && f.budget === 'prop' && f.img && f.tint === 'keep',
+    `工坊帶入槽位、尺寸（${f.size}）、預算、草稿截圖`,
+  );
+  await fp.screenshot({ path: path.join(SHOTS, 'form-game-lib.png') });
+  await fp.click('#bGo');
+  await fp.waitForSelector('#gSave:not([disabled])', { timeout: 30000 });
+  await fp.screenshot({ path: path.join(SHOTS, 'item-game.png'), fullPage: true });
+  await fp.click('#gSave');
+  await fp.waitForFunction(() => /模型庫已存好/.test(document.querySelector('#toast').textContent), null, {
+    timeout: 15000,
+  });
+  check(true, '存回模型庫的槽位（模型庫回覆已存好）');
+  await page
+    .waitForFunction(() => /模型工坊/.test(document.body.innerText), null, { timeout: 5000 })
+    .catch(() => {});
+  check(!errs.length, `沒有頁面錯誤${errs.length ? '：' + errs.slice(0, 3).join(' | ') : ''}`);
+  await ctx.close();
+}
+
 async function testTitle(browser) {
   console.log('遊戲標題的入口');
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
@@ -501,6 +546,7 @@ async function testTitle(browser) {
   try {
     if (ONLY !== 'ui') await testApi();
     if (ONLY !== 'api') await testUi(browser);
+    if (ONLY !== 'api') await testLibrary(browser);
     if (ONLY !== 'api') await testTitle(browser);
   } catch (e) {
     check(false, '例外：' + (e.stack || e.message).split('\n').slice(0, 3).join(' '));

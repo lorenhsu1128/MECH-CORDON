@@ -113,7 +113,7 @@ export async function imgForm(el) {
   const ins = [];
   if (pend && pend.src) for (const s of [].concat(pend.src)) ins.push({ src: s, url: fileUrl(s.id, s.f) });
   let mask = null; // 局部重畫的遮罩畫布
-  el.innerHTML = `<div class="panel form">
+  el.innerHTML = `<div class="panel form flow">
     <div class="row"><h2 style="margin:0">圖文生圖</h2><span class="dim">文字、圖片 → 圖；做好的圖可以送到改圖、3D、設計圖、過場插畫</span></div>
     <div class="preset"><b>專案的預設</b><select id="fPreset"><option value="">（不用）</option>${PRESETS.list
       .map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`)

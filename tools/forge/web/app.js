@@ -165,7 +165,8 @@ export async function poll(now) {
   void now;
 }
 window.addEventListener('hashchange', () => {
-  S.built = '';
+  // 沒有 # 時預設就是圖文生圖：點同一個分頁不要重建表單（使用者可能已經在填）
+  if (S.built !== 'new:' + (location.hash.slice(1) || 'img')) S.built = '';
   S.sig = {};
   if (S.viewer) S.viewer.dispose();
   S.viewer = null;

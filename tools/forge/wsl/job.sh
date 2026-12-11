@@ -18,7 +18,10 @@ case "$op" in
     python "$FG/img.py" "$D" || { say error "產圖失敗"; exit 1; } ;;
   bench | retex)
     bash "$FG/bench.sh" "$op" "$D" ;;
-  shell | game)
+  shell)
+    bash "$FG/bench.sh" "$op" "$D" ;;
+  game)
+    bash "$FG/redraw.sh" "$D" || exit 1
     bash "$FG/bench.sh" "$op" "$D" ;;
   shellmk)
     "$CONDA/envs/mva/bin/python" "$FG/shell.py" "$D" || { say error "外殼的整理失敗"; exit 1; } ;;

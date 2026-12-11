@@ -6,6 +6,7 @@
   flex-wrap: wrap;
 }
 .form .grid2 {
+  grid-column: 1 / -1;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
   gap: 8px 14px;
@@ -217,4 +218,42 @@ table.mt td.n {
 .kindTag {
   font-size: 11px;
   color: var(--blue);
+}
+.ins > button {
+  align-self: flex-end;
+}
+#bIns .drop {
+  width: auto;
+  min-width: 150px;
+}
+.form > .full {
+  grid-column: 1 / -1;
+}
+/* 圖文生圖的表單是一欄往下排（不是「標題｜欄位」兩欄） */
+.form.flow {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.form.flow > label,
+.form.flow label {
+  padding-top: 0;
+}
+.form.flow .ins .drop {
+  width: 150px;
+}
+input[type='number'] {
+  background: #0d141b;
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 6px 8px;
+  font: inherit;
+}
+.form.flow .grid2 {
+  width: 100%;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+}
+[hidden] {
+  display: none !important;
 }

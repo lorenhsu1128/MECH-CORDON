@@ -58,9 +58,11 @@ const BUDGETS = [
   ['prop', '地圖物件（2000）', 2000],
   ['small', '小物件（500）', 500],
   ['weapon', '武器（2000）', 2000],
+  ['piece', '四肢的一節（2500）', 2500],
   ['part', '機甲區塊（4000）', 4000],
   ['vehicle', '載具（8000）', 8000],
   ['mech', '整台機甲（25000）', 25000],
+  ['boss', 'Boss（40000）', 40000],
 ];
 const engInfo = (e) => (S.st.engines.engines || {})[e] || { name: e };
 const licTag = (e) => {
@@ -104,13 +106,13 @@ export function benchForm(el, tab) {
     </div>
     ${
       tab === 'game'
-        ? `<label><input type="checkbox" id="bRedraw" checked /> 先把草稿重畫成精細版（Qwen-Image-Edit，保留剪影與比例）</label>
-      <input type="text" id="bRedrawP" value="redraw this as a highly detailed, realistic sci-fi game asset with clean panels and materials, keep the exact same silhouette, proportions and camera angle, plain white background" />`
+        ? `<label>重畫草稿</label><div><label style="display:block;margin-bottom:4px"><input type="checkbox" id="bRedraw" checked /> 先把草稿重畫成精細版（Qwen-Image-Edit，保留剪影與比例）</label>
+      <input type="text" id="bRedrawP" style="width:100%" value="redraw this as a highly detailed, realistic sci-fi game asset with clean panels and materials, keep the exact same silhouette, proportions and camera angle, plain white background" /></div>`
         : ''
     }
     <label>${tab === 'retex' ? '貼圖的引擎' : '3D 引擎'}（依序跑，一次一個）</label><div class="engPick" id="bEngs"></div>
-    ${tab === 'retex' ? '' : `<label><input type="checkbox" id="bProj" ${tab === 'game' ? '' : 'checked'} /> 也做 MV-Adapter 與投影版的貼圖（每個引擎多約 2 分鐘；投影版只有正面的主圖）</label>`}
-    <div class="row"><button id="bGo" class="primary">開始</button><span class="dim" id="bEst"></span></div></div>`;
+    ${tab === 'retex' ? '' : `<label class="full"><input type="checkbox" id="bProj" ${tab === 'game' ? '' : 'checked'} /> 也做 MV-Adapter 與投影版的貼圖（每個引擎多約 2 分鐘；投影版只有正面的主圖）</label>`}
+    <div class="row full"><button id="bGo" class="primary">開始</button><span class="dim" id="bEst"></span></div></div>`;
   const q = (id) => el.querySelector('#' + id);
   if (q('bKind')) q('bKind').value = kind;
   if (q('bMode'))
@@ -433,7 +435,7 @@ function gameResult(it, pick) {
         <tr><td>貼圖</td><td class="n">${esc(R.tex || '—')}</td></tr>
         <tr><td>材質</td><td class="n">${esc(R.mats || '—')}</td></tr>
         <tr><td>檔案</td><td class="n">${R.bytes ? (R.bytes / 1024).toFixed(0) + ' KB' : '—'}</td></tr>
-        <tr><td>規格</td><td class="n ${chk.ok === false ? 'bad' : 'ok'}">${chk.ok === false ? esc(chk.msg || '不符合') : '符合'}</td></tr>
+        <tr><td>規格</td><td class="n ${chk.ok === false ? 'bad' : 'ok'}">${chk.ok === false ? esc((chk.msgs || []).join('；') || chk.msg || '不符合') : '符合'}</td></tr>
       </table>
       <div class="sendRow" style="margin-top:8px"><button class="small" data-view="${esc(R.glb)}" data-title="遊戲用的 GLB">3D 檢視</button>
         <a class="btn small" href="${fileUrl(id, R.glb, '', true)}">game.glb</a>

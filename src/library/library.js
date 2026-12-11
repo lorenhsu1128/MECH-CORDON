@@ -14,6 +14,7 @@ import { VfxEditor } from './vfx.js';
 import { GroundBrowser } from './ground.js';
 import { SetMenu } from './model-sets.js';
 import { PaintLink } from './paint-link.js';
+import { ForgeLink } from './forge-link.js';
 import { SERVER_SET, setScoped } from '../render/local-models.js';
 
 const $ = (id) => document.getElementById(id);
@@ -72,6 +73,7 @@ function refreshRelated(id) {
 // （伺服器預設組涵蓋所有分類：切換到它或從它切走時全部重建）
 let lastSet = null;
 let paint = null;
+let forge = null;
 function onSetSwitch() {
   const all = store.isServer() || lastSet === SERVER_SET;
   lastSet = store.cur;
@@ -276,6 +278,7 @@ async function main() {
     },
     onEdit: (id) => openEditor(id),
     onPaint: (entry) => paint.open(entry),
+    onForge: (entry, info) => forge.open(entry, info),
     // 匯入機甲：新增或改了模型組（切換到它）→ 和模型組選單的切換相同
     onSets: (msg) => setMenu.changed(msg),
     onClose: () => {
@@ -357,6 +360,16 @@ async function main() {
   if (/[?&]test\b/.test(location.search)) window.__ground = ground;
   // 貼圖繪製：存回時和拖曳替換一樣更新格子與檢視窗
   paint = new PaintLink({
+    store,
+    toast,
+    onSaved: async (entry) => {
+      refreshRelated(entry.id);
+      if (inspector.open_ && inspector.entry === entry) await inspector.rebuild();
+      applyFilter();
+    },
+  });
+  // 模型工坊：存回時同上
+  forge = new ForgeLink({
     store,
     toast,
     onSaved: async (entry) => {
