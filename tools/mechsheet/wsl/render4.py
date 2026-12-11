@@ -18,6 +18,19 @@ meshes = [o for o in bpy.context.scene.objects if o.type == 'MESH']
 if not meshes:
     raise SystemExit('GLB 裡沒有網格')
 
+# 只有頂點色、沒有材質的網格（StdGEN 這類以頂點色上色的引擎）：補一個以頂點色當底色的材質，否則算出來一片白
+for o in meshes:
+    if o.data.materials or not o.data.color_attributes:
+        continue
+    vm = bpy.data.materials.new('vcol_' + o.name)
+    vm.use_nodes = True
+    vb = next(n for n in vm.node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
+    ca = vm.node_tree.nodes.new('ShaderNodeVertexColor')
+    ca.layer_name = o.data.color_attributes[0].name
+    vm.node_tree.links.new(ca.outputs['Color'], vb.inputs['Base Color'])
+    vb.inputs['Roughness'].default_value = 1.0
+    o.data.materials.append(vm)
+
 # 金屬度歸零：TRELLIS.2 常把整個物體判成金屬（金屬度貼圖接近 1，動漫人物也是），金屬不吸收漫射光，
 # 底色又偏暗，白底算繪出來整台發黑（MV-Adapter 版的 metallicFactor 本來就是 0）。設計圖要看的是顏色與造型，所以一律當非金屬
 if os.environ.get('MS_KEEP_METAL') != '1':
