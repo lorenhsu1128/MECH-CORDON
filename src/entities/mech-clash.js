@@ -31,7 +31,8 @@ Object.assign(MechEntity.prototype, {
   // 近戰打到 t 的那一刻（updateMelee，房主／單機）：t 也正在對我出刀＝拼刀
   clashTry(t) {
     const g = this.game;
-    if (!this.flairOn || !this.flairOn() || g.pvp || g.tut || this.clash || t.clash) return false;
+    if (!this.flairOn || !this.flairOn() || g.pvp || (g.tut && !g.tut.L.flair) || this.clash || t.clash)
+      return false;
     const P = this.pilotEnt() ? this : t.pilotEnt() ? t : null;
     const E = P === this ? t : this;
     if (!P || P.pilotEnt() === E.pilotEnt() || !this.clashOk(E)) return false;
@@ -193,7 +194,14 @@ Object.assign(MechEntity.prototype, {
   // 處決的長按（meleeHeld）：依位置挑情境處決；回傳 true＝做了
   sxTry(slot, tg) {
     const g = this.game;
-    if (g.tut || !this.flairOn || !this.flairOn() || !this.kickOk || !this.kickOk() || !this.model.arms)
+    if (
+      (g.tut && !g.tut.L.flair) ||
+      !this.flairOn ||
+      !this.flairOn() ||
+      !this.kickOk ||
+      !this.kickOk() ||
+      !this.model.arms
+    )
       return false;
     const k = this.sxKind(tg);
     if (!k) return false;
@@ -205,6 +213,7 @@ Object.assign(MechEntity.prototype, {
       dk = this.dk;
     // 空中：自己在目標上方
     if (!this.grounded && this.pos.y - tg.pos.y > 1.5 * dk) return 'air';
+    if (!this.grounded && this.sxAirY != null && this.sxAirY - tg.pos.y > 1.5 * dk) return 'air'; // 開始長按時在上方
     const dx = tg.pos.x - this.pos.x,
       dz = tg.pos.z - this.pos.z,
       L = Math.hypot(dx, dz) || 1;

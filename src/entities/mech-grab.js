@@ -54,7 +54,14 @@ Object.assign(MechEntity.prototype, {
   // 長按近戰（meleeHeld）：按著方向鍵而且抓得起來＝抓；回傳 true＝抓了（不處決）
   grabTry(slot, tg) {
     const g = this.game;
-    if (g.tut || !this.flairOn || !this.flairOn() || !this.grabDirHeld() || !this.grabOk(tg)) return false;
+    if (
+      (g.tut && !g.tut.L.flair) ||
+      !this.flairOn ||
+      !this.flairOn() ||
+      !this.grabDirHeld() ||
+      !this.grabOk(tg)
+    )
+      return false;
     if (!this.kickOk || !this.kickOk() || !this.model.arms) return false;
     this.grabStart(slot, tg);
     return true;

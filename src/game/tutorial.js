@@ -32,6 +32,7 @@ import {
   tagName,
 } from '../data/tutorial.js';
 import { RT_PRIZES, RT_PRIZE_COAM, RT_WEAPONS, R_LESSONS } from '../data/tutorial-ranged.js';
+import { X_LESSONS } from '../data/tutorial-flair.js';
 import { SY } from '../data/style-meter.js';
 import { MechEntity } from '../entities/mech-entity.js';
 import { MeleeAnim } from '../render/melee-anim.js';
@@ -44,8 +45,14 @@ const SWAP2 = (w) => (w === 'w_claw' ? 'w_blade' : 'w_claw'); // 左右手交替
 const wName = (id) => (id === 'w_none' ? '空手（拳擊）' : (partById('arm', id) || {}).name || id);
 const DIRS = { f: '上', s: '左右', b: '下' };
 const ranged = (L) => !!(L && L.course === 'r');
-const listOf = (L) => (ranged(L) ? R_LESSONS : LESSONS);
-const lessonById = (id) => LESSONS.find((L) => L.id === id) || R_LESSONS.find((L) => L.id === id) || null;
+const listOf = (L) => (ranged(L) ? R_LESSONS : L && L.course === 'x' ? X_LESSONS : LESSONS);
+const lessonById = (id) =>
+  LESSONS.find((L) => L.id === id) ||
+  R_LESSONS.find((L) => L.id === id) ||
+  X_LESSONS.find((L) => L.id === id) ||
+  null;
+// 課程的名稱：近戰／遠程／動作（data/tutorial-flair.js）
+const courseName = (L) => (ranged(L) ? '遠程' : L && L.course === 'x' ? '動作' : '近戰');
 const partName = (id) => (partById('arm', id) || partById('back', id) || {}).name || id;
 
 Object.assign(Game.prototype, {
@@ -68,7 +75,11 @@ Object.assign(Game.prototype, {
   },
   // ---------- 模擬器畫面的「近戰訓練課程」 ----------
   tutMenuHtml() {
-    return this.tutMenuList('近戰訓練課程', LESSONS) + this.tutMenuList('遠程訓練課程', R_LESSONS);
+    return (
+      this.tutMenuList('近戰訓練課程', LESSONS) +
+      this.tutMenuList('遠程訓練課程', R_LESSONS) +
+      this.tutMenuList('動作訓練課程', X_LESSONS)
+    );
   },
   tutMenuList(title, list) {
     let h = `<h3>${title}</h3><div class="tutList">`;
@@ -186,7 +197,7 @@ Object.assign(Game.prototype, {
     this.scaleDmg = 1;
     document.getElementById('bossBar').style.display = 'none';
     const no = listOf(L).indexOf(L) + 1;
-    this.levelName = `${ranged(L) ? '遠程' : '近戰'}訓練　第 ${no} 課`;
+    this.levelName = `${courseName(L)}訓練　第 ${no} 課`;
     this.tutRingMake();
     this.state = 'play';
     this.showScreen('');
@@ -218,6 +229,7 @@ Object.assign(Game.prototype, {
   // clearMission 呼叫：模型與畫面
   tutClear() {
     this.tutVirt = null;
+    this.tutWallsClear();
     this.tutRRestore(); // 遠程訓練暫時換掉的設定（蓄力射擊的方式）
     this.tutDevRelease();
     if (this.tutRing) {
@@ -295,12 +307,40 @@ Object.assign(Game.prototype, {
       this.tutSpawnPlayer(asm);
     }
     this.tutSpawnDummy(step);
+    this.tutWalls(step);
     this.tutReset();
     if (step.goal && step.goal[0] && step.goal[0].quiz) this.tutQuizNew();
     if (step.goal && step.goal[0] && step.goal[0].exam)
       T.exam = { t: step.goal[0].exam, kinds: new Set(), style: !!step.goal[0].style, best: -1 };
     if (step.say && !sk) this.commSay('instructor', step.say);
     this.tutPanelRender(true);
+  },
+  // 動作訓練（data/tutorial-flair.js）的牆：換練習時拆掉上一步的、蓋這一步的（玩家在原點、假人在 −Z）
+  tutWalls(step) {
+    this.tutWallsClear();
+    if (!step.walls || !this.world) return;
+    const T = this.tut;
+    const before = new Set(this.tWalls || []);
+    for (const w of step.walls) {
+      const y = this.world.terrainHeight(w.x * DS, w.z * DS);
+      this.addTempWall(new THREE.Vector3(w.x * DS, y, w.z * DS), {
+        kind: 'rock',
+        w: w.w * DS,
+        h: w.h * DS,
+        d: w.d * DS,
+        yaw: w.yaw || 0,
+        hp: 1e9,
+        life: 1e6,
+      });
+    }
+    T.walls = (this.tWalls || []).filter((W) => !before.has(W));
+    for (const W of T.walls) if (W.grp) W.grp.scale.y = 1; // 不播升起的動畫（一開始就在）
+  },
+  tutWallsClear() {
+    const T = this.tut;
+    if (!T || !T.walls) return;
+    for (const W of T.walls) this.tempWallRemove(W, false);
+    T.walls = null;
   },
   tutWDef() {
     return this.player ? this.player.weapons.rarm.def : FIST_DEF;
@@ -374,7 +414,23 @@ Object.assign(Game.prototype, {
     p.en = T.noEnFill ? p.enMax * T.step.setup.en : p.enMax;
     p.yaw = p.aimYaw = 0;
     p.qbT = p.abT = 0;
+    p.kick = null;
+    p.grab = null;
+    p.thrown = null;
+    p.clash = null;
+    p.sxe = null;
+    p.plunge = null;
+    p.vault = null;
+    const su = T.step.setup || {};
+    if (su.pStag) {
+      p.staggerT = su.pStag; // 受身的練習：一開始就失衡（data/tutorial-flair.js）
+      T.pStagT = 0;
+    }
     if (e && !e.dead) {
+      e.grabbedBy = null;
+      e.thrown = null;
+      e.clash = null;
+      e.noPush = false;
       const d = this.tutDummyDist(D);
       e.pos.set(0, W.terrainHeight(0, -d), -d);
       e.vel.set(0, 0, 0);
@@ -443,6 +499,13 @@ Object.assign(Game.prototype, {
       T.inR = dist <= R;
       if (T.inR && T.phase === 'try') this.tutGoal('near', {});
     } else if (this.tutRing) this.tutRing.visible = false;
+    if (step.setup && step.setup.pStag && (T.phase === 'try' || T.phase === 'demo') && !(p.staggerT > 0)) {
+      T.pStagT = (T.pStagT || 0) + dt;
+      if (T.pStagT > 1.2 && !(T.resetIn > 0)) {
+        T.pStagT = 0;
+        p.staggerT = step.setup.pStag;
+      }
+    }
     if (T.msgT > 0) T.msgT -= dt;
     if (T.resetIn > 0 && (T.resetIn -= dt) <= 0) {
       if (T.phase === 'try' && !p.melee.active) this.tutReset();
@@ -543,6 +606,7 @@ Object.assign(Game.prototype, {
       d[K.down] = z > t;
       d[K.up] = z < -t;
       for (const k of ['fireR', 'fireL', 'jump', 'ab']) d[K[k]] = on(k);
+      d[K.kick] = V.kick === 1;
       d[K.qb] = V.qb === 1; // 鍵盤的 QB 按下一次（player.js 用掉就清掉）
       this.padActive = false;
       this.touchActive = false;
@@ -550,6 +614,7 @@ Object.assign(Game.prototype, {
       this.padMove = new THREE.Vector3(x, 0, z);
       const P = this.padmap;
       for (const k of ['fireR', 'fireL', 'qb', 'jump', 'ab']) d[P[k]] = on(k);
+      this.padKick = V.kick === 1; // B＋A 同時按（input.js 的 padChord）
       this.padActive = true;
       this.touchActive = false;
     } else if (dev === 'touch') {
@@ -557,6 +622,7 @@ Object.assign(Game.prototype, {
       this.touchMove.set(x, 0, z);
       d['Touch_attack'] = on('fireR') || on('fireL'); // 觸控只有一顆攻擊鍵
       d['Touch_jump'] = on('jump');
+      d['Touch_kick'] = V.kick === 1;
       d['Touch_qbHold'] = on('ab'); // 按住 QB 鍵 0.4 秒＝突擊推進
       if (V.qb === 1) this.qbPulse = 2; // 點一下 QB 鍵
     }
@@ -569,7 +635,9 @@ Object.assign(Game.prototype, {
       d[this.keymap[k]] = false;
       d[this.padmap[k]] = false;
     }
-    for (const k of ['Touch_attack', 'Touch_jump', 'Touch_qbHold', 'Touch_ab']) d[k] = false;
+    for (const k of ['Touch_attack', 'Touch_jump', 'Touch_qbHold', 'Touch_ab', 'Touch_kick']) d[k] = false;
+    d[this.keymap.kick] = false;
+    this.padKick = false;
     if (this.padMove) this.padMove.set(0, 0, 0);
     if (this.touchMove) this.touchMove.set(0, 0, 0);
   },
@@ -579,7 +647,7 @@ Object.assign(Game.prototype, {
       p = this.player,
       e = T.dummy;
     // 前一格按下的鍵放開（press＝一格）
-    for (const k of ['fireR', 'fireL', 'qb'])
+    for (const k of ['fireR', 'fireL', 'qb', 'kick'])
       if (V[k] === 1) V[k] = 2;
       else if (V[k] === 2) V[k] = false;
     V.wish.set(0, 0, 0);
@@ -661,6 +729,12 @@ Object.assign(Game.prototype, {
           pqb: tl && tl.k === 'melee' && tl.t <= (tl.so || 0) + 0.04, // 假人提早 so 秒出刀（tutTele）
           shield: p.shieldHitT > 0,
           apex: !!(p.rbApex && p.rbApex()),
+          pUk: p.staggerT > 0 && p.staggerT < 0.7,
+          high: !p.grounded && p.pos.y - this.world.groundAt(p.pos.x, p.pos.z, p.pos.y) > 4.6 * p.dk,
+          wallNear: !p.grounded && !!(p.wallNormal && p.wallNormal(this.world)),
+          above: !!e && !e.dead && p.pos.y - e.pos.y > 1.7 * p.dk,
+          clashT: !!e && !e.dead && e.melee.active && e.melee.t < 0.1, // 假人剛開始揮刀
+          clash: !!p.clash,
           counter: false,
         }[c];
         // 遠程訓練的條件（tutorial-ranged.js）
@@ -694,8 +768,26 @@ Object.assign(Game.prototype, {
         V.wish.copy(this.tutDirVec(a[1] || 's'));
         return next();
       case 'jump':
-        S.hold = { k: 'jump', t: a[1], w: 'f', async: true };
+        S.hold = { k: 'jump', t: a[1], w: a[2] === undefined ? 'f' : a[2] || null, async: true };
         return next();
+      // 動作訓練（data/tutorial-flair.js）
+      case 'kick':
+        if (V.kick) return;
+        V.kick = 1;
+        return next();
+      case 'holdDir':
+        if (this.tutTouchWait()) return;
+        S.hold = { k: 'fireR', t: a[2], w: a[1], async: false };
+        return next();
+      case 'mash': {
+        S.mashT = (S.mashT || 0) + dt;
+        if (S.mashT >= a[1] || (S.mashT > 0.3 && !p.clash)) {
+          S.mashT = 0;
+          return next();
+        }
+        if (!V.fireR && Math.floor(S.mashT * 20) % 2 === 0) V.fireR = 1; // 每秒約 10 下
+        return;
+      }
       case 'ab': {
         // 按住突擊推進 a[1] 秒後往下（之後的 press 在推進中，推進再多按 0.35 秒）；
         // 觸控按住 QB 鍵 0.4 秒才推進，之後的 press 還要等攻擊鍵變成斬擊，所以按久一點
@@ -994,7 +1086,7 @@ Object.assign(Game.prototype, {
     const armor = !!(D.tele || D.swing > 0); // 出招中不會被硬直打斷（才練得到彈刀）
     if (armor) e.hitStunT = 0;
     const busy = e.staggerT > 0 || e.hitStunT > 0 || (e.melee.active && !armor);
-    if (!e.melee.active) e.yaw = e.aimYaw = Math.atan2(-dx, -dz);
+    if (!e.melee.active && !D.noTurn) e.yaw = e.aimYaw = Math.atan2(-dx, -dz);
     if (D.cd > 0) D.cd -= dt;
     const pm = p.melee.active;
     D.idleT = pm ? 0 : D.idleT + dt;
@@ -1090,9 +1182,10 @@ Object.assign(Game.prototype, {
     D.tele = { k, t: TELE, T: TELE, so };
     D.cd = 99;
     // 「!」出現後按近戰＝彈刀、按 QB＝完美迴避（MechEntity.atkCue；畫面在這裡畫）
-    e.atkCue(this.player, TELE, k === 'melee' ? meleeMove(e.weapons.rarm.def, 0).dur + 0.15 : 0.55 + 1.2, {
-      quiet: true,
-    });
+    if (!D.noCue)
+      e.atkCue(this.player, TELE, k === 'melee' ? meleeMove(e.weapons.rarm.def, 0).dur + 0.15 : 0.55 + 1.2, {
+        quiet: true,
+      });
     const c = e.center();
     this.fx.flash(c, 1.4, 0xff4030, 0.2);
     if (k === 'shot') this.fx.warnLine(e.center(), this.player.center(), TELE, 0xff4030, 0.08);
@@ -1161,7 +1254,7 @@ Object.assign(Game.prototype, {
     const i = list.indexOf(L);
     const $ = (id) => document.getElementById(id);
     this.state = 'tutdone';
-    let h = `<h2>${R ? '遠程' : '近戰'}訓練　第 ${i + 1} 課　${escHtml(L.n)}　完成</h2>`;
+    let h = `<h2>${courseName(L)}訓練　第 ${i + 1} 課　${escHtml(L.n)}　完成</h2>`;
     if (T.wid) h += `<p>武器：${escHtml(wName(T.wid))}</p>`;
     if (L.final && T.stars) h += `<p class="tutStars">${'★'.repeat(T.stars)}${'☆'.repeat(3 - T.stars)}</p>`;
     if (reward) h += `<p>獎勵：${reward}</p>`;
@@ -1243,9 +1336,11 @@ Object.assign(Game.prototype, {
         qb: 'QB 鍵',
         jump: '跳躍鍵',
         ab: 'QB 鍵（按住）',
+        kick: '踢鍵',
       };
       return `<kbd>${t[act] || act}</kbd>`;
     }
+    if (act === 'kick' && pad) return '<kbd>B＋A 同時按</kbd>';
     const name =
       {
         melee: 'fireR',
@@ -1279,7 +1374,9 @@ Object.assign(Game.prototype, {
   tutText(s) {
     const d = this.tutWDef();
     return s
-      .replace(/\[(melee2|melee|shot|fire2|fire|lock|qb|jump|ab|move|f|s|b)\]/g, (m, k) => this.tutKey(k))
+      .replace(/\[(melee2|melee|shot|fire2|fire|lock|qb|jump|ab|kick|move|f|s|b)\]/g, (m, k) =>
+        this.tutKey(k),
+      )
       .replace(/\{w\}/g, escHtml(wName(this.tut.wid || '')))
       .replace(/\{(\w+)\}/g, (m, t) => `<b class="mv">${escHtml((d.combo && tagName(d, t)) || t)}</b>`);
   },

@@ -1141,6 +1141,7 @@ async function testFlair(browser) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
   const page = await ctx.newPage();
   watch(page, 'flair');
+  await seededRandom(page); // 展示的方向與地形每次一樣
   await page.goto('file:///' + HTML.replace(/\\/g, '/') + '?test');
   await waitVisible(page, 'title');
   await titleTool(page, '#btnStyleLab');
@@ -1207,7 +1208,32 @@ async function testFlair(browser) {
     {
       const o = (out.roll = { seg: go('翻滾') });
       const p = g.player;
-      o.hit = window.__pump(2, () => p.model.an && p.model.an.roll) >= 0;
+      o.hit =
+        window.__pump(2, () => {
+          const tr = (o.tr = o.tr || []);
+          if (Math.round(D.t * 60) % 6 === 0 && D.t < 1.2)
+            tr.push(
+              [
+                D.t,
+                (p.pos.y - g.world.groundAt(p.pos.x, p.pos.z, p.pos.y)) / p.dk,
+                p.vel.y / p.dk,
+                p.qbT,
+                D.rq ? 1 : 0,
+                p.grounded ? 1 : 0,
+              ].map((x) => +x.toFixed(2)),
+            );
+          if (p.grounded && !o.land && D.t > 0.4)
+            o.land = [
+              D.t,
+              p.qbT,
+              Math.hypot(p.vel.x, p.vel.z) / p.stats.speed,
+              !!p.evQ,
+              p.fla && p.fla.rollT,
+              p.en / p.enMax,
+              p.landV,
+            ].map((x) => (typeof x === 'number' ? +x.toFixed(2) : x));
+          return p.model.an && p.model.an.roll;
+        }) >= 0;
       window.__pump(0.2);
       o.mid = p.model.an.flip;
       o.rot = Math.abs(p.model.lift.rotation.x) + Math.abs(p.model.lift.rotation.z);
@@ -1458,7 +1484,7 @@ async function testFlair(browser) {
   }
   check(
     r.roll.seg && r.roll.hit && r.roll.mid < 1 && r.roll.rot > 0.5,
-    `翻滾：QB 中落地整台翻（進度 ${r.roll.mid.toFixed(2)}、轉了 ${r.roll.rot.toFixed(2)} rad）`,
+    `翻滾：QB 中落地整台翻（進度 ${r.roll.mid}、轉了 ${r.roll.rot} rad、落地 ${JSON.stringify(r.roll.land)} ${JSON.stringify(r.roll.tr)}）`,
   );
   check(r.roll.done && r.roll.rot1 < 0.5, `翻滾：翻完站好（${r.roll.rot1.toFixed(2)} rad）`);
   check(r.skid.seg && r.skid.hit && !r.skid.roll && r.skid.done, '接滑行：高速落地用滑停的姿勢、結束後放開');
@@ -1802,7 +1828,7 @@ async function testFlair(browser) {
     );
     check(
       fwd.aim && fwd.xRx.includes('blow') && fwd.eRx.includes('launch'),
-      '投擲：往那個方向的敵人丟，撞到的被打飛',
+      `投擲：往那個方向的敵人丟，撞到的被打飛（${JSON.stringify({ aim: fwd.aim, x: fwd.xRx, e: fwd.eRx })}）`,
     );
     check(back.thr === 1 && back.aim && back.xRx.includes('blow'), '抓取：往後摔（甩一圈丟到背後的敵人）');
     check(wall.thr === 1 && wall.slam, '抓取：往牆丟＝撞牆的硬直');
@@ -36905,6 +36931,144 @@ const tutRunTxt = (r) =>
     .map((s) => `${s.id} ${s.sk ? '跳過' : s.t < 0 ? '✗(' + s.prog + ' ' + s.ph + ')' : s.t + 's'}`)
     .join('、');
 
+// 動作訓練課程（data/tutorial-flair.js）：4 課自動跑完（虛擬輸入＋鍵盤、手把、觸控真正的輸入）、獎勵、開放順序、依裝置的說明
+async function testFlairTut(browser, base) {
+  console.log('動作訓練課程：踢擊與受身、地形、抓取與情境處決、拼刀 4 課自動跑完、三種裝置、獎勵與開放順序');
+  const { ctx, page } = await newPage(browser, 'flair-tut');
+  await seededRandom(page);
+  await page.goto(base + '?test');
+  await waitVisible(page, 'title');
+  const menu = await page.evaluate(() => {
+    const g = window.__game;
+    g.save.coam = 0;
+    g.writeSave();
+    g.openHub();
+    g.openSim();
+    return [...document.querySelectorAll('#simList .tutItem[data-tut^="X"]')].map((x) => x.disabled);
+  });
+  check(
+    menu.length === 4 && !menu[0] && menu.slice(1).every((x) => x),
+    '模擬器多一區「動作訓練課程」4 課，照順序開放（' + menu.map((x) => (x ? '鎖' : '開')).join('') + '）',
+  );
+  await page.click('#simList .tutItem[data-tut="X1"]');
+  const pick = (await page.$$eval('.tutWep', (l) => l.map((b) => b.dataset.w))).length;
+  check(pick === 5, `選課後列出 5 把近戰武器（${pick}）`);
+  await freezeLoop(page);
+  if (process.env.TUT_ONLY) {
+    await page.evaluate(() => {
+      const g = window.__game;
+      window.__tr = [];
+      const ev = g.tutEv.bind(g);
+      g.tutEv = (k, o = {}) => {
+        const T = g.tut;
+        if (T && !['press', 'mv'].includes(k))
+          window.__tr.push(
+            `${T.clock.toFixed(2)} ${T.step.id}/${T.phase} ${k} dy${((g.player.pos.y - (T.dummy ? T.dummy.pos.y : 0)) / g.player.dk).toFixed(1)} gr${g.player.grounded ? 1 : 0} ${JSON.stringify(Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v !== 'object')))}`,
+          );
+        return ev(k, o);
+      };
+      const sc = g.tutScriptTick.bind(g);
+      let last = '';
+      g.tutScriptTick = (dt) => {
+        const r = sc(dt);
+        const S = g.tut && g.tut.scr;
+        const p = g.player,
+          e = g.tut && g.tut.dummy;
+        const k = S ? S.i + ':' + JSON.stringify(S.list[S.i]) : '-';
+        if (k !== last) {
+          last = k;
+          window.__tr.push(
+            `${g.tut.clock.toFixed(2)}   scr ${k} gr${p.grounded ? 1 : 0} y${(p.pos.y / p.dk).toFixed(1)} d${e && !e.dead ? (Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) / p.dk).toFixed(1) : '-'} stag${p.staggerT.toFixed(2)} est${e ? e.staggerT.toFixed(1) : '-'}`,
+          );
+        }
+        return r;
+      };
+    });
+    const [lid, w, dev] = process.env.TUT_ONLY.split(':');
+    const r = await tutRun(page, lid, w || 'w_blade', dev);
+    console.log(tutRunTxt(r));
+    console.log((await page.evaluate(() => window.__tr)).join('\n'));
+    await ctx.close();
+    return;
+  }
+  const W = ['w_blade', 'w_claw', 'w_none', 'w_saber'];
+  const res = [];
+  for (let i = 0; i < 4; i++) {
+    const lid = 'X' + (i + 1);
+    const r = await tutRun(page, lid, W[i]);
+    res.push(r);
+    const ok = r.state === 'tutdone' && r.out.every((s) => s.t >= 0);
+    check(ok, `動作訓練第 ${i + 1} 課（${W[i]}）自動跑完：${tutRunTxt(r)}`);
+    await page.evaluate(() => {
+      const g = window.__game;
+      g.tutAuto = false;
+      if (g.state === 'tutdone') g.tutExit();
+    });
+  }
+  check(res[3].coam === 12000, `四課第一次完成各給 SP 3,000（合計 ${res[3].coam}）`);
+  const done = await page.evaluate(() => {
+    const g = window.__game;
+    g.openSim();
+    return [...document.querySelectorAll('#simList .tutItem[data-tut^="X"]')].map((x) =>
+      x.classList.contains('done'),
+    );
+  });
+  check(done.every(Boolean), '模擬器的四課都打勾');
+  // 三種裝置真正的輸入（踢擊鍵：鍵盤 B、手把 B＋A、觸控「踢」；長按、連按）
+  for (const dev of ['kb', 'pad', 'touch']) {
+    await page.evaluate((dev) => {
+      const g = window.__game;
+      g.ctrl.touch = dev === 'touch' ? 'on' : 'off';
+      document.body.classList.toggle('touchDev', dev === 'touch');
+      g.padActive = dev === 'pad';
+    }, dev);
+    const r1 = await tutRun(page, 'X1', 'w_blade', dev);
+    const txt = await page.evaluate(() => document.getElementById('tutPanel').textContent);
+    check(
+      r1.state === 'tutdone' && r1.out.every((s) => s.t >= 0),
+      `${dev}：第 1 課（踢擊、受身）照裝置的輸入跑完：${tutRunTxt(r1)}`,
+    );
+    await page.evaluate(() => {
+      const g = window.__game;
+      g.tutAuto = false;
+      if (g.state === 'tutdone') g.tutExit();
+    });
+    const r3 = await tutRun(page, 'X3', 'w_blade', dev);
+    check(
+      r3.state === 'tutdone' && r3.out.every((s) => s.t >= 0),
+      `${dev}：第 3 課（抓取、情境處決）照裝置的輸入跑完：${tutRunTxt(r3)}`,
+    );
+    await page.evaluate(() => {
+      const g = window.__game;
+      g.tutAuto = false;
+      if (g.state === 'tutdone') g.tutExit();
+    });
+    void txt;
+  }
+  // 說明文字的踢擊鍵依裝置
+  const keys = await page.evaluate(() => {
+    const g = window.__game;
+    const o = {};
+    g.tutAuto = false;
+    g.tutNoDemo = true;
+    g.tutStart('X1', 'w_blade');
+    for (const dev of ['kb', 'pad', 'touch']) {
+      g.ctrl.touch = dev === 'touch' ? 'on' : 'off';
+      document.body.classList.toggle('touchDev', dev === 'touch');
+      g.padActive = dev === 'pad';
+      g.touchActive = dev === 'touch';
+      o[dev] = g.tutText('[kick]').replace(/<[^>]+>/g, '');
+    }
+    g.tutExit();
+    return o;
+  });
+  check(
+    keys.kb === 'B' && /B＋A/.test(keys.pad) && keys.touch === '踢鍵',
+    `踢擊鍵的說明依裝置（${keys.kb}／${keys.pad}／${keys.touch}）`,
+  );
+  await ctx.close();
+}
+
 // 近戰訓練的三種操作方式：以鍵盤滑鼠／手把／觸控真正的輸入（按鍵、手把的按鈕與搖桿、觸控的按鈕與搖桿）自動跑 8 課，
 // 按鍵對應、觸控攻擊鍵依距離切換射擊與斬擊、觸控 QB 鍵長按變突擊推進都照實際的流程；說明文字依裝置
 async function testMeleeTutDev(browser, base, dev) {
@@ -42969,6 +43133,7 @@ const STEPS = [
   ['testRangedStyle', (c) => testRangedStyle(c.browser, c.base)],
   ['testMeleeTut', (c) => testMeleeTut(c.browser, c.base)],
   ['testRangedTut', (c) => testRangedTut(c.browser, c.base)],
+  ['testFlairTut', (c) => testFlairTut(c.browser, c.base)],
   // 遠程訓練的三種操作方式各自跑 7 課
   ...['kb', 'pad', 'touch'].map((d) => [
     'testRangedTutDev:' + d,

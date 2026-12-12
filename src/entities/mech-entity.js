@@ -1768,6 +1768,8 @@ export class MechEntity {
     const k = slot === 'rarm' ? 'mHoldR' : 'mHoldL';
     if (!held) return void (this[k] = 0);
     const t0 = this[k] || 0;
+    // 開始長按的那一格在空中：記下離地高度（空中出招會把機體拉回目標的高度，踩踏處決看開始時的，mech-clash.js 的 sxKind）
+    if (t0 === 0) this.sxAirY = this.grounded ? null : this.pos.y;
     this[k] = t0 + dt;
     if (!allow || t0 >= EXEC_HOLD || this[k] < EXEC_HOLD || !this.pilotEnt() || !this.canAct()) return;
     const d = this.weapons[slot] && this.weapons[slot].def;

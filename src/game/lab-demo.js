@@ -208,6 +208,9 @@ const drop = (g, h) => {
   p.pos.y += h * p.dk;
   p.grounded = false;
   p.vel.y = 0;
+  p.riseDur = 0; // 前一段留下的跳躍上升曲線（riseTick 會繼續往上推）
+  p.jumpT = 0;
+  p.hoverMode = 0;
 };
 // 機型的個性：待機 → 走 → 跑 → 停
 const persona = (D, t, dt, g) => g.labDemoMove(dt, 0, t < 1.6 ? 0 : t < 3.2 ? 0.45 : t < 5 ? 1 : 0);
@@ -543,9 +546,45 @@ const DEMO_SEGS = [
     d: 3.6,
     s: 'QB／突擊推進中落地：往移動的方向縮成一團翻一圈再起身',
     run: (D, t, dt, g) => {
-      if (at(D, t, 0.05) && g.player.fla) g.player.fla.rollT = 99; // 翻滾的冷卻清掉（重看這一段也會翻）
+      if (t < 0.3) {
+        const p = g.player; // 重看這一段也會翻：冷卻、前一段留下的動作佇列清掉、EN 補滿（fla 第一次動作才建立）
+        if (p.fla) p.fla.rollT = 99;
+        p.evQ = null;
+        p.en = p.enMax;
+        p.qbCdT = 0;
+      }
+      // 往前方最平的方向跑（沙丘的邊緣：QB 衝過去地面突然變低，落地的時間就對不上）
+      if (at(D, t, 0.02)) {
+        const W = g.world,
+          k = g.player.dk;
+        let best = D.B,
+          bv = 1e9;
+        for (let q = 0; q < 4; q++) {
+          const b = D.B + (q * Math.PI) / 2;
+          let lo = 1e9,
+            hi = -1e9;
+          for (let r = 0; r <= 26; r += 2) {
+            const y = W.groundAt(D.C.x - Math.sin(b) * r * k, D.C.z - Math.cos(b) * r * k, 1e4);
+            lo = Math.min(lo, y);
+            hi = Math.max(hi, y);
+          }
+          if (hi - lo < bv) ((bv = hi - lo), (best = b));
+        }
+        D.B = best;
+        g.player.yaw = g.player.aimYaw = best;
+      }
       if (at(D, t, 0.25)) drop(g, 5);
-      g.labDemoMove(dt, 0, t > 0.15 && t < 1.3 ? 1 : 0, { face: true, qb: at(D, t, 0.62), far: 130 });
+      // 快落地時才按 QB（地面的高低依方向而不同，落地的時間不固定）
+      const p = g.player;
+      if (t < 0.3) D.rq = false;
+      const qb =
+        !D.rq &&
+        t > 0.3 &&
+        !p.grounded &&
+        p.vel.y < 0 &&
+        (p.pos.y - g.world.groundAt(p.pos.x, p.pos.z, p.pos.y)) / -p.vel.y < 0.08; // 0.08 秒內落地
+      if (qb) D.rq = true;
+      g.labDemoMove(dt, 0, t > 0.15 && t < 1.6 ? 1 : 0, { face: true, qb, far: 130 });
     },
   },
   {
@@ -1219,6 +1258,27 @@ Object.assign(Game.prototype, {
     p.melee.active = false;
     p.staggerT = 0;
     p.downed = false;
+    // 前一段留下的情境動作（docs/mech-flair-design.md）：被踢飛、抓著、拼刀、處決、落下攻擊、翻越、排著的閃避動作
+    for (const k of [
+      'kick',
+      'grab',
+      'thrown',
+      'grabbedBy',
+      'clash',
+      'sxe',
+      'plunge',
+      'vault',
+      'evQ',
+      'react',
+      'slide',
+    ])
+      p[k] = null;
+    p.hitStunT = 0;
+    p.noPush = false;
+    p.en = p.enMax;
+    p.riseDur = 0;
+    p.jumpT = 0;
+    p.hoverMode = 0;
     p.vel.set(0, 0, 0);
     p.pos.copy(D.C);
     p.pos.y = this.world.terrainHeight(D.C.x, D.C.z);
