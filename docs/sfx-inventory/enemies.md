@@ -1025,12 +1025,12 @@
 | 鍵 | 事件 | 目前的聲音 | 觸發處 | 長度 | 變化 | 提示詞 |
 |---|---|---|---|---|---|---|
 | `mv2_hit` | 招式的近身打擊命中（蹴擊、踏擊、衝撞、輪流突擊、迴旋掃擊、跳撲） | `foe_rammer_hit` | entities/mech-moves2.js 的 mv2Strike | 1.0 | 3 | Heavy armored war machine slamming into a mech body, crunching metal impact with a deep thud and scraping steel |
-| `mv2_leap` | 躍擊踏落的起跳（蹲到底 → 彈起） | `foe_rammer_warn` | entities/mech-moves2.js 的 ms_stompJump | 1.0 | 2 | Mech legs compressing with hydraulic hiss then launching into a jump with a short thruster burst |
+| `mv2_leap` | 躍擊踏落的起跳（蹲到底 → 彈起） | `foe_rammer_warn` | entities/mech-moves2.js 的 ms_stompJump | 1.0 | 2 | Heavy robot jumping: loud hydraulic hiss and a powerful rocket thruster blast |
 | `mv2_kick` | 蹴擊的出腳 | `foe_rammer_warn` | entities/mech-moves2.js 的 ms_kick | 0.6 | 2 | Fast heavy mechanical leg kick, servo whine and air whoosh |
 | `mv2_brace` | 駐鋤：張腳把機身釘在地上 | `charge`（共用） | entities/mech-moves2.js 的 ms_brace | 1.2 | 2 | Heavy mechanical anchor legs slamming into the ground and locking with a hydraulic clunk and metal ratchet |
 | `mv2_ram_warn` | 衝撞的預警（引擎拉高轉速） | `foe_rammer_warn` | entities/mech-moves2.js 的 ms_ram | 1.0 | 2 | Heavy armored vehicle engine revving up hard, turbine whine rising before a charge |
 | `mv2_ram_go` | 衝撞的出手（全速衝出去） | `foe_rammer_charge` | entities/mech-moves2.js 的 mv_ram | 1.2 | 2 | Heavy armored war machine charging forward at full speed, roaring engine and rumbling tracks |
-| `mv2_pass_warn` | 輪流突擊的預警（小型機拉高轉速） | `foe_rammer_warn` | entities/mech-moves2.js 的 ms_pass | 0.8 | 2 | Small combat drone rotors spooling up to a high-pitched whine before a strafing dash |
+| `mv2_pass_warn` | 輪流突擊的預警（小型機拉高轉速） | `foe_rammer_warn` | entities/mech-moves2.js 的 ms_pass | 0.8 | 2 | Small drone engine revving up, rising high-pitched turbine whine |
 | `mv2_spin_warn` | 迴旋掃擊的扭身蓄力 | `foe_rammer_warn` | entities/mech-moves2.js 的 ms_spinSweep | 0.8 | 2 | Mech torso twisting to wind up, creaking servos and tightening hydraulic springs |
 | `mv2_spin_go` | 迴旋掃擊的出手（整台轉一圈） | `foe_rammer_charge` | entities/mech-moves2.js 的 mv_spinSweep | 1.0 | 2 | Heavy machine spinning around with tools extended, whirling metal whoosh and grinding servo |
 | `mv2_rally` | 號令齊射（前線指揮車舉起天線發號令） | `bell`（共用） | entities/mech-moves2.js 的 mv_rally | 0.9 | 2 | Military command vehicle broadcasting an order: short radio chirp and two-tone electronic alert horn |
