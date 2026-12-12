@@ -183,6 +183,8 @@ Object.assign(MechEntity.prototype, {
         c.t = DIVE.warn;
         g.fx.warnCircle(this.pos.clone(), 3 * MS, DIVE.warn, 0xff7a20);
         SFX.aiPlay('foe_magmadrone_warn', 0.9, 1, 0.05, 0.1, this.pos);
+        // 預警姿勢：浮出前蹲低（docs/shell-moves-design.md 4.4）
+        this.actFoe('crouch', DIVE.warn, 0.1, 0.2, 1, 0.7);
       } else if (c.t <= 0) c.t = 0.5;
       return;
     }
@@ -196,6 +198,8 @@ Object.assign(MechEntity.prototype, {
         c.st = 0.15;
         g.fx.explosion(this.pos.clone().setY(this.pos.y + 1), 2, 0xff7a20, false);
         SFX.aiPlay('foe_magmadrone_emerge', 1, 1, 0.05, 0.1, this.pos);
+        // 出手姿勢：從熔岩裡彈起
+        this.actFoe('spring', 0.05, 0.3, 0.3, 1, 0.7, true);
       }
     } else {
       this.bossVis = 2; // 浮出：射熔岩彈
@@ -222,6 +226,8 @@ Object.assign(MechEntity.prototype, {
           }),
         );
         SFX.aiPlay('foe_magmadrone_shot', 0.8, 1, 0.05, 0.05, o);
+        // 出手姿勢：熔岩彈的後座（彈起的姿勢收完才做）
+        this.actFoe('recoil', 0.03, 0.12, 0.15, 1, 0.6);
       }
       if (c.t <= 0) {
         SFX.aiPlay('foe_magmadrone_dive', 0.9, 1, 0.05, 0.1, this.pos);
@@ -246,6 +252,8 @@ Object.assign(MechEntity.prototype, {
         c.dir = dir.clone();
         if (!SFX.aiPlay('foe_bellows_charge', 0.9, 1, 0.05, 0.05, this.center()))
           SFX.play('charge', 0.6, 0.6, 0.05, 0.1, this.center());
+        // 預警姿勢：駐鋤蓄熱風（docs/shell-moves-design.md 4.4）
+        this.actFoe('brace', BLOW.warn, 0.2, 0.3);
       } else if (c.t <= 0) c.t = 0.5;
     } else if (c.ph === 1) {
       this.bossVis = 1;
@@ -253,6 +261,8 @@ Object.assign(MechEntity.prototype, {
         c.ph = 2;
         c.t = 0.6;
         if (this.canAct()) this.blow_e1(c.dir);
+        // 出手姿勢：往前噴出熱風
+        if (this.canAct()) this.actFoe('jab', 0.05, 0.6, 0.4, 1, 1, true);
       }
     } else {
       this.bossVis = 2;

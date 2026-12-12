@@ -25,6 +25,7 @@ const CLOUD_LAYERS = [
 ];
 const _v = new THREE.Vector3(),
   _d = new THREE.Vector3(),
+  _ro = new THREE.Vector3(),
   _p = new THREE.Vector3();
 
 Object.assign(Game.prototype, {
@@ -205,8 +206,8 @@ Object.assign(Game.prototype, {
   },
   // 準星所指的點：沿畫面中央往前，碰到地形或海面就停，最遠 2 km
   airReticle() {
-    const o = this.camera.position;
-    this.camera.getWorldDirection(_d);
+    const o = _ro;
+    this.aimRay(o, _d); // 瞄準的射線：第一人稱＝眼睛、環視時照瞄準方向（look.js）
     const p = this.player;
     for (let s = 40; s <= 2000; s += 20) {
       _v.copy(o).addScaledVector(_d, s);
@@ -1160,7 +1161,8 @@ Object.assign(Game.prototype, {
     }
     c.restore();
   },
-  drawAirHud(c, W, H, p) {
+  // fp＝第一人稱（駕駛艙已經有速度、高度與俯仰刻度，只畫狀態、機首標記、導彈、雷達站與警告）
+  drawAirHud(c, W, H, p, fp) {
     if (!p.air) return;
     const S = Math.min(W, H) / 900;
     c.save();
@@ -1194,8 +1196,10 @@ Object.assign(Game.prototype, {
       c.font = `${Math.round(15 * S)}px "Share Tech Mono", monospace`;
       void al;
     };
-    box(xl, String(kmh), 'SPEED km/h');
-    box(xr, String(alt), 'ALT m');
+    if (!fp) {
+      box(xl, String(kmh), 'SPEED km/h');
+      box(xr, String(alt), 'ALT m');
+    }
     // 推力的狀態
     const st =
       p.abT > 0 ? 'ASSAULT' : p.airG ? 'HIGH-G' : p.airV < 20 ? 'HOVER' : p.boost ? 'BOOST' : 'CRUISE';
@@ -1216,7 +1220,7 @@ Object.assign(Game.prototype, {
     // 俯仰刻度（畫面中央兩側的短線，跟著機首的俯仰）
     const pit = p.airPit || 0;
     c.textAlign = 'left';
-    for (let d = -60; d <= 60; d += 15) {
+    for (let d = -60; d <= (fp ? -61 : 60); d += 15) {
       const dy = (pit * 180) / Math.PI - d;
       const y = yC + dy * 5 * S;
       if (Math.abs(y - yC) > 170 * S) continue;

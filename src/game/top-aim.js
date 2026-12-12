@@ -42,6 +42,7 @@ Object.assign(Game.prototype, {
   // 鎖定框的中心（畫面座標）：追尾＝畫面中央，面向游標＝準星（topRet）
   lockBoxCenter() {
     if (this.topAim() && this.topRet) return this.topRet;
+    if (this.chase && this.lookOn()) return this.chaseRetPos(); // 追尾的環視：瞄準方向在畫面上的位置（look.js）
     return { x: innerWidth / 2, y: innerHeight / 2 };
   },
   // 視角改變、出擊時重設

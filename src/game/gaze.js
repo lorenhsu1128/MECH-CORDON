@@ -22,7 +22,16 @@ const $ = (id) => document.getElementById(id);
 const CAL_KEY = 'mech_cordon_gaze'; // 校準結果（裝置與坐姿相關，不放進設定 mech_cordon_ctrl）
 // headMode：頭部延伸視角的方式 offset＝偏移（頭轉幾度鏡頭多看幾度，擺正回原位）／rate＝速度（頭偏著鏡頭就一直轉）；
 // cam：攝影機（id＝裝置、res＝480／720、mirror＝預覽鏡像）；tune：調校（core/gaze.js 的 TUNE_DEF，game/gaze-tune.js 的調校視窗）
-const DEF = { on: false, lock: true, head: false, dwell: 0.25, headMode: 'offset', dot: false };
+// headTo：偏移模式時頭轉動的作用 look＝環視（只轉鏡頭，瞄準不動；game/look.js）／aim＝瞄準也跟著轉（舊的做法）
+const DEF = {
+  on: false,
+  lock: true,
+  head: false,
+  dwell: 0.25,
+  headMode: 'offset',
+  headTo: 'look',
+  dot: false,
+};
 const CAM_DEF = { id: '', res: '480', mirror: true };
 const DET_DT = 30; // 偵測間隔（毫秒，約 30 Hz）
 const LOST_T = 0.4; // 看不到臉或眨眼超過這麼久，注視點就失效
@@ -485,10 +494,26 @@ Object.assign(Game.prototype, {
   },
   // chase.js 的 camAimInput：改鏡頭的 fpYaw／fpPitch（lo～hi＝pitch 的範圍）。偏移模式記下已經加上的角度，
   // 每格只加差額（最快 OFF_V），所以頭擺正時鏡頭回到原位，滑鼠與右搖桿照常疊加
-  gazeHeadApply(p, dt, lo, hi) {
-    const r = this.gazeHeadInput(p);
+  // air＝空域：只有「環視」的作用（機首另外由滑鼠、搖桿控制）
+  gazeHeadApply(p, dt, lo, hi, air) {
     const g = this.gz;
     if (!g) return;
+    const C = this.gazeCfg();
+    // 偏移模式＋頭轉動的作用＝環視：只轉鏡頭（look.js 的 hy／hp），瞄準不動
+    if (C.headMode !== 'rate' && C.headTo !== 'aim' && (this.fp || this.chase)) {
+      const r = this.gazeHeadInput(p);
+      const L = this.lookState();
+      g.applied = null;
+      if (r === false) return; // 暫停、看不到臉：停在原地
+      const ty = r ? r.yaw : 0,
+        tp = r ? r.pitch : 0;
+      const mx = OFF_V * dt;
+      L.hy += clamp(ty - L.hy, -mx, mx);
+      L.hp += clamp(tp - L.hp, -mx, mx);
+      return;
+    }
+    if (air) return;
+    const r = this.gazeHeadInput(p);
     if (r && r.rate) {
       this.fpYaw += r.x * dt;
       this.fpPitch = clamp(this.fpPitch + r.y * dt, lo, hi);
@@ -515,6 +540,7 @@ Object.assign(Game.prototype, {
   // 視角重設（出擊、換視角）：已經加上的角度歸零，下一格從頭加
   gazeHeadReset() {
     if (this.gz) this.gz.applied = null;
+    if (this.lk) this.lk.hy = this.lk.hp = 0; // 環視的頭部部分（look.js）
   },
   // ---------- HUD（hud.js 的 drawHud） ----------
   gazeHud(c, W, H, p) {
@@ -592,7 +618,10 @@ Object.assign(Game.prototype, {
           ['offset', '偏移（預設）'],
           ['rate', '速度'],
         ],
-      )}</span></div>` +
+      )}${sel('headTo', [
+        ['look', '環視（只轉鏡頭）'],
+        ['aim', '瞄準也跟著轉'],
+      ])}</span></div>` +
       `<div class="krow"><span>顯示注視點</span><label><input type="checkbox" data-gz="dot" data-def="${DEF.dot ? 1 : 0}" ${C.dot ? 'checked' : ''} ${C.on ? '' : 'disabled'} /> 任務中畫出眼睛看的位置（調整用）</label></div>` +
       `<div class="krow" data-desc="校準：看著畫面上的點讓眼睛的位置對上畫面（看哪鎖哪要先校準）；調校：靈敏度、平滑度、死區、對應曲線、攝影機與設定組合，即時看到頭部的輸入與鏡頭的輸出"><span>校準與調校</span><span style="display:flex;gap:8px"><button id="gazeCalBtn" ${C.on && ok ? '' : 'disabled'}>開始校準…</button><button id="gazeTuneBtn" ${ok ? '' : 'disabled'}>調校…</button></span></div>` +
       `<p class="dim" style="font-size:11px">看哪鎖哪要先校準（看著畫面上的 9 個點，約 20 秒）；換位置坐、光線變了或覺得不準時再校準一次。頭部延伸視角不用校準。坐在離螢幕 50～70 cm、臉的光線充足時最準。</p>`;
@@ -600,7 +629,11 @@ Object.assign(Game.prototype, {
       const k = e.target.dataset && e.target.dataset.gz;
       if (!k) return;
       const v =
-        e.target.type === 'checkbox' ? e.target.checked : k === 'headMode' ? e.target.value : +e.target.value;
+        e.target.type === 'checkbox'
+          ? e.target.checked
+          : k === 'headMode' || k === 'headTo'
+            ? e.target.value
+            : +e.target.value;
       this.gazeSet(k, v);
       if (k === 'on') {
         if (v) {

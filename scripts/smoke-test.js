@@ -4047,12 +4047,19 @@ const SHELL_MOVES = [
   ['hoplite_a', 'toss', 25, 'dmg'],
   ['hoplite_c', 'slashRush', 20, 'dmg'],
   ['mauler_a', 'bulwark', 25, 'guard'],
+  // 四足小型機的專屬敵人（第 3 組）：自己的攻擊照舊、機型的招式
+  ['eel', 'shockDive', 16, 'dmg'],
+  ['netter', 'netRain', 20, 'dmg,net'],
+  ['boomer', 'bladeSpin', 22, 'dmg'],
+  ['rammer', 'pass', 22, 'dmg'],
+  ['spotter', 'mark', 30, 'spotted'],
+  ['magmadrone', 'crouchShot', 25, 'dmg,surf'],
 ];
 async function testShellMoves(browser, base, part) {
   // SHELL_MV_ONLY=scout:mark 只跑一招（除錯用）
   const only = process.env.SHELL_MV_ONLY;
   const LIST = SHELL_MOVES.filter((m, i) =>
-    only ? m[0] + ':' + m[1] === only : part === 1 ? i < 12 : i >= 12,
+    only ? m[0] + ':' + m[1] === only : part === 1 ? i < 12 : part === 2 ? i >= 12 && i < 23 : i >= 23,
   );
   if (!LIST.length) return;
   console.log(`外殼機體的新招式（第 ${part} 組：${LIST.length} 招）`);
@@ -4094,7 +4101,10 @@ async function testShellMoves(browser, base, part) {
       p.hp = p.maxHp = 1e8;
       p.staggerT = 0;
       p.acs = 0;
-      if (p.clearStatus) p.clearStatus('spotted');
+      if (p.clearStatus) {
+        p.clearStatus('spotted');
+        p.clearStatus('net');
+      }
       const dk = p.dk;
       const at = p.pos.clone();
       at.z -= dist * dk;
@@ -4106,6 +4116,8 @@ async function testShellMoves(browser, base, part) {
       for (const x of g.enemies) x.hp = x.maxHp = 1e7;
       const list = [mvk];
       e.movesOf = () => list;
+      // 熔岩潛行：浮出、熔岩彈射完的狀態開始（潛行的時間是亂數，招式只在浮出後接）
+      if (want.includes('surf')) e.aiState.e1 = { ph: 2, t: 6, n: 0, st: 0, under: false };
       const o = { k, mvk, err: '', ph: '', dmg: 0 };
       try {
         window.__pump(0.15); // 貼身的招式：還沒走開就放
@@ -4186,10 +4198,12 @@ async function testShellMoves(browser, base, part) {
           guard,
           feet: +feet.toFixed(2),
           spotted: !!(p.hasStatus && p.hasStatus('spotted')),
+          net: !!(p.hasStatus && p.hasStatus('net')),
           flip: sk0 !== undefined && e.aiState.skDir === -sk0,
           boom: !!(e.dead || e.gone),
           rally: e.rallyN || 0,
           ne: g.enemies.length,
+          cur: e.sn.mv ? e.sn.mv.k + ':' + e.sn.mv.ph + ':' + e.sn.mv.t.toFixed(2) : '',
         });
         // 砲彈、手榴彈還在飛的：再等一下算傷害
         if (want.includes('dmg') && !o.dmg) {
@@ -4232,6 +4246,7 @@ async function testShellMoves(browser, base, part) {
     if (W.includes('rise')) ok = ok && r.yMax > 0.15;
     if (W.includes('landed')) ok = ok && r.landed && r.fly;
     if (W.includes('spotted')) ok = ok && r.spotted;
+    if (W.includes('net')) ok = ok && r.net;
     if (W.includes('flip')) ok = ok && r.flip;
     if (W.includes('boom')) ok = ok && r.boom;
     if (W.includes('rally')) ok = ok && r.rally >= 1;
@@ -12428,6 +12443,211 @@ async function testAirOps(browser, base) {
   check(gu.row && gu.gone, '機甲庫：選了空域才有「空戰」設定列');
   await ctx.close();
 }
+// 環視（game/look.js）：追尾的環視、觸控的環視鍵、手把 LS 的按一下／按住、眼動追蹤接到環視、空域的第一人稱
+async function testLookAround(browser, base) {
+  console.log('環視：追尾、觸控、手把、眼動追蹤、空域的第一人稱');
+  const { ctx, page } = await newPage(browser, 'look');
+  await page.goto(base + '?test');
+  check(await waitVisible(page, 'title'), '標題畫面顯示');
+  await newCareer(page);
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.save.level = 1;
+    g.startMission();
+  });
+  await page.waitForFunction(() => {
+    const g = window.__game;
+    return g.state === 'play' && g.player && g.warmWorld === g.world && !g.warmBusy;
+  });
+  await freezeLoop(page);
+  const r = await page.evaluate(() => {
+    const g = window.__game,
+      p = g.player,
+      out = {};
+    const pump = (s) => window.__pump(s);
+    g.waves = [];
+    g.wavePend = null;
+    for (const e of [...g.enemies]) if (e.depart) e.depart();
+    g.enemies.length = 0;
+    const L = g.lookState();
+    const camDir = () => g.camera.getWorldDirection(new THREE.Vector3());
+    // ---- 追尾：按住環視鍵，滑鼠轉鏡頭、瞄準不動；準星的射線照瞄準方向；放開彈回 ----
+    g.setView('chase', true);
+    pump(0.4);
+    out.lookOk = document.body.classList.contains('lookOk');
+    const aim0 = [g.fpYaw, g.fpPitch];
+    g.down[g.keymap.look] = true;
+    g.camTurn(500, -80, 0.0022);
+    pump(0.1);
+    const aimDir = g.fpLookDir(g.fpYaw, g.fpPitch);
+    out.ch = {
+      look: [+L.yaw.toFixed(2), +L.pitch.toFixed(2)],
+      aimKept: g.fpYaw === aim0[0] && g.fpPitch === aim0[1],
+      camOff: +camDir().angleTo(aimDir).toFixed(2),
+      aimD: +g.chAimD.angleTo(aimDir).toFixed(3),
+      mw: +g.mouseWorld.clone().sub(g.chAimO).normalize().angleTo(aimDir).toFixed(3),
+    };
+    const rp = g.chaseRetPos();
+    out.ch.ret = Math.hypot(rp.x - innerWidth / 2, rp.y - innerHeight / 2) > 40;
+    out.ch.box = g.lockBoxCenter().x === rp.x;
+    g.down[g.keymap.look] = false;
+    pump(0.9);
+    out.ch.back =
+      Math.abs(L.yaw) + Math.abs(L.pitch) < 0.01 && camDir().angleTo(g.fpLookDir(g.fpYaw, g.fpPitch)) < 0.02;
+    // 放開後滑鼠照舊轉瞄準
+    const y1 = g.fpYaw;
+    g.camTurn(100, 0, 0.0022);
+    out.ch.aimTurn = g.fpYaw !== y1;
+    // ---- 觸控的環視鍵：點一下開始（不必按住）、再點一下彈回；換視角時關掉；俯視沒有 ----
+    g.lookLatchToggle();
+    const btn = document.getElementById('vbLook');
+    out.t = [g.lookLatch, btn.classList.contains('on')];
+    const y2 = g.fpYaw;
+    out.t.push(g.lookTurn(0.5, 0), g.fpYaw === y2, Math.abs(L.yaw) > 0.4);
+    g.lookLatchToggle();
+    pump(0.9);
+    out.t.push(!g.lookLatch, Math.abs(L.yaw) < 0.01);
+    g.lookLatchToggle();
+    g.setView('top', true);
+    out.t.push(!g.lookLatch, !document.body.classList.contains('lookOk'));
+    g.lookLatchToggle();
+    out.t.push(!g.lookLatch, !g.lookTurn(0.3, 0));
+    // ---- 手把：目標輔助與環視同一顆（LS），追尾時按住 0.25 秒以上才是環視 ----
+    g.setView('chase', true);
+    const pl = g.padmap.look;
+    out.pad = [g.lookPadShared()];
+    g.down[pl] = true;
+    g.lsDownT = performance.now();
+    out.pad.push(!g.lookHeld());
+    g.lsDownT = performance.now() - 400;
+    out.pad.push(g.lookHeld());
+    g.down[pl] = false;
+    g.lsDownT = 0;
+    // 第一人稱：同一顆直接是環視（目標輔助只有追尾）
+    g.setView('fp', true);
+    pump(0.2);
+    g.down[pl] = true;
+    out.pad.push(!g.lookPadShared(), g.lookHeld());
+    g.down[pl] = false;
+    // ---- 眼動追蹤：偏移模式＋「頭轉動時」環視＝只轉鏡頭；「瞄準也跟著轉」＝舊的做法 ----
+    const gz0 = g.gz,
+      in0 = g.gazeHeadInput,
+      c0 = g.ctrl.gaze;
+    g.gz = g.gz || { applied: null };
+    g.gazeHeadInput = () => ({ off: true, yaw: 0.4, pitch: 0.1 });
+    g.ctrl.gaze = Object.assign({}, c0 || {}, { headMode: 'offset', headTo: 'look' });
+    g.setView('chase', true);
+    pump(0.2);
+    const y3 = g.fpYaw;
+    for (let i = 0; i < 20; i++) g.gazeHeadApply(p, 1 / 30, -0.85, 0.75, false);
+    pump(1 / 60);
+    out.gz = [+L.hy.toFixed(2), +L.hp.toFixed(2), g.fpYaw === y3, g.lookOn()];
+    g.gazeHeadInput = () => ({ off: true, yaw: 0, pitch: 0 });
+    for (let i = 0; i < 20; i++) g.gazeHeadApply(p, 1 / 30, -0.85, 0.75, false);
+    out.gz.push(Math.abs(L.hy) < 0.01);
+    g.gazeHeadInput = () => ({ off: true, yaw: 0.4, pitch: 0 });
+    g.ctrl.gaze.headTo = 'aim';
+    for (let i = 0; i < 20; i++) g.gazeHeadApply(p, 1 / 30, -0.85, 0.75, false);
+    out.gz.push(Math.abs(g.fpYaw - y3 - 0.4) < 0.02, Math.abs(L.hy) < 0.01);
+    g.gazeHeadInput = in0;
+    g.gz = gz0;
+    g.ctrl.gaze = c0;
+    g.gazeHeadReset();
+    g.setView('top', true);
+    return out;
+  });
+  check(r.lookOk, '追尾視角時可以環視（觸控的環視鍵顯示）');
+  check(
+    Math.abs(r.ch.look[0]) > 0.5 && r.ch.aimKept && r.ch.camOff > 0.5 && r.ch.aimD < 0.01 && r.ch.mw < 0.02,
+    `追尾的環視：鏡頭轉走（${r.ch.look}，${r.ch.camOff} rad）、瞄準方向與準星的射線不變（${r.ch.aimD}／${r.ch.mw}）`,
+  );
+  check(r.ch.ret && r.ch.box, '追尾的環視：準星與鎖定框移到瞄準方向在畫面上的位置');
+  check(r.ch.back && r.ch.aimTurn, '追尾的環視：放開彈回，之後滑鼠照舊轉瞄準');
+  check(
+    r.t.every(Boolean),
+    `觸控的環視鍵：點一下開始、轉頭不轉瞄準、再點彈回、換視角關掉、俯視沒有（${r.t}）`,
+  );
+  check(r.pad.every(Boolean), `手把 LS：追尾時按一下＝目標輔助、按住＝環視；第一人稱直接環視（${r.pad}）`);
+  check(
+    r.gz[0] > 0.35 && r.gz[1] > 0.05 && r.gz[2] && r.gz[3] && r.gz[4] && r.gz[5] && r.gz[6],
+    `眼動追蹤的頭部延伸視角接到環視：只轉鏡頭、頭擺正回來；「瞄準也跟著轉」照舊（${r.gz}）`,
+  );
+  await page.screenshot({ path: 'test-results/look-chase.png' });
+  await ctx.close();
+  // ---- 空域的第一人稱 ----
+  const { ctx: ctx2, page: pg } = await newPage(browser, 'look-air');
+  await pg.goto(base + '?test');
+  await waitVisible(pg, 'title');
+  await pg.evaluate(() => {
+    localStorage.setItem('mech_cordon_map', 'airspace');
+    const g = window.__game;
+    g.save.level = 5;
+    g.startMission();
+    g.player.hp = g.player.maxHp = 1e7;
+  });
+  await freezeLoop(pg);
+  const a = await pg.evaluate(() => {
+    const g = window.__game,
+      p = g.player,
+      o = {};
+    const pump = (s) => window.__pump(s);
+    const kept = g.enemies.splice(0);
+    g.wavePend = { t: 1e9, pos: p.pos.clone(), list: [] };
+    for (const e of kept) e.pos.x += 4000;
+    p.pos.y = 700;
+    g.fpYaw = p.yaw;
+    g.fpPitch = 0;
+    o.start = g.chase && g.airMode;
+    g.cycleView();
+    pump(0.5);
+    o.fp = g.fp && !g.chase && g.ck && g.ck.ok && g.ck.rig.root.visible;
+    o.eye = g.camera.position.distanceTo(g.fpEye(p)) < 1.5;
+    // 準星：從眼睛沿瞄準方向
+    const d = g.fpLookDir(g.fpYaw, g.fpPitch);
+    o.ret = +g.mouseWorld.clone().sub(g.camera.position).normalize().angleTo(d).toFixed(3);
+    // 轉向照常（滑鼠＝機首）
+    const y0 = g.fpYaw;
+    g.camTurn(150, 0, 0.0022);
+    pump(1);
+    o.turn = g.fpYaw !== y0;
+    // 環視：機首不動
+    g.down[g.keymap.look] = true;
+    const y1 = g.fpYaw;
+    g.camTurn(400, 0, 0.0022);
+    pump(0.1);
+    o.look = g.fpYaw === y1 && Math.abs(g.lk.yaw) > 0.5;
+    g.down[g.keymap.look] = false;
+    pump(0.9);
+    // 飛行：還在空中、HUD 畫得出來
+    const alt = p.pos.y;
+    pump(2);
+    o.fly = p.air && Math.abs(p.pos.y - alt) < 200 && p.airV > 50;
+    o.view = document.body.dataset.view;
+    // 再按一下回追尾；預設視角的設定
+    g.cycleView();
+    pump(0.2);
+    o.back = g.chase && !g.fp && !g.ck.rig.root.visible;
+    const av = g.ctrl.airView;
+    g.ctrl.airView = 'fp';
+    g.viewReset();
+    o.def = g.fp;
+    g.ctrl.airView = av;
+    g.viewReset();
+    o.def2 = g.chase;
+    g.cycleView();
+    pump(0.5);
+    return o;
+  });
+  await pg.screenshot({ path: 'test-results/look-air-fp.png' });
+  check(a.start && a.fp && a.eye, `空域：切換視角＝第一人稱的駕駛艙（${JSON.stringify(a)}）`);
+  check(
+    a.ret < 0.02 && a.turn && a.look,
+    `空域的第一人稱：準星照瞄準方向、滑鼠轉機首、環視不動機首（${a.ret}）`,
+  );
+  check(a.fly && a.back && a.def && a.def2, '空域的第一人稱：照常飛行；再切回追尾；設定「空域的視角」');
+  await ctx2.close();
+}
+
 async function testAir(browser, base) {
   console.log('空域：飛行、機動、撞地、空中的敵人、HUD');
   const { ctx, page } = await newPage(browser, 'air');
@@ -17094,6 +17314,7 @@ async function testGaze(browser, base) {
     const pl = g.player;
     const D = Math.PI / 180;
     g.gazeSet('headMode', 'offset');
+    g.gazeSet('headTo', 'aim'); // 這裡量瞄準跟著轉的舊做法（預設「環視」在 testLookAround 量）
     g.gazeSet('lock', false);
     g.gazeTuneSet(null);
     g.gazeHeadReset();
@@ -17151,6 +17372,7 @@ async function testGaze(browser, base) {
     window.__th = { yaw: 0, pitch: 0 };
     g.gazeCenter();
     tick(30);
+    g.gazeSet('headTo', 'look');
     return { d1, back, mouse, d2, held, rel, cen };
   });
   // 線性：(15 − 死區 2°) ÷ (30 − 2) × 30 × 2 ≈ 27.9°
@@ -41615,8 +41837,10 @@ const STEPS = [
   // 外殼機體的新招式（兩組）
   ['testShellMoves:1', (c) => testShellMoves(c.browser, c.base, 1), { family: 'testShellMoves' }],
   ['testShellMoves:2', (c) => testShellMoves(c.browser, c.base, 2), { family: 'testShellMoves' }],
+  ['testShellMoves:3', (c) => testShellMoves(c.browser, c.base, 3), { family: 'testShellMoves' }],
   ['testViewTr', (c) => testViewTr(c.browser, c.base)], // 視角切換（game/view-tr.js）
   ['testCockpit', (c) => testCockpit(c.browser, c.base)], // 分層 HUD（game/cockpit.js、chase-hud.js）
+  ['testLookAround', (c) => testLookAround(c.browser, c.base)], // 環視（game/look.js）：追尾、觸控、手把、眼動、空域的第一人稱
   ['testMaps', (c) => testMaps(c.browser, c.base + '?test')],
   ['testDestruct', (c) => testDestruct(c.browser, c.base + '?test')],
   ['testDestructCollapse', (c) => testDestructCollapse(c.browser, c.base + '?test')],

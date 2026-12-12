@@ -163,6 +163,8 @@ Object.assign(MechEntity.prototype, {
         s.hk = 'warn';
         s.hkT = HOOK_WARN;
         g.fx.warnLine(this.harpoonMz_b1(this.pos, tc), tc, HOOK_WARN, 0xff3020, 0.05);
+        // 預警姿勢：駐鋤準備射出魚叉（docs/shell-moves-design.md 4.4）
+        this.actFoe('brace', HOOK_WARN, 0.3, 0.3);
         if (!SFX.aiPlay('foe_harpoon_warn', 0.9, 1, 0.05, 0.05, this.center()))
           SFX.play('charge', 0.7, 1.4, 0.05, 0.05, this.center());
       }
@@ -201,6 +203,8 @@ Object.assign(MechEntity.prototype, {
         s.hkT = 1.5;
         g.fx.muzzle(mz, v.clone().normalize(), 0xff6040, 1.6);
         if (!SFX.aiPlay('foe_harpoon_fire', 1, 1, 0.05, 0.05, mz)) SFX.shot('missile', undefined, mz, this);
+        // 出手姿勢：魚叉發射的後座
+        this.actFoe('recoil', 0.05, 0.25, 0.4, 1, 1, true);
       }
     } else if (s.hk === 'fly') {
       wish.set(0, 0, 0);
@@ -270,6 +274,8 @@ Object.assign(MechEntity.prototype, {
         const lead = pl.vel.clone().setY(0).multiplyScalar(0.6);
         if (lead.length() > 6 * DS) lead.setLength(6 * DS);
         this.smokeShot_b1(pl.pos.clone().add(lead), d);
+        // 出手姿勢：拋射的後座
+        this.actFoe('recoil', 0.05, 0.25, 0.4, 1, 1, true);
         s.sm = 'cool';
         s.smT = 0.6;
       }
@@ -285,6 +291,8 @@ Object.assign(MechEntity.prototype, {
         s.smT = 1;
         if (!SFX.aiPlay('foe_smoker_warn', 0.9, 1, 0.05, 0.05, this.center()))
           SFX.play('door', 0.6, 1.3, 0.05, 0.05, this.center());
+        // 預警姿勢：蹲低架起發射架（docs/shell-moves-design.md 4.4）
+        this.actFoe('crouch', 1, 0.2, 0.3);
       }
     }
     this.bossVis = s.sm === 'warn' ? 1 : s.sm === 'cool' ? 2 : 0;
@@ -374,6 +382,8 @@ Object.assign(MechEntity.prototype, {
       } else if (s.aimT <= 0) {
         const h0 = s.hits || 0;
         this.snipeShot_b1(mz, s.aim);
+        // 出手姿勢：狙擊的後座
+        this.actFoe('recoil', 0.05, 0.3, 0.5, 1, 1, true);
         s.aim = null;
         s.rsT = rnd(4, 6);
         s.flashT = 0.3;
@@ -401,6 +411,8 @@ Object.assign(MechEntity.prototype, {
         s.blk = 0;
         if (!SFX.aiPlay('foe_ridgesniper_aim', 0.9, 1, 0.05, 0.05, this.center()))
           SFX.play('charge', 0.8, 0.8, 0.05, 0.05, this.center());
+        // 預警姿勢：壓低機身瞄準（docs/shell-moves-design.md 4.4）
+        this.actFoe('crouch', SNIPE_AIM, 0.2, 0.3, 1, 0.8);
       }
     }
     // 趴下架槍／起身換稜線
@@ -537,11 +549,16 @@ Object.assign(MechEntity.prototype, {
         s.made = (s.made || 0) + 1;
         if (!SFX.aiPlay('foe_twister_spawn', 1, 1, 0.05, 0.05, p))
           SFX.play('thrBurst', 1, 0.7, 0.05, 0.05, p);
+        // 出手姿勢：上半身掃過去放出旋風
+        this.actFoe('sway', 0.05, 0.5, 0.5, s.twS || 1, 1, true);
       }
     } else {
       s.twT -= dt * k;
       if (s.twT <= 0 && d < 75 * DS && this.canAct()) {
         s.twW = 1.2;
+        // 預警姿勢：扭身蓄力（docs/shell-moves-design.md 4.4）
+        s.twS = Math.random() < 0.5 ? 1 : -1;
+        this.actFoe('wind', 1.2, 0.2, 0.3, s.twS);
         if (!SFX.aiPlay('foe_twister_warn', 0.9, 1, 0.05, 0.05, this.center()))
           SFX.play('engineHi', 0.7, 0.8, 0.05, 0.05, this.center());
         g.fx.ring(this.pos.clone().setY(this.pos.y + 0.3), 3, 0xffb050);
@@ -597,6 +614,8 @@ Object.assign(MechEntity.prototype, {
         g.netEv({ t: 'warn', p: p.toArray().map(r2), R: BL_R, dl: BL_WARN, c: 0xffa020 });
         if (!SFX.aiPlay('foe_blaster_shoot', 0.9, 1, 0.05, 0.05, this.center()))
           SFX.play('pistol', 0.7, 0.7, 0.05, 0.05, this.center());
+        // 出手姿勢：往上射出炸藥的後座（docs/shell-moves-design.md 4.4）
+        this.actFoe('recoil', 0.05, 0.25, 0.4, 1, 0.8);
       }
     }
     if (s.blF > 0) s.blF -= dt;
@@ -691,6 +710,8 @@ Object.assign(MechEntity.prototype, {
         if (!s.lit) {
           s.spotted = (s.spotted || 0) + 1;
           if (!SFX.aiPlay('foe_lamp_spot', 0.8, 1, 0.05, 0.3, lp)) SFX.play('alarm', 0.5, 1.3, 0.05, 0.3, lp);
+          // 出手姿勢：照到目標時挺起示警（docs/shell-moves-design.md 4.4）
+          this.actFoe('hail', 0.15, 0.5, 0.4);
         }
       }
     }

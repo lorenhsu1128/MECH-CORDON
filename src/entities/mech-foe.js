@@ -118,6 +118,8 @@ Object.assign(MechEntity.prototype, {
       s.drillT = (s.drillT === undefined ? 1 : s.drillT) - dt;
       if (d < DRILL_R && s.drillT <= 0 && this.canAct()) {
         s.drillT = 1.6;
+        // 出手姿勢：往前鑽刺（docs/shell-moves-design.md 4.4）
+        this.actFoe('jab', 0.05, 0.45, 0.4);
         const at = pl.center();
         pl.takeDamage(420 * this.dmgMul, 1500 * this.dmgMul, this, at, dir.clone(), DRILL_HIT);
         this.game.fx.meleeHit(at, 0xffc070, true, dir.clone());
@@ -182,6 +184,8 @@ Object.assign(MechEntity.prototype, {
         if (p) {
           this.game.damageProp(p, p.hp + 1, 0, p.pos.clone(), this, 'none');
           this.shell = Math.min(this.shellMax, this.shell + this.shellMax * 0.35);
+          // 出手姿勢：吸附時蓄能顫動（docs/shell-moves-design.md 4.4）
+          this.actFoe('shake', 0.2, 0.6, 0.4);
           this.game.fx.ring(this.center(), 5, 0xc07040);
           SFX.aiPlay('foe_junk_absorb', 1, 1, 0.05, 0.1, this.center());
           this.game.netEv({ t: 'alert', txt: '廢鐵合成體吸附物件補強外殼' });
@@ -214,6 +218,8 @@ Object.assign(MechEntity.prototype, {
         s.at = pl.pos.clone();
         g.fx.warnCircle(s.at, 4 * MS, 0.9);
         SFX.aiPlay('foe_burrow_warn', 0.9, 1, 0.05, 0.1, s.at);
+        // 預警姿勢：蹲低準備鑽出（docs/shell-moves-design.md 4.4）
+        this.actFoe('crouch', 0.8, 0.1, 0.2);
       }
     } else if (s.bw === 'rise') {
       wish.set(0, 0, 0);
@@ -226,6 +232,8 @@ Object.assign(MechEntity.prototype, {
         this.noLock = false;
         g.fx.dust(this.pos.clone(), 5, 14, 0xc9a06a);
         SFX.aiPlay('foe_burrow_erupt', 1, 1, 0.05, 0.1, this.pos);
+        // 出手姿勢：從腳下彈起（docs/shell-moves-design.md 4.4）
+        this.actFoe('spring', 0.05, 0.35, 0.5, 1, 1, true);
         for (const t of g.hostilesOfEnt(this))
           if (
             !t.dead &&
@@ -413,6 +421,8 @@ Object.assign(MechEntity.prototype, {
         this.noLock = false;
         g.fx.dust(this.pos.clone(), 3, 10, 0xb8dcf0);
         SFX.aiPlay('foe_gunboat_surface', 1, 1, 0.05, 0.1, this.pos);
+        // 預警姿勢：浮出後駐鋤準備發射魚雷（docs/shell-moves-design.md 4.4）
+        this.actFoe('brace', 0.6, 0.3, 0.3);
       }
     } else {
       wish.copy(perp).multiplyScalar(0.3);
@@ -420,6 +430,8 @@ Object.assign(MechEntity.prototype, {
       if (s.shots > 0 && s.shT <= 0 && this.canAct()) {
         s.shots--;
         s.shT = 0.45;
+        // 出手姿勢：魚雷發射的後座（docs/shell-moves-design.md 4.4）
+        this.actFoe('recoil', 0.05, 0.2, 0.2, 1, 0.7, true);
         g.torpedoShot(this, pl, { dmg: 420 * this.dmgMul, im: 700 * this.dmgMul, R: 3.5 });
       }
       if (s.gbT <= 0) {
@@ -880,6 +892,8 @@ Object.assign(MechEntity.prototype, {
     if (s.hopT <= 0) {
       s.hopT = rnd(3, 5);
       s.airT = rnd(1.6, 2.4);
+      // 起跳姿勢：蹲到底彈起（docs/shell-moves-design.md 4.4）
+      this.actFoe('spring', 0.15, 0.3, 0.4);
     }
     s.airT = (s.airT || 0) - dt;
     if (s.airT > 0) r.hover = s.airT > 1.2 ? 2 : true;

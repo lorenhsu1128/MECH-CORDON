@@ -49,6 +49,7 @@ fs.mkdirSync(OUT, { recursive: true });
         const g = window.__game;
         g.save.level = 1;
         g.ctrl.view = view === 'fp' ? 'fps' : view;
+        g.ctrl.airView = view === 'fp' ? 'fp' : 'chase'; // 空域的視角
         g.ctrl.hudDyn = dyn;
         g.startMission();
       },
@@ -161,8 +162,8 @@ fs.mkdirSync(OUT, { recursive: true });
       p.takeDamage(p.maxHp * 0.12, 400, e, new THREE.Vector3(1, 0, 0.3).normalize());
       window.__step(4);
     });
-    if (VIEW === 'fp') {
-      // 環視：低頭、左下、右下、左、後上
+    {
+      // 環視（game/look.js，第一人稱與追尾）：低頭、左下、右下、左、後上
       const look = async (name, yaw, pitch) =>
         shot(
           name,
@@ -171,10 +172,9 @@ fs.mkdirSync(OUT, { recursive: true });
             window.__step(40);
             g.down[g.keymap.look] = true;
             window.__step(2);
-            if (g.ck) {
-              g.ck.look.yaw = yaw;
-              g.ck.look.pitch = pitch;
-            }
+            const L = g.lookState();
+            L.yaw = yaw;
+            L.pitch = pitch;
             window.__step(3);
           },
           [yaw, pitch],

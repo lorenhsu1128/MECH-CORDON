@@ -127,8 +127,11 @@ Object.assign(Game.prototype, {
   drawChaseHud(c, W, H, p) {
     const vp = document.body.classList.contains('vpad');
     this.fpRadar(c, W, H, p, this.fpYaw, true, vp); // 螢幕層：雷達
-    const cx = W / 2,
-      cy = H / 2;
+    // 環視中（look.js）：準星、鎖定框與環移到瞄準方向在畫面上的位置（放不進畫面時貼在邊上、畫箭頭）
+    const rp = this.chaseRetPos();
+    const cx = (rp.x * W) / innerWidth,
+      cy = (rp.y * H) / innerHeight;
+    if (rp.off) this.lookEdgeArrow(c, W, H, cx, cy);
     const bx = this.lockBox(p);
     const lk = p.lock && !p.lock.dead ? p.lock : null;
     const S = clamp(Math.min(W / 1500, H / 850), 0.6, 1.6);

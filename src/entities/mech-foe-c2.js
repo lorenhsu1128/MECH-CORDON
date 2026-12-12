@@ -148,6 +148,9 @@ Object.assign(MechEntity.prototype, {
     c.spray = Math.max(0, (c.spray || 0) - dt);
     const near = d < 18 * DS;
     this.bossVis = c.spray > 0 ? 2 : near && c.t < FUEL.warn ? 1 : 0;
+    // 預警姿勢：灑油前蹲低（docs/shell-moves-design.md 4.4；預警＝計時剛進入 FUEL.warn 的那一格）
+    if (near && c.t < FUEL.warn && c.t + dt >= FUEL.warn && this.canAct())
+      this.actFoe('crouch', FUEL.warn, 0.2, 0.3);
     if (c.t > 0 || !near || !this.canAct()) {
       if (c.t <= 0) c.t = 0.5; // 太遠：等靠近再灑
       return;
@@ -164,6 +167,8 @@ Object.assign(MechEntity.prototype, {
     g.fx.streaks(nz, 16, 0x8a5a20, 11, 0.6, 12, at.clone().sub(nz).normalize(), 0.6);
     if (!SFX.aiPlay('foe_fueler_spill', 0.9, 1, 0.05, 0.05, this.center()))
       SFX.play('door', 0.6, 1.4, 0.05, 0.05, this.center());
+    // 出手姿勢：往前灑出燃料（1 秒）
+    this.actFoe('jab', 0.05, 1, 0.4, 1, 1, true);
     const dps = FUEL.dps * this.dmgMul;
     // 油漬（game/hazards2.js）：FUEL.ignite 秒後變成燃燒地面，被爆發攻擊打到提早點燃
     g.addZone('fuel', at, FUEL.R, FUEL.life, {
@@ -189,10 +194,14 @@ Object.assign(MechEntity.prototype, {
         g.fx.warnLine(this.muzzle('rarm'), pl.center(), RACK.warn, 0xff7030, 0.09);
         if (!SFX.aiPlay('foe_missilerack_warn', 0.9, 1, 0.05, 0.05, this.center()))
           SFX.play('ui2', 0.8, 0.7, 0.05, 0.05, this.center());
+        // 預警姿勢：駐鋤準備發射（docs/shell-moves-design.md 4.4）
+        this.actFoe('brace', RACK.warn, 0.3, 0.3);
       }
     } else if (c.ph === 1) {
       if (c.t <= 0) {
         if (this.canAct()) this.rackLaunch_c2(pl);
+        // 出手姿勢：大型飛彈發射的後座
+        if (this.canAct()) this.actFoe('recoil', 0.05, 0.35, 0.5, 1, 1, true);
         c.ph = 2;
         c.t = 3; // 重新裝填（筒口的彈頭不見）
       }
@@ -283,6 +292,8 @@ Object.assign(MechEntity.prototype, {
           g.fx.warnLine(mz, end, NET.warn, NET_COL, 0.07);
           if (!SFX.aiPlay('foe_netter_warn', 0.8, 1, 0.05, 0.05, this.center()))
             SFX.play('ui2', 0.6, 1.3, 0.05, 0.05, this.center());
+          // 預警姿勢：空中蓄能顫動（docs/shell-moves-design.md 4.4）
+          this.actFoe('shake', NET.warn, 0.1, 0.2, 1, 0.5);
         }
       }
     } else if (c.ph === 1) {
@@ -294,6 +305,8 @@ Object.assign(MechEntity.prototype, {
           c.t = 1;
         } else {
           if (this.canAct()) this.netShot_c2(c);
+          // 出手姿勢：拋網的後座
+          if (this.canAct()) this.actFoe('recoil', 0.05, 0.25, 0.4, 1, 0.7, true);
           c.ph = 2;
           c.t = 0.5;
         }
@@ -369,6 +382,9 @@ Object.assign(MechEntity.prototype, {
           g.fx.warnLine(mz, c.to, BLADE.warn, BLADE_COL, 0.08);
           if (!SFX.aiPlay('foe_boomer_warn', 0.8, 1, 0.05, 0.05, this.center()))
             SFX.play('ui2', 0.7, 1.6, 0.05, 0.05, this.center());
+          // 預警姿勢：扭身蓄力（docs/shell-moves-design.md 4.4）
+          c.sw = Math.random() < 0.5 ? 1 : -1;
+          this.actFoe('wind', BLADE.warn, 0.2, 0.3, c.sw, 0.7);
         }
       }
     } else if (c.ph === 1) {
@@ -386,6 +402,8 @@ Object.assign(MechEntity.prototype, {
           c.n = (c.n || 0) + 1;
           if (!SFX.aiPlay('foe_boomer_throw', 1, 1, 0.05, 0.05, c.bp))
             SFX.meleeSwing('blade', 's', null, c.bp); // 迴旋刃擲出的風切聲
+          // 出手姿勢：甩出迴旋刃
+          this.actFoe('sway', 0.05, 0.4, 0.4, c.sw || 1, 0.7, true);
         } else {
           c.ph = 0;
           c.t = 1;
@@ -468,6 +486,8 @@ Object.assign(MechEntity.prototype, {
           g.fx.warnLine(mz, c.aim, MIRROR.warn, 0xfff080, 0.07);
           if (!SFX.aiPlay('foe_mirror_charge', 0.9, 1, 0.05, 0.05, this.center()))
             SFX.play('charge', 0.6, 1.4, 0.05, 0.05, this.center());
+          // 預警姿勢：蓄力顫動（docs/shell-moves-design.md 4.4）
+          this.actFoe('shake', MIRROR.warn, 0.1, 0.2, 1, 0.5);
         }
       }
     } else if (c.ph === 1) {
@@ -491,6 +511,8 @@ Object.assign(MechEntity.prototype, {
             pierce: false,
           });
           SFX.aiPlay('foe_mirror_fire', 1, 1, 0.05, 0.05, mz); // beamAttack 本身沒有聲音
+          // 出手姿勢：放出光束的後座
+          this.actFoe('recoil', 0.05, 0.25, 0.4, 1, 0.7, true);
           c.n = (c.n || 0) + 1;
         }
         c.ph = 2;
@@ -525,6 +547,8 @@ Object.assign(MechEntity.prototype, {
           g.fx.warnLine(fz, tc, FOCUS.warn, 0xfff080, 0.09);
           if (!SFX.aiPlay('foe_focus_warn', 0.9, 1, 0.05, 0.05, this.center()))
             SFX.play('charge', 0.8, 0.8, 0.05, 0.05, this.center());
+          // 預警姿勢：蓄能顫動（docs/shell-moves-design.md 4.4）
+          this.actFoe('shake', FOCUS.warn, 0.1, 0.2, 1, 0.6);
         }
       }
     } else if (c.ph === 1) {
@@ -549,6 +573,8 @@ Object.assign(MechEntity.prototype, {
         });
         if (!SFX.aiPlay('foe_focus_fire', 1, 1, 0.05, 0.05, mz))
           SFX.play('laserBig', 0.7, 0.9, 0.05, 0.05, mz);
+        // 出手姿勢：照射中駐鋤（持續整段照射）
+        this.actFoe('brace', 0.1, FOCUS.life, 0.5, 1, 1, true);
       }
     } else if (c.ph === 2) {
       const t = c.tgt;
@@ -576,6 +602,8 @@ Object.assign(MechEntity.prototype, {
   },
   focusStop_c2(c, cd) {
     if (c.zone !== null && c.zone !== undefined) this.game.removeZone?.(c.zone);
+    // 照射提早斷開：駐鋤的姿勢收回去
+    if (c.ph === 2) this.actFoe('', 0, 0, 0, 1, 1, true);
     c.zone = null;
     c.ph = 3;
     c.t = cd;

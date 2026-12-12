@@ -1017,3 +1017,22 @@
 - 行號是 2026-11-22 的 main（212805ec8）；`ME:4043-4060`、`ME:4110` 這類 AI 段落的行號是範圍的大概位置。
 - 第 10、11 節的狀態效果與場上機制是共用的，有幾種也被 Boss、機獸、地圖陷阱用（hook、slow、smoke、岩牆），換成某個敵人專屬的聲音時要注意其他使用者。
 - patrol 用 ai strider 但不是 etype strider，所以沒有雷射蓄力的預警招式；cart 與 crystal 也沒有 MOVES（只有 `ENEMY_TYPES` 的鍵才有）。
+
+## 14. 外殼機體的招式（data/ai.js 的 MOVE_DEF，行為 entities/mech-moves2.js；2026-12-12 補）
+
+外殼機體（逆足、四足、六足、三足、小型機、人形）的機型招式是很多種敵人共用的，所以鍵不帶敵人的名字（`mv2_`，放在共用的 `lib/sfx3-assets.js`，不是用到才載入的群組）。以前借用衝撞無人機的 `foe_rammer_*`（只有衝撞無人機出現時才載入，其他敵人放招時常常沒有聲音）與共用的 `charge`／`bell`。
+
+| 鍵 | 事件 | 目前的聲音 | 觸發處 | 長度 | 變化 | 提示詞 |
+|---|---|---|---|---|---|---|
+| `mv2_hit` | 招式的近身打擊命中（蹴擊、踏擊、衝撞、輪流突擊、迴旋掃擊、跳撲） | `foe_rammer_hit` | entities/mech-moves2.js 的 mv2Strike | 1.0 | 3 | Heavy armored war machine slamming into a mech body, crunching metal impact with a deep thud and scraping steel |
+| `mv2_leap` | 躍擊踏落的起跳（蹲到底 → 彈起） | `foe_rammer_warn` | entities/mech-moves2.js 的 ms_stompJump | 1.0 | 2 | Mech legs compressing with hydraulic hiss then launching into a jump with a short thruster burst |
+| `mv2_kick` | 蹴擊的出腳 | `foe_rammer_warn` | entities/mech-moves2.js 的 ms_kick | 0.6 | 2 | Fast heavy mechanical leg kick, servo whine and air whoosh |
+| `mv2_brace` | 駐鋤：張腳把機身釘在地上 | `charge`（共用） | entities/mech-moves2.js 的 ms_brace | 1.2 | 2 | Heavy mechanical anchor legs slamming into the ground and locking with a hydraulic clunk and metal ratchet |
+| `mv2_ram_warn` | 衝撞的預警（引擎拉高轉速） | `foe_rammer_warn` | entities/mech-moves2.js 的 ms_ram | 1.0 | 2 | Heavy armored vehicle engine revving up hard, turbine whine rising before a charge |
+| `mv2_ram_go` | 衝撞的出手（全速衝出去） | `foe_rammer_charge` | entities/mech-moves2.js 的 mv_ram | 1.2 | 2 | Heavy armored war machine charging forward at full speed, roaring engine and rumbling tracks |
+| `mv2_pass_warn` | 輪流突擊的預警（小型機拉高轉速） | `foe_rammer_warn` | entities/mech-moves2.js 的 ms_pass | 0.8 | 2 | Small combat drone rotors spooling up to a high-pitched whine before a strafing dash |
+| `mv2_spin_warn` | 迴旋掃擊的扭身蓄力 | `foe_rammer_warn` | entities/mech-moves2.js 的 ms_spinSweep | 0.8 | 2 | Mech torso twisting to wind up, creaking servos and tightening hydraulic springs |
+| `mv2_spin_go` | 迴旋掃擊的出手（整台轉一圈） | `foe_rammer_charge` | entities/mech-moves2.js 的 mv_spinSweep | 1.0 | 2 | Heavy machine spinning around with tools extended, whirling metal whoosh and grinding servo |
+| `mv2_rally` | 號令齊射（前線指揮車舉起天線發號令） | `bell`（共用） | entities/mech-moves2.js 的 mv_rally | 0.9 | 2 | Military command vehicle broadcasting an order: short radio chirp and two-tone electronic alert horn |
+| `mv2_netrain` | 撒網壓制（拋網無人機一次撒下好幾張網） | `foe_netter_fire`（拋網無人機自己的） | entities/mech-moves2.js 的 mv_netRain | 1.0 | 2 | Several pneumatic launchers firing capture nets at once, thumping bursts and fluttering cable mesh |
+| `mv2_bladespin` | 迴旋刃衝刺（刃張開整台打轉衝過去） | `foe_rammer_charge` | entities/mech-moves2.js 的 mv_bladeSpin | 1.1 | 2 | Drone with spinning saw blades rushing past, whirring blade hum with a sharp metallic whoosh |

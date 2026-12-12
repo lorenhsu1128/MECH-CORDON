@@ -4,7 +4,7 @@
 //   螢幕層（雷達、DOM 的面板）不動／座艙層（六角框、刻度帶、量表、讀數；落後瞄準、跟著彈簧位移）／
 //   世界層（地平線、俯仰刻度、方位帶）／機體層（地板上的機體全像，照下半身的朝向）／實體（面板、操縱桿、手）。
 //  線條投影到 HUD 的畫布（不經過後處理，線是銳利的）；實體是場景裡的網格（render/cockpit-rig.js）。
-//  環視（動作 look，按住）：鏡頭自由轉，瞄準與機身不跟；放開彈回。
+//  環視（game/look.js，追尾共用）：鏡頭自由轉，瞄準與機身不跟；放開彈回。空域也用這個駕駛艙。
 // ============================================================
 import { clamp } from '../core/math.js';
 import { usesAmmo } from '../data/parts.js';
@@ -39,7 +39,7 @@ Object.assign(Game.prototype, {
     this.ck = {
       geo: buildCockpitLines(),
       rig,
-      look: { yaw: 0, pitch: 0, yawV: 0, pitchV: 0, on: false },
+      look: this.lookState(), // 環視（game/look.js，追尾共用）
       VP: new THREE.Matrix4(),
       Mf: new THREE.Matrix4(),
       Mb: new THREE.Matrix4(),
@@ -50,33 +50,19 @@ Object.assign(Game.prototype, {
     };
     return this.ck;
   },
-  // 環視的輸入（滑鼠、右搖桿的增量，弧度）：按住環視鍵時吃掉轉向、改成轉頭。回傳 true＝吃掉了
-  ckLookTurn(ax, ay) {
-    if (!this.fp || !this.ck || !this.ckOn() || !this.act('look')) return false;
-    const L = this.ck.look;
-    L.yaw = clamp(L.yaw - ax, -2.2, 2.2);
-    L.pitch = clamp(L.pitch - ay, -1.35, 1.25);
-    L.yawV = L.pitchV = 0;
-    return true;
-  },
+  // 第一人稱的環視中（鎖定改看離準星的角度，player.js）
   ckLookOn() {
-    return !!(this.ck && this.ck.look.on && this.fp);
+    return !!(this.fp && this.lookOn());
   },
   // fpCamera 開頭：算 HUD 的動態與環視，回傳鏡頭實際的方向與側傾
   ckAim(ent, dt, yaw, pitch) {
     const ck = this.ckInit();
     const m = this.hmTick(ent, dt, yaw, pitch);
-    const L = ck.look;
-    const held = this.act('look') && !ent.dead;
-    if (!held) {
-      // 放開：彈回正前方
-      const k = Math.min(1, dt * 11);
-      L.yaw += (0 - L.yaw) * k;
-      L.pitch += (0 - L.pitch) * k;
-      if (Math.abs(L.yaw) + Math.abs(L.pitch) < 0.004) L.yaw = L.pitch = 0;
-    }
-    L.on = held || Math.abs(L.yaw) + Math.abs(L.pitch) > 0.02;
-    return { yaw: yaw + L.yaw, pitch: clamp(pitch + L.pitch, -1.5, 1.5), roll: m.roll * 0.5 };
+    void ck;
+    const o = this.lookTick(dt); // 環視（game/look.js）
+    // 空域：座艙跟著機體的橫滾傾斜一部分（地平線會歪）
+    const ar = this.airMode && ent.air ? (ent.airRoll || 0) * (ent.airTilt || 0) * 0.45 : 0;
+    return { yaw: yaw + o.yaw, pitch: clamp(pitch + o.pitch, -1.5, 1.5), roll: m.roll * 0.5 + ar };
   },
   // fpCamera 結尾（鏡頭已經擺好）：算各層的投影矩陣、擺實體、決定手臂顯不顯示
   ckFrame(ent, eye, dt) {
@@ -135,8 +121,6 @@ Object.assign(Game.prototype, {
     if (this.ck) {
       this.ck.rig.root.visible = false;
       this.ck.ok = false;
-      this.ck.look.yaw = this.ck.look.pitch = 0;
-      this.ck.look.on = false;
     }
     if (this.fx) this.fx.fpNear = null;
   },
@@ -428,11 +412,11 @@ Object.assign(Game.prototype, {
     c.textBaseline = 'middle';
     c.font = `700 ${Math.round(15 * S)}px Rubik, sans-serif`;
     c.fillStyle = ink(0.95);
-    const kmh = Math.round(Math.hypot(p.vel.x, p.vel.z) * 3.6);
-    const alt = Math.max(
-      0,
-      Math.round(p.pos.y - (this.world ? this.world.terrainHeight(p.pos.x, p.pos.z) : 0)),
-    );
+    const air = this.airMode && p.air; // 空域：飛行速度與海拔（和追尾的飛行 HUD 一樣）
+    const kmh = Math.round((air ? p.airV || 0 : Math.hypot(p.vel.x, p.vel.z)) * 3.6);
+    const alt = air
+      ? Math.round(p.pos.y)
+      : Math.max(0, Math.round(p.pos.y - (this.world ? this.world.terrainHeight(p.pos.x, p.pos.z) : 0)));
     this.ckText(c, Mf, A.spd, String(kmh), W, H);
     this.ckText(c, Mf, A.alt, String(alt), W, H);
     this.ckText(c, Mf, A.ap, String(Math.max(0, Math.round(p.hp))), W, H);

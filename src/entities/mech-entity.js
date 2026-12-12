@@ -4082,7 +4082,12 @@ export class MechEntity {
     if (sup && !this.themeFoe) s.want = Math.max(s.want, sn.ring);
     if (blind && sn.kn) this.setAim(sn.kn.clone().setY(aimPos.y)); // 看不到：朝最後已知位置
     // 主題專屬敵人的計時也管移動（爬柱子、繞圈），不放慢
-    const sdt = sup && !SUPPORT_AI.has(this.ai) && !this.themeFoe ? dt * SUP_SPECIAL_DT : dt;
+    // 四足小型機的專屬敵人放機型招式時，自己的攻擊計時幾乎停住（mech-moves2.js 的 mvOwnFreeze）
+    const sdt = this.mvOwnFreeze()
+      ? dt * 0.02
+      : sup && !SUPPORT_AI.has(this.ai) && !this.themeFoe
+        ? dt * SUP_SPECIAL_DT
+        : dt;
     // 指揮官 MT 被擊破後的混亂：亂走、不開火
     if (this.confuseT > 0) {
       this.confuseT -= dt;

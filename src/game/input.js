@@ -11,6 +11,7 @@ const SWIPE_N = 4; // 滑動當成幾格的方向鍵（只給方向派生，不�
 
 const RS_HOLD = 0.8; // 右搖桿放開後多久目標輔助才恢復（秒）
 
+const LS_TAP = 250; // 手把：目標輔助與環視同一顆時，按住多久算環視（毫秒；look.js）
 Object.assign(Game.prototype, {
   // ---------- 自訂按鍵 ----------
   defaultKeys() {
@@ -36,7 +37,7 @@ Object.assign(Game.prototype, {
       interact: 'KeyX',
       wing: 'KeyZ', // 僚機的指令（game/wing.js）
       view: 'KeyV', // 切換視角（以前寫死 V，2026-11-16 加進按鍵設定）
-      look: 'AltLeft', // 環視（第一人稱，按住；game/cockpit.js）
+      look: 'AltLeft', // 環視（第一人稱與追尾，按住；game/look.js）
       pause: 'Escape',
       gzCenter: 'KeyG',
       gzPause: '',
@@ -152,7 +153,7 @@ Object.assign(Game.prototype, {
       interact: 'Pad15',
       wing: 'Pad14', // 十字鍵左：僚機的指令（多人時是信號，沒有僚機）
       view: 'Pad8', // Back：切換視角（空域只有追尾視角，那裡 Back 是空戰導彈；VIEW_SHARE）
-      look: 'Pad10', // LS 按住：環視（第一人稱；目標輔助只有追尾視角用，兩個不衝突）
+      look: 'Pad10', // LS 按住：環視（第一人稱與追尾；追尾時 LS 按一下仍是目標輔助，按住超過 0.25 秒才是環視）
       pause: 'Pad9',
       gzCenter: '',
       gzPause: '',
@@ -286,7 +287,7 @@ Object.assign(Game.prototype, {
     };
     stick(document.getElementById('vsL'), this.touchMove);
     this.setupRStick();
-    const one = ['lock', 'kit', 'cs1', 'cs2', 'pause', 'view'];
+    const one = ['lock', 'kit', 'cs1', 'cs2', 'pause', 'view', 'look'];
     for (const b of vp.querySelectorAll('.vbtn')) {
       const a = b.dataset.a;
       const code = 'Touch_' + a;
@@ -332,6 +333,7 @@ Object.assign(Game.prototype, {
           } else if (this.state === 'play') {
             if (a === 'lock') this.cycleLock();
             if (a === 'view') this.cycleView();
+            if (a === 'look') this.lookLatchToggle(); // 環視：點一下開始、再點一下彈回（look.js）
             if (a === 'kit') this.useKit();
             if (a === 'cs1') this.useConsumable('c1');
             if (a === 'cs2') this.useConsumable('c2');
@@ -465,7 +467,7 @@ Object.assign(Game.prototype, {
         t0 = performance.now();
         mx = 0;
         rs.classList.add('act');
-        fire = document.body.classList.contains('rsfire');
+        fire = document.body.classList.contains('rsfire') && !this.lookLatch; // 環視中右搖桿只轉頭
         sw = fire && this.smartMode === 'melee' ? 1 : 0;
         if (fire) {
           this.down['Touch_attack'] = true;
@@ -705,7 +707,15 @@ Object.assign(Game.prototype, {
       const pressed = b.pressed || b.value > 0.5;
       const code = 'Pad' + i;
       const edge = pressed && !prev[code];
+      const up = !pressed && prev[code];
       prev[code] = pressed;
+      // 目標輔助與環視同一顆（預設 LS）：追尾時按一下＝目標輔助、按住＝環視（look.js 的 lookPadShared）
+      if (code === this.padmap.assist && this.lookPadShared()) {
+        if (edge) this.lsDownT = performance.now();
+        if (up && this.lsDownT && performance.now() - this.lsDownT < LS_TAP && this.state === 'play')
+          this.toggleAssist();
+        if (!pressed) this.lsDownT = 0;
+      }
       if (this.state === 'settings') {
         if (edge && this.rebinding) this.captureBinding(code);
         continue;
@@ -727,7 +737,7 @@ Object.assign(Game.prototype, {
             } else if (this.state === 'play') {
               if (nm === 'lock') this.cycleLock();
               if (nm === 'view' && !this.airMode) this.cycleView(); // 空域：同一顆是空戰導彈
-              if (nm === 'assist') this.toggleAssist();
+              if (nm === 'assist' && !this.lookPadShared()) this.toggleAssist();
               if (nm === 'kit') this.useKit();
               if (nm === 'cs1') this.useConsumable('c1');
               if (nm === 'cs2') this.useConsumable('c2');
@@ -926,6 +936,10 @@ Object.assign(Game.prototype, {
     };
     document.getElementById('ctrlView').onchange = (e) => {
       this.ctrl.view = e.target.value;
+      this.saveKeys();
+    };
+    document.getElementById('ctrlAirView').onchange = (e) => {
+      this.ctrl.airView = e.target.value; // 空域的視角（chase.js 的 viewReset）
       this.saveKeys();
     };
     document.getElementById('ctrlViewTr').onchange = (e) => {
@@ -1185,7 +1199,7 @@ Object.assign(Game.prototype, {
       if (this.lab && this.lab.mode === 'watch' && e.code !== km.pause) return; // 實驗室觀看模式：WASD 給自由鏡頭
       if (e.code === km.lock || e.code === 'Tab' || e.code === km.look || e.code.startsWith('Alt'))
         e.preventDefault();
-      if (e.code === km.view && this.state === 'play' && !this.airMode) {
+      if (e.code === km.view && this.state === 'play') {
         this.cycleView();
       }
       if (e.code === km.lock && this.state === 'play') {

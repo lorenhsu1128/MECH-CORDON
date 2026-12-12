@@ -253,6 +253,7 @@ Object.assign(Game.prototype, {
         `<div class="row gtBtns"><button id="gtCal" data-desc="看著畫面上的點讓注視點對上畫面（看哪鎖哪要先校準）">開始校準…</button></div>` +
         `<h4>頭部延伸視角</h4>` +
         `<div class="krow" data-desc="偏移＝頭轉幾度鏡頭就多看幾度，頭擺正回到原位（像 TrackIR）；速度＝頭偏著鏡頭就一直往那邊轉，頭擺正就停"><span>方式</span><select data-gc="headMode"><option value="offset" ${mode === 'offset' ? 'selected' : ''}>偏移（預設）</option><option value="rate" ${mode === 'rate' ? 'selected' : ''}>速度</option></select></div>` +
+        `<div class="krow" data-desc="偏移模式時頭轉動的作用：環視＝只轉鏡頭，準星與瞄準不動（像在駕駛艙裡轉頭看）；瞄準也跟著轉＝舊的做法，頭轉多少瞄準就轉多少"><span>頭轉動時</span><select data-gc="headTo"><option value="look" ${C.headTo !== 'aim' ? 'selected' : ''}>環視（只轉鏡頭，預設）</option><option value="aim" ${C.headTo === 'aim' ? 'selected' : ''}>瞄準也跟著轉</option></select></div>` +
         ck('head', '頭部延伸視角', '追尾視角與第一人稱時轉頭＝鏡頭跟著轉（和設定裡的開關相同）', 'c') +
         sl(
           'g.sens',
@@ -596,7 +597,7 @@ Object.assign(Game.prototype, {
     } else if (el.dataset.gc && done) {
       const k = el.dataset.gc;
       this.gazeSet(k, el.type === 'checkbox' ? el.checked : el.value);
-      if (k === 'head' || k === 'headMode') this.gazeHeadReset();
+      if (k === 'head' || k === 'headMode' || k === 'headTo') this.gazeHeadReset();
       this.gazeTuneRender();
     }
   },

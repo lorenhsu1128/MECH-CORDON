@@ -8,7 +8,8 @@ import { Game } from './game.js';
 // 已鎖住的 Boss 要離開攻擊距離的幾倍才解除（2026-11-16：高速飛行的 Boss 一下就飛出去，鎖定一直斷）
 const BOSS_LOCK_KEEP = 1.5;
 const RET_DWELL = 0.15; // 準星停在另一個敵人身上多久後改鎖它（第一人稱、追尾）
-const _rd = new THREE.Vector3();
+const _rd = new THREE.Vector3(),
+  _ro = new THREE.Vector3();
 const OFF_K = 1e6; // 俯視的傳統操作：畫面外的候選排在畫面內的後面（加在排序用的距離上）
 
 Object.assign(Game.prototype, {
@@ -106,8 +107,9 @@ Object.assign(Game.prototype, {
       o = this.fpEye(p);
       d = this.fpLookDir(this.fpYaw, this.fpPitch); // 瞄準方向（環視時鏡頭不是瞄準方向）
     } else {
-      o = this.camera.position;
-      d = this.camera.getWorldDirection(_rd);
+      o = _ro;
+      d = _rd;
+      this.aimRay(o, d); // 追尾：環視時照瞄準方向（look.js）
     }
     // 射線到目標中心的距離在輪廓內：回傳沿射線的距離，不在回傳 −1。遠的目標放寬一點（約 0.7°）
     const under = (e) => {

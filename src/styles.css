@@ -842,6 +842,18 @@ body.rstick #vbUse {
 #vpad .top .vbtn {
   position: static;
 }
+/* 環視（look.js）：只有第一人稱與追尾顯示；開著時亮起 */
+#vpad .top #vbLook {
+  display: none;
+}
+body.lookOk #vpad .top #vbLook {
+  display: flex;
+}
+#vbLook.on {
+  background: var(--acc);
+  color: #111;
+  border-color: var(--acc);
+}
 /* 修復、道具1、道具2：沿左搖桿（圓心 105, 135、半徑 75）的外圈，從正上方往右排成弧形 */
 #vbKit {
   left: calc(54px + env(safe-area-inset-left, 0px));

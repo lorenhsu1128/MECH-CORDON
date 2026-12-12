@@ -95,6 +95,8 @@ Object.assign(MechEntity.prototype, {
         c.t = POP.warn;
         if (!SFX.aiPlay('foe_popturret_warn', 0.8, 1, 0.05, 0.05, this.center()))
           SFX.play('ui2', 0.5, 0.6, 0.05, 0.05, this.center());
+        // 預警姿勢：升起前蹲低（docs/shell-moves-design.md 4.4）
+        this.actFoe('crouch', POP.warn, 0.1, 0.2, 1, 0.7);
       } else if (c.t <= 0) c.t = 0.5;
       return;
     }
@@ -106,6 +108,8 @@ Object.assign(MechEntity.prototype, {
         c.n = POP.shots;
         c.st = 0.3;
         SFX.aiPlay('foe_popturret_rise', 0.9, 1, 0.05, 0.1, this.center());
+        // 出手姿勢：彈起升出甲板
+        this.actFoe('spring', 0.05, 0.3, 0.3, 1, 0.7, true);
       }
     } else {
       this.bossVis = 2;
@@ -133,6 +137,8 @@ Object.assign(MechEntity.prototype, {
         g.fx.muzzle?.(o, v.clone().normalize(), 0xffb040);
         if (!SFX.aiPlay('foe_popturret_fire', 0.9, 1, 0.05, 0.05, o))
           SFX.play('heavy', 0.5, 1.1, 0.05, 0.05, o);
+        // 出手姿勢：砲擊的後座（彈起的姿勢收完才做）
+        this.actFoe('recoil', 0.03, 0.15, 0.2, 1, 0.7);
       }
       if (c.t <= 0) {
         SFX.aiPlay('foe_popturret_lower', 0.8, 1, 0.05, 0.1, this.center());
@@ -267,6 +273,8 @@ Object.assign(MechEntity.prototype, {
         c.t = SPOT.aim;
         if (!SFX.aiPlay('foe_spotter_light', 0.8, 1, 0.05, 0.05, this.center()))
           SFX.play('ui2', 0.5, 1.4, 0.05, 0.05, this.center());
+        // 預警姿勢：機頭壓低瞄準（docs/shell-moves-design.md 4.4）
+        this.actFoe('nod', SPOT.aim, 0.3, 0.3, 1, 0.7);
       } else if (c.t <= 0) c.t = 0.6;
     } else if (c.ph === 1) {
       this.bossVis = 1;
@@ -275,6 +283,8 @@ Object.assign(MechEntity.prototype, {
         c.ph = 2;
         c.t = SPOT.warn + 0.6;
         if (this.canAct() && g.losClear(this.center(), pl.center())) this.spotStrike_e2(pl);
+        // 出手姿勢：挺起標定目標
+        if (this.canAct()) this.actFoe('hail', 0.05, 0.5, 0.4, 1, 0.7, true);
       }
     } else {
       this.bossVis = 2;

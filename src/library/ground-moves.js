@@ -198,13 +198,49 @@ const FOE = [
   {
     id: 'mv2_pass',
     name: '輪流突擊（路線）',
-    who: '偵察機（drone）、干擾機、結晶寄生無人機',
+    who: '偵察機（drone）、干擾機、結晶寄生無人機、衝撞、電鰻、拋網、觀測、熔岩潛行無人機',
     src: 'entities/mech-moves2.js 的 ms_pass',
     srcAt: [6, -25],
     run: (S) => {
       const a = S.src.pos.clone().setY(0),
         b = tp(S);
       S.warnPath(a, b.clone().addScaledVector(dirTo(a, b), 14 * DS), 4 * MS, 0.7, 0x60c8ff);
+    },
+  },
+  {
+    id: 'mv2_shockDive',
+    name: '躍水電擊（落點圈）',
+    who: '電鰻無人機（eel）',
+    src: 'entities/mech-moves2.js 的 ms_shockDive',
+    srcAt: [3, -14],
+    run: (S) => {
+      const p = tp(S);
+      S.warnCircle(p, 5.5 * MS, 1.45, 0x60e8ff);
+      S.at(1.45, () => S.ring(p.clone().setY(0.3), 5.5 * MS, 0x60e8ff, 0.3));
+    },
+  },
+  {
+    id: 'mv2_netRain',
+    name: '撒網壓制（落點圈）',
+    who: '拋網無人機（netter）',
+    src: 'entities/mech-moves2.js 的 ms_netRain',
+    srcAt: [-5, -18],
+    run: (S) => {
+      const p = tp(S);
+      S.warnCircle(p, 6 * MS, 1.2, 0xe8f4ff);
+      S.at(1.2, () => S.ring(p.clone().setY(0.3), 6 * MS, 0xe8f4ff, 0.3));
+    },
+  },
+  {
+    id: 'mv2_bladeSpin',
+    name: '迴旋刃衝刺（路線）',
+    who: '迴旋刃無人機（boomer）',
+    src: 'entities/mech-moves2.js 的 ms_bladeSpin',
+    srcAt: [6, -22],
+    run: (S) => {
+      const a = S.src.pos.clone().setY(0),
+        b = tp(S);
+      S.warnPath(a, b.clone().addScaledVector(dirTo(a, b), 14 * DS), 6 * MS, 0.75, 0x60c8ff);
     },
   },
   {

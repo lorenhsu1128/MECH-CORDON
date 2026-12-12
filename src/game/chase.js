@@ -43,6 +43,7 @@ Object.assign(Game.prototype, {
     this.gazeHeadReset();
     this.fp = v === 'fp';
     this.chase = v === 'chase';
+    this.lookReset(); // 環視歸零（look.js）
     this.camera.fov = this.fp ? FP_FOV : this.chase ? this.chaseFov() : this.tpFov();
     this.camera.updateProjectionMatrix();
     if (this.camScratch) {
@@ -79,7 +80,8 @@ Object.assign(Game.prototype, {
   },
   // V：俯視 → 追尾 → 第一人稱 → 俯視
   cycleView() {
-    if (this.airMode) return this.flashMsg('空域只有追尾視角', 0xffb020, 1.2);
+    // 空域：追尾 ↔ 第一人稱（沒有俯視）
+    if (this.airMode) return this.setView(this.fp ? 'chase' : 'fp');
     const i = VIEWS.indexOf(this.viewName());
     this.setView(VIEWS[(i + 1) % VIEWS.length]);
   },
@@ -91,6 +93,7 @@ Object.assign(Game.prototype, {
     this.fp = false;
     this.chase = false;
     this.assist = false;
+    this.lookReset();
     this.fpShow();
     this.camera.fov = this.tpFov();
     this.camera.updateProjectionMatrix();
@@ -98,7 +101,9 @@ Object.assign(Game.prototype, {
     const so = this.camp || this.campC;
     const keep = so && VIEWS.includes(so.view) ? so.view : null;
     const v = this.airMode
-      ? 'chase' // 空域只有追尾視角（game/air.js）
+      ? keep === 'fp' || (!keep && this.ctrl.airView === 'fp')
+        ? 'fp'
+        : 'chase' // 空域：追尾或第一人稱（設定「空域的視角」ctrl.airView）
       : keep
         ? keep
         : this.ctrl.view === 'fps'
@@ -130,7 +135,7 @@ Object.assign(Game.prototype, {
   // 鏡頭轉動（滑鼠、觸控拖曳、右搖桿的增量，像素／每格的量）；目標輔助中改成甩動換目標
   camTurn(dx, dy, s) {
     const p = this.player;
-    if (this.ckLookTurn(dx * s, dy * s * (this.ctrl.invY ? -1 : 1))) return; // 第一人稱的環視（cockpit.js）
+    if (this.lookTurn(dx * s, dy * s * (this.ctrl.invY ? -1 : 1))) return; // 環視（look.js：第一人稱與追尾）
     if (this.assistOn() && p && p.lock && !p.lock.dead) {
       const now = performance.now();
       if (!this.flickT || now - this.flickT > 250) {
@@ -158,16 +163,16 @@ Object.assign(Game.prototype, {
     const air = this.airMode && p.air;
     this.airStickG = false;
     if (pa) {
-      if (air)
-        this.airStickTurn(p, pa.x, pa.z, dt); // 空域：右搖桿直接控制機首（game/air.js）
-      else if (
-        this.ckLookTurn(
+      if (
+        this.lookTurn(
           pa.x * dt * 2.6 * (this.ctrl.sens || 1),
           pa.z * dt * 1.8 * (this.ctrl.sens || 1) * (this.ctrl.invY ? -1 : 1),
         )
       ) {
-        // 第一人稱的環視（cockpit.js）：右搖桿轉頭
-      } else if (this.assistOn() && p.lock && !p.lock.dead) {
+        // 環視（look.js）：右搖桿轉頭（空域也一樣，機首不動）
+      } else if (air)
+        this.airStickTurn(p, pa.x, pa.z, dt); // 空域：右搖桿直接控制機首（game/air.js）
+      else if (this.assistOn() && p.lock && !p.lock.dead) {
         if (Math.abs(pa.x) > 0.75) {
           if (!this.padFlick) this.chaseFlick(Math.sign(pa.x));
           this.padFlick = true;
@@ -185,7 +190,16 @@ Object.assign(Game.prototype, {
     if (this.rsHoldT > 0) this.rsHoldT -= dt;
     // 觸控的右搖桿：推的幅度用指數曲線（小推微調、推到底快轉）
     const ta = !pa && this.touchAimVec();
-    if (ta && air) this.airStickTurn(p, ta.x, ta.z, dt);
+    const tl =
+      ta &&
+      this.lookHeld() &&
+      this.lookTurn(
+        ta.x * dt * 2.6 * (this.ctrl.sens || 1),
+        ta.z * dt * 1.8 * (this.ctrl.sens || 1) * (this.ctrl.invY ? -1 : 1),
+      ); // 觸控的「環視」鍵開著：右搖桿轉頭（look.js）
+    if (tl) {
+      // 已經轉頭
+    } else if (ta && air) this.airStickTurn(p, ta.x, ta.z, dt);
     else if (ta) {
       const m = ta.length(),
         k = Math.pow(m, 1.7) / Math.max(m, 1e-3);
@@ -198,11 +212,11 @@ Object.assign(Game.prototype, {
       this.fpPitch = clamp(this.fpPitch - ta.z * k * dt * 1.8 * sn * inv, lo, hi);
     }
     // 頭部延伸視角（game/gaze.js）：偏移模式＝頭轉幾度鏡頭多看幾度、速度模式＝頭偏著鏡頭就一直轉（空域除外）
-    if (!air) this.gazeHeadApply(p, dt, this.chase ? PITCH_MIN : -1.1, this.chase ? PITCH_MAX : 0.9);
-    if (this.fp) {
+    this.gazeHeadApply(p, dt, this.chase ? PITCH_MIN : -1.1, this.chase ? PITCH_MAX : 0.9, air);
+    if (this.fp && !air) {
       const look = this.fpLookDir(this.fpYaw, this.fpPitch);
       this.mouseWorld.copy(this.fpEye(p)).addScaledVector(look, 40 * this.camK());
-    } else this.mouseWorld.copy(this.chaseReticle(p));
+    } else this.mouseWorld.copy(this.chaseReticle(p)); // 空域的第一人稱也用 airReticle
     this.autoLock(p);
   },
   // 鏡頭繞著的點（機體頭部附近）
@@ -212,8 +226,22 @@ Object.assign(Game.prototype, {
   },
   // 追尾鏡頭：ent＝跟著的機體；yaw／pitch＝鏡頭方向
   chaseCamera(ent, dt, yaw, pitch) {
-    if (ent === this.player && !this.spectator) this.hmTick(ent, dt, yaw, pitch); // HUD 的動態（hud-motion.js）
-    if (this.airMode && ent.air) return this.airCamera(ent, dt, yaw, pitch); // 空域（game/air.js）
+    const me = ent === this.player && !this.spectator;
+    if (me) this.hmTick(ent, dt, yaw, pitch); // HUD 的動態（hud-motion.js）
+    // 環視（look.js）：鏡頭的方向＝瞄準＋環視的偏移；瞄準的射線另外記在 chAimO／chAimD（chaseReticle 用）
+    const aimDir = this.fpLookDir(yaw, pitch);
+    if (me) {
+      const o = this.lookTick(dt);
+      if (o.yaw || o.pitch) {
+        yaw += o.yaw;
+        pitch = this.lookChasePitch(pitch + o.pitch);
+      }
+    }
+    if (this.airMode && ent.air) {
+      this.airCamera(ent, dt, yaw, pitch); // 空域（game/air.js）
+      this.chaseAimSet(aimDir, yaw, pitch);
+      return;
+    }
     const w = this.world;
     const h = (ent.model && ent.model.height) || 4.5;
     const look = this.fpLookDir(yaw, pitch);
@@ -306,6 +334,7 @@ Object.assign(Game.prototype, {
     this.camera.position.copy(pos);
     this.camera.lookAt(pos.clone().add(look));
     this.camera.updateMatrixWorld();
+    this.chaseAimSet(aimDir, yaw, pitch);
     this.camTarget.copy(ent.pos);
     this.camExtra = 14 * this.camK(); // 霧往外推（看得比俯視遠）
     const sc = ent.pos.clone().addScaledVector(fwd, 22 * this.camK());
@@ -319,6 +348,18 @@ Object.assign(Game.prototype, {
     this.camXray(ent, false, dt);
     this.camCut(ent, (occ || fade) && !ent.dead, dt);
     this.rangeRing.visible = false;
+  },
+  // 瞄準的射線（環視時和鏡頭不同）：鏡頭位置＝繞著機體的點－方向×距離，所以沒有環視時的位置＝
+  // 鏡頭位置＋(鏡頭方向－瞄準方向)×距離
+  chaseAimSet(aimDir, yaw, pitch) {
+    const cam = this.camera;
+    if (!this.chAimO) {
+      this.chAimO = new THREE.Vector3();
+      this.chAimD = new THREE.Vector3();
+    }
+    this.chAimD.copy(aimDir);
+    const camDir = this.fpLookDir(yaw, pitch);
+    this.chAimO.copy(cam.position).addScaledVector(camDir.sub(aimDir), this.chDist || 0);
   },
   // 鏡頭自動轉向：近戰中的對象，或目標輔助的鎖定目標
   chaseAssistTick(p, dt) {
@@ -339,9 +380,9 @@ Object.assign(Game.prototype, {
   chaseReticle() {
     if (this.airMode) return this.airReticle(); // 空域（game/air.js）
     const w = this.world;
-    const o = this.camera.position.clone();
-    const dir = new THREE.Vector3();
-    this.camera.getWorldDirection(dir);
+    const o = new THREE.Vector3(),
+      dir = new THREE.Vector3();
+    this.aimRay(o, dir); // 環視時照瞄準方向，不是鏡頭（look.js）
     const s0 = (this.chDist || 10 * MS) + 2 * MS;
     let prev = o.clone().addScaledVector(dir, s0);
     for (let s = s0; s <= 160 * this.camK(); s += 1.5 * MS) {
@@ -396,7 +437,9 @@ Object.assign(Game.prototype, {
     const c = all.filter((e) => !e.isTrap); // 陷阱的弱點只用切換鎖定或點選（devices-traps.js）
     // Boss 離開鎖定框：旁邊沒有別的目標時照樣鎖著（攻擊距離的 1.5 倍內，player.js 的 autoLock）
     const keepBoss = p.lock && p.lock.isBoss && !c.some((e) => e !== p.lock);
-    if (p.lock && !all.includes(p.lock) && !this.assistOn() && !this.gazeHolds(p) && !keepBoss) {
+    // 追尾的環視中（look.js）：鏡頭轉開了，鎖定的目標離開框也不換
+    const lookHold = this.chase && this.lookOn();
+    if (p.lock && !all.includes(p.lock) && !this.assistOn() && !this.gazeHolds(p) && !keepBoss && !lookHold) {
       if (!this.lockLostT) this.lockLostT = now;
       if (now - this.lockLostT > LOST_T * 1000) {
         p.lock = c[0] || null;

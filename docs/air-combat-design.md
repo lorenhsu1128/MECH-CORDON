@@ -118,7 +118,7 @@
 - **機動的動作**：`animateMech` 新增 `st.flipGo`（`{ f, s, T }`：前後、左右、秒數），沿用空中跳的翻轉（繞髖翻一圈）；
   側滾翻＝側翻、前滾翻＝前空翻、後空翻＝往後翻並花 0.75 秒把機首轉 180°（玩家的鏡頭 `airRevCam` 一起轉）。
   機動照 QB 記 `qbStartT`，所以時機剛好時會甩掉導彈（`missileDodge`）與完美迴避。
-- **鏡頭與輸入**（`game/air.js`）：固定追尾視角（`viewReset`、`cycleView` 不切換），`chaseCamera` 在空中改用 `airCamera`（機體後方、
+- **鏡頭與輸入**（`game/air.js`）：追尾視角（2026-12-12 起也有第一人稱的駕駛艙：「切換視角」在兩者之間切換、設定「空域的視角」`ctrl.airView`，docs/cockpit-hud-design.md 第 9 節），`chaseCamera` 在空中改用 `airCamera`（機體後方、
   速度越快越遠、視角越寬、橫滾時鏡頭微傾 15%），俯仰可以到 ±1.4（`airPitchLim`），準星 `airReticle`（最遠 2 km）；
   `updatePlayer` 在換成世界方向之前呼叫 `airInput`（推力與橫移照按鍵本身、方向＝鏡頭）；鏡頭可視距離 3.6 km（`clearMission` 的 `airEnd` 還原）。
 - **HUD**（`drawAirHud`，追尾 HUD 之後）：速度（km/h）、高度、推力狀態（CRUISE／BOOST／HOVER／HIGH-G／ASSAULT）、俯仰刻度、

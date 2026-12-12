@@ -112,6 +112,8 @@ Object.assign(MechEntity.prototype, {
         g.fx.flash(mz, 0.9, 0xffa030, 0.7);
         if (!SFX.aiPlay('foe_riveter_warn', 0.8, 1, 0.05, 0.05, this.center()))
           SFX.play('charge', 0.6, 1.4, 0.05, 0.05, this.center());
+        // 預警姿勢：駐鋤架起鉚釘槍（docs/shell-moves-design.md 4.4）
+        this.actFoe('brace', 0.7, 0.2, 0.3);
       }
     } else if (s.rv === 1) {
       if (!this.canAct()) {
@@ -119,6 +121,8 @@ Object.assign(MechEntity.prototype, {
         s.rvT = 2;
       } else if (s.rvT <= 0) {
         this.rivetShot_b2(pl, d);
+        // 出手姿勢：發射的後座
+        this.actFoe('recoil', 0.05, 0.25, 0.4, 1, 1, true);
         s.rv = 2;
         s.rvT = 0.35;
       }
@@ -182,6 +186,8 @@ Object.assign(MechEntity.prototype, {
         g.fx.streaks(tp, 8, 0x9fd0ff, 6, 0.3, 10);
         if (!SFX.aiPlay('foe_welder_warn', 0.8, 1, 0.05, 0.05, this.center()))
           SFX.play('charge', 0.6, 1.8, 0.05, 0.05, this.center());
+        // 預警姿勢：蹲低準備電焊（docs/shell-moves-design.md 4.4）
+        this.actFoe('crouch', 0.8, 0.2, 0.3);
       }
     } else if (s.wd === 1) {
       if (!this.canAct()) {
@@ -196,6 +202,8 @@ Object.assign(MechEntity.prototype, {
           s.arcTgt = pl;
           if (!SFX.aiPlay('foe_welder_arc_start', 0.9, 1, 0.05, 0.05, this.center()))
             SFX.play('laser2', 0.7, 0.8, 0.05, 0.05, this.center());
+          // 出手姿勢：往前刺出電弧（持續 3 秒）
+          this.actFoe('jab', 0.1, 3, 0.4, 1, 1, true);
         } else {
           s.wd = 0;
           s.wdT = 1.5;
@@ -208,6 +216,8 @@ Object.assign(MechEntity.prototype, {
         if (gone && t && !t.dead) {
           g.fx.spark(this.muzzle('rarm'), 0x9fd0ff);
           SFX.aiPlay('foe_welder_arc_break', 0.8, 1, 0.05, 0.05, this.muzzle('rarm'));
+          // 電弧斷開：往前刺的姿勢收回去
+          this.actFoe('', 0, 0, 0, 1, 1, true);
         }
         s.wd = 0;
         s.wdT = rnd(4, 5);
@@ -256,6 +266,8 @@ Object.assign(MechEntity.prototype, {
         g.fx.warnLine(this.muzzle('rarm'), pl.center(), 1.2, 0xe8f4ff, 0.1);
         if (!SFX.aiPlay('foe_watercannon_charge', 0.9, 1, 0.05, 0.05, this.center()))
           SFX.play('splash', 0.7, 0.6, 0.05, 0.05, this.center());
+        // 預警姿勢：駐鋤蓄水（docs/shell-moves-design.md 4.4）
+        this.actFoe('brace', 1.2, 0.2, 0.3);
       }
     } else if (s.wc === 1) {
       // 蓄水：瞄準點跟著目標，發射前 0.2 秒鎖住
@@ -271,6 +283,8 @@ Object.assign(MechEntity.prototype, {
         s.wcT = 2.5;
       } else if (s.wcT <= 0) {
         this.waterShot_b2();
+        // 出手姿勢：水柱的後座
+        this.actFoe('recoil', 0.05, 0.4, 0.5, 1, 1, true);
         s.wc = 2;
         s.wcT = 0.6;
       }
@@ -367,6 +381,8 @@ Object.assign(MechEntity.prototype, {
         g.netEv({ t: 'warn', p: p.toArray().map((x) => +x.toFixed(2)), R: SUCK_R, dl: 1.5, c: 0x60c0ff });
         if (!SFX.aiPlay('foe_turbine_warn', 0.9, 1, 0.05, 0.05, this.center()))
           SFX.play('engineHi', 0.8, 0.7, 0.05, 0.05, this.center());
+        // 預警姿勢：駐鋤準備吸入（docs/shell-moves-design.md 4.4）
+        this.actFoe('brace', 1.5, 0.2, 0.3);
       }
     } else if (s.tb === 1) {
       if (!this.canAct()) {
@@ -382,6 +398,8 @@ Object.assign(MechEntity.prototype, {
         s.suckN = (s.suckN || 0) + 1; // 冒煙測試用
         if (!SFX.aiPlay('foe_turbine_suck', 1, 1, 0.05, 0.05, this.center()))
           SFX.play('engineHi', 1, 1.1, 0.05, 0.05, this.center());
+        // 出手姿勢：吸入中持續顫動（6 秒）
+        this.actFoe('shake', 0.1, 6, 0.5, 1, 0.8, true);
       }
     } else {
       // 吸入中：葉片附近的機體受傷；水面的漩渦（會轉送的 fx）
@@ -465,6 +483,8 @@ Object.assign(MechEntity.prototype, {
         g.fx.streaks(this.center(), 10, 0x9ff4ff, 8, 0.4, 6);
         if (!SFX.aiPlay('foe_eel_charge', 0.9, 1, 0.05, 0.05, this.center()))
           SFX.play('charge', 0.8, 1.2, 0.05, 0.05, this.center());
+        // 預警姿勢：壓低充電（docs/shell-moves-design.md 4.4）
+        this.actFoe('crouch', 1.5, 0.2, 0.3, 1, 0.7);
       }
     } else if (s.el === 1) {
       wish.set(0, 0, 0);
@@ -481,6 +501,8 @@ Object.assign(MechEntity.prototype, {
         g.fx.flash(this.center(), 3, 0x9ff4ff, 0.2);
         if (!SFX.aiPlay('foe_eel_discharge', 1, 1, 0.05, 0.05, this.center()))
           SFX.play('laser2', 1, 0.6, 0.05, 0.05, this.center());
+        // 出手姿勢：放電時挺起
+        this.actFoe('hail', 0.05, 0.4, 0.5, 1, 0.7, true);
       }
     } else {
       wish.set(0, 0, 0);
@@ -509,6 +531,8 @@ Object.assign(MechEntity.prototype, {
       s.fuse = 0.4;
       if (!SFX.aiPlay('foe_buoy_fuse', 1, 1, 0.05, 0.05, this.center()))
         SFX.play('bell', 0.9, 1.6, 0.05, 0.05, this.center());
+      // 預警姿勢：引爆前顫動（docs/shell-moves-design.md 4.4）
+      this.actFoe('shake', 0.35, 0.1, 0.2, 1, 0.7);
       this.game.fx.flash(this.center(), 1.4, 0xff3020, 0.4);
     }
     this.bossVis = d < 12 * DS ? 1 : 0;

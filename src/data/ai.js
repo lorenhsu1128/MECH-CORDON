@@ -193,6 +193,31 @@ export const MOVE_DEF = {
     cue: [0.7, 1.1],
     name: '輪流突擊',
   },
+  // 四足小型機的專屬敵人（2026-12-12：電鰻、拋網、迴旋刃各一招，衝撞／觀測用上面的機型招式，熔岩潛行貼地所以用蹲姿架射）
+  shockDive: {
+    need: null,
+    d: [6, 30],
+    fly: 1,
+    pose: ['spring', 0.9, 0.55, 0.6],
+    cue: [1.15, 0.3],
+    name: '躍水電擊',
+  },
+  netRain: {
+    need: null,
+    d: [8, 45],
+    fly: 1,
+    pose: ['hail', 1.2, 0.3, 0.6],
+    cue: [1.2, 0.3],
+    name: '撒網壓制',
+  },
+  bladeSpin: {
+    need: null,
+    d: [8, 45],
+    fly: 1,
+    pose: ['wind', 0.75, 1.1, 0.5],
+    cue: [0.75, 1.1],
+    name: '迴旋刃衝刺',
+  },
   // 三足機
   spinSweep: {
     need: null,
@@ -305,6 +330,13 @@ export const MOVES = {
   vacuum: ['spinSweep'],
   jammer: ['dive', 'pass'],
   crystal: ['dive', 'pass'],
+  // 四足小型機的專屬敵人（各自的專屬攻擊照舊；招式只在自己的攻擊沒在進行時放，mech-moves2.js 的 mvOwnBusy）
+  eel: ['shockDive', 'pass'],
+  netter: ['netRain', 'pass'],
+  boomer: ['bladeSpin'],
+  rammer: ['pass'],
+  spotter: ['mark', 'pass'],
+  magmadrone: ['crouchShot'], // 貼地潛行的機型（不是飛的）：浮出之後蹲姿架射
 };
 // 節奏導演：最近 STRESS_T 秒受到的傷害（AP 比例）與目前 AP 決定壓力 0～1
 export const STRESS_T = 6;

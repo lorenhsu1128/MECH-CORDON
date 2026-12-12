@@ -340,8 +340,8 @@ Object.assign(Game.prototype, {
       ['aam', '空戰導彈（空域）'],
       ['interact', '互動（地圖裝置，按住）'],
       ['wing', '僚機的指令（主線，依序切換）'],
-      ['view', '切換視角（空域以外）'],
-      ['look', '環視（第一人稱，按住）'],
+      ['view', '切換視角（空域：追尾 ↔ 第一人稱；手把的 Back 在空域是空戰導彈）'],
+      ['look', '環視（第一人稱與追尾，按住）'],
       ['pause', '暫停'],
       ['gzCenter', '眼動：頭部置中'],
       ['gzPause', '眼動：暫停頭部追蹤'],
@@ -376,6 +376,7 @@ Object.assign(Game.prototype, {
     $('ctrlAuto').checked = !!this.ctrl.autoFire;
     $('ctrlView').value = this.ctrl.view || 'tps';
     $('ctrlViewTr').value = this.ctrl.viewTr || 'on';
+    $('ctrlAirView').value = this.ctrl.airView === 'fp' ? 'fp' : 'chase';
     $('ctrlSens').value = this.ctrl.sens || 1;
     $('ctrlSway').value = String(this.ctrl.chaseSway === undefined ? 1 : this.ctrl.chaseSway);
     $('ctrlHudDyn').value = ['off', 'low', 'high'].includes(this.ctrl.hudDyn) ? this.ctrl.hudDyn : 'std';
@@ -569,7 +570,7 @@ Object.assign(Game.prototype, {
   // 任務中（從暫停選單）改的設定：記下名稱（回到遊戲時提示），需要回到遊戲才套用的另外記
   setTrack(t) {
     if (this.settingsFrom !== 'pause' || !t || !t.closest || (t.dataset && t.dataset.mirror)) return;
-    if (t.id === 'ctrlView') this.setPendView = true;
+    if (t.id === 'ctrlView' || t.id === 'ctrlAirView') this.setPendView = true;
     if (t.closest('#lmBox')) this.setPendLm = true;
     const row = t.closest('.krow, label');
     if (!row) return;
@@ -591,8 +592,12 @@ Object.assign(Game.prototype, {
     if (!this.player || this.state !== 'play') return;
     if (!ch && !pv && !pl) return;
     this.renderWeaponHud(true);
-    if (pv && !this.airMode && !this.tut && !this.spectator && !this.lab) {
-      const v = { fps: 'fp', chase: 'chase' }[this.ctrl.view] || 'top';
+    if (pv && !this.tut && !this.spectator && !this.lab) {
+      const v = this.airMode
+        ? this.ctrl.airView === 'fp'
+          ? 'fp'
+          : 'chase'
+        : { fps: 'fp', chase: 'chase' }[this.ctrl.view] || 'top';
       this.setView(v, true);
     }
     if (pl && !(this.net && this.net.role))

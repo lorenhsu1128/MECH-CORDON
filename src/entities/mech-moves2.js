@@ -13,6 +13,22 @@ const SLOTS = ['rarm', 'larm', 'rback', 'lback'];
 const GUN = ['shell', 'bullet', 'laser'];
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const T = (mv) => MOVE_DEF[mv.k].pose; // [姿勢, 準備, 出手, 收招]
+// 四足小型機的專屬敵人：自己的專屬攻擊在進行中（預警、衝撞、網、刃飛出去、潛行…）時不開始招式；
+// 招式進行中自己的攻擊計時幾乎停住（mech-entity.js 的 sdt），兩邊不會搶著控制機體
+const QD_BUSY = {
+  rammer: (s) => s.ph,
+  eel: (s) => s.el,
+  netter: (s) => s.c2 && s.c2.ph,
+  boomer: (s) => s.c2 && s.c2.ph,
+  // 熔岩潛行：浮出、熔岩彈射完之後才接招式（招式期間計時放慢＝多留在地面上一陣子）
+  magmadrone: (s) => s.e1 && (s.e1.under || s.e1.ph !== 2 || s.e1.n > 0),
+  spotter: (s) => s.e2 && s.e2.ph,
+};
+const NET_HIT = { kb: 6 * DS };
+// 招式自己的 AI 音效（docs/sfx-inventory/enemies.md 第 14 節，共用的素材包）；還沒載入時退回舊的借用聲音
+function mv2Snd(k, alt, ...a) {
+  return SFX.aiPlay(k, ...a) || SFX.aiPlay(alt, ...a);
+}
 const KICK_HIT = { kb: 16 * DS },
   RAM2_HIT = { kb: 22 * DS },
   SWEEP_HIT = { kb: 18 * DS };
@@ -27,6 +43,15 @@ function phase(mv) {
 }
 
 Object.assign(MechEntity.prototype, {
+  // 自己的專屬攻擊進行中（mech-moves.js 的 movesTick 開始招式前問）
+  mvOwnBusy() {
+    const f = QD_BUSY[this.ai];
+    return !!(f && f(this.aiState || {}));
+  },
+  // 招式進行中把自己的攻擊計時放慢（updateAI 的 sdt）
+  mvOwnFreeze() {
+    return !!(QD_BUSY[this.ai] && this.sn && this.sn.mv);
+  },
   // 招式名稱（頭上的小字；會轉送給客機的 pop）
   mv2Name(name) {
     const g = this.game;
@@ -49,7 +74,7 @@ Object.assign(MechEntity.prototype, {
     this.fire(slot, at, tgt);
   },
   // 近身的打擊（踢、撞、掃）：半徑 reach 內、cone＝正前方的範圍（−1＝整圈）的敵對機體各打一次
-  mv2Strike(mv, dmg, imp, reach, cone, hit, color = 0xff6030) {
+  mv2Strike(mv, dmg, imp, reach, cone, hit, color = 0xff6030, attr = 'kin') {
     const g = this.game;
     const fx = -Math.sin(this.yaw),
       fz = -Math.cos(this.yaw);
@@ -64,9 +89,9 @@ Object.assign(MechEntity.prototype, {
       if (cone > -1 && (dx * fx + dz * fz) / dl < cone) continue;
       mv.hit.add(t);
       const dir = V(dx / dl, 0, dz / dl);
-      t.takeDamage(dmg * this.dmgMul, imp * this.dmgMul, this, t.center(), dir, hit, undefined, 'kin');
+      t.takeDamage(dmg * this.dmgMul, imp * this.dmgMul, this, t.center(), dir, hit, undefined, attr);
       g.fx.meleeHit(t.center(), color, true, dir.clone());
-      SFX.aiPlay('foe_rammer_hit', 0.9, 1, 0.06, 0.1, t.center());
+      mv2Snd('mv2_hit', 'foe_rammer_hit', 0.9, 1, 0.06, 0.1, t.center());
       n++;
     }
     return n;
@@ -122,7 +147,7 @@ Object.assign(MechEntity.prototype, {
     mv.p0 = this.pos.clone();
     mv.h = clamp(p.distanceTo(this.pos) * 0.3, 5 * DS, 11 * DS);
     this.mv2Circle(p, 5.5 * MS, T(mv)[1] + T(mv)[2]);
-    SFX.aiPlay('foe_rammer_warn', 0.8, 0.9, 0.05, 0.1, this.center());
+    mv2Snd('mv2_leap', 'foe_rammer_warn', 0.8, 0.9, 0.05, 0.1, this.center());
   },
   mv_stompJump(mv, dt, d, dir, pl, wish) {
     wish.set(0, 0, 0);
@@ -157,7 +182,7 @@ Object.assign(MechEntity.prototype, {
   },
   // 蹴擊：被貼身時逆足前踢，把人踢開
   ms_kick() {
-    SFX.aiPlay('foe_rammer_warn', 0.6, 1.3, 0.05, 0.1, this.center());
+    mv2Snd('mv2_kick', 'foe_rammer_warn', 0.6, 1.3, 0.05, 0.1, this.center());
   },
   mv_kick(mv, dt, d, dir, pl, wish) {
     wish.set(0, 0, 0);
@@ -176,7 +201,8 @@ Object.assign(MechEntity.prototype, {
   ms_brace(mv) {
     mv.slots = this.mv2Slots(GUN);
     mv.n = 0;
-    SFX.play('charge', 0.4, 0.7, 0.04, 0.2, this.center());
+    if (!SFX.aiPlay('mv2_brace', 0.9, 1, 0.05, 0.2, this.center()))
+      SFX.play('charge', 0.4, 0.7, 0.04, 0.2, this.center());
   },
   mv_brace(mv, dt, d, dir, pl, wish) {
     wish.set(0, 0, 0);
@@ -297,7 +323,7 @@ Object.assign(MechEntity.prototype, {
     mv.L = L;
     mv.p0 = this.pos.clone();
     g.fx.warnPath(this.pos.clone(), mv.end.clone(), this.radius * 2 + 1 * MS, T(mv)[1], 0xff6020);
-    SFX.aiPlay('foe_rammer_warn', 0.9, 0.85, 0.05, 0.1, this.center());
+    mv2Snd('mv2_ram_warn', 'foe_rammer_warn', 0.9, 0.85, 0.05, 0.1, this.center());
   },
   mv_ram(mv, dt, d, dir, pl, wish, r) {
     const g = this.game;
@@ -309,7 +335,7 @@ Object.assign(MechEntity.prototype, {
     if (mv.go) {
       mv.go = false;
       mv.lp = this.pos.clone();
-      SFX.aiPlay('foe_rammer_charge', 0.9, 0.9, 0.05, 0.1, this.center());
+      mv2Snd('mv2_ram_go', 'foe_rammer_charge', 0.9, 0.9, 0.05, 0.1, this.center());
     }
     if (ph === 'act') {
       const sp = Math.max(30 * DS, this.stats.speed * (this.speedMul || 1) * 2.6);
@@ -464,8 +490,8 @@ Object.assign(MechEntity.prototype, {
     g.fx.warnPath(a, b, this.radius * 2 + 1 * MS, T(mv)[1], 0x60c8ff);
     mv.h0 = this.hoverH;
     mv.off = () => (this.hoverH = mv.h0);
-    SFX.aiPlay('foe_rammer_warn', 0.8, 1.1, 0.05, 0.1, this.center());
-    if (!mv.free) {
+    mv2Snd('mv2_pass_warn', 'foe_rammer_warn', 0.8, 1.1, 0.05, 0.1, this.center());
+    if (!mv.free && !mv.solo) {
       // 叫附近同型、沒有在放招式的一起上：每台晚 0.55 秒
       let i = 0;
       for (const f of this.friendsOf()) {
@@ -493,7 +519,7 @@ Object.assign(MechEntity.prototype, {
       this.vel.z = mv.dv.z * sp;
       wish.copy(mv.dv);
       r.ab = true;
-      this.mv2Strike(mv, 170, 520, this.radius + 1.4 * MS, -1, RAM2_HIT, 0x60c8ff);
+      this.mv2Strike(mv, 170, 520, mv.sr || this.radius + 1.4 * MS, -1, RAM2_HIT, mv.sc || 0x60c8ff);
       if (this.pos.distanceTo(mv.p0) > mv.L) mv.A = mv.t;
     } else {
       this.hoverH = mv.h0;
@@ -501,12 +527,113 @@ Object.assign(MechEntity.prototype, {
     }
   },
 
+  // ===================== 四足小型機的專屬敵人 =====================
+  // 躍水電擊（電鰻）：跳出水面爬高 → 俯衝到目標腳下 → 落點放電（圓形預警；在水裡的另外留一圈短暫的電流）
+  ms_shockDive(mv, pl) {
+    const p = this.mv2Point(pl, 0.5, 5);
+    mv.p = p;
+    mv.rad = 5.5 * MS;
+    mv.h0 = this.hoverH;
+    mv.off = () => (this.hoverH = mv.h0);
+    this.mv2Circle(p, mv.rad, T(mv)[1] + T(mv)[2], 0x60e8ff);
+    this.game.fx.streaks(this.center(), 8, 0x9ff4ff, 6, 0.4, 5);
+    SFX.aiPlay('foe_eel_charge', 0.8, 1.2, 0.05, 0.05, this.center());
+  },
+  mv_shockDive(mv, dt, d, dir, pl, wish, r) {
+    const g = this.game;
+    const ph = phase(mv);
+    if (ph === 'wind') {
+      wish.set(0, 0, 0);
+      this.hoverH = mv.h0 + 5 * this.dk * Math.min(1, mv.t / T(mv)[1]);
+    } else if (ph === 'act' && !mv.zap) {
+      // 往落點俯衝（水平照剩下的時間算速度，高度往下壓）
+      const dv = mv.p.clone().sub(this.pos).setY(0);
+      const left = Math.max(0.08, T(mv)[2] - mv.t);
+      this.hoverH = 0.5 * this.dk;
+      this.vel.x = dv.x / left;
+      this.vel.z = dv.z / left;
+      wish.copy(dv).normalize();
+      r.ab = true;
+      if (dv.length() < 1.2 * MS || mv.t > T(mv)[2] - 0.05) {
+        mv.zap = true;
+        const c = this.pos.clone();
+        c.y = g.world.groundAt(c.x, c.z, this.pos.y + 1);
+        this.mv2Strike(mv, 200, 450, mv.rad, -1, NET_HIT, 0x60e8ff, 'en');
+        g.fx.shockwave(c, mv.rad / MS, 0x60e8ff, 0.4);
+        g.fx.flash(this.center(), 3, 0x9ff4ff, 0.2);
+        if (g.world.theme.water && g.world.waterDepth(c.x, c.z) > 0.3 * MS)
+          g.addZone?.('electro', c, mv.rad, 1.6, { dps: 90 * this.dmgMul, src: this.id, team: this.team });
+        if (!SFX.aiPlay('foe_eel_discharge', 1, 1.1, 0.05, 0.05, this.center()))
+          SFX.play('laser2', 1, 0.7, 0.05, 0.05, this.center());
+        mv.A = mv.t;
+      }
+    } else if (ph !== 'act') {
+      this.hoverH = mv.h0;
+      wish.multiplyScalar(0.3);
+    }
+  },
+  // 撒網壓制（拋網）：升高 → 目標周圍一圈預警 → 一次撒下好幾張網，圈裡的被網住（變慢、不能跳）
+  ms_netRain(mv, pl) {
+    mv.p = this.mv2Point(pl, 0.6, 6);
+    mv.rad = 6 * MS;
+    mv.h0 = this.hoverH;
+    mv.off = () => (this.hoverH = mv.h0);
+    this.mv2Circle(mv.p, mv.rad, T(mv)[1], 0xe8f4ff);
+  },
+  mv_netRain(mv, dt, d, dir, pl, wish) {
+    const g = this.game;
+    const ph = phase(mv);
+    if (ph === 'wind') {
+      wish.multiplyScalar(0.15);
+      this.hoverH = mv.h0 + 3 * this.dk * Math.min(1, mv.t / T(mv)[1]);
+    }
+    if (mv.go) {
+      mv.go = false;
+      for (const t of g.hostilesOfEnt(this)) {
+        if (!t || t.dead || t.isProp) continue;
+        if (Math.hypot(t.pos.x - mv.p.x, t.pos.z - mv.p.z) > mv.rad + (t.radius || 0)) continue;
+        if (t.pos.y - mv.p.y > 6 * MS) continue; // 飛得夠高的躲得掉
+        t.takeDamage(90 * this.dmgMul, 260 * this.dmgMul, this, t.center(), null, NET_HIT, undefined, 'kin');
+        if (t.addStatus) t.addStatus('net', 3, { src: this.id });
+        this.netN = (this.netN || 0) + 1; // 測試用
+      }
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        const q = mv.p.clone().add(V(Math.cos(a) * mv.rad * 0.55, 0.3 * MS, Math.sin(a) * mv.rad * 0.55));
+        g.fx.ring(q, mv.rad * 0.35, 0xe8f4ff);
+      }
+      g.fx.flash(mv.p.clone().setY(mv.p.y + 1 * MS), 2, 0xe8f4ff, 0.2);
+      if (!mv2Snd('mv2_netrain', 'foe_netter_fire', 1, 1, 0.05, 0.05, this.center()))
+        SFX.play('heavy', 0.7, 1.4, 0.05, 0.05, this.center());
+    }
+    if (ph === 'rec') this.hoverH = mv.h0;
+  },
+  // 迴旋刃衝刺（迴旋刃）：整台打轉、兩側的刃張開，沿路線衝過目標（輪流突擊的變化，不叫同伴）
+  ms_bladeSpin(mv, pl, d, dir) {
+    mv.solo = true;
+    mv.sr = this.radius + 2.6 * MS; // 刃張開，打得比較寬
+    mv.sc = 0xffa040;
+    this.ms_pass(mv, pl, d, dir);
+  },
+  mv_bladeSpin(mv, dt, d, dir, pl, wish, r) {
+    const g = this.game;
+    if (mv.ph === 'wind' && mv.t + dt > T(mv)[1] && !mv.spun) {
+      mv.spun = true;
+      const a = T(mv)[2];
+      this.bmvPoseGo('spin', 0, a, 0.1, mv.side, 2);
+      if (g.net && g.net.role === 'host')
+        g.netEv({ t: 'bmv', i: this.id, k: 'spin', w: 0, a, r: 0.1, s: mv.side, m: 2 });
+      mv2Snd('mv2_bladespin', 'foe_rammer_charge', 0.9, 1.1, 0.05, 0.1, this.center());
+    }
+    this.mv_pass(mv, dt, d, dir, pl, wish, r);
+  },
+
   // ===================== 三足機 =====================
   // 迴旋掃擊：扭身蓄力 → 原地轉一圈，兩側的工具掃一圈（圓形預警）
   ms_spinSweep(mv) {
     mv.rad = this.radius + 4.5 * MS;
     this.mv2Circle(this.pos.clone(), mv.rad, T(mv)[1], 0xff5020);
-    SFX.aiPlay('foe_rammer_warn', 0.8, 1, 0.05, 0.1, this.center());
+    mv2Snd('mv2_spin_warn', 'foe_rammer_warn', 0.8, 1, 0.05, 0.1, this.center());
   },
   mv_spinSweep(mv, dt, d, dir, pl, wish) {
     wish.set(0, 0, 0);
@@ -520,7 +647,7 @@ Object.assign(MechEntity.prototype, {
       if (g.net && g.net.role === 'host')
         g.netEv({ t: 'bmv', i: this.id, k: 'spin', w: 0, a: p[2], r: 0.1, s: mv.side, m: 1 });
       g.fx.dust(this.pos.clone(), 4, 7);
-      SFX.aiPlay('foe_rammer_charge', 0.9, 1.2, 0.05, 0.1, this.center());
+      mv2Snd('mv2_spin_go', 'foe_rammer_charge', 0.9, 1.2, 0.05, 0.1, this.center());
     }
     if (ph === 'act') this.mv2Strike(mv, 260, 800, mv.rad, -1, SWEEP_HIT);
     else if (mv.done) {
@@ -636,7 +763,8 @@ Object.assign(MechEntity.prototype, {
         n++;
       }
       this.rallyN = n; // 測試用
-      SFX.play('bell', 0.5, 0.7, 0, 0, this.center());
+      if (!SFX.aiPlay('mv2_rally', 0.8, 1, 0.03, 0.2, this.center()))
+        SFX.play('bell', 0.5, 0.7, 0, 0, this.center());
     }
   },
 

@@ -41,6 +41,14 @@ Object.assign(MechEntity.prototype, {
       g.netEv({ t: 'ap', i: this.id, k, w: +w.toFixed(2), a: +a.toFixed(2), r: +r.toFixed(2), s, m });
     this.actN = (this.actN || 0) + (k ? 1 : 0); // 測試用
   },
+  // 專屬敵人（外殼）自己的攻擊的出手姿勢（docs/shell-moves-design.md 4.4）：行為端在預警／出手的地方呼叫，
+  // 只在房主／單機（actGo 會送 'ap' 事件給客機）；不是外殼、已經在做別的姿勢（mvForce 的招式、上一個還沒收完）時略過。
+  // force＝出手接在預警後面時照樣換（預警的姿勢還在也換成出手的）
+  actFoe(k, w = 0.4, a = 0.4, r = 0.4, s = 1, m = 1, force = false) {
+    if (this.dead || this.remote || !this.opts.shell) return;
+    if (this.actP && !force) return;
+    this.actGo(k, w, a, r, s, m);
+  },
   // 專屬敵人（外殼）自己的攻擊的姿勢：房主與客機每格（mech-special.js 的 specialFx），各端照同步的 bossVis 自己做
   actAuto() {
     if (this.dead) return;

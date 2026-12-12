@@ -94,6 +94,7 @@
           top: calc(12px + env(safe-area-inset-top, 0px));
         "
       >
+        <div class="vbtn sm" data-a="look" id="vbLook">環視</div>
         <div class="vbtn sm" data-a="view">視角</div>
         <div class="vbtn sm" data-a="pause">暫停</div>
       </div>
@@ -1160,6 +1161,16 @@
                   <option value="fps">第一人稱</option>
                 </select>
                 <span class="dim" style="font-size: 11px">任務中按「切換視角」依序切換</span>
+              </div>
+              <div
+                class="krow"
+                data-desc="空域（空戰）一開始用的視角：追尾或第一人稱的駕駛艙。任務中鍵盤 V 或觸控的「視角」在兩者之間切換（手把的 Back 在空域是空戰導彈，改這裡）"
+              >
+                <span>空域的視角</span
+                ><select id="ctrlAirView">
+                  <option value="chase">追尾視角（預設）</option>
+                  <option value="fp">第一人稱（駕駛艙）</option>
+                </select>
               </div>
               <div
                 class="krow"

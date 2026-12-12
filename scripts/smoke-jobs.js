@@ -49,6 +49,7 @@ const DEFAULT_TIMES = {
   testNewFoes: 40000,
   'testShellMoves:1': 80000,
   'testShellMoves:2': 80000,
+  'testShellMoves:3': 50000,
   testMaps: 40443,
   testSaves: 5648,
   testPilot: 4838,

@@ -122,6 +122,8 @@ Object.assign(MechEntity.prototype, {
         g.fx.flash(this.muzzle('rarm'), 1.4, FROST, CRYO.warn);
         if (!SFX.aiPlay('foe_cryo_warn', 0.9, 1, 0.05, 0.05, this.center()))
           SFX.play('charge', 0.7, 1.5, 0.05, 0.05, this.center());
+        // 預警姿勢：駐鋤準備噴霧（docs/shell-moves-design.md 4.4）
+        this.actFoe('brace', CRYO.warn, 0.2, 0.3);
       }
     } else {
       wish.set(0, 0, 0);
@@ -133,6 +135,8 @@ Object.assign(MechEntity.prototype, {
         s.fxT = 0;
         if (!SFX.aiPlay('foe_cryo_spray', 1, 1, 0.05, 0.05, this.center()))
           SFX.play('thrBurst', 0.9, 0.7, 0.05, 0.05, this.center());
+        // 出手姿勢：往前噴（持續整段噴霧）
+        this.actFoe('jab', 0.1, CRYO.t, 0.4, 1, 1, true);
       } else if (s.cy === 2) {
         if ((s.fxT -= dt) <= 0) {
           s.fxT = 0.1;
@@ -194,6 +198,8 @@ Object.assign(MechEntity.prototype, {
         s.mmT = MORTAR.warn;
         if (!SFX.aiPlay('foe_icemortar_warn', 0.8, 1, 0.05, 0.05, this.center()))
           SFX.play('charge', 0.6, 0.8, 0.05, 0.05, this.center());
+        // 預警姿勢：蹲低架砲（docs/shell-moves-design.md 4.4）
+        this.actFoe('crouch', MORTAR.warn, 0.2, 0.3);
       }
     } else {
       wish.set(0, 0, 0);
@@ -201,6 +207,8 @@ Object.assign(MechEntity.prototype, {
         const lead = pl.vel.clone().setY(0).multiplyScalar(0.6);
         if (lead.length() > 6 * DS) lead.setLength(6 * DS);
         this.iceShot_c1(pl.pos.clone().add(lead));
+        // 出手姿勢：迫擊砲的後座
+        this.actFoe('recoil', 0.05, 0.3, 0.5, 1, 1, true);
         s.mm = 0;
         s.recT = 0.45;
         s.mmT = rnd(MORTAR.cd[0], MORTAR.cd[1]);
@@ -281,6 +289,8 @@ Object.assign(MechEntity.prototype, {
         g.fx.flash(this.muzzle('rarm'), 1.6, CYAN, HOLO.warn);
         if (!SFX.aiPlay('foe_holo_warn', 0.9, 1, 0.05, 0.05, this.center()))
           SFX.play('glitch', 0.8, 0.8, 0.05, 0.05, this.center());
+        // 預警姿勢：蹲低張開投影頭（docs/shell-moves-design.md 4.4）
+        this.actFoe('crouch', HOLO.warn, 0.2, 0.3, 1, 0.8);
       }
     } else {
       wish.set(0, 0, 0);
@@ -288,6 +298,8 @@ Object.assign(MechEntity.prototype, {
         s.hp = 2;
         s.hpT = 0.7;
         this.projectFakes_c1(pl, HOLO.n - this.fakesOf_c1().length);
+        // 出手姿勢：挺起投出假敵人
+        this.actFoe('hail', 0.05, 0.6, 0.5, 1, 1, true);
       } else if (s.hp === 2 && s.hpT <= 0) {
         s.hp = 0;
         s.hpT = HOLO.cd;
@@ -414,6 +426,8 @@ Object.assign(MechEntity.prototype, {
         g.fx.warnLine(this.center(), pl.center(), PARA.crouch, 0xff3a30);
         if (!SFX.aiPlay('foe_parasite_crouch', 0.8, 1, 0.05, 0.05, this.center()))
           SFX.play('charge', 0.5, 2.2, 0.05, 0.05, this.center());
+        // 預警姿勢：蹲伏（docs/shell-moves-design.md 4.4）
+        this.actFoe('crouch', PARA.crouch, 0.2, 0.3);
       }
     } else if (s.pz === 'crouch') {
       wish.set(0, 0, 0);
@@ -428,6 +442,8 @@ Object.assign(MechEntity.prototype, {
         s.tgt = pl;
         if (!SFX.aiPlay('foe_parasite_pounce', 0.9, 1, 0.05, 0.05, this.center()))
           SFX.play('punch1', 0.6, 1.6, 0.05, 0.05, this.center());
+        // 出手姿勢：撲擊
+        this.actFoe('lunge', 0.05, PARA.leap, 0.4, 1, 1, true);
       }
     } else if (s.pz === 'leap') {
       s.pzT += dt / PARA.leap;
@@ -540,6 +556,8 @@ Object.assign(MechEntity.prototype, {
         g.fx.warnLine(this.muzzle('rarm'), p.clone().setY(p.y + 0.5), ANCHOR.warn, PURPLE);
         if (!SFX.aiPlay('foe_anchor_warn', 0.9, 1, 0.05, 0.05, this.center()))
           SFX.play('charge', 0.8, 0.6, 0.05, 0.05, this.center());
+        // 預警＋出手姿勢：抬起前腳、錨樁打進地面時砸下（docs/shell-moves-design.md 4.4）
+        this.actFoe('rear', ANCHOR.warn, 0.3, 0.5);
       }
     } else {
       wish.set(0, 0, 0);
@@ -596,6 +614,8 @@ Object.assign(MechEntity.prototype, {
         s.spT = 0;
         if (!SFX.aiPlay('foe_zipline_zip', 0.9, 1, 0.05, 0.05, this.center()))
           SFX.play('boostUp', 0.8, 1.5, 0.05, 0.05, this.center());
+        // 出手姿勢：滑索撲向落點
+        this.actFoe('lunge', 0.05, s.z0.distanceTo(s.z1) / ZIP.speed, 0.4, 1, 1, true);
       }
     } else if (s.zp === 'zip') {
       s.zk += (dt * ZIP.speed) / Math.max(1, s.z0.distanceTo(s.z1));
@@ -681,6 +701,8 @@ Object.assign(MechEntity.prototype, {
     g.fx.flash(dest.clone().setY(dest.y + 1), 1.2, 0xffe080, ZIP.warn);
     if (!SFX.aiPlay('foe_zipline_cable', 1, 1, 0.05, 0.05, this.center()))
       SFX.play('clatter1', 0.9, 1.6, 0.05, 0.05, this.center());
+    // 預警姿勢：蹲低準備射出纜索（docs/shell-moves-design.md 4.4）
+    this.actFoe('crouch', ZIP.warn, 0.2, 0.3);
     if (down) this.c1Zips = (this.c1Zips || 0) + 1; // 測試用
   },
 

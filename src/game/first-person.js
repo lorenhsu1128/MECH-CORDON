@@ -181,7 +181,12 @@ Object.assign(Game.prototype, {
     this.camera.lookAt(eye.clone().add(look));
     if (roll) this.camera.rotateZ(roll);
     this.camTarget.copy(ent.pos);
-    this.sunFit(ent.pos, 70 * DS, 90 * DS); // 陰影範圍貼合畫面（camera.js）：地平線方向的陰影最遠 270 m
+    if (this.airMode && ent.air) {
+      // 空域：陰影跟著機體（和 airCamera 一樣；高空時 sunFit 的地面範圍不適用）
+      const sc = ent.pos.clone().addScaledVector(look, 60);
+      this.sun.position.copy(sc).add(this.sunOff);
+      this.sun.target.position.copy(sc);
+    } else this.sunFit(ent.pos, 70 * DS, 90 * DS); // 陰影範圍貼合畫面（camera.js）：地平線方向的陰影最遠 270 m
     this.fpHide(ent);
     if (ck) this.ckFrame(ent, eye, dt);
     this.rangeRing.visible = false;

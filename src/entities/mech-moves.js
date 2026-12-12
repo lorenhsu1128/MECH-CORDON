@@ -79,6 +79,7 @@ Object.assign(MechEntity.prototype, {
       if ((!sn.tok && !force) || sn.mvCd > 0 || !sn.los || !this.canAct() || this.staggerT > 0 || sup)
         return null;
       if (this.noLock || this.downed) return null; // 躲著的（潛伏、鑽地、潛航）不放
+      if (this.mvOwnBusy()) return null; // 四足小型機的專屬敵人：自己的攻擊進行中（mech-moves2.js）
       // 新招式（MOVE_DEF）：自動化測試只在 g.mv2Force 時放（舊的測試照原本的招式）
       const mv2 = !(typeof navigator !== 'undefined' && navigator.webdriver) || g.mv2Force;
       const dd = d / DS;
