@@ -420,6 +420,28 @@ Object.assign(Game.prototype, {
           if (tgt && tgt.kickShow) tgt.kickShow(e.k, e.y);
         }
         break;
+      case 'clsh': // 拼刀（entities/mech-clash.js）
+        for (const id of [e.a, e.b]) {
+          const tgt = this.entById(id);
+          if (tgt && tgt.clashShow) tgt.clashShow();
+        }
+        break;
+      case 'clshE':
+        {
+          const A = this.entById(e.a),
+            B = this.entById(e.b);
+          if (A && A.clashShowEnd) A.clashShowEnd(e.w > 0 ? 'win' : e.w < 0 ? 'lose' : 'even');
+          if (B && B.clashShowEnd) B.clashShowEnd(e.w > 0 ? 'lose' : e.w < 0 ? 'win' : 'even');
+          const el = document.getElementById('clashBar');
+          if (el) el.remove();
+        }
+        break;
+      case 'sxs': // 情境處決
+        {
+          const tgt = this.entById(e.i);
+          if (tgt && tgt.sxShow) tgt.sxShow(e.k);
+        }
+        break;
       case 'grb': // 抓取（entities/mech-grab.js）
         {
           const tgt = this.entById(e.i);

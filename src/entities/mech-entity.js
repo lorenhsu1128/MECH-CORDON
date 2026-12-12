@@ -730,6 +730,7 @@ export class MechEntity {
       g = this.game;
     if (d.type === 'none' || d.type === 'shield') return false;
     if (this.devMount) return false; // 在固定砲台上：自己的武器不能用（game/devices-guns.js）
+    if (this.clash || this.sxe || this.grab) return false; // 拼刀、情境處決、抓著敵人（mech-clash.js、mech-grab.js）
     if (w.tierOff) return false; // Boss 改版：負責這把武器的部位被打壞了
     if (w.bodyOff) return false; // 身體區域壞了，這把武器暫時停火（mech-boss.js 的指揮艦）
     // 傳說模組「殘影誘餌」：被騙的敵人改打殘影（mech-legend.js）
@@ -1756,6 +1757,14 @@ export class MechEntity {
   // ---------- 處決（docs/melee-combo-design.md 第 3 期）----------
   // 近戰鍵按住的時間（玩家：player.js、房主處理客機：mp-host.js）；按住 EXEC_HOLD 秒、附近有失衡的敵人＝處決
   meleeHeld(slot, held, dt, allow) {
+    // 拼刀中：按下的那一格＝推一下（mech-clash.js）
+    const pk0 = slot === 'rarm' ? 'cpR' : 'cpL';
+    if (this.clash) {
+      if (held && !this[pk0]) this.clashPress();
+      this[pk0] = held;
+      return;
+    }
+    this[pk0] = held;
     const k = slot === 'rarm' ? 'mHoldR' : 'mHoldL';
     if (!held) return void (this[k] = 0);
     const t0 = this[k] || 0;
@@ -1765,7 +1774,8 @@ export class MechEntity {
     if (!d || d.type !== 'melee' || meleeIdx(d, d.exec) < 0) return;
     if (this.melee.active && meleeMove(this.weapons[this.melee.slot].def, this.melee.stage).exec) return;
     const tg = this.execTarget(d);
-    if (tg && !this.grabTry(slot, tg)) this.startExec(slot, tg); // 按著方向鍵＝抓取與投擲（mech-grab.js）
+    // 按著方向鍵＝抓取與投擲（mech-grab.js）；背後、空中、靠牆＝情境處決（mech-clash.js）；其他照武器的處決
+    if (tg && !this.grabTry(slot, tg) && !this.sxTry(slot, tg)) this.startExec(slot, tg);
   }
   // 可以處決的目標：失衡中、在近戰距離＋EXEC_R 內；Boss、部位、目標物、物件不行；鎖定的優先，其他取最近
   execTarget(d) {
@@ -2059,6 +2069,7 @@ export class MechEntity {
         const a2 = st.spin ? 0 : Math.min(ang, Math.PI * 2 - ang);
         if (a2 > THREE.MathUtils.degToRad(st.arc) / 2) continue;
         m.hit.add(t.id);
+        if (!t.isProp && this.clashTry(t)) break; // 對方也正在對我出刀＝拼刀（mech-clash.js）
         const hp = t.shape ? near : t.center().lerp(c, 0.3);
         const mk = (m.spdK || 1) * ((this.opts.slotDmg && this.opts.slotDmg[m.slot]) || 1); // 衝刺斬的速度加成 × 武器槽的傷害倍率（opts.slotDmg）
         const wgt = meleeWeight(d, st),
@@ -3121,6 +3132,8 @@ export class MechEntity {
       this.vault = null;
       this.plunge = null;
       if (this.grab) this.grabDrop();
+      if (this.sxe) this.sxEnd();
+      if (this.clash && this.clash.a === this) this.clashEnd(-1);
       if (this.staggerT <= 0) {
         this.acs = 0;
         this.comboHits = 0;
@@ -3143,7 +3156,7 @@ export class MechEntity {
       if (!this.air) this.kickStart(targetEnt);
     }
     if (this.grabLockT > 0) this.grabLockT -= dt;
-    if (this.kick || this.plunge || this.grab || this.grabLockT > 0) {
+    if (this.kick || this.plunge || this.grab || this.clash || this.sxe || this.grabLockT > 0) {
       wantQB = false;
       wantAB = false;
       wantHover = false;
@@ -3322,6 +3335,8 @@ export class MechEntity {
     }
     if (this.kick) this.kickTick(dt, target); // 踢擊：往前衝、判定（mech-kick.js）
     if (this.grab) this.grabTick(dt, target); // 抓取與投擲（mech-grab.js）
+    if (this.clash) this.clashTick(dt, target); // 拼刀僵持（mech-clash.js）
+    if (this.sxe) this.sxTick(dt, target); // 情境處決
     // 翻越、落下攻擊、下坡滑降（mech-terrain.js）
     if (this.vault) this.vaultTick(dt, target);
     if (this.plunge) this.plungeTick(dt, target);

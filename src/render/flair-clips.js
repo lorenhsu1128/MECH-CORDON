@@ -644,7 +644,152 @@ const GRAB_THROW = {
   ],
 };
 
+// ===== 拼刀與情境處決（docs/mech-flair-design.md 第 3b 期，entities/mech-clash.js）=====
+// 拼刀：兩手握著武器往前頂、上身前壓、前腳弓步後腳蹬直（整段停在這個姿勢，結束時換片段）
+const LOCK = {
+  drop: [0.35],
+  torso: [-22, 0],
+  twist: [-12],
+  head: [6, 0],
+  upR: [70, 0, 10],
+  foreR: [40, 0],
+  wpnR: [20, 0, 0],
+  upL: [60, 0, -6],
+  foreL: [70, 0],
+  ...legs([46, -58, 8], [-30, -6, 10]),
+};
+const CLASH_LOCK = {
+  name: '拼刀僵持',
+  T: 3,
+  keys: [
+    K(0, 'out', { ...LOCK, torso: [6, 0], upR: [120, 0, 10], upL: [110, 0, -8] }),
+    K(0.06, 'out', LOCK),
+    K(0.5, 'io', { ...LOCK, torso: [-26, 0], drop: [0.4] }),
+    K(1, 'io', LOCK),
+  ],
+};
+// 拼刀贏：往前推出去、武器往外撥開
+const CLASH_PUSH = {
+  name: '拼刀（推開）',
+  T: 0.6,
+  keys: [
+    K(0, 'in', LOCK),
+    K(0.3, 'out', {
+      ...LOCK,
+      torso: [-30, 0],
+      twist: [24],
+      upR: [100, 0, 50],
+      foreR: [10, 0],
+      upL: [30, 0, -30],
+      foreL: [40, 0],
+      ...legs([60, -50, 8], [-40, -4, 10]),
+    }),
+    K(1, 'io', { drop: [0], torso: [0, 0], twist: [0], head: [0, 0], ...REST_R, ...REST_L, ...STAND }),
+  ],
+};
+// 情境處決：背後＝左手勒住、右手往前刺穿（兩下）
+const SX_BACK = {
+  name: '處決（背後）',
+  T: 1.15,
+  keys: [
+    K(0, 'out', {
+      drop: [0.2],
+      torso: [-10, 0],
+      twist: [0],
+      head: [-6, 0],
+      upR: [40, 0, 30],
+      foreR: [80, 0],
+      upL: [80, 0, -10],
+      foreL: [100, 0],
+      ...legs([20, -40, 8], [-10, -20, 8]),
+    }),
+    K(0.28, 'in', { upR: [20, 0, 40], foreR: [110, 0], torso: [6, 0], twist: [-20] }),
+    K(0.34, 'out', { upR: [86, 0, 6], foreR: [4, 0], torso: [-20, 0], twist: [16] }),
+    K(0.6, 'io', { upR: [10, 0, 44], foreR: [120, 0], torso: [8, 0], twist: [-26] }),
+    K(0.79, 'out', {
+      drop: [0.4],
+      upR: [92, 0, 0],
+      foreR: [0, 0],
+      torso: [-34, 0],
+      twist: [20],
+      ...legs([50, -70, 8], [-20, -20, 8]),
+    }),
+    K(1, 'io', { drop: [0], torso: [0, 0], twist: [0], head: [0, 0], ...REST_R, ...REST_L, ...STAND }),
+  ],
+};
+// 空中：蹲在對方身上 → 右腳踩下去 → 兩腳一起跺下 → 蹬開
+const SX_AIR = {
+  name: '處決（踩踏）',
+  T: 1.0,
+  air: true,
+  keys: [
+    K(0, 'out', {
+      drop: [0],
+      torso: [-14, 0],
+      twist: [0],
+      head: [-24, 0],
+      upR: [40, 0, 40],
+      foreR: [50, 0],
+      upL: [40, 0, -40],
+      foreL: [50, 0],
+      ...legs([70, -120, 10], [60, -110, 10]),
+    }),
+    K(0.22, 'in', { ...legs([96, -130, 10], [50, -100, 10]) }),
+    K(0.3, 'out', { torso: [-24, 0], ...legs([10, -10, 6], [60, -110, 10]) }),
+    K(0.55, 'in', {
+      torso: [10, 0],
+      upR: [80, 0, 60],
+      upL: [80, 0, -60],
+      ...legs([90, -130, 10], [90, -130, 10]),
+    }),
+    K(0.68, 'out', {
+      torso: [-30, 0],
+      head: [-30, 0],
+      upR: [20, 0, 50],
+      upL: [20, 0, -50],
+      ...legs([6, -8, 6], [6, -8, 6]),
+    }),
+    K(0.85, 'io', { torso: [10, 0], head: [0, 0], ...legs([60, -110, 10], [40, -90, 10]) }),
+    K(1, 'io', { torso: [0, 0], head: [0, 0], ...REST_R, ...REST_L, ...legs([24, -40, 8], [10, -30, 8]) }),
+  ],
+};
+// 靠牆：左手按住對方、右手連打兩下（最後一下整個身體壓上去）
+const SX_WALL = {
+  name: '處決（靠牆）',
+  T: 1.15,
+  keys: [
+    K(0, 'out', {
+      drop: [0.25],
+      torso: [-24, 0],
+      twist: [10],
+      head: [0, 0],
+      upR: [50, 0, 30],
+      foreR: [90, 0],
+      upL: [88, 0, -4],
+      foreL: [4, 0],
+      ...legs([46, -60, 8], [-24, -10, 10]),
+    }),
+    K(0.3, 'in', { upR: [20, 0, 50], foreR: [120, 0], twist: [-24] }),
+    K(0.38, 'out', { upR: [90, 0, 4], foreR: [2, 0], twist: [22], torso: [-30, 0] }),
+    K(0.6, 'io', { upR: [30, 0, 60], foreR: [130, 0], twist: [-30], torso: [-10, 0] }),
+    K(0.8, 'out', {
+      drop: [0.45],
+      upR: [96, 0, 0],
+      foreR: [0, 0],
+      twist: [30],
+      torso: [-40, 0],
+      ...legs([64, -76, 8], [-36, -6, 10]),
+    }),
+    K(1, 'io', { drop: [0], torso: [0, 0], twist: [0], head: [0, 0], ...REST_R, ...REST_L, ...STAND }),
+  ],
+};
+
 export const FLAIR_CLIPS = {
+  clashLock: CLASH_LOCK,
+  clashPush: CLASH_PUSH,
+  sx_back: SX_BACK,
+  sx_air: SX_AIR,
+  sx_wall: SX_WALL,
   grabLift: GRAB_LIFT,
   grabThrow: GRAB_THROW,
   wallKickS: WALLKICK_S,

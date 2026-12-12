@@ -1136,7 +1136,7 @@ async function testLabDemo(browser) {
 // 翻滾、接滑行）、空中的姿勢控制、機型的個性
 async function testFlair(browser) {
   console.log(
-    '人形機甲的情境動作：落地的變化、空中的姿勢控制、機型的個性、地面材質、靠牆、小動作、低 AP、收尾姿勢、拔刀與收刀、踢擊、撞牆、受身、蹬牆跳、翻越、落下攻擊、下坡滑降、抓取與投擲',
+    '人形機甲的情境動作：落地的變化、空中的姿勢控制、機型的個性、地面材質、靠牆、小動作、低 AP、收尾姿勢、拔刀與收刀、踢擊、撞牆、受身、蹬牆跳、翻越、落下攻擊、下坡滑降、抓取與投擲、拼刀僵持、情境處決',
   );
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
   const page = await ctx.newPage();
@@ -1810,6 +1810,91 @@ async function testFlair(browser) {
     check(G.exec, '沒按方向鍵：長按照舊是處決');
     check(!G.big && !G.boss, '太大的、Boss 抓不起來');
     check(G.ev, '客機：抓取與投擲的事件都有對應的顯示');
+  }
+  // ===== 第 3b 期：拼刀僵持、情境處決（entities/mech-clash.js）=====
+  const X = await page.evaluate(() => {
+    const g = window.__game,
+      D = g.lab.demo,
+      p = g.player;
+    const names = [...document.querySelectorAll('#labDemoList button')].map((b) => b.textContent);
+    const run = (n, sec) => {
+      D.auto = false;
+      g.labDemoGo(names.findIndex((x) => x.includes(n)));
+      window.__pump(0.05);
+      const e = D.dummy,
+        o = { clips: [], eclips: [], st: null, en: null, w: null, hud: 0, pDmg: 0, sx: null, exec: 0 };
+      const ce = p.clashEnd,
+        td = p.takeDamage,
+        ex = p.startExec;
+      p.clashEnd = function (w) {
+        if (this.clash) o.w = w;
+        return ce.call(this, w);
+      };
+      p.takeDamage = function (...a) {
+        if (a[2] === e) o.pDmg++;
+        return td.apply(this, a);
+      };
+      p.startExec = function (...a) {
+        o.exec++;
+        return ex.apply(this, a);
+      };
+      window.__pump(sec, () => {
+        if (p.clash && o.st === null) o.st = D.t;
+        if (o.st !== null && !p.clash && o.en === null) o.en = D.t;
+        if (p.clash && document.getElementById('clashBar')) o.hud++;
+        if (p.sxe && !o.sx) o.sx = p.sxe.k;
+        if (p.fla && p.fla.pc && !o.clips.includes(p.fla.pc.key)) o.clips.push(p.fla.pc.key);
+        if (e.fla && e.fla.pc && !o.eclips.includes(e.fla.pc.key)) o.eclips.push(e.fla.pc.key);
+        return false;
+      });
+      delete p.clashEnd;
+      delete p.takeDamage;
+      delete p.startExec;
+      o.hudOff = !document.getElementById('clashBar');
+      o.estag = e.staggerT > 0;
+      o.dead = e.dead;
+      return o;
+    };
+    const out = {
+      win: run('拼刀僵持：勝', 3.9),
+      lose: run('拼刀僵持：敗', 3.9),
+      back: run('情境處決：背後', 2.6),
+      air: run('情境處決：踩踏', 2.6),
+      wall: run('情境處決：靠牆', 2.6),
+    };
+    const fake = (o) => ({ opts: {}, model: { type: 'biped' }, ai: 'mt', ...o });
+    out.okGrunt = p.clashOk(fake({}));
+    out.okAce = p.clashOk(fake({ ace: true }));
+    out.okVeh = p.clashOk(fake({ ace: true, opts: { modelKind: 'boss' } }));
+    out.ev = ['clashShow', 'clashShowEnd', 'sxShow'].every((m) => typeof p[m] === 'function');
+    return out;
+  });
+  {
+    const W = X.win,
+      L = X.lose;
+    check(
+      W.st !== null && W.st < 0.85 && W.clips.includes('clashLock') && W.eclips.includes('clashLock'),
+      `拼刀：和敵對機甲同時出刀＝定格互推（第 ${W.st && W.st.toFixed(2)} 秒）`,
+    );
+    check(W.hud > 10 && W.hudOff, '拼刀：畫面上有量表，結束時拿掉');
+    check(
+      W.w === 1 && W.estag && W.clips.includes('clashPush') && W.eclips.includes('kickRecoil'),
+      `拼刀：連按推滿＝贏，對方失衡被推開（${((W.en || 0) - (W.st || 0)).toFixed(1)} 秒）`,
+    );
+    check(L.w === -1 && L.pDmg > 0 && L.clips.includes('kickRecoil'), '拼刀：沒有連按＝輸，自己被彈開、受傷');
+    for (const [k, nm] of [
+      ['back', '背後'],
+      ['air', '踩踏'],
+      ['wall', '靠牆'],
+    ]) {
+      const o = X[k];
+      check(
+        o.sx === k && o.clips.includes('sx_' + k) && o.dead && !o.exec,
+        `情境處決：${nm}（不是依武器的處決）`,
+      );
+    }
+    check(!X.okGrunt && X.okAce && !X.okVeh, '拼刀只對敵對機甲（一般雜兵、非人形的不會）');
+    check(X.ev, '客機：拼刀與情境處決的事件都有對應的顯示');
   }
   await ctx.close();
 }

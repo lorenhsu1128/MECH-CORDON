@@ -330,6 +330,58 @@ const grabSeg = (o) => (D, t, dt, g) => {
   }
   p.meleeHeld('rarm', hold, dt, true);
 };
+// ---------- 拼刀與情境處決（docs/mech-flair-design.md 第 3b 期，entities/mech-clash.js）----------
+// 拼刀：前方一台敵對機甲，兩邊同時出刀；mash＝連按近戰（贏），不按＝輸
+const clashSeg = (o) => (D, t, dt, g) => {
+  const p = g.player;
+  if (at(D, t, 0.02)) {
+    g.labDemoDummy({ at: [0, 4.6], hostile: true, w: { rarm: 'w_blade' } });
+    D.dummy.ace = true;
+    D.cl = false;
+  }
+  const e = D.dummy;
+  if (e && !e.dead) {
+    e.hp = e.maxHp;
+    if (!e.clash) e.yaw = e.aimYaw = Math.atan2(-(p.pos.x - e.pos.x), -(p.pos.z - e.pos.z));
+    e.move(dt, V(), false, false, false, null);
+  }
+  g.labDemoMove(dt, 0, 0, { face: !p.clash, target: e, far: 80 });
+  if (e && at(D, t, 0.35)) {
+    p.startMeleeStage('rarm', 0, e.center(), e);
+    e.startMeleeStage('rarm', 0, p.center(), p);
+  }
+  if (p.clash) D.cl = true;
+  if (e && t > 0.9 && !D.cl) {
+    p.clashStart(p, e); // 保險：沒拼起來就直接開始（展示用）
+    D.cl = true;
+  }
+  p.meleeHeld('rarm', !!(o.mash && p.clash && Math.floor(t * 16) % 2 === 0), dt, true); // 每秒按 8 下
+};
+// 情境處決：失衡的假人（背對著我／前面有牆／我跳到它上方），長按近戰、不按方向鍵
+const sxSeg = (o) => (D, t, dt, g) => {
+  const p = g.player;
+  if (at(D, t, 0.02)) {
+    if (o.k === 'wall') demoWall(D, g, [0, 6.6], 16, 1.2, 6);
+    g.labDemoDummy({ at: [0, o.k === 'air' ? 2.5 : 3.6], hostile: true });
+    if (o.k === 'back') D.dummy.yaw = D.dummy.aimYaw = p.yaw;
+  }
+  const e = D.dummy;
+  if (e && !e.dead) {
+    e.hp = e.maxHp;
+    if (t < 1) e.staggerT = Math.max(e.staggerT, 2);
+    if (!e.grabbedBy) e.move(dt, V(), false, false, false, null);
+    if (o.k === 'back' && !e.grabbedBy) e.yaw = e.aimYaw = p.yaw;
+  }
+  const jump = o.k === 'air' && t > 0.1 && t < 0.45;
+  if (o.k === 'air' && at(D, t, 0.1)) {
+    p.vel.y = 22 * p.dk; // 跳起來（目標貼得很近，用跳躍鍵起跳會被近戰的長按吃掉）
+    p.grounded = false;
+  }
+  g.labDemoMove(dt, 0, 0, { face: t < 0.3 && o.k !== 'back', hover: jump, target: e, far: 80 });
+  p.lastWishT = -9; // 不按方向鍵（按了是抓取）
+  const hold = t > (o.k === 'air' ? 0.14 : 0.3) && t < 0.9;
+  p.meleeHeld('rarm', hold, dt, true);
+};
 // 下坡滑降：前方一段坡道（往前下降），機體從坡頂往下跑
 const slideSeg = (o) => (D, t, dt, g) => {
   const p = g.player;
@@ -441,6 +493,7 @@ const DEMO_SEGS = [
     d: 3.6,
     s: 'QB／突擊推進中落地：往移動的方向縮成一團翻一圈再起身',
     run: (D, t, dt, g) => {
+      if (at(D, t, 0.05) && g.player.fla) g.player.fla.rollT = 99; // 翻滾的冷卻清掉（重看這一段也會翻）
       if (at(D, t, 0.25)) drop(g, 5);
       g.labDemoMove(dt, 0, t > 0.15 && t < 1.3 ? 1 : 0, { face: true, qb: at(D, t, 0.62), far: 130 });
     },
@@ -740,6 +793,41 @@ const DEMO_SEGS = [
     s: '往牆的方向丟：撞牆多一段硬直與傷害，牆一起受損',
     w: { rarm: 'w_blade' },
     run: grabSeg({ dir: [1, 0], wall: [9, 4] }),
+  },
+  {
+    n: '拼刀僵持：勝',
+    d: 4,
+    s: '和敵對機甲同時出刀：定格互推，連按近戰把量表推滿＝對方失衡、被推開',
+    w: { rarm: 'w_blade' },
+    run: clashSeg({ mash: true }),
+  },
+  {
+    n: '拼刀僵持：敗',
+    d: 4,
+    s: '沒有連按：被推到底，自己被彈開、受傷',
+    w: { rarm: 'w_blade' },
+    run: clashSeg({ mash: false }),
+  },
+  {
+    n: '情境處決：背後',
+    d: 2.8,
+    s: '從背後長按近戰：勒住、從背後刺穿（不看武器）',
+    w: { rarm: 'w_blade' },
+    run: sxSeg({ k: 'back' }),
+  },
+  {
+    n: '情境處決：踩踏',
+    d: 2.8,
+    s: '跳到失衡的敵人上方長按近戰：踩上去跺兩下再蹬開',
+    w: { rarm: 'w_blade' },
+    run: sxSeg({ k: 'air' }),
+  },
+  {
+    n: '情境處決：靠牆',
+    d: 2.8,
+    s: '敵人背後有牆：推到牆上按住連打，牆一起受損',
+    w: { rarm: 'w_blade' },
+    run: sxSeg({ k: 'wall' }),
   },
   {
     n: '受身',
@@ -1133,7 +1221,7 @@ Object.assign(Game.prototype, {
   labDemoDummy(o = {}) {
     const D = this.lab.demo,
       p = this.player;
-    const e = new MechEntity(this, { ...D.asm }, PALETTES.enemy, {
+    const e = new MechEntity(this, { ...D.asm, ...(o.w || {}) }, PALETTES.enemy, {
       team: 'enemy',
       name: 'DUMMY',
       palKey: 'enemy',

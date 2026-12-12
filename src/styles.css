@@ -12375,3 +12375,43 @@ body[data-hudbody] #hudBottom,
 body[data-hudbody] #weapons .wslot:not(.cs) {
   display: none;
 }
+
+/* 拼刀的量表（entities/mech-clash.js，docs/mech-flair-design.md 第 3b 期） */
+#clashBar {
+  position: absolute;
+  left: 50%;
+  bottom: 22%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+  font-family: var(--fontD, inherit);
+  color: #fff;
+  text-shadow: 0 0 6px #000;
+  z-index: 40;
+}
+#clashBar b {
+  font-size: 20px;
+  color: var(--focus, #ffd040);
+}
+#clashBar em {
+  font-style: normal;
+  font-size: 13px;
+  opacity: 0.85;
+}
+#clashBar i {
+  display: block;
+  width: min(40vw, 360px);
+  height: 12px;
+  border: 2px solid var(--focus, #ffd040);
+  border-radius: 8px;
+  background: linear-gradient(90deg, #ff5040aa, #ff5040aa 50%, #0004 50%);
+  overflow: hidden;
+}
+#clashBar span {
+  display: block;
+  height: 100%;
+  background: var(--focus, #ffd040);
+  transition: width 0.06s linear;
+}

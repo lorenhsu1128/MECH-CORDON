@@ -62,6 +62,8 @@ Object.assign(MechEntity.prototype, {
   grabStart(slot, tg) {
     const g = this.game;
     this.meleeEnd();
+    this.plunge = null; // 落下攻擊中長按＝改成這個
+    this.vault = null;
     this.meleeResume = null;
     this.kick = null;
     this.vel.set(0, 0, 0);
@@ -207,7 +209,7 @@ Object.assign(MechEntity.prototype, {
   // 被抓住的一方（move 的開頭）：位置由抓的一方決定，自己不移動；回傳 true＝這一格只更新姿勢
   heldTick() {
     const b = this.grabbedBy;
-    if (!b || b.dead || b.grab == null || b.grab.tg !== this) {
+    if (!b || b.dead || !((b.grab && b.grab.tg === this) || (b.sxe && b.sxe.tg === this))) {
       this.grabbedBy = null;
       this.noPush = this.grabNoPush;
       return false;
