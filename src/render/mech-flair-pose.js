@@ -82,6 +82,9 @@ export function flairPose(m, an, st, dt, K) {
       lo: 0, // 低 AP
       rA: [0, 0], // 各手臂的瞄準放鬆（mech-ik.js）
       sh: [0, 0], // 刀劍收著
+      sl: 0, // 下坡滑降的權重
+      slA: 0, // 滑的方向（機體座標）
+      slS: 1, // 下半身轉到哪一邊（1＝左腳在前）
     });
   const ek = (r) => Math.min(1, dt * r);
   const rec = st.recoil,
@@ -252,6 +255,40 @@ export function flairPose(m, an, st, dt, K) {
         F.kn[i] -= 0.5 * k * lf;
       }
     if (moving) F.tx -= 0.04 * k;
+  }
+
+  // ===== 下坡滑降：下半身轉成側面（像滑雪板）、壓低、往上坡那一側傾、上坡那一側的手往下扶著坡面 =====
+  const SLd = P && P.sl;
+  A.sl = lerp(A.sl, SLd && grounded ? SLd[0] : 0, ek(SLd ? 6 : 4));
+  if (SLd) {
+    A.slA = SLd[1];
+    // 下半身轉 90°（轉到比較近的那一邊：上身扭回來的量少）
+    const want = A.slA > 0 ? 1 : -1;
+    if (A.sl < 0.05) A.slS = want;
+  }
+  if (A.sl > 0.01) {
+    const k = A.sl,
+      sg = A.slS; // 1：滑的方向在左邊 → 下半身往左轉、右腳在前
+    const ly = clamp(A.slA - sg * (Math.PI / 2), -1.45, 1.45);
+    F.ly += ly * k;
+    F.tw -= ly * 0.85 * k; // 上身轉回來朝準星
+    F.crouch += 0.3 * k;
+    F.rx -= 0.04 * k;
+    F.tz += sg * 0.16 * k; // 往上坡那一側傾（坡在滑的方向的反側）
+    const up = sg > 0 ? 1 : 0; // 上坡那一側的手（右）
+    for (let i = 0; i < 2; i++) {
+      F.abd[i] += 0.16 * k;
+      F.kn[i] -= 0.35 * k;
+      F.th[i] += 0.18 * k;
+    }
+    if (!fireA[up]) {
+      F.aUp[up] -= 0.15 * k;
+      F.aAbd[up] += 0.75 * k;
+      F.aFore[up] -= 0.4 * k;
+      rA[up] = Math.max(rA[up], 1.1 * k);
+    }
+    F.aAbd[1 - up] += 0.25 * k; // 另一手張開保持平衡
+    relax = Math.max(relax, 0.4 * k);
   }
 
   // ===== 槍口頂到牆：把槍舉起來（槍口朝上），開火時照樣瞄準 =====

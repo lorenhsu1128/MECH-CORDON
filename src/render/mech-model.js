@@ -3175,6 +3175,7 @@ export function animateMech(m, dt, st) {
     an.glideT += dt;
     if (an.glideT > GLIDE_DELAY) an.glide = true;
   }
+  if (grounded && st.fl && st.fl.sl) an.glide = true; // 下坡滑降（entities/mech-terrain.js）：照滑行的腳
   an.gW = lerp(an.gW, an.glide && legged && !ML ? 1 : 0, ek(an.glide ? 7 : 10));
   // QB：開始時記下方向（機體座標：前進比例、側移比例），姿勢依方向
   if (st.qb && an.qW < 0.05 && spd > 0.05) ((an.qF = fwdV / spd), (an.qS = strafe / spd));

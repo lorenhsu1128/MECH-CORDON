@@ -477,6 +477,14 @@ const THEME = [
     run: (S) => S.ring(tc(S), 4, 0x40c0e0, 0.3),
   },
   {
+    id: 'pl_plunge',
+    name: '落下攻擊：落地的衝擊波',
+    who: '人形機甲（玩家，docs/mech-flair-design.md 第 2b 期）',
+    src: 'entities/mech-terrain.js 的 plungeLand（shockwave，半徑依落差 4～10.6）',
+    srcAt: [0, 0],
+    run: (S) => S.ring(tc(S), 7, 0xffc060, 0.3),
+  },
+  {
     id: 'fo_marker',
     name: '軌道標定衛星：標定',
     who: '高空軌道 marker',
@@ -1770,6 +1778,16 @@ const MECH = [
       S.chev(S.g(0, -8), V(1, 0, 0));
       S.fx.dust(S.g(0, -8), 2.2, 7);
       S.at(0.8, () => S.chev(S.g(0, -8), V(0, 0, 1)));
+    },
+  },
+  {
+    id: 'mc_kick',
+    name: '踢擊：被彈回、蹬上去（箭頭）',
+    who: '人形機甲（docs/mech-flair-design.md 第 2a 期）',
+    src: 'entities/mech-kick.js（踢重裝機甲被彈回：chevrons 往後；踢砲車蹬上去：chevrons 往上）',
+    run: (S) => {
+      S.chev(S.g(0, -6), V(0, 0, 1), 0xffd090);
+      S.at(0.8, () => S.chev(S.g(0, -6), V(0, 1, 0), 0xffffff));
     },
   },
   {

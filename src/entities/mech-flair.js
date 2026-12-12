@@ -85,6 +85,7 @@ Object.assign(MechEntity.prototype, {
               lowS: (this.id || 0) % 2 ? 1 : -1, // 受傷的那一側（和 mech-damage.js 垂下的手同一側）
               hold: false, // 另一隻手空著：扶著受傷的手臂
               sh: [0, 0], // 刀劍收著（[左, 右]）
+              sl: null, // 下坡滑降：[權重, 滑的方向和機體正面的夾角]（mech-terrain.js 的 slideLook）
             },
             bd: { l: false, r: false }, // 刀劍拔出來了
             bdT: { l: 0, r: 0 }, // 刀劍停手多久
@@ -128,7 +129,7 @@ Object.assign(MechEntity.prototype, {
         this.melee.active ||
         this.staggerT > 0 ||
         this.downed ||
-        (body ? (!this.grounded && !P.clip.air) || this.qbT > 0 : firing) // clip.air：空中也照播（被彈回的踉蹌）
+        (body ? (!this.grounded || this.qbT > 0) && !P.clip.air : firing) // clip.air：空中、QB 中也照播（被彈回、翻越、蹬牆）
       )
         F.pc = null;
       else {
@@ -182,6 +183,18 @@ Object.assign(MechEntity.prototype, {
       F.res.pc = F.pcO;
       return F.res;
     }
+    // 落下攻擊（mech-terrain.js）：落下的姿勢（劍舉過頭）停在最後一格，落地之後換 plungeLand
+    const PG = this.plunge;
+    if (PG && PG.remote && this.remote && (PG.t += dt) > 4)
+      this.plunge = null; // 沒收到落地的事件
+    else if (PG) {
+      F.pc = null;
+      F.pcO.clip = FLAIR_CLIPS.plungeFall;
+      F.pcO.ph = clamp(PG.t / FLAIR_CLIPS.plungeFall.T, 0, 1);
+      F.pcO.mirror = !!PG.mirror;
+      F.res.pc = F.pcO;
+      return F.res;
+    }
     if (F.pc) {
       F.pcO.clip = F.pc.clip;
       F.pcO.ph = clamp(F.pc.t / F.pc.T, 0, 1);
@@ -205,6 +218,7 @@ Object.assign(MechEntity.prototype, {
     fl.wall[0] = fl.wall[1] = 0;
     fl.lean = 0;
     fl.scan = 0;
+    fl.sl = W && !this.lodIk && this.slideLook ? this.slideLook() : null; // 下坡滑降（mech-terrain.js）
     const frac = this.maxHp > 0 ? this.hp / this.maxHp : 1;
     fl.low = !this.dead && frac <= LOW_AP ? (frac <= 0.1 ? 1 : 0.6) : 0;
     // 受傷的那一側：只有一隻手空著時是拿武器的那一側（空著的手扶著它），否則依編號（和 mech-damage.js 垂下的手同一側）
@@ -369,6 +383,9 @@ Object.assign(MechEntity.prototype, {
       this.react ||
       this.evK || // 閃避的動作還在演（mech-dodge.js）
       this.kick || // 踢擊中（mech-kick.js）
+      this.plunge ||
+      this.vault || // 落下攻擊、翻越（mech-terrain.js）
+      (F.pc && !F.pc.clip.arms && (F.pc.t < 0.05 || F.pc.key === 'plungeLand')) || // 落下攻擊的落地正在播
       this.air ||
       this.cine
     )

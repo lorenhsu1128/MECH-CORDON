@@ -243,7 +243,7 @@ const surfWalk = (D, t, dt, g) =>
   });
 // 臨時的牆（game/hazards2.js）：機體座標的 [往右, 往前] 公尺（舊尺度），長 len、厚 thick；
 // 牆只能 90° 一格，所以先把這一段的朝向轉正
-const demoWall = (D, g, at, len, thick) => {
+const demoWall = (D, g, at, len, thick, h = 4.5) => {
   const p = g.player,
     k = p.dk;
   D.B = Math.round(D.B / (Math.PI / 2)) * (Math.PI / 2);
@@ -256,7 +256,58 @@ const demoWall = (D, g, at, len, thick) => {
     );
   // 牆的長邊：往前的牆沿著機體的左右、旁邊的牆沿著機體的前後
   const along = Math.abs(at[0]) > Math.abs(at[1]) ? B + Math.PI / 2 : B; // yaw 0＝長邊沿著世界的 x
-  g.addTempWall(pos, { kind: 'rock', w: len * k, h: 4.5 * k, d: thick * k, yaw: along, life: 30 });
+  g.addTempWall(pos, { kind: 'rock', w: len * k, h: h * k, d: thick * k, yaw: along, life: 30 });
+};
+// ---------- 和地形互動（docs/mech-flair-design.md 第 2b 期，entities/mech-terrain.js）----------
+// 跳躍鍵的時間表：[按下, 放開] 的清單（秒），回傳這一格按著沒有
+const keyAt = (t, list) => list.some(([a, b]) => t >= a && t < b);
+// 蹬牆跳：walls＝[[往右, 往前, 長], …]；jumps＝跳躍鍵的時間表；mv＝[往右, 往前] 的移動
+const wallSeg = (o) => (D, t, dt, g) => {
+  if (at(D, t, 0.02)) for (const w of o.walls) demoWall(D, g, [w[0], w[1]], w[2] || 14, 1, o.h || 7);
+  const m = typeof o.mv === 'function' ? o.mv(t) : o.mv || [0, 0];
+  g.labDemoMove(dt, m[0], m[1], { face: true, hover: keyAt(t, o.jumps), far: 60 });
+};
+// 翻越：前方一道中等高度的矮牆（h＝舊尺度的公尺），qb＝什麼時候按 QB
+const vaultSeg = (o) => (D, t, dt, g) => {
+  if (at(D, t, 0.02)) demoWall(D, g, [0, o.dist], 16, o.thick || 1.2, o.h);
+  const ab = !!o.ab && t > 0.3 && t < 1.6;
+  g.labDemoMove(dt, 0, t < 0.25 ? 0 : t < 2.2 ? 0.7 : 0, {
+    face: true,
+    qb: o.qb && keyAt(t, [[o.qb, o.qb + 0.05]]),
+    ab,
+    target: ab ? D.dummy : null,
+    far: 100,
+  });
+  if (o.ab && at(D, t, 0.02)) g.labDemoDummy({ at: [0, o.dist + 14], hostile: true });
+};
+// 落下攻擊：先爬升到高處（按住跳躍），前方地上放假人，fire 時按近戰
+const plungeSeg = (o) => (D, t, dt, g) => {
+  const p = g.player;
+  if (at(D, t, 0.02)) g.labDemoDummy({ at: [0, o.dist], hostile: true });
+  const e = D.dummy;
+  if (e && !e.dead) {
+    e.move(dt, V(), false, false, false, null);
+    e.hp = e.maxHp;
+  }
+  // 起跳按住到最高點（懸浮）→ 放開 → 馬上再按住＝爬升（jumpMove 的懸浮）
+  const hov = keyAt(t, [
+    [0.1, 0.9],
+    [1.0, 1.0 + o.climb],
+  ]);
+  g.labDemoMove(dt, 0, 0, { face: true, hover: hov, target: e, far: 60 });
+  if (e) p.lock = e;
+  if (at(D, t, o.fire)) p.fire('rarm', e ? e.center() : g.labDemoAhead(10), e);
+};
+// 下坡滑降：前方一段坡道（往前下降），機體從坡頂往下跑
+const slideSeg = (o) => (D, t, dt, g) => {
+  const p = g.player;
+  if (at(D, t, 0.02)) {
+    g.labDemoRamp(o.len, o.drop, o.wide || 14);
+    p.pos.y = g.world.groundAt(p.pos.x, p.pos.z, p.pos.y + 50);
+  }
+  const m = t < 0.3 ? 0 : t < o.run ? 1 : 0;
+  g.labDemoMove(dt, o.x ? o.x(t) : 0, m, { face: !!o.face, far: 200, aim: o.aim || 0 });
+  if (o.fire && t > o.fire[0] && t < o.fire[1]) g.labDemoFire('rarm', dt);
 };
 const DEMO_SEGS = [
   { n: '待機', d: 3.5, s: '呼吸、重心晃動', run: (D, t, dt, g) => g.labDemoMove(dt, 0, 0) },
@@ -539,6 +590,105 @@ const DEMO_SEGS = [
     run: kickSeg({ dist: 4.5, kt: 0.9, wall: true }),
   },
   {
+    n: '蹬牆跳：側面',
+    d: 3.2,
+    s: '空中貼著牆按跳躍：腳踩牆面蹬出去（不用掉空中跳、還回補一次）',
+    run: wallSeg({
+      walls: [[2.6, 0]],
+      mv: [0.35, 0],
+      jumps: [
+        [0.1, 0.3],
+        [0.75, 0.85],
+      ],
+    }),
+  },
+  {
+    n: '蹬牆跳：往後蹬',
+    d: 3.2,
+    s: '牆在背後：兩腳踩在牆上往後蹬，上身往前撲',
+    run: wallSeg({
+      walls: [[0, -2.6]],
+      mv: [0, -0.35],
+      jumps: [
+        [0.1, 0.3],
+        [0.75, 0.85],
+      ],
+    }),
+  },
+  {
+    n: '蹬牆跳：前方的牆',
+    d: 3.2,
+    s: '牆在前面：踩著牆往後空翻',
+    run: wallSeg({
+      walls: [[0, 2.6]],
+      mv: [0, 0.35],
+      jumps: [
+        [0.1, 0.3],
+        [0.75, 0.85],
+      ],
+    }),
+  },
+  {
+    n: '蹬牆跳：連續',
+    d: 4.6,
+    s: '兩道牆之間左右來回蹬，一路往上（連續蹬牆一次比一次低）',
+    run: wallSeg({
+      h: 18,
+      walls: [
+        [2.9, 0, 18],
+        [-2.9, 0, 18],
+      ],
+      mv: (t) => [t < 0.7 ? 0.35 : 0, 0],
+      jumps: [
+        [0.1, 0.3],
+        [0.7, 0.78],
+        [1.2, 1.28],
+        [1.7, 1.78],
+        [2.2, 2.28],
+        [2.7, 2.78],
+      ],
+    }),
+  },
+  {
+    n: '翻越',
+    d: 3.2,
+    s: '朝中等高度的障礙 QB：右手一撐、兩腳往旁邊甩過去，不會被擋下來',
+    run: vaultSeg({ dist: 7, h: 1.6, qb: 0.55 }),
+  },
+  {
+    n: '翻越：突擊推進',
+    d: 3.2,
+    s: '突擊推進衝向敵人的途中遇到矮牆，一撐就翻過去繼續衝',
+    run: vaultSeg({ dist: 9, h: 1.4, ab: true }),
+  },
+  {
+    n: '落下攻擊',
+    d: 3.8,
+    s: '離地夠高時按近戰：武器舉過頭往下劈落，落地的衝擊波把附近的敵人砸倒、震開',
+    w: { rarm: 'w_blade' },
+    run: plungeSeg({ dist: 4, climb: 0.3, fire: 1.45 }),
+  },
+  {
+    n: '落下攻擊：高處',
+    d: 4.8,
+    s: '落得越高衝擊波越大、越痛（倍率 0.6～2.2）',
+    w: { rarm: 'w_saber' },
+    run: plungeSeg({ dist: 7, climb: 1.3, fire: 2.45 }),
+  },
+  {
+    n: '下坡滑降',
+    d: 4.4,
+    s: '夠陡的下坡往下跑：下半身轉成側面滑下去，越滑越快，上坡那一側的手扶著坡面',
+    run: slideSeg({ len: 84, drop: 40, run: 3.9 }),
+  },
+  {
+    n: '下坡滑降：邊滑邊打',
+    d: 4.4,
+    s: '滑降中上身照樣朝準星開火',
+    w: { rarm: 'w_rifle' },
+    run: slideSeg({ len: 84, drop: 40, run: 3.9, face: true, fire: [0.8, 3.6] }),
+  },
+  {
     n: '受身',
     d: 3.4,
     s: '失衡快結束、被打飛在空中時按 QB：翻正落地，短暫無敵',
@@ -781,6 +931,7 @@ Object.assign(Game.prototype, {
     if (!L || !L.demo) return;
     if (L.demo.dummy) this.labDemoDummyClear();
     if (this.tWalls && this.tWalls.length) this.clearTempWalls();
+    this.labDemoRampClear();
     if (this.player) this.player.flairForce = null;
     $('labDemo').hidden = true;
     $('labDemoCap').hidden = true;
@@ -834,6 +985,7 @@ Object.assign(Game.prototype, {
     D.hrCapTxt = null;
     if (D.dummy) this.labDemoDummyClear();
     if (this.tWalls && this.tWalls.length) this.clearTempWalls(); // 靠牆的段落放的牆
+    this.labDemoRampClear(); // 下坡滑降的坡道
     const seg = DEMO_SEGS[D.i];
     const want = { ...D.asm, ...(seg.w || {}) };
     if (
@@ -996,6 +1148,90 @@ Object.assign(Game.prototype, {
     e.pos.copy(pos); // 不動
     e.vel.set(0, 0, 0);
     e.hp = e.maxHp;
+  },
+  // 展示用的坡道（下坡滑降）：從機體的位置往前下降，長 len、落差 drop（舊尺度的公尺）；坡道只能沿世界的軸，所以先把朝向轉正
+  labDemoRamp(len, drop, wide) {
+    const D = this.lab.demo,
+      p = this.player,
+      w = this.world,
+      k = p.dk;
+    this.labDemoRampClear();
+    D.B = Math.round(D.B / (Math.PI / 2)) * (Math.PI / 2);
+    p.yaw = p.aimYaw = D.B;
+    const fx = Math.round(-Math.sin(D.B)),
+      fz = Math.round(-Math.cos(D.B));
+    const L = len * k,
+      Wd = wide * k,
+      y0 = w.terrainHeight(D.C.x, D.C.z);
+    // 坡頂在機體後面一點（起跑的平台），往前下降
+    const top = 3 * k;
+    const cx = D.C.x + fx * (L / 2 - top),
+      cz = D.C.z + fz * (L / 2 - top);
+    // rampHeight：along＝(r.x − x)·side[0]（或 z），t＝(along＋len/2)／len，高度＝lerp(y0, y1, t)
+    // side＝往前的方向的反向 → 往前走 t 變小 → y0 在前（低）、y1 在後（高）
+    const r = {
+      x: cx,
+      z: cz,
+      w: fx ? L : Wd,
+      d: fx ? Wd : L,
+      side: fx ? [fx, 0] : [0, fz],
+      len: L,
+      y0,
+      y1: y0 + drop * k,
+      demo: true,
+    };
+    // 坡頂後面接一塊平台（坡道的高端在機體後面 top 公尺，機體站在坡道上起跑）
+    const plat = {
+      ...r,
+      x: D.C.x - fx * top * 1.8,
+      z: D.C.z - fz * top * 1.8,
+      len: 0.01,
+      y0: r.y1,
+      y1: r.y1,
+    };
+    plat.w = fx ? top * 1.6 : Wd;
+    plat.d = fx ? Wd : top * 1.6;
+    if (!w.ramps) w.ramps = [];
+    w.ramps.push(r, plat);
+    // 外觀：四個角照 rampHeight 取高度
+    const g = new THREE.BufferGeometry();
+    const C = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ].map(([a, b]) => {
+      const x = r.x + (a * r.w) / 2,
+        z = r.z + (b * r.d) / 2;
+      return [x, w.rampHeight(x, z) + 0.02 * k, z];
+    });
+    g.setAttribute(
+      'position',
+      new THREE.Float32BufferAttribute([...C[0], ...C[1], ...C[2], ...C[0], ...C[2], ...C[3]], 3),
+    );
+    g.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({ color: 0x8a8070, roughness: 0.9, side: THREE.DoubleSide });
+    const mesh = new THREE.Mesh(g, mat);
+    mesh.receiveShadow = true;
+    const pm = new THREE.Mesh(
+      new THREE.BoxGeometry(plat.w, r.y1 - y0, plat.d),
+      new THREE.MeshStandardMaterial({ color: 0x8a8070, roughness: 0.9 }),
+    );
+    pm.position.set(plat.x, (r.y1 + y0) / 2, plat.z);
+    this.scene.add(mesh, pm);
+    D.ramp = { r: [r, plat], meshes: [mesh, pm] };
+  },
+  labDemoRampClear() {
+    const D = this.lab && this.lab.demo;
+    if (!D || !D.ramp) return;
+    const w = this.world;
+    if (w.ramps) w.ramps = w.ramps.filter((x) => !D.ramp.r.includes(x));
+    for (const m of D.ramp.meshes) {
+      this.scene.remove(m);
+      m.geometry.dispose();
+      m.material.dispose();
+    }
+    D.ramp = null;
   },
   labDemoDummyClear() {
     const D = this.lab.demo;

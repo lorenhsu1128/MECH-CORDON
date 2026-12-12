@@ -371,7 +371,212 @@ const KICK_RECOIL = {
   ],
 };
 
+// ===== 和地形互動（docs/mech-flair-design.md 第 2b 期，entities/mech-terrain.js）=====
+// 空中的中立姿勢（片段收尾：腳微彎，落地由落地的變化接手）
+const AIR0 = {
+  drop: [0],
+  torso: [0, 0],
+  twist: [0],
+  head: [0, 0],
+  ...REST_R,
+  ...REST_L,
+  ...legs([24, -40, 8], [10, -30, 8]),
+};
+// 側面蹬牆（牆在右邊）：右腳往外踩在牆上、膝蓋彎 → 蹬直，身體往左甩、右手往上張、左手往前
+const WALLKICK_S = {
+  name: '蹬牆跳（側面）',
+  T: 0.55,
+  air: true,
+  keys: [
+    K(0, 'out', {
+      drop: [0],
+      torso: [0, -10],
+      twist: [8],
+      head: [0, -14],
+      upR: [10, 0, 50],
+      foreR: [50, 0],
+      upL: [30, 0, -30],
+      foreL: [60, 0],
+      ...legs([30, -96, 52], [50, -90, 4]),
+    }),
+    K(0.3, 'back', {
+      torso: [6, 16],
+      twist: [-10],
+      head: [4, 12],
+      upR: [-10, 0, 84],
+      foreR: [20, 0],
+      upL: [50, 0, -40],
+      foreL: [40, 0],
+      ...legs([10, -6, 64], [64, -100, 12]),
+    }),
+    K(0.62, 'io', {
+      torso: [4, 6],
+      twist: [-4],
+      head: [0, 4],
+      upR: [10, 0, 50],
+      foreR: [50, 0],
+      upL: [30, 0, -36],
+      foreL: [56, 0],
+      ...legs([50, -90, 20], [40, -70, 10]),
+    }),
+    K(1, 'io', AIR0),
+  ],
+};
+// 往後蹬牆（牆在背後）：兩腳收起來踩在牆上 → 右腳往後蹬直、上身往前撲、兩手往前甩
+const WALLKICK_B = {
+  name: '蹬牆跳（往後蹬）',
+  T: 0.55,
+  air: true,
+  keys: [
+    K(0, 'out', {
+      drop: [0],
+      torso: [10, 0],
+      twist: [0],
+      head: [-6, 0],
+      upR: [-20, 0, 40],
+      foreR: [40, 0],
+      upL: [-20, 0, -40],
+      foreL: [40, 0],
+      ...legs([-30, -100, 8], [10, -110, 8]),
+    }),
+    K(0.3, 'back', {
+      torso: [-26, 0],
+      twist: [8],
+      head: [14, 0],
+      upR: [70, 0, 30],
+      foreR: [30, 0],
+      upL: [60, 0, -34],
+      foreL: [40, 0],
+      ...legs([-62, -8, 6], [50, -100, 6]),
+    }),
+    K(0.62, 'io', {
+      torso: [-10, 0],
+      twist: [2],
+      head: [6, 0],
+      upR: [40, 0, 30],
+      foreR: [50, 0],
+      upL: [36, 0, -30],
+      foreL: [56, 0],
+      ...legs([-10, -60, 8], [50, -90, 8]),
+    }),
+    K(1, 'io', AIR0),
+  ],
+};
+// 翻越（右手撐在障礙上）：往前伸手 → 撐住、兩腳收起往左邊甩過去 → 放手、腳往前伸準備落地
+const VAULT = {
+  name: '翻越',
+  T: 0.55,
+  air: true,
+  keys: [
+    K(0, 'out', {
+      drop: [0.1],
+      torso: [-24, 0],
+      twist: [10],
+      head: [-14, 0],
+      upR: [70, 0, 14],
+      foreR: [14, 0],
+      upL: [10, 0, -40],
+      foreL: [50, 0],
+      ...legs([40, -70, 6], [-10, -40, 6]),
+    }),
+    K(0.32, 'out', {
+      drop: [0],
+      hip: [-38],
+      torso: [-14, -16],
+      twist: [24],
+      head: [-6, 10],
+      upR: [26, 0, 4],
+      foreR: [0, 0],
+      upL: [-14, 0, -76],
+      foreL: [24, 0],
+      ...legs([82, -112, -18], [70, -116, 38]),
+    }),
+    K(0.66, 'io', {
+      hip: [-10],
+      torso: [6, -4],
+      twist: [6],
+      head: [4, 2],
+      upR: [-6, 0, 50],
+      foreR: [30, 0],
+      upL: [10, 0, -50],
+      foreL: [40, 0],
+      ...legs([40, -40, 8], [26, -30, 10]),
+    }),
+    K(1, 'io', { hip: [0], ...AIR0 }),
+  ],
+};
+// 落下攻擊：武器舉過頭、兩腳收起、低頭看著下面（停在最後一格直到落地）
+const PLUNGE_FALL = {
+  name: '落下攻擊（落下）',
+  T: 0.25,
+  air: true,
+  keys: [
+    K(0, 'out', {
+      drop: [0],
+      torso: [8, 0],
+      twist: [-8],
+      head: [-8, 0],
+      upR: [120, 0, 30],
+      foreR: [50, 0],
+      wpnR: [-20, 0, 0],
+      upL: [20, 0, -40],
+      foreL: [60, 0],
+      ...legs([60, -100, 8], [30, -70, 8]),
+    }),
+    K(1, 'back', {
+      torso: [16, 0],
+      twist: [-14],
+      head: [-30, 0],
+      upR: [168, 0, 16],
+      foreR: [26, 0],
+      wpnR: [-46, 0, 0],
+      upL: [44, 0, -56],
+      foreL: [56, 0],
+      ...legs([66, -118, 10], [34, -84, 10]),
+    }),
+  ],
+};
+// 落地：往下劈進地面、單膝跪地、上身前壓 → 停一下 → 站起來
+const PLUNGE_STRIKE = {
+  drop: [0.82],
+  torso: [-40, 0],
+  twist: [16],
+  head: [-8, 0],
+  upR: [30, 0, 8],
+  foreR: [4, 0],
+  wpnR: [64, 0, 0],
+  upL: [-60, 0, -60],
+  foreL: [20, 0],
+  ...legs([-4, -112, 6], [78, -104, 14]),
+};
+const PLUNGE_LAND = {
+  name: '落下攻擊（落地）',
+  T: 0.85,
+  keys: [
+    K(0, 'out', {
+      drop: [0.2],
+      torso: [10, 0],
+      twist: [-10],
+      head: [-24, 0],
+      upR: [150, 0, 18],
+      foreR: [26, 0],
+      wpnR: [-40, 0, 0],
+      upL: [40, 0, -50],
+      foreL: [56, 0],
+      ...legs([40, -80, 8], [40, -80, 8]),
+    }),
+    K(0.1, 'out', PLUNGE_STRIKE),
+    K(0.55, 'io', { ...PLUNGE_STRIKE, head: [10, 0], drop: [0.76] }),
+    K(1, 'io', { drop: [0], torso: [0, 0], twist: [0], head: [0, 0], ...REST_R, ...REST_L, ...STAND }),
+  ],
+};
+
 export const FLAIR_CLIPS = {
+  wallKickS: WALLKICK_S,
+  wallKickB: WALLKICK_B,
+  vault: VAULT,
+  plungeFall: PLUNGE_FALL,
+  plungeLand: PLUNGE_LAND,
   kickRecoil: KICK_RECOIL,
   kickFly: KICK_FLY,
   kickFront: KICK_FRONT,

@@ -1403,6 +1403,14 @@ export class MechEntity {
             }
             if (w.cd > 0) return false;
           }
+          // 落下攻擊（mech-terrain.js）：離地夠高、附近沒有在空中的目標（那是空中連段）
+          if (this.pilotEnt() && this.plungeOk(targetEnt)) {
+            if (!this.useEn(d.enCost)) return false;
+            this.tutE('press', {});
+            this.plungeStart(slot, targetEnt);
+            w.cd = 0.4;
+            return true;
+          }
           if (!this.useEn(d.enCost)) return false;
           this.tutE('press', {});
           // QB 取消後接回連段（meleeResume）、突擊推進中的衝刺斬、空中的空中連段、方向派生的起手
@@ -3109,6 +3117,8 @@ export class MechEntity {
     if (this.staggerT > 0) {
       this.staggerT -= dt;
       this.kick = null;
+      this.vault = null;
+      this.plunge = null;
       if (this.staggerT <= 0) {
         this.acs = 0;
         this.comboHits = 0;
@@ -3130,12 +3140,13 @@ export class MechEntity {
       this.kickQ = false;
       if (!this.air) this.kickStart(targetEnt);
     }
-    if (this.kick) {
+    if (this.kick || this.plunge) {
       wantQB = false;
       wantAB = false;
       wantHover = false;
       wish = new THREE.Vector3();
     }
+    if (this.vault) wantHover = false; // 翻越中（mech-terrain.js）
     // 近戰的取消（docs/melee-combo-design.md 第 1 期）：上挑打中後按跳躍＝往目標追上去（接空中連段）；
     // QB 取消（過了一半）；玩家打中過時記下接回點，RESUME_T 秒內再按近戰從下一招接回
     const jumpEdge = !!wantHover && !this.mJumpPrev;
@@ -3246,6 +3257,11 @@ export class MechEntity {
         this.ramHit = new Set();
       }
     }
+    // 翻越（mech-terrain.js）：QB／突擊推進中朝中等高度的障礙，單手一撐翻過去（一次 QB 只翻一次）
+    if ((this.qbT > 0 || this.abT > 0) && this.grounded && !this.vault && this.pilotEnt()) {
+      const key = this.qbT > 0 ? this.qbStartT : 'ab';
+      if ((this.vtKey !== key || this.t - (this.vtEndT ?? -9) > 0.6) && this.vaultTry()) this.vtKey = key;
+    }
     // 戰術模組「衝撞推進」：QB 撞上敵人（房主／單機）
     if (this.ramT > 0) {
       this.ramT -= dt;
@@ -3300,6 +3316,13 @@ export class MechEntity {
       this.boost = false;
     }
     if (this.kick) this.kickTick(dt, target); // 踢擊：往前衝、判定（mech-kick.js）
+    // 翻越、落下攻擊、下坡滑降（mech-terrain.js）
+    if (this.vault) this.vaultTick(dt, target);
+    if (this.plunge) this.plungeTick(dt, target);
+    const slideS =
+      this.pilotEnt() && !(this.qbT > 0) && !(this.abT > 0) && !this.vault ? this.slideCheck(wish) : null;
+    if (slideS) this.slideTick(slideS, target);
+    else this.slide = false;
     // 電磁牽引：往牽引源拉（48 m/s；自己往反方向移動或 QB 可以抵銷）
     if (this.pullT > 0) {
       this.pullT -= dt;
@@ -3328,7 +3351,21 @@ export class MechEntity {
     if (g.zones && g.zones.length) g.zonePull(this, target); // 吸引區域（game/hazards2.js）
     if (g.devs && g.devs.length) g.devPush(this, target); // 地圖裝置的水流、減壓（game/devices-traps.js）
     let acc =
-      this.qbT > 0 ? 60 : this.kick ? 40 : this.grounded || this.jumpT > 0 || this.vel.y > 0 ? 18 : 13;
+      this.qbT > 0
+        ? 60
+        : this.kick
+          ? 40
+          : this.vault || this.plunge
+            ? 30
+            : slideS
+              ? 6
+              : this.grounded || this.jumpT > 0 || this.vel.y > 0
+                ? 18
+                : 13;
+    if (this.wkT > 0) {
+      this.wkT -= dt; // 蹬牆跳之後：保留蹬出去的速度（mech-terrain.js）
+      if (!this.grounded) acc = Math.min(acc, 2.5);
+    }
     if (this.kbT > 0) acc = Math.min(acc, 2.5); // 被踢飛：往後滑（撞牆的判定在碰撞之後，mech-kick.js）
     // 被甩出去（螳螂的捕捉，mech-status.js 的 statusDrop）：落地前空中控制很弱，照甩出去的速度飛
     if (this.flungT > 0) {
@@ -3374,6 +3411,7 @@ export class MechEntity {
         else this.vel.y -= ((GRAVITY * this.dk) / DS) * dt;
         if (this.vel.y < -36 * this.dk) this.vel.y = -36 * this.dk;
       }
+      if (this.plunge) this.plungeVert(); // 落下攻擊：預備後往下衝（mech-terrain.js）
     }
     if (this.pilotEnt()) this.oobPush(w, dt);
     if (this.sts && this.sts.carry) this.statusCarry(dt); // 被猛禽抓著（mech-status.js）：跟著爪子
@@ -3414,6 +3452,13 @@ export class MechEntity {
       this.vel.y = Math.max(0, this.vel.y);
       this.grounded = true;
     } else if (this.pos.y > g2 + 0.15 * this.dk) this.grounded = false;
+    // 下坡滑降：離坡面不遠時貼著坡面（不會一路彈起來）
+    if (slideS && !this.grounded && this.vel.y <= 0 && this.pos.y - g2 < 2.4 * this.dk) {
+      this.pos.y = g2;
+      this.vel.y = 0;
+      this.grounded = true;
+    }
+    if (this.plunge && this.grounded && this.plunge.t > 0.05) this.plungeLand(); // 落下攻擊落地（mech-terrain.js）
     if (this.pilotEnt()) this.rbTick(dt); // 邊閃邊打：落地、最高點、繞射（mech-ranged.js）
     const [nx, nz] = w.collide(this.pos.x, this.pos.z, this.pos.y, this.radius * 0.8, this.pilotEnt());
     this.aiState.stuck =
@@ -3646,7 +3691,7 @@ export class MechEntity {
       P = this.stats.parts,
       J = jumpSpec(P.legs);
     const held = !!want;
-    const press = this.jumpExt ? !!this.jumpPressQ : held && !this.jumpPrev;
+    let press = this.jumpExt ? !!this.jumpPressQ : held && !this.jumpPrev;
     this.jumpPressQ = false;
     this.jumpPrev = held;
     if (this.jumpT > 0) this.jumpT -= dt;
@@ -3656,12 +3701,22 @@ export class MechEntity {
     if (this.grounded) {
       this.airJumps = J.air;
       this.hoverMode = 0;
+      this.wkN = 0; // 連續蹬牆的次數（mech-terrain.js）
     }
     // 傳說模組「蹬牆」：空中碰到牆或大型物件時按跳躍＝蹬牆跳，空中跳次數回滿（mech-legend.js）
     if (press && !this.grounded && this.pm && this.lgWallKick(J)) {
       this.hoverMode = 0;
       this.hoverEndT = 0;
-    }
+    } else if (
+      press &&
+      !this.grounded &&
+      !this.hoverMode &&
+      !(this.hoverEndT > 0) &&
+      !this.plunge &&
+      this.pilotEnt() &&
+      this.wallKickTry(J)
+    )
+      press = false; // 蹬牆跳（mech-terrain.js）：空中貼著牆按跳躍，不用掉空中跳
     if (press) {
       if (this.grounded) {
         const k = this.en >= JUMP_EN ? 1 : 0.7; // 能量不足時跳得比較低

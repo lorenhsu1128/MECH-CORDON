@@ -1136,7 +1136,7 @@ async function testLabDemo(browser) {
 // 翻滾、接滑行）、空中的姿勢控制、機型的個性
 async function testFlair(browser) {
   console.log(
-    '人形機甲的情境動作：落地的變化、空中的姿勢控制、機型的個性、地面材質、靠牆、小動作、低 AP、收尾姿勢、拔刀與收刀、踢擊、撞牆、受身',
+    '人形機甲的情境動作：落地的變化、空中的姿勢控制、機型的個性、地面材質、靠牆、小動作、低 AP、收尾姿勢、拔刀與收刀、踢擊、撞牆、受身、蹬牆跳、翻越、落下攻擊、下坡滑降',
   );
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
   const page = await ctx.newPage();
@@ -1563,6 +1563,166 @@ async function testFlair(browser) {
     r.after.walls === 0 && r.after.hp === 1 && !r.after.ff,
     '換到別的段落：牆拿掉、AP 補滿、不再假裝站在別的地面',
   );
+  // ===== 第 2b 期：和地形互動（entities/mech-terrain.js）=====
+  const T = await page.evaluate(() => {
+    const g = window.__game,
+      D = g.lab.demo,
+      p = g.player,
+      W = g.world;
+    const names = [...document.querySelectorAll('#labDemoList button')].map((b) => b.textContent);
+    const go = (n) => {
+      D.auto = false;
+      const i = names.findIndex((x) => x.includes(n));
+      g.labDemoGo(i);
+      return i >= 0;
+    };
+    const run = (n, sec, fn) => {
+      const seg = go(n);
+      const o = { seg, wk: 0, vt: 0, clips: [], ev: [], rx: [], wkVy: [], aj: [] };
+      const ow = p.wallKickTry;
+      p.wallKickTry = function (J) {
+        const aj = this.airJumps;
+        const r = ow.call(this, J);
+        if (r) {
+          o.wk++;
+          o.wkVy.push(this.vel.y / this.dk);
+          o.aj.push([aj, this.airJumps, J.air]);
+          if (this.evQ) o.ev.push(this.evQ.k);
+        }
+        return r;
+      };
+      const ov = p.vaultGo;
+      p.vaultGo = function (...a) {
+        o.vt++;
+        return ov.apply(this, a);
+      };
+      window.__pump(sec, () => {
+        const F = p.fla;
+        if (F && F.pc && !o.clips.includes(F.pc.key)) o.clips.push(F.pc.key);
+        if (p.evQ && !o.ev.includes(p.evQ.k)) o.ev.push(p.evQ.k);
+        const e = D.dummy;
+        if (e && e.react && !o.rx.includes(e.react.k)) o.rx.push(e.react.k);
+        if (fn) fn(o);
+        return false;
+      });
+      delete p.wallKickTry;
+      delete p.vaultGo;
+      return o;
+    };
+    const out = {};
+    out.side = run('蹬牆跳：側面', 3);
+    out.back = run('蹬牆跳：往後蹬', 3);
+    out.front = run('蹬牆跳：前方的牆', 3);
+    out.multi = run('蹬牆跳：連續', 4.4, (o) => (o.maxY = Math.max(o.maxY || 0, (p.pos.y - D.C.y) / p.dk)));
+    // 翻越：越過去之後在牆的另一邊
+    out.vault = run('翻越', 3, (o) => {
+      const ob = g.tWalls && g.tWalls[0] && g.tWalls[0].ob;
+      if (!ob) return;
+      const fx = -Math.sin(D.B),
+        fz = -Math.cos(D.B);
+      o.wall = (ob.x - D.C.x) * fx + (ob.z - D.C.z) * fz;
+      o.far = Math.max(o.far || 0, (p.pos.x - D.C.x) * fx + (p.pos.z - D.C.z) * fz);
+    });
+    out.vaultAb = run('翻越：突擊推進', 3);
+    // 太高的不翻（蹬牆跳的牆）
+    go('蹬牆跳：側面');
+    window.__pump(0.05);
+    p.yaw = p.aimYaw = D.B - Math.PI / 2; // 面向牆
+    p.grounded = true;
+    p.vel.set(0, 0, 0);
+    out.tall = p.vaultTop(-Math.sin(p.yaw), -Math.cos(p.yaw));
+    // 落下攻擊
+    const pl = (n, sec) => {
+      let H = null,
+        dmg = 0,
+        k = null;
+      const oL = p.plungeLand;
+      p.plungeLand = function () {
+        H = (this.plunge.y0 - this.pos.y) / this.dk;
+        return oL.call(this);
+      };
+      const o = run(n, sec, () => {
+        const e = D.dummy;
+        if (e && e.lastDmg) dmg = Math.max(dmg, e.lastDmg);
+      });
+      delete p.plungeLand;
+      o.H = H;
+      o.k = k;
+      o.dmg = dmg;
+      return o;
+    };
+    out.pl1 = pl('落下攻擊', 3.7);
+    out.pl2 = pl('落下攻擊：高處', 4.7);
+    // 低空按近戰＝一般近戰（不是落下攻擊）
+    go('落下攻擊');
+    window.__pump(0.3);
+    p.grounded = false;
+    const gy = W.groundAt(p.pos.x, p.pos.z, p.pos.y + 50);
+    p.pos.y = gy + 2 * p.dk;
+    out.lowOk = p.plungeOk(null);
+    p.pos.y = gy + 6 * p.dk;
+    out.highOk = p.plungeOk(null);
+    // 空中的目標在旁邊＝空中連段
+    out.airTgt = p.plungeOk({ pos: p.pos.clone().add(new THREE.Vector3(3 * p.dk, 0, 0)), flying: true });
+    // 下坡滑降
+    out.slide = run('下坡滑降', 3.6, (o) => {
+      if (p.slide) o.n = (o.n || 0) + 1;
+      o.sp = Math.max(o.sp || 0, Math.hypot(p.vel.x, p.vel.z) / p.stats.speed);
+      if (p.fla && p.fla.fl.sl) o.w = Math.max(o.w || 0, p.fla.fl.sl[0]);
+      // 滑降中一直貼著坡面（不會滑一滑飛出去）
+      if (D.t > 0.5 && D.t < 2.5 && !p.grounded) o.air = (o.air || 0) + 1;
+    });
+    out.ramp = !!D.ramp;
+    go('收尾：甩刀');
+    window.__pump(0.1);
+    out.rampOff = !D.ramp && !(W.ramps || []).some((r) => r.demo);
+    // 客機的事件：別人的機體播動作
+    const e2 = { fla: p.fla };
+    out.ev = ['wallKickShow', 'vaultShow', 'plungeShow', 'plungeLandEv'].every(
+      (m) => typeof p[m] === 'function',
+    );
+    void e2;
+    return out;
+  });
+  {
+    const { side, back, front, multi } = T;
+    check(
+      side.seg && side.wk >= 1 && side.clips.includes('wallKickS'),
+      `蹬牆跳：牆在側面（${JSON.stringify(side.aj)}）`,
+    );
+    check(
+      side.aj.length && side.aj.every(([a, b, n]) => b >= Math.min(a + 1, n)),
+      '蹬牆跳：不用掉空中跳、還回補一次（最多到上限）',
+    );
+    check(back.seg && back.wk >= 1 && back.clips.includes('wallKickB'), '蹬牆跳：牆在背後＝往後蹬');
+    check(front.seg && front.wk >= 1 && front.ev.includes('bflip'), '蹬牆跳：牆在前面＝後空翻');
+    check(
+      multi.seg && multi.wk >= 4 && multi.maxY > 8 && multi.wkVy[3] < multi.wkVy[0],
+      `蹬牆跳：連續蹬牆（${multi.wk} 次、爬到 ${(multi.maxY || 0).toFixed(1)} m、一次比一次低 ${multi.wkVy.map((v) => v.toFixed(1)).join('/')}）`,
+    );
+    const V = T.vault;
+    check(
+      V.seg && V.vt === 1 && V.clips.includes('vault') && V.far > V.wall + 2,
+      `翻越：朝矮牆 QB 翻過去（${(V.far || 0).toFixed(1)} > ${(V.wall || 0).toFixed(1)}）`,
+    );
+    check(T.vaultAb.seg && T.vaultAb.vt >= 1, '翻越：突擊推進途中翻過矮牆');
+    check(T.tall === null, '翻越：太高的牆不翻（是蹬牆跳的牆）');
+    const P1 = T.pl1,
+      P2 = T.pl2;
+    check(
+      P1.seg && P1.H > 4 && P1.clips.includes('plungeLand') && P1.rx.includes('down'),
+      `落下攻擊：落地砸倒附近的敵人（落差 ${(P1.H || 0).toFixed(1)} m）`,
+    );
+    check(P2.seg && P2.H > P1.H * 1.5, `落下攻擊：高處落下（落差 ${(P2.H || 0).toFixed(1)} m）`);
+    check(!T.lowOk && T.highOk && !T.airTgt, '落下攻擊：太低不算、空中的目標在旁邊時走空中連段');
+    const S = T.slide;
+    check(
+      S.seg && S.n > 60 && S.sp > 1.2 && S.w > 0.8 && !S.air && T.ramp,
+      `下坡滑降：越滑越快（${(S.sp || 0).toFixed(2)} 倍）、側身的姿勢（${(S.w || 0).toFixed(2)}）、貼著坡面（離地 ${S.air || 0} 格）`,
+    );
+    check(T.rampOff, '下坡滑降：換段落時坡道拿掉');
+    check(T.ev, '客機：蹬牆跳、翻越、落下攻擊的事件都有對應的顯示');
+  }
   await ctx.close();
 }
 

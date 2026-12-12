@@ -420,6 +420,31 @@ Object.assign(Game.prototype, {
           if (tgt && tgt.kickShow) tgt.kickShow(e.k, e.y);
         }
         break;
+      case 'wk': // 蹬牆跳（entities/mech-terrain.js）：自己的機體已經在預測了
+        {
+          const tgt = this.entById(e.i);
+          if (tgt && tgt !== this.player && tgt.wallKickShow)
+            tgt.wallKickShow(new THREE.Vector3(e.x, 0, e.z));
+        }
+        break;
+      case 'vlt': // 翻越
+        {
+          const tgt = this.entById(e.i);
+          if (tgt && tgt.vaultShow) tgt.vaultShow(e.m);
+        }
+        break;
+      case 'plg': // 落下攻擊：開始（自己的機體也照這個開始落下，移動照預測）
+        {
+          const tgt = this.entById(e.i);
+          if (tgt && tgt.plungeShow) tgt.plungeShow(e.s);
+        }
+        break;
+      case 'plgL': // 落下攻擊：落地（衝擊波的傷害在房主）
+        {
+          const tgt = this.entById(e.i);
+          if (tgt && tgt.plungeLandEv) tgt.plungeLandEv(e.k, e.m);
+        }
+        break;
       case 'kickR': // 踢的一方的反應：被彈回、蹬上去後空翻（mech-kick.js 的 kickHit）
         {
           const tgt = this.entById(e.i);
