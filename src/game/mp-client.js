@@ -420,6 +420,18 @@ Object.assign(Game.prototype, {
           if (tgt && tgt.kickShow) tgt.kickShow(e.k, e.y);
         }
         break;
+      case 'grb': // 抓取（entities/mech-grab.js）
+        {
+          const tgt = this.entById(e.i);
+          if (tgt && tgt.grabShow) tgt.grabShow(e.m);
+        }
+        break;
+      case 'thr': // 投擲
+        {
+          const tgt = this.entById(e.i);
+          if (tgt && tgt.grabThrowShow) tgt.grabThrowShow(e.m);
+        }
+        break;
       case 'wk': // 蹬牆跳（entities/mech-terrain.js）：自己的機體已經在預測了
         {
           const tgt = this.entById(e.i);

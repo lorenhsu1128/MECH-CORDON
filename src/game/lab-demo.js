@@ -298,6 +298,38 @@ const plungeSeg = (o) => (D, t, dt, g) => {
   if (e) p.lock = e;
   if (at(D, t, o.fire)) p.fire('rarm', e ? e.center() : g.labDemoAhead(10), e);
 };
+// ---------- 抓取與投擲（docs/mech-flair-design.md 第 3a 期，entities/mech-grab.js）----------
+// 前方一台失衡的敵人，長按近戰＋按著方向鍵（dir＝[往右, 往前]）抓起來丟；others＝旁邊多放的敵人、wall＝牆
+const grabSeg = (o) => (D, t, dt, g) => {
+  const p = g.player;
+  if (at(D, t, 0.02)) {
+    if (o.wall) demoWall(D, g, o.wall, 14, 1.2, 6);
+    for (const a of o.others || []) g.labDemoDummy({ at: a, hostile: true, extra: true });
+    g.labDemoDummy({ at: [0, 4], hostile: true });
+  }
+  const e = D.dummy;
+  for (const x of [e, ...(D.extra || [])]) {
+    if (!x || x.dead) continue;
+    x.hp = x.maxHp;
+    if (!x.grabbedBy) x.move(dt, V(), false, false, false, null);
+  }
+  if (e && t < 0.6) e.staggerT = Math.max(e.staggerT, 2);
+  g.labDemoMove(dt, 0, 0, { face: t < 0.4, target: e, far: 80 });
+  const hold = t > 0.45 && t < 0.95;
+  if (hold) {
+    const B = D.B;
+    if (!p.lastWish) p.lastWish = V();
+    p.lastWish
+      .set(
+        Math.cos(B) * o.dir[0] - Math.sin(B) * o.dir[1],
+        0,
+        -Math.sin(B) * o.dir[0] - Math.cos(B) * o.dir[1],
+      )
+      .normalize();
+    p.lastWishT = p.t;
+  }
+  p.meleeHeld('rarm', hold, dt, true);
+};
 // 下坡滑降：前方一段坡道（往前下降），機體從坡頂往下跑
 const slideSeg = (o) => (D, t, dt, g) => {
   const p = g.player;
@@ -687,6 +719,27 @@ const DEMO_SEGS = [
     s: '滑降中上身照樣朝準星開火',
     w: { rarm: 'w_rifle' },
     run: slideSeg({ len: 84, drop: 40, run: 3.9, face: true, fire: [0.8, 3.6] }),
+  },
+  {
+    n: '抓取與投擲',
+    d: 3.4,
+    s: '失衡的敵人：長按近戰＋按著方向鍵＝抓起來，往那個方向丟出去（那邊有別的敵人就往它丟），撞到的兩台都打飛',
+    w: { rarm: 'w_blade' },
+    run: grabSeg({ dir: [0, 1], others: [[1.5, 18]] }),
+  },
+  {
+    n: '抓取：往後摔',
+    d: 3.4,
+    s: '按著往後：舉起來甩一圈往背後丟',
+    w: { rarm: 'w_blade' },
+    run: grabSeg({ dir: [0, -1], others: [[-1, -14]] }),
+  },
+  {
+    n: '抓取：砸牆',
+    d: 3.4,
+    s: '往牆的方向丟：撞牆多一段硬直與傷害，牆一起受損',
+    w: { rarm: 'w_blade' },
+    run: grabSeg({ dir: [1, 0], wall: [9, 4] }),
   },
   {
     n: '受身',
@@ -1098,7 +1151,9 @@ Object.assign(Game.prototype, {
     e.yaw = e.aimYaw = Math.atan2(-(p.pos.x - x), -(p.pos.z - z));
     e.mesh.position.copy(e.pos);
     e.mesh.rotation.y = e.yaw;
-    D.dummy = e;
+    if (o.extra)
+      (D.extra || (D.extra = [])).push(e); // 旁邊多放的（抓取與投擲的段落：被丟過去撞到的）
+    else D.dummy = e;
   },
   // 受擊展示的其他身體：spawnType 生成一台（不記成遇過、不跳介紹，實驗室不寫存檔），從敵人清單拿掉、由展示自己更新
   // o.dist＝放在前方多遠（舊尺度的公尺）、o.hostile＝放進敵人清單（踢得到，不跑 AI：labStill）
@@ -1235,13 +1290,16 @@ Object.assign(Game.prototype, {
   },
   labDemoDummyClear() {
     const D = this.lab.demo;
-    const e = D.dummy;
+    const list = [D.dummy, ...(D.extra || [])];
     D.dummy = null;
-    if (!e) return;
-    const i = this.enemies.indexOf(e);
-    if (i >= 0) this.enemies.splice(i, 1);
-    e.cleanup();
-    this.scene.remove(e.mesh);
+    D.extra = null;
+    for (const e of list) {
+      if (!e) continue;
+      const i = this.enemies.indexOf(e);
+      if (i >= 0) this.enemies.splice(i, 1);
+      e.cleanup();
+      this.scene.remove(e.mesh);
+    }
   },
   // 鏡頭：看著機體，角度以這一段開始時的朝向為準（camA），拖曳旋轉、滾輪縮放
   labDemoCamera(dt) {

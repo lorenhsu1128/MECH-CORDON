@@ -1765,7 +1765,7 @@ export class MechEntity {
     if (!d || d.type !== 'melee' || meleeIdx(d, d.exec) < 0) return;
     if (this.melee.active && meleeMove(this.weapons[this.melee.slot].def, this.melee.stage).exec) return;
     const tg = this.execTarget(d);
-    if (tg) this.startExec(slot, tg);
+    if (tg && !this.grabTry(slot, tg)) this.startExec(slot, tg); // 按著方向鍵＝抓取與投擲（mech-grab.js）
   }
   // 可以處決的目標：失衡中、在近戰距離＋EXEC_R 內；Boss、部位、目標物、物件不行；鎖定的優先，其他取最近
   execTarget(d) {
@@ -2999,6 +2999,7 @@ export class MechEntity {
       this.aiLast = { wish: wish.clone(), hover: wantHover, ab: wantAB, tgt: targetEnt };
     }
     if (this.wpOff && this.wpOff.thr) wantQB = wantAB = false; // 推進器被打壞（mech-weak.js）
+    if (this.pilotEnt()) this.grabWishRec(wish); // 抓取與投擲的方向（mech-grab.js）
     if (this.dgClass && this.dgOn()) {
       this.dgInMove = true; // 經過 move() 的：閃避在這裡算（mech-dodge.js）
       [wish, wantHover, wantQB] = this.dgMove(dt, wish, wantHover, wantQB);
@@ -3119,6 +3120,7 @@ export class MechEntity {
       this.kick = null;
       this.vault = null;
       this.plunge = null;
+      if (this.grab) this.grabDrop();
       if (this.staggerT <= 0) {
         this.acs = 0;
         this.comboHits = 0;
@@ -3140,7 +3142,8 @@ export class MechEntity {
       this.kickQ = false;
       if (!this.air) this.kickStart(targetEnt);
     }
-    if (this.kick || this.plunge) {
+    if (this.grabLockT > 0) this.grabLockT -= dt;
+    if (this.kick || this.plunge || this.grab || this.grabLockT > 0) {
       wantQB = false;
       wantAB = false;
       wantHover = false;
@@ -3212,6 +3215,8 @@ export class MechEntity {
             (this.pm ? this.lgRchK() : 1) * // 零件品級、電漿灼燒（mech-gear.js）、極致技能「超頻」
             pk(this, 'pEn'),
       );
+    // 被抓住（mech-grab.js）：位置由抓的一方決定
+    if (this.grabbedBy && this.heldTick()) return this.poseTail(dt);
     // 空域的飛行（entities/mech-air.js）：推力、轉向、機動，姿勢與動作照下面的 poseTail
     if (this.air) {
       this.airMove(dt, wish, wantHover, wantQB, wantAB, targetEnt);
@@ -3316,6 +3321,7 @@ export class MechEntity {
       this.boost = false;
     }
     if (this.kick) this.kickTick(dt, target); // 踢擊：往前衝、判定（mech-kick.js）
+    if (this.grab) this.grabTick(dt, target); // 抓取與投擲（mech-grab.js）
     // 翻越、落下攻擊、下坡滑降（mech-terrain.js）
     if (this.vault) this.vaultTick(dt, target);
     if (this.plunge) this.plungeTick(dt, target);
@@ -3366,6 +3372,7 @@ export class MechEntity {
       this.wkT -= dt; // 蹬牆跳之後：保留蹬出去的速度（mech-terrain.js）
       if (!this.grounded) acc = Math.min(acc, 2.5);
     }
+    if (this.thrown) acc = Math.min(acc, 0.5); // 被丟出去（mech-grab.js）
     if (this.kbT > 0) acc = Math.min(acc, 2.5); // 被踢飛：往後滑（撞牆的判定在碰撞之後，mech-kick.js）
     // 被甩出去（螳螂的捕捉，mech-status.js 的 statusDrop）：落地前空中控制很弱，照甩出去的速度飛
     if (this.flungT > 0) {
@@ -3464,6 +3471,7 @@ export class MechEntity {
     this.aiState.stuck =
       Math.abs(nx - this.pos.x) + Math.abs(nz - this.pos.z) > 0.05 * this.dk ? this.aiState.stuck + dt : 0;
     if (this.kbT > 0) this.kbWallCheck(dt, Math.hypot(nx - this.pos.x, nz - this.pos.z)); // 被踢飛撞到牆（mech-kick.js）
+    if (this.thrown) this.thrownTick(dt); // 被丟出去：撞到別的敵人、落地（mech-grab.js）
     this.pos.x = nx;
     this.pos.z = nz;
     // slope climb: if terrain rises steeply push up

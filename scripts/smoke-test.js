@@ -1136,7 +1136,7 @@ async function testLabDemo(browser) {
 // 翻滾、接滑行）、空中的姿勢控制、機型的個性
 async function testFlair(browser) {
   console.log(
-    '人形機甲的情境動作：落地的變化、空中的姿勢控制、機型的個性、地面材質、靠牆、小動作、低 AP、收尾姿勢、拔刀與收刀、踢擊、撞牆、受身、蹬牆跳、翻越、落下攻擊、下坡滑降',
+    '人形機甲的情境動作：落地的變化、空中的姿勢控制、機型的個性、地面材質、靠牆、小動作、低 AP、收尾姿勢、拔刀與收刀、踢擊、撞牆、受身、蹬牆跳、翻越、落下攻擊、下坡滑降、抓取與投擲',
   );
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
   const page = await ctx.newPage();
@@ -1722,6 +1722,94 @@ async function testFlair(browser) {
     );
     check(T.rampOff, '下坡滑降：換段落時坡道拿掉');
     check(T.ev, '客機：蹬牆跳、翻越、落下攻擊的事件都有對應的顯示');
+  }
+  // ===== 第 3a 期：抓取與投擲（entities/mech-grab.js）=====
+  const G = await page.evaluate(() => {
+    const g = window.__game,
+      D = g.lab.demo,
+      p = g.player;
+    const names = [...document.querySelectorAll('#labDemoList button')].map((b) => b.textContent);
+    const run = (n) => {
+      D.auto = false;
+      const i = names.findIndex((x) => x.includes(n));
+      g.labDemoGo(i);
+      window.__pump(0.05);
+      const e = D.dummy,
+        o = { seg: i >= 0, grab: 0, thr: 0, clips: [], eRx: [], xRx: [], slam: 0, maxH: 0, held: 0 };
+      const og = p.grabStart,
+        ot = p.grabThrow;
+      p.grabStart = function (...a) {
+        o.grab++;
+        return og.apply(this, a);
+      };
+      p.grabThrow = function (dir) {
+        o.thr++;
+        o.aim = !!(this.grab && this.grab.aim);
+        return ot.call(this, dir);
+      };
+      window.__pump(3.2, () => {
+        if (p.fla && p.fla.pc && !o.clips.includes(p.fla.pc.key)) o.clips.push(p.fla.pc.key);
+        if (e.react && !o.eRx.includes(e.react.k)) o.eRx.push(e.react.k);
+        for (const x of D.extra || []) if (x.react && !o.xRx.includes(x.react.k)) o.xRx.push(x.react.k);
+        if (e.grabbedBy) {
+          o.held++;
+          o.maxH = Math.max(o.maxH, (e.pos.y - p.pos.y) / p.dk);
+          o.pDrift = Math.max(o.pDrift || 0, Math.hypot(p.pos.x - D.C.x, p.pos.z - D.C.z) / p.dk);
+        }
+        if (e.hitStunT > 0.7) o.slam = 1;
+        return false;
+      });
+      delete p.grabStart;
+      delete p.grabThrow;
+      o.noPush = !e.noPush;
+      return o;
+    };
+    const out = { fwd: run('抓取與投擲'), back: run('抓取：往後摔'), wall: run('抓取：砸牆') };
+    // 沒按方向鍵＝照舊是處決；太大的抓不起來
+    g.labDemoGo(names.findIndex((x) => x.includes('抓取與投擲')));
+    window.__pump(0.1);
+    const e = D.dummy;
+    e.staggerT = 3;
+    p.lastWishT = -99;
+    let ex = false;
+    for (let i = 0; i < 40; i++) {
+      p.meleeHeld('rarm', true, 1 / 60, true); // 不推進主迴圈（展示段落自己也會按長按）
+      e.staggerT = Math.max(e.staggerT, 2);
+      if (p.melee.exec) ex = true;
+    }
+    out.exec = ex && !p.grab;
+    p.meleeHeld('rarm', false, 1 / 60, true);
+    const big = { model: { height: p.model.height * 1.4 }, pos: e.pos, ai: 'x' };
+    out.big = p.grabOk(big);
+    out.ok = p.grabOk(e) || e.dead || !!e.grabbedBy;
+    out.boss = p.grabOk({ ...big, model: { height: 1 }, isBoss: true });
+    out.ev = ['grabShow', 'grabThrowShow'].every((m) => typeof p[m] === 'function');
+    return out;
+  });
+  {
+    const { fwd, back, wall } = G;
+    check(
+      fwd.seg &&
+        fwd.grab === 1 &&
+        fwd.thr === 1 &&
+        fwd.clips.includes('grabLift') &&
+        fwd.clips.includes('grabThrow'),
+      '抓取與投擲：長按近戰＋方向鍵抓起失衡的敵人、舉起來再丟出去',
+    );
+    check(
+      fwd.maxH > 1 && fwd.pDrift < 1,
+      `抓取：舉過頭（${fwd.maxH.toFixed(1)} m）、不和被抓的互相推擠（${(fwd.pDrift || 0).toFixed(1)} m）`,
+    );
+    check(
+      fwd.aim && fwd.xRx.includes('blow') && fwd.eRx.includes('launch'),
+      '投擲：往那個方向的敵人丟，撞到的被打飛',
+    );
+    check(back.thr === 1 && back.aim && back.xRx.includes('blow'), '抓取：往後摔（甩一圈丟到背後的敵人）');
+    check(wall.thr === 1 && wall.slam, '抓取：往牆丟＝撞牆的硬直');
+    check(fwd.noPush && back.noPush, '投擲之後恢復推擠');
+    check(G.exec, '沒按方向鍵：長按照舊是處決');
+    check(!G.big && !G.boss, '太大的、Boss 抓不起來');
+    check(G.ev, '客機：抓取與投擲的事件都有對應的顯示');
   }
   await ctx.close();
 }

@@ -571,7 +571,82 @@ const PLUNGE_LAND = {
   ],
 };
 
+// ===== 抓取與投擲（docs/mech-flair-design.md 第 3a 期，entities/mech-grab.js）=====
+// 舉起來：兩手往前下方抓住 → 舉過頭、兩腳撐開（停在最後一格直到丟出去）
+const GRAB_UP = {
+  drop: [0.15],
+  torso: [12, 0],
+  twist: [0],
+  head: [12, 0],
+  upR: [172, 0, 18],
+  foreR: [30, 0],
+  upL: [172, 0, -18],
+  foreL: [30, 0],
+  ...legs([16, -30, 16], [-8, -20, 16]),
+};
+const GRAB_LIFT = {
+  name: '抓取（舉起來）',
+  T: 0.45,
+  keys: [
+    K(0, 'out', {
+      drop: [0.5],
+      torso: [-34, 0],
+      twist: [0],
+      head: [-10, 0],
+      upR: [70, 0, 22],
+      foreR: [20, 0],
+      upL: [70, 0, -22],
+      foreL: [20, 0],
+      ...legs([50, -80, 14], [10, -60, 14]),
+    }),
+    K(0.3, 'io', {
+      drop: [0.45],
+      torso: [-20, 0],
+      head: [0, 0],
+      upR: [100, 0, 20],
+      foreR: [40, 0],
+      upL: [100, 0, -20],
+      foreL: [40, 0],
+      ...legs([46, -76, 14], [8, -56, 14]),
+    }),
+    K(0.75, 'out', GRAB_UP),
+    K(1, 'io', GRAB_UP),
+  ],
+};
+// 丟出去：舉在頭上往後拉一下 → 整個上身往前甩下去、前腳跨出 → 站回去
+const GRAB_THROW = {
+  name: '投擲',
+  T: 0.6,
+  keys: [
+    K(0, 'in', { ...GRAB_UP, torso: [22, 0], upR: [188, 0, 18], upL: [188, 0, -18] }),
+    K(0.25, 'out', {
+      drop: [0.4],
+      torso: [-40, 0],
+      twist: [0],
+      head: [-6, 0],
+      upR: [30, 0, 20],
+      foreR: [10, 0],
+      upL: [30, 0, -20],
+      foreL: [10, 0],
+      ...legs([64, -70, 10], [-24, -14, 10]),
+    }),
+    K(0.55, 'io', {
+      drop: [0.3],
+      torso: [-24, 0],
+      head: [0, 0],
+      upR: [10, 0, 24],
+      foreR: [30, 0],
+      upL: [10, 0, -24],
+      foreL: [30, 0],
+      ...legs([50, -60, 10], [-14, -20, 10]),
+    }),
+    K(1, 'io', { drop: [0], torso: [0, 0], twist: [0], head: [0, 0], ...REST_R, ...REST_L, ...STAND }),
+  ],
+};
+
 export const FLAIR_CLIPS = {
+  grabLift: GRAB_LIFT,
+  grabThrow: GRAB_THROW,
   wallKickS: WALLKICK_S,
   wallKickB: WALLKICK_B,
   vault: VAULT,
