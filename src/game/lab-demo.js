@@ -382,6 +382,56 @@ const sxSeg = (o) => (D, t, dt, g) => {
   const hold = t > (o.k === 'air' ? 0.14 : 0.3) && t < 0.9;
   p.meleeHeld('rarm', hold, dt, true);
 };
+// ---------- 敵人也會用（docs/mech-flair-design.md 第 4 期，entities/mech-flair-ai.js）----------
+// 前方一台敵對機甲（faForce＝一定出手），展示自己跑它的 AI 片段：k＝kick／grab／ukemi／wk／vault
+const foeSeg = (o) => (D, t, dt, g) => {
+  const p = g.player;
+  if (at(D, t, 0.02)) {
+    if (o.k === 'wk') demoWall(D, g, [0, 8.6], 14, 1, 9); // 敵人背後的高牆
+    if (o.k === 'vault') demoWall(D, g, [0, 5], 16, 1.2, 1.5);
+    g.labDemoDummy({
+      at: [0, o.k === 'wk' ? 6 : o.k === 'vault' ? 11 : 3.4],
+      hostile: true,
+      w: { rarm: 'w_blade' },
+    });
+    const e = D.dummy;
+    e.ace = true;
+    e.faForce = true;
+    e.faOnly = o.k;
+    e.faOn = undefined;
+    p.thrown = null; // 前一段被丟飛、失衡的狀態清掉
+    p.staggerT = 0;
+    p.react = null;
+    e.en = e.enMax;
+  }
+  const e = D.dummy;
+  if (!e || e.dead) return void g.labDemoMove(dt, 0, 0, { face: true, far: 80 });
+  e.hp = e.maxHp;
+  const B = D.B;
+  const toP = V(p.pos.x - e.pos.x, 0, p.pos.z - e.pos.z);
+  if (!e.grabbedBy && !e.kick && !e.grab) e.yaw = e.aimYaw = Math.atan2(-toP.x, -toP.z);
+  let wish = V(),
+    qb = false;
+  if (o.k === 'ukemi' && at(D, t, 0.4)) {
+    e.staggerT = 1.4;
+    e.reactSet('knock', 1.4, 1);
+  }
+  if (o.k === 'grab' && t > 0.3 && t < 0.6) p.staggerT = Math.max(p.staggerT, 1.5);
+  if (o.k === 'wk' && at(D, t, 0.3)) {
+    e.vel.y = 24 * e.dk; // 起跳
+    e.vel.x += -Math.sin(B) * 5 * e.dk; // 往後面的牆靠
+    e.vel.z += -Math.cos(B) * 5 * e.dk;
+    e.grounded = false;
+  }
+  if (o.k === 'vault' && t > 0.4 && t < 1.6) {
+    wish = toP.clone().normalize();
+    qb = at(D, t, 0.55);
+  }
+  // 展示：假人照常不跑整套 AI，只跑情境動作的 AI 與移動
+  if (t > 0.25 && (o.k !== 'kick' || t < 2)) e.flairAITick(dt, p);
+  if (!e.grabbedBy) e.move(dt, wish, false, qb, false, p);
+  g.labDemoMove(dt, 0, 0, { face: !p.grabbedBy && !p.staggerT, target: e, far: 80 });
+};
 // 下坡滑降：前方一段坡道（往前下降），機體從坡頂往下跑
 const slideSeg = (o) => (D, t, dt, g) => {
   const p = g.player;
@@ -828,6 +878,36 @@ const DEMO_SEGS = [
     s: '敵人背後有牆：推到牆上按住連打，牆一起受損',
     w: { rarm: 'w_blade' },
     run: sxSeg({ k: 'wall' }),
+  },
+  {
+    n: '敵人：踢擊',
+    d: 3,
+    s: '敵對機甲也會踢：貼得很近（目標失衡、收招中更快）前踢、突擊推進衝過來推進踢',
+    run: foeSeg({ k: 'kick' }),
+  },
+  {
+    n: '敵人：抓取與投擲',
+    d: 3.6,
+    s: '自己失衡時被敵對機甲抓起來丟出去（落地前按 QB 可以受身）',
+    run: foeSeg({ k: 'grab' }),
+  },
+  {
+    n: '敵人：受身',
+    d: 3,
+    s: '敵對機甲失衡快結束時受身翻起來（依技巧的機率，具名 AC 與 Boss 比較常）',
+    run: foeSeg({ k: 'ukemi' }),
+  },
+  {
+    n: '敵人：蹬牆跳',
+    d: 3,
+    s: '敵對機甲在空中往下掉、旁邊有牆：蹬牆跳回來',
+    run: foeSeg({ k: 'wk' }),
+  },
+  {
+    n: '敵人：翻越',
+    d: 3,
+    s: '敵對機甲 QB 衝過來，途中的矮牆一撐翻過去',
+    run: foeSeg({ k: 'vault' }),
   },
   {
     n: '受身',

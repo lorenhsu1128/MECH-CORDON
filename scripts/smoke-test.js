@@ -1136,7 +1136,7 @@ async function testLabDemo(browser) {
 // 翻滾、接滑行）、空中的姿勢控制、機型的個性
 async function testFlair(browser) {
   console.log(
-    '人形機甲的情境動作：落地的變化、空中的姿勢控制、機型的個性、地面材質、靠牆、小動作、低 AP、收尾姿勢、拔刀與收刀、踢擊、撞牆、受身、蹬牆跳、翻越、落下攻擊、下坡滑降、抓取與投擲、拼刀僵持、情境處決',
+    '人形機甲的情境動作：落地的變化、空中的姿勢控制、機型的個性、地面材質、靠牆、小動作、低 AP、收尾姿勢、拔刀與收刀、踢擊、撞牆、受身、蹬牆跳、翻越、落下攻擊、下坡滑降、抓取與投擲、拼刀僵持、情境處決、敵人也會用',
   );
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
   const page = await ctx.newPage();
@@ -1398,7 +1398,7 @@ async function testFlair(browser) {
       }
     }
     {
-      const o = (out.ukemi = { seg: go('受身') });
+      const o = (out.ukemi = { seg: go('. 受身') });
       const p = g.player;
       window.__pump(3, () => D.t > 1.25);
       o.st0 = p.staggerT;
@@ -1895,6 +1895,114 @@ async function testFlair(browser) {
     }
     check(!X.okGrunt && X.okAce && !X.okVeh, '拼刀只對敵對機甲（一般雜兵、非人形的不會）');
     check(X.ev, '客機：拼刀與情境處決的事件都有對應的顯示');
+  }
+  // ===== 第 4 期：敵人也會用（entities/mech-flair-ai.js）=====
+  const Y = await page.evaluate(() => {
+    const g = window.__game,
+      D = g.lab.demo,
+      p = g.player;
+    const names = [...document.querySelectorAll('#labDemoList button')].map((b) => b.textContent);
+    const out = {};
+    for (const [k, n] of [
+      ['kick', '敵人：踢擊'],
+      ['grab', '敵人：抓取與投擲'],
+      ['ukemi', '敵人：受身'],
+      ['wk', '敵人：蹬牆跳'],
+      ['vault', '敵人：翻越'],
+    ]) {
+      D.auto = false;
+      g.labDemoGo(names.findIndex((x) => x.includes(n)));
+      window.__pump(0.05);
+      const e = D.dummy,
+        o = (out[k] = { kick: 0, grab: 0, held: 0, thrown: 0, uk: 0, vt: 0, wk: 0, prx: [], clips: [] });
+      const ok = e.kickStart,
+        og = e.grabStart,
+        ou = e.ukemiGo,
+        ov = e.vaultGo,
+        ow = e.wallKickShow;
+      e.kickStart = function (...a) {
+        const r = ok.apply(this, a);
+        if (this.kick) o.kick++;
+        return r;
+      };
+      e.grabStart = function (...a) {
+        o.grab++;
+        return og.apply(this, a);
+      };
+      e.ukemiGo = function (...a) {
+        o.uk++;
+        return ou.apply(this, a);
+      };
+      e.vaultGo = function (...a) {
+        o.vt++;
+        return ov.apply(this, a);
+      };
+      e.wallKickShow = function (nn) {
+        o.wk++;
+        o.wkToP = nn.x * (p.pos.x - this.pos.x) + nn.z * (p.pos.z - this.pos.z) > 0;
+        return ow.call(this, nn);
+      };
+      window.__pump(2.9, () => {
+        if (p.grabbedBy === e) o.held++;
+        if (p.thrown) o.thrown++;
+        if (p.react && !o.prx.includes(p.react.k)) o.prx.push(p.react.k);
+        if (e.fla && e.fla.pc && !o.clips.includes(e.fla.pc.key)) o.clips.push(e.fla.pc.key);
+        return false;
+      });
+    }
+    // 真正的 AI 流程：updateAI 會呼叫（展示的假人平常不跑 AI，這裡直接逐格呼叫）
+    D.auto = false;
+    g.labDemoGo(names.findIndex((x) => x.includes('敵人：抓取與投擲')));
+    window.__pump(0.05);
+    const e = D.dummy;
+    e.faOnly = null;
+    e.labStill = false;
+    p.staggerT = 3;
+    let got = '';
+    for (let i = 0; i < 120 && !got; i++) {
+      e.updateAI(1 / 60);
+      if (e.grab) got = 'grab';
+      else if (e.kick) got = 'kick';
+    }
+    out.ai = got;
+    if (e.grab) e.grabDrop && e.grabDrop();
+    p.staggerT = 0;
+    // 對象：人形的敵對機甲才會
+    const pr = MechEntityProbe(e);
+    out.on = pr;
+    return out;
+    function MechEntityProbe(x) {
+      const r = {};
+      const sv = { ace: x.ace, team: x.team, etype: x.etype, ai: x.ai };
+      const test = (patch) => {
+        Object.assign(x, patch);
+        x.faOn = undefined;
+        const v = x.flairAIOn();
+        Object.assign(x, sv);
+        return v;
+      };
+      r.grunt = test({ ace: false, ai: 'mt', etype: 'mt', isElite: false });
+      r.ace = test({ ace: true });
+      r.hoplite = test({ ace: false, ai: 'mt', etype: 'hoplite_a' });
+      r.ally = test({ team: 'ally' });
+      r.player = p.flairAIOn();
+      return r;
+    }
+  });
+  {
+    check(Y.kick.kick === 1 && Y.kick.prx.includes('blow'), '敵人的踢擊：貼近時踢出去、玩家被踢飛');
+    check(
+      Y.grab.grab === 1 && Y.grab.held > 10 && Y.grab.thrown > 10 && Y.grab.clips.includes('grabThrow'),
+      '敵人的抓取：玩家失衡時被抓起來丟出去',
+    );
+    check(Y.ukemi.uk === 1, '敵人的受身：失衡快結束時翻起來');
+    check(Y.wk.wk >= 1 && Y.wk.wkToP && Y.wk.clips.includes('wallKickB'), '敵人的蹬牆跳：空中貼著牆蹬回來');
+    check(Y.vault.vt === 1 && Y.vault.clips.includes('vault'), '敵人的翻越：QB 衝過來時翻過矮牆');
+    check(!!Y.ai, `真正的 AI 流程也會用（失衡的玩家在面前＝${Y.ai}）`);
+    check(
+      Y.on.ace && Y.on.hoplite && !Y.on.grunt && !Y.on.ally && !Y.on.player,
+      '對象：敵對 AC 與 HOPLITE 會，一般步行機、友軍、玩家自己不走這套',
+    );
   }
   await ctx.close();
 }

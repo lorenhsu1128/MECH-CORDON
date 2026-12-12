@@ -3276,7 +3276,7 @@ export class MechEntity {
       }
     }
     // 翻越（mech-terrain.js）：QB／突擊推進中朝中等高度的障礙，單手一撐翻過去（一次 QB 只翻一次）
-    if ((this.qbT > 0 || this.abT > 0) && this.grounded && !this.vault && this.pilotEnt()) {
+    if ((this.qbT > 0 || this.abT > 0) && this.grounded && !this.vault && (this.pilotEnt() || this.faOn)) {
       const key = this.qbT > 0 ? this.qbStartT : 'ab';
       if ((this.vtKey !== key || this.t - (this.vtEndT ?? -9) > 0.6) && this.vaultTry()) this.vtKey = key;
     }
@@ -3740,6 +3740,8 @@ export class MechEntity {
       this.wallKickTry(J)
     )
       press = false; // 蹬牆跳（mech-terrain.js）：空中貼著牆按跳躍，不用掉空中跳
+    else if (this.aiWkQ && !this.grounded && !this.plunge) this.wallKickTry(J); // 敵人的蹬牆跳（mech-flair-ai.js）
+    this.aiWkQ = false;
     if (press) {
       if (this.grounded) {
         const k = this.en >= JUMP_EN ? 1 : 0.7; // 能量不足時跳得比較低
@@ -4130,6 +4132,7 @@ export class MechEntity {
       pl = g.player;
     if (this.wing) pl = this.wingTarget(pl); // 僚機：集中攻擊玩家鎖定的目標、跟著我時不追遠的（mech-wing.js）
     this.lockAge(pl); // 導彈的鎖定時間
+    if (pl || this.staggerT > 0 || !this.grounded) this.flairAITick(dt, pl); // 敵人的踢擊、抓取、受身、蹬牆（mech-flair-ai.js）
     // 不經過 move() 的 Boss（鑽地蟲、高速突擊機…）：閃避在這裡算，只有動作、防禦、反制（mech-dodge.js）
     if (this.isBoss && pl && !this.dgInMove && this.ai !== 'beast' && this.dgOn())
       this.dgMove(dt, _dgZero.set(0, 0, 0), false, false);
