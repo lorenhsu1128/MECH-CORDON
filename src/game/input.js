@@ -38,6 +38,7 @@ Object.assign(Game.prototype, {
       wing: 'KeyZ', // 僚機的指令（game/wing.js）
       view: 'KeyV', // 切換視角（以前寫死 V，2026-11-16 加進按鍵設定）
       look: 'AltLeft', // 環視（第一人稱與追尾，按住；game/look.js）
+      kick: 'KeyB', // 踢擊（docs/mech-flair-design.md 第 2a 期）
       pause: 'Escape',
       gzCenter: 'KeyG',
       gzPause: '',
@@ -153,6 +154,7 @@ Object.assign(Game.prototype, {
       interact: 'Pad15',
       wing: 'Pad14', // 十字鍵左：僚機的指令（多人時是信號，沒有僚機）
       view: 'Pad8', // Back：切換視角（空域只有追尾視角，那裡 Back 是空戰導彈；VIEW_SHARE）
+      kick: 'Pad1+Pad0', // B＋A 同時按：踢擊（手把的鍵都用掉了，2026-12-12 使用者選的；padChord）
       look: 'Pad10', // LS 按住：環視（第一人稱與追尾；追尾時 LS 按一下仍是目標輔助，按住超過 0.25 秒才是環視）
       pause: 'Pad9',
       gzCenter: '',
@@ -178,7 +180,19 @@ Object.assign(Game.prototype, {
       Pad14: '十字鍵左',
       Pad15: '十字鍵右',
     };
+    if (code && code.includes('+'))
+      return code
+        .split('+')
+        .map((c) => n[c] || c)
+        .join('＋');
     return n[code] || code || '—';
+  },
+  // 踢擊鍵按下的那一格（鍵盤、觸控、手把的單鍵或同時按）
+  kickEdge() {
+    const held = this.act('kick') || !!this.padKick;
+    const e = held && !this._kickPrev;
+    this._kickPrev = held;
+    return e;
   },
   // ---------- 震動回饋（Chrome/Edge: vibrationActuator；Firefox: hapticActuators） ----------
   rumble(strong, weak, ms) {
@@ -420,6 +434,7 @@ Object.assign(Game.prototype, {
       backL: 'Touch_backL',
       aam: 'Touch_aam',
       interact: 'Touch_use',
+      kick: 'Touch_kick',
     };
     const tapLock = (e) => {
       if (!this.vpadWanted() || this.state !== 'play') return;
@@ -749,7 +764,29 @@ Object.assign(Game.prototype, {
       }
     }
     this.padPrev = prev;
+    this.padChord(prev);
     this.padUiPoll(gp, dt); // 選單畫面的手把操作（pad-ui.js）
+  },
+  // 手把的同時按（踢擊的預設 B＋A）：兩顆的按下相差 0.15 秒以內＝按下，放開任一顆＝放開
+  padChord(prev) {
+    const m = this.padmap.kick;
+    if (!m || !m.includes('+')) {
+      this.padKick = false;
+      return;
+    }
+    const [a, b] = m.split('+');
+    const T = this.padChordT || (this.padChordT = {});
+    const now = performance.now();
+    for (const c of [a, b]) {
+      if (prev[c] && !T[c]) T[c] = now;
+      if (!prev[c]) T[c] = 0;
+    }
+    if (!T[a] || !T[b]) this.padKick = false;
+    else if (!this.padKick && Math.abs(T[a] - T[b]) < 150 && !this.padKickUsed) {
+      this.padKick = true;
+      this.padKickUsed = true;
+    }
+    if (!T[a] && !T[b]) this.padKickUsed = false;
   },
   keyLabel(code) {
     if (!code) return '—';

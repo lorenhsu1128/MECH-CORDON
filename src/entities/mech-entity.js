@@ -3092,6 +3092,8 @@ export class MechEntity {
       }
     }
     if (this.stagGuardT > 0) this.stagGuardT -= dt;
+    // 受身（mech-kick.js）：失衡快結束、被打飛在空中時按 QB，翻正落地（玩家操作的機體）
+    if (wantQB && !this.air && this.pilotEnt() && this.ukemiTry()) wantQB = false;
     // 被近戰打中的硬直（只有房主／單機的電腦機體，takeDamage 設定）：不移動、不出招
     if (this.hitStunT > 0) {
       this.hitStunT -= dt;
@@ -3106,6 +3108,7 @@ export class MechEntity {
     }
     if (this.staggerT > 0) {
       this.staggerT -= dt;
+      this.kick = null;
       if (this.staggerT <= 0) {
         this.acs = 0;
         this.comboHits = 0;
@@ -3120,6 +3123,18 @@ export class MechEntity {
         this.melee.active = false;
         this.swing = { l: 0, r: 0 };
       }
+    }
+    // 踢擊（mech-kick.js）：踢擊鍵按下的那一格開始；踢的時候不 QB、不跳
+    if (this.kickCd > 0) this.kickCd -= dt;
+    if (this.kickQ) {
+      this.kickQ = false;
+      if (!this.air) this.kickStart(targetEnt);
+    }
+    if (this.kick) {
+      wantQB = false;
+      wantAB = false;
+      wantHover = false;
+      wish = new THREE.Vector3();
     }
     // 近戰的取消（docs/melee-combo-design.md 第 1 期）：上挑打中後按跳躍＝往目標追上去（接空中連段）；
     // QB 取消（過了一半）；玩家打中過時記下接回點，RESUME_T 秒內再按近戰從下一招接回
@@ -3284,6 +3299,7 @@ export class MechEntity {
       target.copy(wish).multiplyScalar(spd * (this.grounded || this.jumpT > 0 || this.vel.y > 0 ? 1 : 0.95));
       this.boost = false;
     }
+    if (this.kick) this.kickTick(dt, target); // 踢擊：往前衝、判定（mech-kick.js）
     // 電磁牽引：往牽引源拉（48 m/s；自己往反方向移動或 QB 可以抵銷）
     if (this.pullT > 0) {
       this.pullT -= dt;
@@ -3311,7 +3327,9 @@ export class MechEntity {
     }
     if (g.zones && g.zones.length) g.zonePull(this, target); // 吸引區域（game/hazards2.js）
     if (g.devs && g.devs.length) g.devPush(this, target); // 地圖裝置的水流、減壓（game/devices-traps.js）
-    let acc = this.qbT > 0 ? 60 : this.grounded || this.jumpT > 0 || this.vel.y > 0 ? 18 : 13;
+    let acc =
+      this.qbT > 0 ? 60 : this.kick ? 40 : this.grounded || this.jumpT > 0 || this.vel.y > 0 ? 18 : 13;
+    if (this.kbT > 0) acc = Math.min(acc, 2.5); // 被踢飛：往後滑（撞牆的判定在碰撞之後，mech-kick.js）
     // 被甩出去（螳螂的捕捉，mech-status.js 的 statusDrop）：落地前空中控制很弱，照甩出去的速度飛
     if (this.flungT > 0) {
       this.flungT -= dt;
@@ -3400,6 +3418,7 @@ export class MechEntity {
     const [nx, nz] = w.collide(this.pos.x, this.pos.z, this.pos.y, this.radius * 0.8, this.pilotEnt());
     this.aiState.stuck =
       Math.abs(nx - this.pos.x) + Math.abs(nz - this.pos.z) > 0.05 * this.dk ? this.aiState.stuck + dt : 0;
+    if (this.kbT > 0) this.kbWallCheck(dt, Math.hypot(nx - this.pos.x, nz - this.pos.z)); // 被踢飛撞到牆（mech-kick.js）
     this.pos.x = nx;
     this.pos.z = nz;
     // slope climb: if terrain rises steeply push up
@@ -3452,8 +3471,16 @@ export class MechEntity {
       const firing = this.recoil.l + this.recoil.r > 0.05 || this.melee.active;
       const faceAim = this.lock || firing || !this.moving || this.ai || this.fpFace; // 人形：有目標時整台機體面向目標，側移用側步
       this.faceAimNow = !!faceAim; // 手臂瞄準（armAimPoint）：自由移動時照機體正面持槍
-      const targetYaw = faceAim ? this.aimYaw : Math.atan2(-this.vel.x, -this.vel.z);
-      this.yaw = angLerp(this.yaw, targetYaw, Math.min(1, dt * (this.yawRate || (faceAim ? 10 : 14))));
+      const targetYaw = this.kick
+        ? this.kick.yaw
+        : faceAim
+          ? this.aimYaw
+          : Math.atan2(-this.vel.x, -this.vel.z);
+      this.yaw = angLerp(
+        this.yaw,
+        targetYaw,
+        Math.min(1, dt * (this.kick ? 20 : this.yawRate || (faceAim ? 10 : 14))),
+      );
     }
     this.dmgRestore(); // 受損姿勢（mech-damage.js）：在 IK 還原之前扣掉
     ikRestore(this.model); // IK 改過的關節回到動作層的結果（animateMech 從那裡平滑）

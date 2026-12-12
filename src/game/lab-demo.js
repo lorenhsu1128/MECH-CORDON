@@ -16,7 +16,7 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const flip = (t, half) => (Math.floor(t / half) % 2 ? -1 : 1);
 // 在 t 經過 at 的那一格
 const at = (D, t, x) => D.t0 < x && t >= x;
-const CLEAR_R = 42; // 拿掉地圖物件的半徑（m）
+const CLEAR_R = 70; // 拿掉地圖物件的半徑（m；踢擊的展示會把假人踢遠）
 const CAMS = [
   [-Math.PI / 4, '斜前'],
   [-Math.PI / 2, '側面'],
@@ -211,6 +211,25 @@ const drop = (g, h) => {
 };
 // 機型的個性：待機 → 走 → 跑 → 停
 const persona = (D, t, dt, g) => g.labDemoMove(dt, 0, t < 1.6 ? 0 : t < 3.2 ? 0.45 : t < 5 ? 1 : 0);
+// 踢擊（entities/mech-kick.js）：假人放在前方，wall＝假人後面放一道牆（撞牆）；ab＝先突擊推進再踢（推進踢）
+const kickSeg = (o) => (D, t, dt, g) => {
+  const p = g.player;
+  if (at(D, t, 0.02)) {
+    if (o.wall) demoWall(D, g, [0, o.dist + 3.2], 16, 1.2);
+    if (o.type) g.labDemoBody(o.type, { dist: o.dist, hostile: true });
+    else g.labDemoDummy({ at: [0, o.dist], hostile: true });
+  }
+  const e = D.dummy;
+  if (e && !e.dead) {
+    if (o.stag && t < o.kt + 0.05) e.staggerT = 2; // 失衡中的敵人
+    e.move(dt, V(), false, false, false, null);
+    e.hp = e.maxHp;
+  }
+  const ab = !!o.ab && t > 0.4 && t < o.kt;
+  if (at(D, t, o.kt)) p.kickQ = true;
+  // jump：先跳起來（踢空中的）
+  g.labDemoMove(dt, 0, 0, { face: true, ab, hover: !!o.jump && t > o.jump && t < o.kt, target: e, far: 80 });
+};
 // 收尾姿勢（entities/mech-flair.js 的 flairFinish）
 const finish = (D, t, dt, g) => {
   g.labDemoMove(dt, 0, 0, { face: true });
@@ -462,6 +481,71 @@ const DEMO_SEGS = [
     w: { rarm: 'w_rifle', larm: 'w_none' },
     hp: 0.12,
     run: persona,
+  },
+  {
+    n: '踢擊：前踢',
+    d: 3,
+    s: '踢擊鍵（鍵盤 B、手把 B＋A 同時按、觸控「踢」）：站著＝抬膝往前蹬，被踢中的往後滑',
+    w: { rarm: 'w_rifle', larm: 'w_none' },
+    run: kickSeg({ dist: 4.5, kt: 0.9 }),
+  },
+  {
+    n: '踢擊：推進踢',
+    d: 3.6,
+    s: '突擊推進或 QB 中、在空中按踢擊＝推進踢：整台後仰、單腳伸直衝向鎖定的目標',
+    w: { rarm: 'w_rifle', larm: 'w_none' },
+    run: kickSeg({ dist: 16, kt: 0.62, ab: true }),
+  },
+  {
+    n: '踢：重裝機甲',
+    d: 3.2,
+    s: '踢到重裝、大型的（MAULER）：對方只晃一下，自己的腳被彈回來、往後仰退兩步',
+    w: { rarm: 'w_rifle', larm: 'w_none' },
+    run: kickSeg({ dist: 5, kt: 0.9, type: 'mauler_a' }),
+  },
+  {
+    n: '踢：步行機',
+    d: 3.2,
+    s: '踢到小一號的（步行機、小型機）：踢飛翻滾，自己踢穿繼續衝，可以一次踢好幾台',
+    w: { rarm: 'w_rifle', larm: 'w_none' },
+    run: kickSeg({ dist: 5, kt: 0.9, type: 'mt' }),
+  },
+  {
+    n: '踢：砲車',
+    d: 3.4,
+    s: '踢到多足的砲車、載具：前面翹起來往後推，自己踩著它蹬上去後空翻',
+    w: { rarm: 'w_rifle', larm: 'w_none' },
+    run: kickSeg({ dist: 5.5, kt: 0.9, type: 'strider' }),
+  },
+  {
+    n: '踢：失衡的敵人',
+    d: 3.4,
+    s: '踢失衡中的敵人：直接踢倒在地，倒地的時間比較長',
+    w: { rarm: 'w_rifle', larm: 'w_none' },
+    run: kickSeg({ dist: 4.5, kt: 0.9, type: 'hoplite_a', stag: true }),
+  },
+  {
+    n: '踢：無人機',
+    d: 3.4,
+    s: '跳起來踢空中的（無人機、直升機）：往下踢落砸在地上，自己往上彈一下',
+    w: { rarm: 'w_rifle', larm: 'w_none' },
+    run: kickSeg({ dist: 6, kt: 1.1, type: 'drone', jump: 0.3 }),
+  },
+  {
+    n: '撞牆',
+    d: 3.4,
+    s: '被踢飛、被打退的撞上牆或地圖物件：多一段傷害與硬直，物件跟著受損',
+    w: { rarm: 'w_rifle', larm: 'w_none' },
+    run: kickSeg({ dist: 4.5, kt: 0.9, wall: true }),
+  },
+  {
+    n: '受身',
+    d: 3.4,
+    s: '失衡快結束、被打飛在空中時按 QB：翻正落地，短暫無敵',
+    run: (D, t, dt, g) => {
+      if (at(D, t, 0.4)) g.labDemoHit([0, 1], 1.4, 1.4);
+      g.labDemoMove(dt, 0, 0, { face: true, qb: at(D, t, 1.3) });
+    },
   },
   {
     n: '收尾：舉槍',
@@ -802,7 +886,7 @@ Object.assign(Game.prototype, {
     p.aimYaw = B + (o.aim || 0);
     p.aimPitch = 0;
     p.fpFace = !!o.face;
-    p.move(dt, wish, !!o.hover, !!o.qb, !!o.ab, null);
+    p.move(dt, wish, !!o.hover, !!o.qb, !!o.ab, o.target || null);
     // 跑出太遠就拉回來（不撞到場地邊界與障礙物）
     if (Math.hypot(p.pos.x - D.C.x, p.pos.z - D.C.z) > (o.far || 40) && !p.melee.active) {
       p.pos.copy(D.C);
@@ -839,8 +923,9 @@ Object.assign(Game.prototype, {
       p.knockSide = Math.random() < 0.5 ? -1 : 1;
     }
   },
-  // 擊破示範用的假人（玩家的組裝、敵方配色），在旁邊面向玩家
-  labDemoDummy() {
+  // 擊破示範用的假人（玩家的組裝、敵方配色），在旁邊面向玩家。
+  // o.at＝[往右, 往前]（舊尺度的公尺）；o.hostile＝放進敵人清單（踢得到），但不跑 AI（labStill）
+  labDemoDummy(o = {}) {
     const D = this.lab.demo,
       p = this.player;
     const e = new MechEntity(this, { ...D.asm }, PALETTES.enemy, {
@@ -849,8 +934,14 @@ Object.assign(Game.prototype, {
       palKey: 'enemy',
     });
     const B = D.B;
-    const x = D.C.x + Math.cos(B) * 3 - Math.sin(B) * 9,
-      z = D.C.z - Math.sin(B) * 3 - Math.cos(B) * 9;
+    const [ox, oz] = o.at ? [o.at[0] * p.dk, o.at[1] * p.dk] : [3, 9];
+    const x = D.C.x + Math.cos(B) * ox - Math.sin(B) * oz,
+      z = D.C.z - Math.sin(B) * ox - Math.cos(B) * oz;
+    if (o.hostile) {
+      e.labStill = true;
+      e.hp = e.maxHp = 1e9;
+      this.enemies.push(e);
+    }
     e.pos.set(x, this.world.terrainHeight(x, z), z);
     e.yaw = e.aimYaw = Math.atan2(-(p.pos.x - x), -(p.pos.z - z));
     e.mesh.position.copy(e.pos);
@@ -858,7 +949,8 @@ Object.assign(Game.prototype, {
     D.dummy = e;
   },
   // 受擊展示的其他身體：spawnType 生成一台（不記成遇過、不跳介紹，實驗室不寫存檔），從敵人清單拿掉、由展示自己更新
-  labDemoBody(type) {
+  // o.dist＝放在前方多遠（舊尺度的公尺）、o.hostile＝放進敵人清單（踢得到，不跑 AI：labStill）
+  labDemoBody(type, o = {}) {
     const D = this.lab.demo,
       p = this.player;
     this.labDemoDummyClear();
@@ -880,7 +972,11 @@ Object.assign(Game.prototype, {
     e.ai = 'none';
     e.hp = e.maxHp = 1e9;
     const B = D.B,
-      dd = 9 * p.dk;
+      dd = (o.dist || 9) * p.dk;
+    if (o.hostile) {
+      e.labStill = true;
+      this.enemies.push(e);
+    }
     const x = D.C.x - Math.sin(B) * dd,
       z = D.C.z - Math.cos(B) * dd;
     e.hrFly = e.flying ? 5 * p.dk : 0;
@@ -906,6 +1002,8 @@ Object.assign(Game.prototype, {
     const e = D.dummy;
     D.dummy = null;
     if (!e) return;
+    const i = this.enemies.indexOf(e);
+    if (i >= 0) this.enemies.splice(i, 1);
     e.cleanup();
     this.scene.remove(e.mesh);
   },

@@ -271,7 +271,110 @@ const SHEATH = {
   ],
 };
 
+// ===== 踢擊（docs/mech-flair-design.md 第 2a 期；進度照 mech-kick.js 的 kick.t／T）=====
+// 推進踢：整台往後仰、右腳往前伸直，左腳收在後面，兩手往後張開；踢完收腳落下
+const KICK_FLY_P = {
+  drop: [0],
+  torso: [20, 0],
+  twist: [-8],
+  head: [-16, 0],
+  upR: [-34, 0, 42],
+  foreR: [34, 0],
+  upL: [-26, 0, -50],
+  foreL: [40, 0],
+  ...legs([88, -3, 6], [-22, -96, 4]),
+};
+const KICK_FLY = {
+  name: '推進踢',
+  T: 0.62,
+  keys: [
+    K(0, 'out', {
+      drop: [0.05],
+      torso: [-6, 0],
+      twist: [6],
+      head: [-6, 0],
+      upR: [10, 0, 30],
+      foreR: [60, 0],
+      upL: [10, 0, -30],
+      foreL: [60, 0],
+      ...legs([66, -104, 6], [14, -40, 4]),
+    }),
+    K(0.17, 'back', KICK_FLY_P),
+    K(0.66, 'io', { ...KICK_FLY_P, torso: [16, 0], head: [-12, 0] }),
+    K(1, 'io', { drop: [0], torso: [0, 0], twist: [0], head: [0, 0], ...STAND }),
+  ],
+};
+// 前踢：抬膝 → 往前蹬直 → 收回
+const KICK_FRONT_P = {
+  drop: [0.04],
+  torso: [14, 0],
+  twist: [-6],
+  head: [-10, 0],
+  upR: [-10, 0, 34],
+  foreR: [50, 0],
+  upL: [16, 0, -34],
+  foreL: [70, 0],
+  ...legs([84, -4, 4], [-6, -18, 6]),
+};
+const KICK_FRONT = {
+  name: '前踢',
+  T: 0.5,
+  keys: [
+    K(0, 'out', { drop: [0.03], torso: [-4, 0], ...legs([70, -110, 4], [4, -20, 6]) }),
+    K(0.28, 'back', KICK_FRONT_P),
+    K(0.6, 'io', KICK_FRONT_P),
+    K(0.8, 'io', { torso: [4, 0], ...legs([50, -86, 4], [4, -16, 6]) }),
+    K(1, 'io', { drop: [0], torso: [0, 0], twist: [0], head: [0, 0], ...STAND }),
+  ],
+};
+
+// 踢到重裝、大型的：腳被彈回來，整台往後仰、兩手往外甩、退兩步穩住（空中也播）
+const KICK_RECOIL = {
+  name: '踢擊被彈回',
+  T: 0.8,
+  air: true,
+  keys: [
+    K(0, 'out', {
+      drop: [0],
+      torso: [16, 0],
+      twist: [-6],
+      head: [-10, 0],
+      upR: [-20, 0, 40],
+      foreR: [30, 0],
+      upL: [-20, 0, -40],
+      foreL: [30, 0],
+      ...legs([60, -20, 6], [-10, -30, 6]),
+    }),
+    K(0.22, 'out', {
+      drop: [0.12],
+      torso: [24, -6],
+      twist: [10],
+      head: [14, 0],
+      upR: [-50, 0, 70],
+      foreR: [40, 0],
+      upL: [-40, 0, -76],
+      foreL: [50, 0],
+      ...legs([-14, -40, 10], [30, -60, 8]),
+    }),
+    K(0.5, 'io', {
+      drop: [0.22],
+      torso: [-6, 3],
+      twist: [4],
+      head: [4, 0],
+      upR: [10, 0, 36],
+      foreR: [60, 0],
+      upL: [6, 0, -40],
+      foreL: [60, 0],
+      ...legs([30, -64, 8], [-10, -40, 8]),
+    }),
+    K(1, 'io', { drop: [0], torso: [0, 0], twist: [0], head: [0, 0], ...REST_R, ...REST_L, ...STAND }),
+  ],
+};
+
 export const FLAIR_CLIPS = {
+  kickRecoil: KICK_RECOIL,
+  kickFly: KICK_FLY,
+  kickFront: KICK_FRONT,
   finGun: FIN_GUN,
   finBlade: FIN_BLADE,
   finDual: FIN_DUAL,

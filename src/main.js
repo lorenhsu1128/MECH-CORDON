@@ -123,6 +123,7 @@ import './entities/mech-style.js'; // 遠程射擊：風格評價（射擊與近
 import './entities/mech-trails.js'; // 動作的特效：刀光、地面的推進氣流帶、腳印（機甲動作第四期）
 import './entities/mech-air.js'; // 空域的飛行（docs/air-combat-design.md）
 import './entities/mech-flair.js'; // 人形機甲的情境動作：機型的個性、落地的變化…（docs/mech-flair-design.md）
+import './entities/mech-kick.js'; // 踢擊、受身、撞牆（docs/mech-flair-design.md 第 2a 期）
 import './entities/mech-vfx.js'; // 機甲特效：腳的噴口、地面互動、槍管發熱、狀態、殘影（docs/vfx-design.md 第 6 期）
 import './entities/mech-foe-d2.js';
 import './entities/mech-foe-b1.js';

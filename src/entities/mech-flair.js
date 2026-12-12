@@ -128,7 +128,7 @@ Object.assign(MechEntity.prototype, {
         this.melee.active ||
         this.staggerT > 0 ||
         this.downed ||
-        (body ? !this.grounded || this.qbT > 0 : firing)
+        (body ? (!this.grounded && !P.clip.air) || this.qbT > 0 : firing) // clip.air：空中也照播（被彈回的踉蹌）
       )
         F.pc = null;
       else {
@@ -171,6 +171,17 @@ Object.assign(MechEntity.prototype, {
     }
     F.res.fl = F.fl;
     F.res.pc = null;
+    // 踢擊（mech-kick.js）：片段的進度照踢的時間，蓋過其他片段；客機照 kick 事件自己算時間
+    const KK = this.kick;
+    if (KK && KK.remote && (KK.t += dt) >= KK.T) this.kick = null;
+    else if (KK && KK.clip && FLAIR_CLIPS[KK.clip]) {
+      F.pc = null;
+      F.pcO.clip = FLAIR_CLIPS[KK.clip];
+      F.pcO.ph = clamp(KK.t / KK.T, 0, 1);
+      F.pcO.mirror = false;
+      F.res.pc = F.pcO;
+      return F.res;
+    }
     if (F.pc) {
       F.pcO.clip = F.pc.clip;
       F.pcO.ph = clamp(F.pc.t / F.pc.T, 0, 1);
@@ -357,6 +368,7 @@ Object.assign(MechEntity.prototype, {
       (this.sts && this.sts.carry) ||
       this.react ||
       this.evK || // 閃避的動作還在演（mech-dodge.js）
+      this.kick || // 踢擊中（mech-kick.js）
       this.air ||
       this.cine
     )

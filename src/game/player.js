@@ -357,6 +357,7 @@ Object.assign(Game.prototype, {
       p.aimYaw = this.fpYaw;
       p.aimPitch = this.fpPitch;
     } else p.fpFace = this.chase || this.topAim() || !!p.air || cur; // 追尾、俯視：機體面向準星／游標（瞄準方向由 setAim 決定）
+    if (this.kickEdge()) p.kickQ = true; // 踢擊（entities/mech-kick.js）
     // 空域：右搖桿推到底＝急轉彎（game/air.js 的 airStickTurn）
     p.move(dt, wish, this.act('jump') || !!(p.air && this.airStickG), qb, this.act('ab'), p.lock);
     // weapons

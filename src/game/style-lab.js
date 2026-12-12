@@ -325,7 +325,7 @@ Object.assign(Game.prototype, {
         if (!p.dead && !p.downed) this.updatePlayer(step);
         else p.move(step, new THREE.Vector3(), false, false, false, null);
       } else if (!p.dead) p.updateAI(step);
-      for (const e of this.enemies) if (!e.dead) e.updateAI(step);
+      for (const e of this.enemies) if (!e.dead && !e.labStill) e.updateAI(step); // labStill：動作展示的假人（lab-demo.js）
       for (const a of this.allies) if (!a.dead) a.updateAI(step);
       this.separateMechs(step);
       for (let i = this.projectiles.length - 1; i >= 0; i--) {

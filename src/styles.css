@@ -768,6 +768,19 @@ body.airMode #vbAam {
 body.airMode .vbtn[data-a='jump'] {
   display: none !important;
 }
+/* 踢擊（entities/mech-kick.js）：沒有右搖桿時在射擊鍵的右下方；有右搖桿時在肩部鍵的上方；空域沒有 */
+#vbKick {
+  right: calc(40px + env(safe-area-inset-right, 0px));
+  bottom: calc(104px + env(safe-area-inset-bottom, 0px));
+  border-color: #ffd090;
+}
+body.rstick #vbKick {
+  right: calc(150px + env(safe-area-inset-right, 0px));
+  bottom: calc(258px + env(safe-area-inset-bottom, 0px));
+}
+body.airMode #vbKick {
+  display: none !important;
+}
 /* 地圖互動裝置（game/devices.js）：靠近可以互動的裝置時才出現，在右手按鈕群的上方 */
 #vbUse {
   display: none;
@@ -1051,6 +1064,14 @@ body.vpad #vpad .top {
   body.rstick #vbUse {
     right: calc(16px + env(safe-area-inset-right, 0px));
     bottom: calc(205px + env(safe-area-inset-bottom, 0px));
+  }
+  body.vpad #vbKick {
+    right: calc(26px + env(safe-area-inset-right, 0px));
+    bottom: calc(52px + env(safe-area-inset-bottom, 0px));
+  }
+  body.rstick #vbKick {
+    right: calc(150px + env(safe-area-inset-right, 0px));
+    bottom: calc(165px + env(safe-area-inset-bottom, 0px));
   }
   body.vpad #vpad .top {
     top: calc(6px + env(safe-area-inset-top, 0px)) !important;

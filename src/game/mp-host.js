@@ -161,6 +161,8 @@ Object.assign(Game.prototype, {
       e.jumpExt = true;
       if (e._jc !== undefined && inp.jc !== e._jc) e.jumpPressQ = true;
       e._jc = inp.jc;
+      if (e._kc !== undefined && inp.kc !== e._kc) e.kickQ = true; // 踢擊（mech-kick.js）
+      e._kc = inp.kc;
       if (e.air) this.hostAirInput(e, inp); // 空域：客機的推力、橫移、機首方向（air.js）
       e.move(dt, wish, !!(b & 16), qb, !!(b & 64), e.lock);
       if (e.air) this.hostAirTick(e, !!(b & 256), dt); // 空域：空戰導彈、補給（air.js）

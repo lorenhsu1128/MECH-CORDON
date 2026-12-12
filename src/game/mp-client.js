@@ -414,6 +414,24 @@ Object.assign(Game.prototype, {
           if (tgt && tgt.bmvPoseGo) tgt.bmvPoseGo(e.k, e.w, e.a, e.r, e.s, e.m);
         }
         break;
+      case 'kick': // 踢擊的動作（房主的 MechEntity.kickStart，entities/mech-kick.js）
+        {
+          const tgt = this.entById(e.i);
+          if (tgt && tgt.kickShow) tgt.kickShow(e.k, e.y);
+        }
+        break;
+      case 'kickR': // 踢的一方的反應：被彈回、蹬上去後空翻（mech-kick.js 的 kickHit）
+        {
+          const tgt = this.entById(e.i);
+          if (tgt && tgt.kickReactShow) tgt.kickReactShow(e.r);
+        }
+        break;
+      case 'ukm': // 受身的動作（mech-kick.js 的 ukemiTry）
+        {
+          const tgt = this.entById(e.i);
+          if (tgt) tgt.evQ = e.a ? { k: 'bflip', f: 0, s: 0 } : { k: 'roll', f: -1, s: 0 };
+        }
+        break;
       case 'flp': // 收尾姿勢（房主的 MechEntity.flairFinGo，entities/mech-flair.js）
         {
           const tgt = this.entById(e.i);
@@ -728,6 +746,10 @@ Object.assign(Game.prototype, {
     this._qbPrev = qbHeld;
     if (p.air) this.airInput(p, wish); // 空域：推力、橫移、機首方向（air.js；房主照 ai 處理）
     const jumpIn = this.act('jump') || !!(p.air && this.airStickG); // 空域：急轉彎
+    if (this.kickEdge()) {
+      p.kickQ = true; // 踢擊：自己先預測，判定在房主（kc＝按下次數）
+      this._kc = ((this._kc || 0) + 1) & 255;
+    }
     if (!p.melee.active) p.move(dt, wish, jumpIn, qbEdge, this.act('ab'), p.lock);
     else p.remoteUpdate(dt); // 預測（近戰中由主機主導）
     this.separateMechs(dt, [p, ...this.enemies, ...this.allies, ...this.players.filter((x) => x !== p)]);
@@ -777,6 +799,7 @@ Object.assign(Game.prototype, {
       aimR: [+aimR.x.toFixed(2), +aimR.y.toFixed(2), +aimR.z.toFixed(2)],
       b,
       jc: this._jc || 0,
+      kc: this._kc || 0, // 踢擊的按下次數（mech-kick.js）
       lock: p.lock ? p.lock.id : -1,
       kit: this.kitPressed ? 1 : 0,
       nx: this.ctrl.exec === 'off' ? 1 : 0, // 處決關閉（長按近戰＝一般近戰）

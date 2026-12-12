@@ -987,7 +987,7 @@ async function testHangar(browser) {
 
 async function testLabDemo(browser) {
   console.log(
-    '實驗室的動作展示：清掉兩隊、64 段依序播放（移動、機動、情境動作、射擊、近戰、受擊、受擊展示、擊破）、換段落、回到觀看重建戰場',
+    '實驗室的動作展示：清掉兩隊、73 段依序播放（移動、機動、情境動作、射擊、近戰、受擊、受擊展示、擊破）、換段落、回到觀看重建戰場',
   );
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
   const page = await ctx.newPage();
@@ -1136,7 +1136,7 @@ async function testLabDemo(browser) {
 // 翻滾、接滑行）、空中的姿勢控制、機型的個性
 async function testFlair(browser) {
   console.log(
-    '人形機甲的情境動作：落地的變化、空中的姿勢控制、機型的個性、地面材質、靠牆、小動作、低 AP、收尾姿勢、拔刀與收刀',
+    '人形機甲的情境動作：落地的變化、空中的姿勢控制、機型的個性、地面材質、靠牆、小動作、低 AP、收尾姿勢、拔刀與收刀、踢擊、撞牆、受身',
   );
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
   const page = await ctx.newPage();
@@ -1344,6 +1344,92 @@ async function testFlair(browser) {
       o.sh2 = p.fla.fl.sh[1];
       o.w2 = p.model.an.fl.sh[1];
     }
+    // 踢擊、撞牆、受身（entities/mech-kick.js）
+    const kickRun = (seg) => {
+      const o = { seg: go(seg) };
+      const p = g.player;
+      window.__pump(0.05);
+      const e = D.dummy;
+      const e0 = e ? e.pos.clone() : null;
+      o.kind = '';
+      o.clip = false;
+      o.stun = 0;
+      o.kb = false;
+      window.__pump(3, () => {
+        if (p.kick) {
+          o.kind = p.kick.kind;
+          if (p.fla && p.fla.res.pc && p.fla.res.pc.clip === window.__flairClips[p.kick.clip]) o.clip = true;
+        }
+        if (e && e.kbT > 0) o.kb = true;
+        if (e) o.stun = Math.max(o.stun, e.hitStunT || 0);
+        return false;
+      });
+      o.mv = e ? Math.hypot(e.pos.x - e0.x, e.pos.z - e0.z) : 0;
+      o.dk = p.dk;
+      return o;
+    };
+    out.kFront = kickRun('踢擊：前踢');
+    out.kFly = kickRun('踢擊：推進踢');
+    out.kSlam = kickRun('撞牆');
+    // 踢不同的對象：被踢的與踢的各自的反應
+    out.kCls = {};
+    {
+      const p = g.player,
+        orig = p.kickHit;
+      for (const seg of ['踢：重裝機甲', '踢：步行機', '踢：砲車', '踢：失衡的敵人', '踢：無人機']) {
+        const o = (out.kCls[seg] = { seg: go(seg), cls: '', rx: [], clips: [], pvy: 0, evy: 0 });
+        p.kickHit = function (h, K) {
+          o.cls = this.kickClass(h);
+          return orig.call(this, h, K);
+        };
+        window.__pump(0.05);
+        const e = D.dummy,
+          e0 = e && e.pos.clone();
+        window.__pump(2.6, () => {
+          if (e && e.react && !o.rx.includes(e.react.k)) o.rx.push(e.react.k);
+          if (p.fla && p.fla.pc && !o.clips.includes(p.fla.pc.key)) o.clips.push(p.fla.pc.key);
+          if (e) o.evy = Math.min(o.evy, e.vel.y);
+          if (o.cls) o.pvy = Math.max(o.pvy, p.vel.y);
+          return false;
+        });
+        o.mv = e ? Math.hypot(e.pos.x - e0.x, e.pos.z - e0.z) / p.dk : -1;
+        o.dk = p.dk;
+        delete p.kickHit;
+      }
+    }
+    {
+      const o = (out.ukemi = { seg: go('受身') });
+      const p = g.player;
+      window.__pump(3, () => D.t > 1.25);
+      o.st0 = p.staggerT;
+      window.__pump(3, () => D.t > 1.45);
+      o.st1 = p.staggerT;
+      o.guard = p.stagGuardT > 0;
+      o.inv = p.iFrames > 0;
+    }
+    // 踢擊鍵：鍵盤 B、手把 B＋A 同時按、觸控「踢」
+    {
+      const o = (out.keys = {});
+      o.kb = g.keymap.kick;
+      o.pad = g.padLabel(g.padmap.kick);
+      g.padKick = false;
+      g._kickPrev = false;
+      g.padChordT = {};
+      g.padKickUsed = false;
+      g.padChord({ Pad1: true, Pad0: true });
+      o.e1 = g.kickEdge();
+      g.padChord({ Pad1: true, Pad0: true });
+      o.e2 = g.kickEdge();
+      g.padChord({});
+      o.e3 = g.kickEdge();
+      // 先按 B、過 0.3 秒才按 A：不算
+      g.padChordT = { Pad1: performance.now() - 300 };
+      g.padChord({ Pad1: true, Pad0: true });
+      o.e4 = g.kickEdge();
+      g.padChord({});
+      g.kickEdge();
+      o.btn = !!document.getElementById('vbKick');
+    }
     go('待機');
     window.__pump(0.3);
     out.after = {
@@ -1430,6 +1516,49 @@ async function testFlair(browser) {
     SB.clip && SB.at > 5 && SB.sh2 === 1 && SB.w2 > 0.7,
     `拔刀與收刀：停手之後甩一下收回去（第 ${SB.at.toFixed(1)} 秒，${SB.w2.toFixed(2)}）`,
   );
+  {
+    const F = r.kFront,
+      Y = r.kFly,
+      S = r.kSlam;
+    check(
+      F.seg && F.kind === 'front' && F.clip && F.kb && F.mv > 2 * F.dk,
+      `踢擊：站著＝前踢，被踢中的往後滑（${(F.mv / F.dk).toFixed(1)} m）`,
+    );
+    check(Y.seg && Y.kind === 'fly' && Y.clip && Y.kb, '踢擊：突擊推進中＝推進踢，踢中往後飛');
+    check(S.seg && S.stun > 0.7, `撞牆：被踢到牆上多一段硬直（${S.stun.toFixed(2)} 秒）`);
+    const C = r.kCls,
+      c = (k) => C[k] || {};
+    const H = c('踢：重裝機甲'),
+      SM = c('踢：步行機'),
+      CT = c('踢：砲車'),
+      DN = c('踢：失衡的敵人'),
+      AR = c('踢：無人機');
+    check(
+      H.cls === 'heavy' && H.rx.includes('light') && H.mv < 1 && H.clips.includes('kickRecoil'),
+      `踢重裝機甲：對方只晃一下（${H.mv && H.mv.toFixed(1)} m），自己被彈回（${JSON.stringify(H)}）`,
+    );
+    check(
+      SM.cls === 'small' && SM.rx.includes('launch') && SM.mv > 3,
+      `踢步行機：踢飛翻滾（${SM.mv && SM.mv.toFixed(1)} m）`,
+    );
+    check(
+      CT.cls === 'cart' && CT.rx.includes('blow') && CT.pvy > 5 * (CT.dk || 1),
+      `踢砲車：往後推，自己踩著蹬上去（${JSON.stringify(CT)}）`,
+    );
+    check(DN.cls === 'down' && DN.rx.includes('down'), '踢失衡的敵人：踢倒在地');
+    check(
+      AR.cls === 'air' && AR.rx.includes('slam') && AR.evy < -5 * (AR.dk || 1),
+      `踢無人機：往下踢落（${JSON.stringify(AR)}）`,
+    );
+    const U = r.ukemi;
+    check(
+      U.seg && U.st0 > 0.1 && U.st1 === 0 && U.guard && U.inv,
+      '受身：失衡快結束時按 QB，馬上站穩、短暫無敵',
+    );
+    const KY = r.keys;
+    check(KY.kb === 'KeyB' && KY.pad === 'B＋A' && KY.btn, '踢擊鍵：鍵盤 B、手把 B＋A、觸控的「踢」');
+    check(KY.e1 && !KY.e2 && !KY.e3 && !KY.e4, '手把的 B＋A：同時按才算、按住只算一次、隔太久不算');
+  }
   check(
     r.after.walls === 0 && r.after.hp === 1 && !r.after.ff,
     '換到別的段落：牆拿掉、AP 補滿、不再假裝站在別的地面',
