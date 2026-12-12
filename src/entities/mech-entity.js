@@ -1841,6 +1841,7 @@ export class MechEntity {
     );
     const hs = last ? HITSTOP[3] : HITSTOP[1];
     if (last) g.fx.star(hp, 2.2, d.color); // 處決的最後一擊：十字星光
+    if (last && this.team === 'player' && !g.pvp && this.flairFinish) this.flairFinish('exec'); // 處決之後的收尾姿勢（mech-flair.js）
     g.fx.meleeHit(hp, d.color, last, m.dir, {
       sw: last ? 'v' : 't',
       s: hs,
@@ -2870,6 +2871,7 @@ export class MechEntity {
       g.showBanner('TARGET DESTROYED', sub, '#ffb020', 3, { k: 'kill', m: '擊破', s: sub });
       SFX.stinger(true); // Boss 擊破：長的配樂重音（docs/audio-design.md）
       g.netEv({ t: 'bossDown', n: this.name, r: rk || undefined });
+      if (g.flairFinishAll) g.flairFinishAll('boss'); // 收尾姿勢（entities/mech-flair.js）
     }
     // 自己擊破敵人：頓格與衝擊環（擊破的回饋）
     if (this.team === 'enemy' && from && from.isPlayer && !g.pvp) {

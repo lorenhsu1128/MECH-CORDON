@@ -987,7 +987,7 @@ async function testHangar(browser) {
 
 async function testLabDemo(browser) {
   console.log(
-    '實驗室的動作展示：清掉兩隊、51 段依序播放（移動、機動、射擊、近戰、受擊、受擊展示、擊破）、換段落、回到觀看重建戰場',
+    '實驗室的動作展示：清掉兩隊、64 段依序播放（移動、機動、情境動作、射擊、近戰、受擊、受擊展示、擊破）、換段落、回到觀看重建戰場',
   );
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
   const page = await ctx.newPage();
@@ -1135,7 +1135,9 @@ async function testLabDemo(browser) {
 // 人形機甲的情境動作（docs/mech-flair-design.md）：在實驗室的動作展示逐段檢查——落地的變化（三點著地、持械的重落地、
 // 翻滾、接滑行）、空中的姿勢控制、機型的個性
 async function testFlair(browser) {
-  console.log('人形機甲的情境動作：落地的變化、空中的姿勢控制、機型的個性');
+  console.log(
+    '人形機甲的情境動作：落地的變化、空中的姿勢控制、機型的個性、地面材質、靠牆、小動作、低 AP、收尾姿勢、拔刀與收刀',
+  );
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
   const page = await ctx.newPage();
   watch(page, 'flair');
@@ -1149,7 +1151,18 @@ async function testFlair(browser) {
   await freezeLoop(page);
   // 先把會換武器、換零件的段落各進去一次（測試環境用模型組的 GLB：第一次用到的零件晚一點才換上模型，
   // 換模型時情境動作的狀態會重來）
-  for (const seg of ['三點著地', '持械', '輕量機', '重裝機', '逆足']) {
+  for (const seg of [
+    '三點著地',
+    '持械',
+    '輕量機',
+    '重裝機',
+    '逆足',
+    '槍口頂到牆',
+    '甩槍散熱',
+    '沒彈敲槍',
+    '收尾：甩刀',
+    '放下雙槍',
+  ]) {
     await page.evaluate((seg) => {
       const g = window.__game;
       g.lab.demo.auto = false;
@@ -1235,8 +1248,109 @@ async function testFlair(browser) {
       const p = g.player;
       out.pk[k] = { pk: p.fla && p.fla.fl.pk, type: p.model.type, legs: p.asm.legs };
     }
+    // 地面材質的步態（展示假裝站在那種地面）：走動時的權重
+    out.surf = {};
+    for (const [seg, k] of [
+      ['涉水', 'sw'],
+      ['冰面', 'si'],
+      ['深雪', 'sd'],
+    ]) {
+      go(seg);
+      let m = 0;
+      for (let i = 0; i < 20; i++) {
+        window.__pump(0.15);
+        const A = g.player.model.an.fl;
+        if (A) m = Math.max(m, A[k]);
+      }
+      out.surf[k] = m;
+    }
+    // 槍口頂到牆：真的放一道牆、偵測到之後舉槍；轉開之後放下
+    {
+      const o = (out.wall = { seg: go('槍口頂到牆') });
+      const p = g.player;
+      window.__pump(1.2);
+      o.det = p.fla.fl.wall.slice();
+      o.wl = p.model.an.fl.wl.slice();
+      o.walls = (g.tWalls || []).length;
+    }
+    {
+      const o = (out.lean = { seg: go('側身貼著') });
+      const p = g.player;
+      window.__pump(2);
+      o.det = p.fla.fl.lean;
+      o.ln = p.model.an.fl.ln;
+    }
+    // 警戒掃視：頭左右轉
+    {
+      const o = (out.scan = { seg: go('警戒掃視'), lo: 9, hi: -9 });
+      const p = g.player;
+      for (let i = 0; i < 40; i++) {
+        window.__pump(0.12);
+        if (D.t < 2) continue;
+        const y = p.model.head.rotation.y;
+        o.lo = Math.min(o.lo, y);
+        o.hi = Math.max(o.hi, y);
+      }
+      o.sc = p.model.an.fl.sc;
+    }
+    // 甩槍散熱、沒彈敲槍：片段
+    for (const [seg, key, k] of [
+      ['甩槍散熱', 'vent', 'vent'],
+      ['沒彈敲槍', 'tap2', 'tap'],
+    ]) {
+      go(seg);
+      const p = g.player;
+      out[k] = window.__pump(4, () => p.fla && p.fla.pc && p.fla.pc.key === key) >= 0;
+      out[k + 'R'] = p.model.an.pcR ? p.model.an.pcR.r : 0;
+      out[k + 'T'] = D.t;
+    }
+    // 低 AP：跛行、另一隻手空著時扶著
+    {
+      const o = (out.low = { seg: go('跛行') });
+      const p = g.player;
+      window.__pump(3);
+      o.low = p.fla.fl.low;
+      o.hold = p.fla.fl.hold;
+      o.lo = p.model.an.fl.lo;
+    }
+    // 收尾姿勢：依武器挑一種、播完站回去
+    out.fin = {};
+    for (const [seg, key] of [
+      ['收尾：舉槍', 'finGun'],
+      ['收尾：甩刀', 'finBlade'],
+      ['放下雙槍', 'finDual'],
+    ]) {
+      go(seg);
+      const p = g.player;
+      const y0 = p.model.torso.position.y;
+      const hit = window.__pump(1.5, () => p.fla && p.fla.pc && p.fla.pc.key === key) >= 0;
+      const done = hit && window.__pump(3, () => !p.fla.pc) >= 0;
+      window.__pump(0.6);
+      out.fin[key] = { hit, done, back: Math.abs(y0 - p.model.torso.position.y) };
+    }
+    // 拔刀與收刀：一開始收著、出刀時拔出來、停手之後甩一下收回去
+    {
+      const o = (out.sheath = { seg: go('拔刀與收刀') });
+      const p = g.player;
+      window.__pump(0.8);
+      o.sh0 = p.fla.fl.sh[1];
+      o.w0 = p.model.an.fl.sh[1];
+      window.__pump(0.5);
+      o.drawn = p.fla.bd.r;
+      o.sh1 = p.fla.fl.sh[1];
+      o.clip = window.__pump(7, () => p.fla.pc && p.fla.pc.key === 'sheath') >= 0;
+      o.at = D.t;
+      window.__pump(1.8);
+      o.sh2 = p.fla.fl.sh[1];
+      o.w2 = p.model.an.fl.sh[1];
+    }
     go('待機');
     window.__pump(0.3);
+    out.after = {
+      walls: (g.tWalls || []).length,
+      hp: g.player.hp / g.player.maxHp,
+      ff: !!g.player.flairForce,
+    };
     return out;
   });
   check(r.clips.includes('land3') && r.clips.includes('land3w'), `動作片段：${r.clips.join('、')}`);
@@ -1270,6 +1384,56 @@ async function testFlair(browser) {
   check(P.lt.pk && P.lt.pk[0] === 1 && P.lt.legs === 'l_bp2', `個性：輕量機（${JSON.stringify(P.lt.pk)}）`);
   check(P.hv.pk && P.hv.pk[1] === 1 && P.hv.legs === 'l_hv', `個性：重裝機（${JSON.stringify(P.hv.pk)}）`);
   check(P.rv.pk && P.rv.pk[2] === 1 && P.rv.type === 'reverse', `個性：逆足（${JSON.stringify(P.rv.pk)}）`);
+  const SF = r.surf;
+  check(
+    SF.sw > 0.6 && SF.si > 0.6 && SF.sd > 0.6,
+    `地面材質的步態：涉水 ${SF.sw.toFixed(2)}、冰面 ${SF.si.toFixed(2)}、深雪 ${SF.sd.toFixed(2)}`,
+  );
+  check(
+    r.wall.seg &&
+      r.wall.walls > 0 &&
+      r.wall.det[0] &&
+      r.wall.det[1] &&
+      r.wall.wl[0] > 0.8 &&
+      r.wall.wl[1] > 0.8,
+    `槍口頂到牆：偵測到（${r.wall.det}）、兩手舉槍（${r.wall.wl.map((x) => x.toFixed(2))}）`,
+  );
+  check(
+    r.lean.seg && r.lean.det === 1 && r.lean.ln > 0.6,
+    `靠牆：右邊的牆、側身貼著（${r.lean.ln.toFixed(2)}）`,
+  );
+  check(
+    r.scan.sc > 0.8 && r.scan.hi - r.scan.lo > 0.35,
+    `警戒掃視：頭左右轉 ${(r.scan.hi - r.scan.lo).toFixed(2)} rad`,
+  );
+  check(r.vent && r.ventR > 1, `甩槍散熱：連射停手後播片段（第 ${r.ventT.toFixed(2)} 秒）、那隻手不瞄準`);
+  check(
+    r.tap && r.tapR > 1,
+    `沒彈敲槍：彈藥用完的那一刻播片段（第 ${r.tapT.toFixed(2)} 秒，另一隻手空著＝拍槍）`,
+  );
+  check(
+    r.low.seg && r.low.low > 0 && r.low.hold && r.low.lo > 0.4,
+    `低 AP：跛行（${r.low.lo.toFixed(2)}）、空著的手扶著受傷的手臂`,
+  );
+  for (const [k, name] of [
+    ['finGun', '舉槍'],
+    ['finBlade', '甩刀'],
+    ['finDual', '放下雙槍'],
+  ]) {
+    const o = r.fin[k];
+    check(o.hit && o.done && o.back < 0.25, `收尾姿勢：${name}（播完站回去，高度差 ${o.back.toFixed(2)} m）`);
+  }
+  const SB = r.sheath;
+  check(SB.seg && SB.sh0 === 1 && SB.w0 > 0.7, `拔刀與收刀：一開始刀收著（${SB.w0.toFixed(2)}）`);
+  check(SB.drawn && SB.sh1 === 0, '拔刀與收刀：出第一刀時拔出來');
+  check(
+    SB.clip && SB.at > 5 && SB.sh2 === 1 && SB.w2 > 0.7,
+    `拔刀與收刀：停手之後甩一下收回去（第 ${SB.at.toFixed(1)} 秒，${SB.w2.toFixed(2)}）`,
+  );
+  check(
+    r.after.walls === 0 && r.after.hp === 1 && !r.after.ff,
+    '換到別的段落：牆拿掉、AP 補滿、不再假裝站在別的地面',
+  );
   await ctx.close();
 }
 

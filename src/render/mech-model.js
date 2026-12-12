@@ -3272,7 +3272,7 @@ export function animateMech(m, dt, st) {
   const lDur = 0.2 + 0.25 * an.landK;
   // 落地蹲踞：壓下再彈回（重落地的片段、翻滾、接滑行時由它們自己的姿勢代替）
   const squat =
-    land < lDur && !PC
+    land < lDur && !(PC && !PC.clip.arms)
       ? Math.sin((land / lDur) * Math.PI) * 0.62 * an.landK * (1 - rollW) * (1 - 0.5 * lsW)
       : 0;
   const runK = grounded && moving ? clamp((vr - 0.4) / 0.4, 0, 1) * (1 - an.gW) : 0; // 跑步的程度（走路 0）
@@ -3415,7 +3415,7 @@ export function animateMech(m, dt, st) {
         gp,
         runK,
         vy,
-        busy: !!(ML || PC || st.knock || st.grab || an.flip < 1 || slW > 0),
+        busy: !!(ML || (PC && !PC.clip.arms) || st.knock || st.grab || an.flip < 1 || slW > 0), // 只寫手臂的片段不算
       })
     : FLAIR0;
   // ===== 機身姿勢（外殼的機體）：招式的姿勢 st.bp＋這個機型的運動 m.mot =====
@@ -3869,7 +3869,7 @@ export function animateMech(m, dt, st) {
   if (CP && CP.twist) tYoff = ML && ML.kind === 'spin' ? 0 : CP.twist[0];
   tX += RE.tx + FL.tx - 0.55 * rollW;
   tZ += RE.tz + FL.tz;
-  tYoff += RE.tw;
+  tYoff += RE.tw + FL.tw;
   // 機身姿勢：人形的俯仰與側傾在上半身（四足的在整台）；上半身的扭轉都算
   if (legged) {
     tX += BP.x;
@@ -4055,7 +4055,7 @@ export function animateMech(m, dt, st) {
       const mine = ML && ML.side === side;
       const wr = mine
         ? bladeWrist(ML)
-        : (a.grip.userData.big ? BLADE_REST[1] : BLADE_REST[0]) * (1 - 0.7 * rl);
+        : (a.grip.userData.big ? BLADE_REST[1] : BLADE_REST[0]) * (1 - 0.7 * rl) + FL.wr[side > 0 ? 1 : 0]; // 收刀（mech-flair-pose.js）
       const base = ov && ov.x !== undefined ? ov.x : -0.45 * rl;
       spring(a.weapon.rotation, 'x', base + wr, ML ? SP.clip[0] : SP.arm[0], ML ? SP.clip[1] : SP.arm[1], dt);
     } else S(a.weapon.rotation, 'x', -0.45 * rl, SP.arm);

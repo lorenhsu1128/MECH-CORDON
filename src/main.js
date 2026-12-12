@@ -152,6 +152,7 @@ import './game/chase-hud.js';
 import './game/ranged.js'; // 遠程射擊：邊閃邊打的回饋與 HUD
 import './game/weak.js'; // 遠程射擊：弱點的 HUD 與追尾視角的改瞄
 import './game/feel.js'; // 遠程射擊：命中標記與主動裝填的畫面
+import './game/flair.js'; // 人形機甲的收尾姿勢的時機（docs/mech-flair-design.md）
 import './game/style-meter.js'; // 遠程射擊：風格評價的 HUD
 import './game/status-hud.js';
 import './game/textfx.js';

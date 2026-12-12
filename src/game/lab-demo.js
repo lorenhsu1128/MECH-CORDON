@@ -211,6 +211,34 @@ const drop = (g, h) => {
 };
 // 機型的個性：待機 → 走 → 跑 → 停
 const persona = (D, t, dt, g) => g.labDemoMove(dt, 0, t < 1.6 ? 0 : t < 3.2 ? 0.45 : t < 5 ? 1 : 0);
+// 收尾姿勢（entities/mech-flair.js 的 flairFinish）
+const finish = (D, t, dt, g) => {
+  g.labDemoMove(dt, 0, 0, { face: true });
+  if (at(D, t, 0.4)) g.player.flairFinish('demo');
+};
+// 地面材質的步態：走 → 跑 → 急停 → 轉身
+const surfWalk = (D, t, dt, g) =>
+  g.labDemoMove(dt, 0, t < 0.6 ? 0 : t < 2.4 ? 0.4 : t < 3.8 ? 0.8 : 0, {
+    face: true,
+    aim: t > 4.4 && t < 5.4 ? 1.2 : 0,
+  });
+// 臨時的牆（game/hazards2.js）：機體座標的 [往右, 往前] 公尺（舊尺度），長 len、厚 thick；
+// 牆只能 90° 一格，所以先把這一段的朝向轉正
+const demoWall = (D, g, at, len, thick) => {
+  const p = g.player,
+    k = p.dk;
+  D.B = Math.round(D.B / (Math.PI / 2)) * (Math.PI / 2);
+  p.yaw = p.aimYaw = D.B;
+  const B = D.B,
+    pos = V(
+      D.C.x + Math.cos(B) * at[0] * k - Math.sin(B) * at[1] * k,
+      0,
+      D.C.z - Math.sin(B) * at[0] * k - Math.cos(B) * at[1] * k,
+    );
+  // 牆的長邊：往前的牆沿著機體的左右、旁邊的牆沿著機體的前後
+  const along = Math.abs(at[0]) > Math.abs(at[1]) ? B + Math.PI / 2 : B; // yaw 0＝長邊沿著世界的 x
+  g.addTempWall(pos, { kind: 'rock', w: len * k, h: 4.5 * k, d: thick * k, yaw: along, life: 30 });
+};
 const DEMO_SEGS = [
   { n: '待機', d: 3.5, s: '呼吸、重心晃動', run: (D, t, dt, g) => g.labDemoMove(dt, 0, 0) },
   {
@@ -355,6 +383,117 @@ const DEMO_SEGS = [
     s: '待機時像鳥一樣一頓一頓地轉頭；跑起來一彈一彈',
     w: { head: 'h_scan', core: 'c_nat', arms: 'a_ml', legs: 'l_rj' },
     run: persona,
+  },
+  {
+    n: '地面：涉水',
+    d: 6,
+    s: '水深的地方：把腳從水裡高高拔起來、上身往前推著水走，兩手微張',
+    force: { surf: 'water' },
+    run: surfWalk,
+  },
+  {
+    n: '地面：冰面',
+    d: 6,
+    s: '冰上：走動、急停、轉身時身體晃，兩手張開保持平衡',
+    force: { surf: 'ice' },
+    run: surfWalk,
+  },
+  {
+    n: '地面：深雪',
+    d: 6,
+    s: '深雪與沙地：陷下去一點、每一步踩得深',
+    force: { surf: 'snow' },
+    run: surfWalk,
+  },
+  {
+    n: '靠牆：槍口頂到牆',
+    d: 5,
+    s: '槍管伸不出去的時候把槍舉起來；轉開、或開火時照樣瞄準',
+    w: { rarm: 'w_rifle', larm: 'w_sg' },
+    run: (D, t, dt, g) => {
+      if (at(D, t, 0.02)) demoWall(D, g, [0, 2.4], 14, 1);
+      g.labDemoMove(dt, 0, 0, { face: true, aim: t > 3.2 ? 1.3 : 0 });
+    },
+  },
+  {
+    n: '靠牆：側身貼著',
+    d: 5,
+    s: '待機時旁邊有牆：身體靠過去、頭看另一側',
+    w: { rarm: 'w_rifle', larm: 'w_sg' },
+    run: (D, t, dt, g) => {
+      if (at(D, t, 0.02)) demoWall(D, g, [2.0, 0], 12, 1);
+      g.labDemoMove(dt, 0, 0, { face: true });
+    },
+  },
+  {
+    n: '警戒掃視',
+    d: 6,
+    s: '附近有敵人、停下來的時候：頭與上身左右看、停一下再換邊，膝蓋放軟',
+    force: { scan: true },
+    run: (D, t, dt, g) => g.labDemoMove(dt, 0, 0),
+  },
+  {
+    n: '甩槍散熱',
+    d: 4.5,
+    s: '連射一陣子之後停手：把槍往外一甩、再往上挑，槍口冒煙',
+    w: { rarm: 'w_mg' },
+    run: (D, t, dt, g) => {
+      g.labDemoMove(dt, 0, 0, { face: true });
+      if (t > 0.3 && t < 2.4) g.labDemoFire('rarm', dt);
+    },
+  },
+  {
+    n: '沒彈敲槍',
+    d: 4,
+    s: '彈藥用完的那一刻：把槍拿到面前看、搖一搖；另一隻手空著時用手拍槍身',
+    w: { rarm: 'w_rifle', larm: 'w_none' },
+    dry: true,
+    run: (D, t, dt, g) => {
+      g.labDemoMove(dt, 0, 0, { face: true });
+      const w = g.player.weapons.rarm;
+      if (at(D, t, 0.1)) w.ammo = w.def.ammo;
+      if (at(D, t, 0.8)) w.ammo = w.mag = 0;
+    },
+  },
+  {
+    n: '低 AP：跛行',
+    d: 6.5,
+    s: 'AP 剩兩成五以下：受傷那一側的腳拖著走、手垂下來，另一隻手空著時扶著',
+    w: { rarm: 'w_rifle', larm: 'w_none' },
+    hp: 0.12,
+    run: persona,
+  },
+  {
+    n: '收尾：舉槍',
+    d: 3.2,
+    s: '區段清除、Boss 擊破、處決之後：單手拿槍時槍舉到肩旁、另一手扠腰，俯視時鏡頭拉近',
+    w: { rarm: 'w_rifle', larm: 'w_none' },
+    run: finish,
+  },
+  {
+    n: '收尾：甩刀',
+    d: 3.4,
+    s: '拿著刀劍：先往上一揚、再往外下方甩一下，刀尖斜指地面',
+    w: { rarm: 'w_blade', larm: 'w_none' },
+    run: finish,
+  },
+  {
+    n: '收尾：放下雙槍',
+    d: 3.2,
+    s: '兩手都拿槍：兩把槍往外下方放下、挺胸抬頭',
+    w: { rarm: 'w_rifle', larm: 'w_sg' },
+    run: finish,
+  },
+  {
+    n: '拔刀與收刀',
+    d: 8.5,
+    s: '刀劍平時垂在身側、刀尖朝後；出第一刀才拔出來，停手幾秒後往外一甩收回去',
+    w: { rarm: 'w_blade', larm: 'w_none' },
+    run: (D, t, dt, g) => {
+      const p = g.player;
+      g.labDemoMove(dt, 0, 0, { face: true });
+      if (at(D, t, 1)) p.startMeleeStage('rarm', 0, g.labDemoAhead(30), null);
+    },
   },
   { n: '射擊：步槍', d: 3, s: '輕後座：槍口小跳', w: { rarm: 'w_rifle' }, run: shoot(['rarm']) },
   {
@@ -557,6 +696,8 @@ Object.assign(Game.prototype, {
     const L = this.lab;
     if (!L || !L.demo) return;
     if (L.demo.dummy) this.labDemoDummyClear();
+    if (this.tWalls && this.tWalls.length) this.clearTempWalls();
+    if (this.player) this.player.flairForce = null;
     $('labDemo').hidden = true;
     $('labDemoCap').hidden = true;
     L.demo = null;
@@ -608,6 +749,7 @@ Object.assign(Game.prototype, {
     D.mWait = 0.3;
     D.hrCapTxt = null;
     if (D.dummy) this.labDemoDummyClear();
+    if (this.tWalls && this.tWalls.length) this.clearTempWalls(); // 靠牆的段落放的牆
     const seg = DEMO_SEGS[D.i];
     const want = { ...D.asm, ...(seg.w || {}) };
     if (
@@ -638,14 +780,16 @@ Object.assign(Game.prototype, {
     const seg = DEMO_SEGS[D.i];
     D.t0 = D.t;
     D.t += dt;
-    seg.run(D, D.t, dt, this);
-    // 彈藥與 AP 一直補滿
     const p = this.player;
-    for (const k in p.weapons) {
-      const w = p.weapons[k];
-      if (w.def && w.def.ammo) w.ammo = w.def.ammo;
-    }
-    p.hp = p.maxHp;
+    p.flairForce = seg.force || null; // 情境動作：假裝站在某種地面、附近有敵人（entities/mech-flair.js）
+    seg.run(D, D.t, dt, this);
+    // 彈藥與 AP 一直補滿（沒彈、低 AP 的段落除外）
+    if (!seg.dry)
+      for (const k in p.weapons) {
+        const w = p.weapons[k];
+        if (w.def && w.def.ammo) w.ammo = w.def.ammo;
+      }
+    p.hp = p.maxHp * (seg.hp || 1);
     p.en = p.enMax;
     if (D.t >= seg.d) this.labDemoGo(D.auto ? D.i + 1 : D.i);
   },

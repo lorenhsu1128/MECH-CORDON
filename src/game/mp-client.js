@@ -414,6 +414,15 @@ Object.assign(Game.prototype, {
           if (tgt && tgt.bmvPoseGo) tgt.bmvPoseGo(e.k, e.w, e.a, e.r, e.s, e.m);
         }
         break;
+      case 'flp': // 收尾姿勢（房主的 MechEntity.flairFinGo，entities/mech-flair.js）
+        {
+          const tgt = this.entById(e.i);
+          if (tgt && tgt.flairClip && tgt.fla) {
+            tgt.flairClip(tgt.fla, e.k, !!e.m);
+            if (tgt === this.player && this.camCloseup) this.camCloseup(null, 1.6);
+          }
+        }
+        break;
       case 'rx': // 受擊反應（房主的 MechEntity.reactSet）
         {
           const tgt = this.entById(e.i);

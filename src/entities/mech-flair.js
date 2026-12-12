@@ -1,14 +1,20 @@
 // ============================================================
 //  人形機甲的情境動作（docs/mech-flair-design.md）：依機體自己的狀態與周圍的環境決定動作層要演什麼——
-//  機型的個性、落地的變化（高速落地接滑行、重落地的三點著地、推進中落地的翻滾）…
+//  機型的個性、落地的變化（高速落地接滑行、重落地的三點著地、推進中落地的翻滾）、地面材質的步態、
+//  槍口頂到牆時舉槍、靠牆時側身貼著、戰鬥待機的警戒掃視、連射之後甩槍散熱、沒彈時敲槍、低 AP 的跛行、
+//  收尾姿勢（區段清除、Boss 擊破、處決結束：房主決定、flp 事件給客機）、刀劍的拔刀與收刀…
 //  flairAnim 每格由 animExtra 呼叫（房主的 move 與客機的 remoteUpdate 都會到），回傳 animateMech 的 st.fl／st.pc。
 //  只用每一端都有的資料（位置、速度、落地）算，所以不同步；特效一律用不轉送的（emitPreset、crater）。
 // ============================================================
 import { clamp } from '../core/math.js';
+import { usesAmmo } from '../data/parts.js';
+import { emitPreset } from '../fx/presets.js';
+import { MS } from '../core/scale.js';
 import { FLAIR_CLIPS } from '../render/flair-clips.js';
 import { MechEntity } from './mech-entity.js';
 
-const _p = new THREE.Vector3();
+const _p = new THREE.Vector3(),
+  _s = new THREE.Vector3();
 // 自動化測試與截圖工具（scripts/flair-shots.js 的 --set）：直接改片段的數值試姿勢
 if (typeof window !== 'undefined' && /[?&]test\b/.test(window.location.search))
   window.__flairClips = FLAIR_CLIPS;
@@ -16,7 +22,18 @@ if (typeof window !== 'undefined' && /[?&]test\b/.test(window.location.search))
 const ROLL_V = 16, // 推進／QB 中落地：翻滾
   SLIDE_V = 10, // 高速落地：接滑行
   HARD_V = 31, // 幾乎垂直的重落地：三點著地
-  ROLL_CD = 2.5; // 翻滾的間隔（秒；連續落地時其餘的接滑行）
+  ROLL_CD = 2.5, // 翻滾的間隔（秒；連續落地時其餘的接滑行）
+  SENSE_DT = 0.15, // 環境的偵測間隔（秒）
+  VENT_T = 1.6, // 連射多久之後停手會甩槍散熱（秒）
+  VENT_CD = 6, // 甩槍的間隔
+  SCAN_R = 150, // 警戒掃視：這個距離（舊尺度的公尺）內有敵人
+  LOW_AP = 0.25, // 低 AP 的跛行（AP 比例）
+  SHEATH_T = 4.5, // 刀劍停手多久收刀（秒）
+  FIN_WAIT = 3; // 收尾姿勢：在空中、還在出招時最多等幾秒
+const ARMS = ['l', 'r'];
+// 這把武器是槍（舉槍、甩槍、敲槍用）
+const isGun = (w) =>
+  !!(w && !w.dropped && w.def && !['none', 'melee', 'shield'].includes(w.def.type) && w.def.id !== 'w_fist');
 
 Object.assign(MechEntity.prototype, {
   // 人形（二足、逆足）的機甲才有
@@ -57,7 +74,27 @@ Object.assign(MechEntity.prototype, {
             skT: 0,
             skE: 0,
             pc: null,
-            fl: { pk: this.flairKind(), skid: null },
+            fl: {
+              pk: this.flairKind(),
+              skid: null,
+              surf: { w: 0, ice: 0, deep: 0 }, // 地面材質：涉水的深度（0～1）、冰面、深雪／沙
+              wall: [0, 0], // 槍口頂到牆（[左, 右]）
+              lean: 0, // 待機時旁邊的牆（-1 左、1 右）
+              scan: 0, // 戰鬥待機的警戒掃視
+              low: 0, // 低 AP（0～1）
+              lowS: (this.id || 0) % 2 ? 1 : -1, // 受傷的那一側（和 mech-damage.js 垂下的手同一側）
+              hold: false, // 另一隻手空著：扶著受傷的手臂
+              sh: [0, 0], // 刀劍收著（[左, 右]）
+            },
+            bd: { l: false, r: false }, // 刀劍拔出來了
+            bdT: { l: 0, r: 0 }, // 刀劍停手多久
+            fin: null, // 等著播的收尾姿勢
+            pt: Math.random() * SENSE_DT, // 偵測的計時（錯開）
+            fa: { l: 0, r: 0 }, // 連續開火的時間
+            gap: { l: 9, r: 9 }, // 停火多久
+            ventT: 9,
+            em: { l: this.flairDry('larm'), r: this.flairDry('rarm') }, // 沒彈（換模型時不重演）
+            calmT: 0, // 沒開火、沒移動多久
             pcO: { clip: null, ph: 0, mirror: false },
             res: { fl: null, pc: null },
           }
@@ -81,15 +118,56 @@ Object.assign(MechEntity.prototype, {
       }
     }
     // 動作片段的進度
+    const R = this.recoil,
+      firing = !!(R && (R.l > 0.05 || R.r > 0.05));
     const P = F.pc;
     if (P) {
       P.t += dt;
-      if (this.melee.active || this.staggerT > 0 || this.downed || !this.grounded || this.qbT > 0)
+      const body = !P.clip.arms; // 只寫手臂的片段（甩槍、敲槍）：走路、跳起來照播，開火就中斷
+      if (
+        this.melee.active ||
+        this.staggerT > 0 ||
+        this.downed ||
+        (body ? !this.grounded || this.qbT > 0 : firing)
+      )
         F.pc = null;
       else {
-        if (this.moving && P.t > P.T * 0.3) P.t += dt * 1.5; // 過了最低點之後有移動：加快站起來
+        if (body && this.moving && P.t > P.T * 0.3) P.t += dt * 1.5; // 過了最低點之後有移動：加快站起來
         if (P.t >= P.T) F.pc = null;
       }
+    }
+    F.calmT = firing || this.moving || !this.grounded ? 0 : F.calmT + dt;
+    // 環境的偵測（離鏡頭遠、在畫面外的略過：lodIk）
+    F.pt -= dt;
+    if (F.pt <= 0) {
+      F.pt = SENSE_DT;
+      this.flairSense(F);
+    }
+    // 動作展示（game/lab-demo.js）：假裝站在某種地面、附近有敵人
+    const FF = this.flairForce;
+    if (FF) {
+      const S = F.fl.surf;
+      if (FF.surf) {
+        S.w = FF.surf === 'water' ? 0.8 : 0;
+        S.ice = FF.surf === 'ice' ? 1 : 0;
+        S.deep = FF.surf === 'snow' ? 1 : 0;
+      }
+      if (FF.scan) F.fl.scan = F.calmT > 1.2 ? 1 : 0;
+    }
+    this.flairArms(F, dt);
+    this.flairBlades(F, dt);
+    // 收尾姿勢：落地、出完招才播
+    if (F.fin) {
+      F.fin.t -= dt;
+      if (F.fin.t <= 0) F.fin = null;
+      else if (
+        this.grounded &&
+        !this.melee.active &&
+        !this.staggerT &&
+        !this.downed &&
+        !(F.pc && !F.pc.clip.arms)
+      )
+        this.flairFinGo(F);
     }
     F.res.fl = F.fl;
     F.res.pc = null;
@@ -100,6 +178,160 @@ Object.assign(MechEntity.prototype, {
       F.res.pc = F.pcO;
     }
     return F.res;
+  },
+  // 這把武器的彈藥全部用完（實彈武器）
+  flairDry(slot) {
+    const w = this.weapons && this.weapons[slot];
+    return !!(isGun(w) && usesAmmo(w.def) && w.ammo <= 0 && w.mag <= 0);
+  },
+  // 環境：地面材質、槍口前的牆、旁邊的牆、警戒、低 AP（每 SENSE_DT 秒）
+  flairSense(F) {
+    const g = this.game,
+      W = g && g.world,
+      fl = F.fl;
+    const S = fl.surf;
+    S.w = S.ice = S.deep = 0;
+    fl.wall[0] = fl.wall[1] = 0;
+    fl.lean = 0;
+    fl.scan = 0;
+    const frac = this.maxHp > 0 ? this.hp / this.maxHp : 1;
+    fl.low = !this.dead && frac <= LOW_AP ? (frac <= 0.1 ? 1 : 0.6) : 0;
+    // 受傷的那一側：只有一隻手空著時是拿武器的那一側（空著的手扶著它），否則依編號（和 mech-damage.js 垂下的手同一側）
+    const er = this.flairEmpty('rarm'),
+      el = this.flairEmpty('larm');
+    fl.lowS = er !== el ? (er ? -1 : 1) : (this.id || 0) % 2 ? 1 : -1;
+    fl.hold = fl.low > 0 && er !== el;
+    if (!W || this.lodIk) return;
+    const dk = this.dk || 1,
+      x = this.pos.x,
+      z = this.pos.z;
+    // 地面材質（腳步聲與機甲特效共用的 surfAt）
+    if (this.grounded && g.surfAt) {
+      const sf = g.surfAt(x, z, this.pos.y);
+      if (sf === 'water') S.w = clamp((W.waterDepth(x, z) - 0.3 * MS) / (1.4 * MS), 0.25, 1);
+      else if (sf === 'ice') S.ice = 1;
+      else if (sf === 'snow') S.deep = 1;
+      else if (sf === 'sand') S.deep = 0.5;
+    }
+    if (!W.hitsWorld) return;
+    const fx = -Math.sin(this.yaw),
+      fz = -Math.cos(this.yaw);
+    // 槍口頂到牆：從肩膀沿瞄準的水平方向往前探（和姿勢無關，舉起來之後不會又放下）
+    const ay = this.aimYaw !== undefined ? this.aimYaw : this.yaw,
+      ax = -Math.sin(ay),
+      az = -Math.cos(ay);
+    const arms = this.model.arms;
+    for (let i = 0; i < 2; i++) {
+      const k = ARMS[i];
+      if (!arms || !arms[k] || !isGun(this.weapons[k + 'arm'])) continue;
+      arms[k].up.getWorldPosition(_s);
+      for (const d of [1.1, 1.7, 2.3]) {
+        _p.set(_s.x + ax * d * dk, _s.y, _s.z + az * d * dk);
+        if (W.hitsWorld(_p)) {
+          fl.wall[i] = 1;
+          break;
+        }
+      }
+    }
+    // 待機時旁邊的牆：胸口與腰的高度往左右探
+    if (F.calmT > 0.6) {
+      const c = this.center();
+      const side = (sg) => {
+        for (const h of [0.2, 0.9]) {
+          _p.set(c.x + fz * -sg * 1.9 * dk, c.y + h * dk, c.z + fx * sg * 1.9 * dk);
+          if (W.hitsWorld(_p)) return true;
+        }
+        return false;
+      };
+      const r = side(1),
+        l = side(-1);
+      fl.lean = r && !l ? 1 : l && !r ? -1 : 0;
+    }
+    // 戰鬥待機的警戒掃視：附近有敵人（敵方：感知系統已經起疑或交戰）
+    if (F.calmT > 1.2) {
+      if (this.team === 'enemy') fl.scan = (this.sn ? this.senseAw() : this.aw || 0) % 8 >= 2 ? 1 : 0;
+      else {
+        const R2 = (SCAN_R * dk) ** 2;
+        for (const e of g.enemies || [])
+          if (!e.dead && !e.decoy && e.pos.distanceToSquared(this.pos) < R2) {
+            fl.scan = 1;
+            break;
+          }
+      }
+    }
+  },
+  // 手臂的小動作：連射之後停手甩槍散熱、彈藥用完敲槍
+  flairArms(F, dt) {
+    const R = this.recoil;
+    for (const k of ARMS) {
+      const slot = k + 'arm',
+        w = this.weapons[slot];
+      const r = (R && R[k]) || 0;
+      if (r > 0.03) {
+        F.fa[k] += dt + F.gap[k] * (F.gap[k] < 0.35 ? 1 : 0); // 連射的間隔也算在連續開火裡
+        F.gap[k] = 0;
+      } else if ((F.gap[k] += dt) > 0.35) {
+        if (F.fa[k] > VENT_T && F.ventT > VENT_CD && !F.pc && isGun(w) && w.def.rof && w.def.rof <= 0.2) {
+          // 連射之後：把槍往外一甩、槍口冒煙
+          this.flairClip(F, 'vent', k === 'l');
+          F.ventT = 0;
+          const g = this.game;
+          if (g && g.fx && g.fx.g && !this.lodIk)
+            emitPreset(g.fx.g, 'steam', this.muzzle(slot), { S: (this.scale || 1) * 1.3 });
+        }
+        F.fa[k] = 0;
+      }
+      // 彈藥用完的那一刻：把槍拿到面前看、敲一敲
+      const em = this.flairDry(slot);
+      if (em && !F.em[k] && !F.pc && !this.melee.active)
+        this.flairClip(F, this.flairEmpty(k === 'l' ? 'rarm' : 'larm') ? 'tap2' : 'tap', k === 'l');
+      F.em[k] = em;
+    }
+    F.ventT += dt;
+  },
+  // 刀劍的拔刀與收刀：出刀＝拔出來；停手 SHEATH_T 秒、沒在開火就甩一下收起來（收著的姿勢在 mech-flair-pose.js）
+  flairBlades(F, dt) {
+    const arms = this.model.arms;
+    const R = this.recoil;
+    for (let i = 0; i < 2; i++) {
+      const k = ARMS[i],
+        a = arms && arms[k];
+      if (!a || !a.grip) {
+        F.fl.sh[i] = 0;
+        continue;
+      }
+      if (this.melee.active && this.melee.slot === k + 'arm') {
+        F.bd[k] = true;
+        F.bdT[k] = 0;
+      } else if (F.bd[k] && (F.bdT[k] += dt) > SHEATH_T && this.grounded && !F.pc && !(R && R[k] > 0.03)) {
+        F.bd[k] = false;
+        this.flairClip(F, 'sheath', k === 'l');
+      }
+      F.fl.sh[i] = F.bd[k] || (F.pc && F.pc.key === 'sheath' && F.pc.mirror === (k === 'l')) ? 0 : 1;
+    }
+  },
+  // 收尾姿勢（房主／單機決定，flp 事件給客機）：依手上的武器挑一種；在空中或出招中時等到落地
+  flairFinish(why) {
+    const F = this.fla === undefined ? (this.flairAnim(), this.fla) : this.fla;
+    if (!F || this.dead) return;
+    const arms = this.model.arms;
+    const blade = ARMS.find((k) => arms && arms[k] && arms[k].grip && !this.flairEmpty(k + 'arm'));
+    const gr = isGun(this.weapons.rarm),
+      gl = isGun(this.weapons.larm);
+    let key, mirror;
+    if (blade) ((key = 'finBlade'), (mirror = blade === 'l'));
+    else if (gr !== gl) ((key = 'finGun'), (mirror = gl));
+    else ((key = 'finDual'), (mirror = false));
+    F.fin = { key, mirror, why, t: FIN_WAIT };
+  },
+  flairFinGo(F) {
+    const fin = F.fin;
+    F.fin = null;
+    this.flairClip(F, fin.key, fin.mirror);
+    const g = this.game;
+    if (!g) return;
+    if (g.netEv) g.netEv({ t: 'flp', i: this.id, k: fin.key, m: fin.mirror ? 1 : 0 });
+    if (this === g.player && g.camCloseup) g.camCloseup(null, 1.6); // 俯視：低角度的特寫
   },
   // 這隻手是空的（沒有武器、武器丟掉了）
   flairEmpty(slot) {

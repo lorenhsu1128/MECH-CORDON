@@ -770,6 +770,7 @@ export class Game {
         setTimeout(() => this.sim && this.simEnd(true), 1500);
       } else if (!this.extractStart()) {
         // 自由出擊：還有補給箱時先給撤離時間（game/outposts.js）
+        this.flairFinishAll('clear'); // 收尾姿勢（entities/mech-flair.js）
         this.state = 'ending';
         this.flashMsg('任務完成', 0x7ee081, 2, { k: 'done', m: '任務完成' });
         setTimeout(() => this.endMission(true, false), 1800);

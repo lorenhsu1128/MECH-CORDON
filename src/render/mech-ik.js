@@ -490,6 +490,7 @@ function upperBody(rig, ctx, sc) {
           (rig.an.relax && rig.an.relax[k]) || 0,
           (rig.an.pcR && rig.an.pcR[k]) || 0,
           (rig.an.fl && rig.an.fl.relax) || 0,
+          (rig.an.fl && rig.an.fl.rA && rig.an.fl.rA[k === 'l' ? 0 : 1]) || 0, // 舉槍、低 AP 垂下的手
         )
       : 0;
     const low = (rig.an && rig.an.lowS && rig.an.lowS[k]) || 0; // 過場：武器垂下時不瞄準

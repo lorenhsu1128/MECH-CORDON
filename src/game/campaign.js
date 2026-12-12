@@ -676,6 +676,7 @@ Object.assign(Game.prototype, {
     if (this.campBlockClear()) return;
     c.cleared = true;
     SFX.cue('clear');
+    if ((c.ss && c.ss.type) !== 'supply') this.flairFinishAll('clear'); // 收尾姿勢（entities/mech-flair.js）
     const last = c.seg >= so.segs.length - 1;
     // 最後一段的模組獎勵在結果畫面選
     if (c.pending && last && EXIT_REWARDS[c.pending].faction) c.endPick = EXIT_REWARDS[c.pending].faction;
