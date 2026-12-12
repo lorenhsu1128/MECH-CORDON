@@ -940,17 +940,24 @@ Object.assign(Game.prototype, {
       const acc = () => ({ n: 0, x: 0, y: 0, z: 0 });
       const mu = acc(),
         ru = acc(),
-        ch = acc();
+        ch = acc(),
+        wk = acc(),
+        sq = acc();
+      const cl = this.net && this.net.role === 'client';
       for (const h of C.list) {
         if (!h.alive || Math.hypot(h.x - L.x, h.z - L.z) > R) continue;
-        const a = h.st === 'chute' ? ch : h.st === 'run' || h.st === 'flee' ? ru : h.soldier ? null : mu;
-        if (!a) continue;
-        a.n++;
-        a.x += h.x;
-        a.y += h.y + 1;
-        a.z += h.z;
+        const a = h.st === 'chute' ? ch : h.st === 'run' || h.st === 'flee' ? ru : h.soldier ? sq : mu;
+        const add = (a) => {
+          a.n++;
+          a.x += h.x;
+          a.y += h.y + 1;
+          a.z += h.z;
+        };
+        add(a);
+        // 圍著物件做事的工人（客機沒有 work 旗標，照顯示的規則）：工具聲
+        if (a === mu && h.st === 'idle' && (cl ? h.i % 5 < 3 : h.work)) add(wk);
       }
-      C.snd = [mu, ru, ch].map((a) =>
+      C.snd = [mu, ru, ch, wk, sq].map((a) =>
         a.n ? { n: a.n, p: new THREE.Vector3(a.x / a.n, a.y / a.n, a.z / a.n) } : null,
       );
     }
@@ -959,6 +966,23 @@ Object.assign(Game.prototype, {
     if (S[0]) SFX.loopAt('crowdMur', '@crowd_murmur_loop', Math.min(0.5, 0.12 + S[0].n * 0.04), 1, S[0].p);
     if (S[1]) SFX.loopAt('crowdRun', '@crowd_run_loop', Math.min(0.6, 0.15 + S[1].n * 0.06), 1, S[1].p);
     if (S[2]) SFX.loopAt('crowdChute', '@chute_flutter_loop', 0.35, 1, S[2].p);
+    if (S[3]) SFX.loopAt('crowdWork', '@crowd_work_loop', Math.min(0.4, 0.1 + S[3].n * 0.03), 1, S[3].p);
+    if (S[4]) SFX.loopAt('crowdSquad', '@crowd_squad_loop', Math.min(0.4, 0.1 + S[4].n * 0.04), 1, S[4].p);
+  },
+  // 步兵發現機甲、開始交戰時喊叫（同一處 6 秒內只喊一次；房主播，有位置的 play 會轉送給客機）
+  crowdShout(h) {
+    const C = this.crowd,
+      t = this.time || 0;
+    C.shout = (C.shout || []).filter((q) => t - q.t < 6);
+    if (C.shout.some((q) => Math.hypot(q.x - h.x, q.z - h.z) < 25)) return;
+    C.shout.push({ t, x: h.x, z: h.z });
+    SFX.aiPlay('crowd_shout', 0.5, 1, 0.1, 0.3, new THREE.Vector3(h.x, h.y + 1.6, h.z), null, 0, { max: 2 });
+    this.crowdShoutN = (this.crowdShoutN || 0) + 1; // 測試用
+  },
+  // 乘員落地（彈射、降落傘）
+  crowdLandSnd(h) {
+    SFX.aiPlay('crowd_land', 0.4, 1, 0.1, 0.1, new THREE.Vector3(h.x, h.y + 0.5, h.z), null, 0, { max: 2 });
+    this.crowdLandN = (this.crowdLandN || 0) + 1; // 測試用
   },
   // 每格（房主／單機的主迴圈）
   crowdTick(dt) {
@@ -1064,6 +1088,7 @@ Object.assign(Game.prototype, {
           h.ej = null;
           h.st = h.armed ? 'shoot' : 'flee';
           h.t = 0;
+          this.crowdLandSnd(h); // 落地翻滾
         }
       }
     } else if (h.st === 'chute') {
@@ -1079,6 +1104,7 @@ Object.assign(Game.prototype, {
         this.crowdChuteOff(h);
         h.st = h.armed ? 'shoot' : 'flee';
         h.t = 0;
+        this.crowdLandSnd(h); // 降落傘落地
       }
     } else if (h.st === 'flee') {
       // 逃跑的乘員：一直離開最近的玩家，跑遠了就消失
@@ -1101,7 +1127,9 @@ Object.assign(Game.prototype, {
       }
     } else if (h.st === 'post' || h.st === 'engage') {
       // 敵方步兵：守在原地；玩家進到射程就轉向、開槍（一部分拿火箭筒），蹲著或站著
+      const was = h.st;
       h.st = tp && td < INF_K.RANGE ? 'engage' : 'post';
+      if (was === 'post' && h.st === 'engage') this.crowdShout(h); // 發現機甲：喊叫
       if (h.st === 'engage') {
         const ty = Math.atan2(tp.pos.x - h.x, tp.pos.z - h.z);
         let dy = ty - h.yaw;

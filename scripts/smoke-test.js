@@ -33708,7 +33708,9 @@ async function testCrowd(browser, base) {
     }
     out.mt = crew().length;
     out.eject = crew().every((h) => h.st === 'eject'); // 先從艙口跳出來
+    const ld0 = g.crowdLandN || 0;
     window.__pump(1, null, 1 / 30);
+    out.landSnd = (g.crowdLandN || 0) - ld0; // 落地的聲音（crowdLandSnd）
     out.mtSt = [...new Set(crew().map((h) => h.st))].join();
     const d0 = crew().map((h) => Math.hypot(h.x - pl.pos.x, h.z - pl.pos.z));
     window.__pump(3, null, 1 / 30);
@@ -33800,6 +33802,7 @@ async function testCrowd(browser, base) {
     cr.mt >= 1 && cr.mt < 12 && cr.eject && cr.mtSt === 'flee',
     `MT 擊破：一部分乘員逃出（12 台逃出 ${cr.mt} 人，${cr.mtSt}）`,
   );
+  check(cr.landSnd >= 1, `乘員落地有聲音（${cr.landSnd} 次）`);
   check(cr.away, '逃出的乘員離開玩家');
   check(cr.gone >= 1, `跑遠之後消失（${cr.gone} 人）`);
   check(cr.early >= 1, `裝甲車重傷時先逃一人（8 台裡 ${cr.early} 台）`);
@@ -33935,10 +33938,12 @@ async function testCrowd(browser, base) {
       h.rocket = h === s0; // 確定看得到玩家的那一個
       h.rT = 0.2;
     });
+    const sh1 = g.crowdShoutN || 0;
     window.__pump(5, null, 1 / 30);
     g.crowdShoot = sh0;
     g.crowdRocket = rk0;
     out.engage = sol.filter((h) => h.alive && h.st === 'engage').length;
+    out.shout = (g.crowdShoutN || 0) - sh1; // 發現機甲的喊叫（crowdShout）
     out.per = per;
     out.rk = rk;
     out.rockets = C.rockets.length;
@@ -33982,6 +33987,7 @@ async function testCrowd(browser, base) {
     `玩家進到射程：步兵轉向開槍（${th.engage} 人，每發 ${th.per.slice(0, 6).join(',')} AP）`,
   );
   check(th.rk >= 1, `拿火箭筒的會發射（${th.rk} 發）`);
+  check(th.shout >= 1, `步兵發現機甲時喊叫（${th.shout} 次，同一處只喊一次）`);
   check(th.solFoe >= 1, `踩死步兵算敵方人員（${th.solFoe}，${th.solDbg}）`);
   check(th.supply.sol === 0 && th.supply.civ > 0, `主線的補給區段沒有步兵（平民 ${th.supply.civ}）`);
   // 截圖：步兵開槍

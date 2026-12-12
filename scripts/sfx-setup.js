@@ -22,6 +22,8 @@ const EXTRA = [
   'pyloudnorm',
   'imageio-ffmpeg',
 ];
+// 模型固定版本（docs/sfx-gen-design.md 第 8 節：換了版本音色會和已有的素材不一致）
+const REV = { 'OpenMOSS-Team/MOSS-SoundEffect-v2.0': 'e35df4d82fbe87fcd5d14e5d100e349c0c3c076d' };
 const MODELS = [
   'OpenMOSS-Team/MOSS-SoundEffect-v2.0',
   'stabilityai/stable-audio-open-1.0',
@@ -91,13 +93,19 @@ async function main() {
   if (!flag('skip-models')) {
     stamp.models = stamp.models || {};
     for (const m of MODELS) {
-      if (stamp.models[m]) continue;
+      if (stamp.models[m] && stamp.models[m] === (REV[m] || true)) continue;
       // CLAP 下載到 tools/sfxgen/clap/（Windows 沒有開發人員模式時 HF 快取的符號連結會失敗）
       const local = m.includes('clap') ? `, local_dir=${JSON.stringify(path.join(DIR, 'clap'))}` : '';
-      const code = `from huggingface_hub import snapshot_download as s; s(${JSON.stringify(m)}, allow_patterns=None if 'stable-audio' not in ${JSON.stringify(m)} else ['model_index.json','*/*']${local})`;
+      const rev = REV[m] ? `, revision=${JSON.stringify(REV[m])}` : '';
+      const code = `from huggingface_hub import snapshot_download as s; s(${JSON.stringify(m)}${rev}, allow_patterns=None if 'stable-audio' not in ${JSON.stringify(m)} else ['model_index.json','*/*']${local})`;
       const r = spawnSync(PY, ['-c', code], { stdio: 'inherit', env: ENV });
       if (r.status === 0) {
-        stamp.models[m] = true;
+        if (REV[m]) {
+          // 載入時（HF_HUB_OFFLINE）讀 refs/main：指到固定的版本
+          const ref = path.join(DIR, 'hf', 'hub', 'models--' + m.replace('/', '--'), 'refs', 'main');
+          fs.writeFileSync(ref, REV[m]);
+        }
+        stamp.models[m] = REV[m] || true;
         save();
       } else
         console.warn(

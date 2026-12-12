@@ -521,6 +521,10 @@ AI 產生時建議每把武器做「近距離（含 body 的厚度）」「遠�
 | `crowd_rifle` | 敵方步兵、敵對 AC 的駕駛員開槍（人用的步槍，小） | 沒有聲音（只有閃光） | game/crowd.js:547（`crowdShoot`） | 0.4 | 3 | Infantry assault rifle shot, small human-scale gun crack from a distance |
 | `crowd_rocket` | 步兵的火箭筒發射 | 沒有聲音（只有閃光） | game/crowd.js:562（`crowdRocket`） | 1.0 | 2 | Shoulder-fired rocket launcher, whoosh and backblast |
 | `crowd_rocket_hit` | 步兵的火箭彈爆炸 | 沒有聲音（只有特效） | game/crowd.js:596 | 1.0 | 2 | Small rocket warhead exploding against armor |
+| `crowd_shout` | 步兵發現機甲、開始交戰時喊叫（同一處 6 秒內一次；2026-12-12 補） | 沒有聲音 | game/crowd.js（`crowdShout`） | 1.2 | 3 | Distant soldiers shouting an alarm, short urgent wordless yells with a radio crackle |
+| `crowd_land` | 乘員彈射或降落傘落地翻滾（2026-12-12 補） | 沒有聲音 | game/crowd.js（`crowdLandSnd`） | 0.6 | 2 | Person landing hard on the ground and rolling, body thud with gear rattle and a grunt |
+| `crowd_squad_loop` | 守在原地的步兵（裝備碰撞、無線電的雜音；2026-12-12 補）**循環**，3D | 沒有聲音 | game/crowd.js（`crowdSndTick`） | 8（循環） | 1 | Small squad of soldiers waiting on guard, gear and rifles rattling, faint radio chatter, boots shuffling, loop |
+| `crowd_work_loop` | 圍著物件做事的工人（工具敲打、扳手、偶爾的焊接；2026-12-12 補）**循環**，3D | 沒有聲音 | game/crowd.js（`crowdSndTick`） | 8（循環） | 1 | Distant workers using hand tools, hammering, wrench clanks and occasional welding hiss, loop |
 | `dev_interact_hold` | 互動鍵按住的進度（上砲台、控制台、回復站，**目前沒有**）**循環** | 沒有聲音 | game/devices.js:227（`devTick`） | 1（循環） | 1 | Interaction progress, rising soft electronic hum loop |
 | `dev_recharge_loop` | 回復站回復中（**目前沒有**，說明還寫了「回復時的聲音會把敵人引過來」）**循環** | 沒有聲音 | game/devices.js:256（`devRechargeTick`） | 3（循環） | 1 | Repair station energizing a mech, soothing anime sci-fi recharge hum loop |
 | `dev_recharge_empty` | 回復站總量用完（**目前沒有**） | 沒有聲音 | game/devices.js:256 | 0.8 | 1 | Recharge station depleted, power down whine |

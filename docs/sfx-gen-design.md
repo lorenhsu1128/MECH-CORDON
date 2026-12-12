@@ -166,6 +166,8 @@
 
 步兵的小槍聲 3、火箭筒 2；被踩扁、尖叫、乘員逃出不做（待使用者決定）。小計約 **5**。
 
+（之後：6.14 的第二版盤點改成小人也做聲音，第 5 期做了尖叫、被踩、被炸、血跡、乘員逃出、降落傘、步兵的槍與火箭筒、人聲與奔跑的循環；2026-12-12 補上步兵的喊叫、落地、步兵與工人的循環，見第 9.2 節。）
+
 ### 6.12 留給程式合成的（不產生）
 
 會跟著遊戲變化的：超低頻 `~thA`～`~thD`、子彈掠過與跳彈、伺服的音高跟速度、蓄力跟充能、推進器循環的音高、低 AP 的心跳、按鈕的短音（必要時）。這些疊在 AI 素材上面當「會動的那一層」。
@@ -243,3 +245,32 @@
   - Claude Code 在記憶體不足而且對話閒置時，會停掉它自己的背景殼層。載入模型時記憶體會短暫衝高，所以背景跑的產生兩次在剛載入完就被停掉。長的產生工作改用脫離的程序跑：PowerShell `Start-Process` 執行 Git 的 `bash.exe`＋腳本，`-WindowStyle Hidden`。被停掉的只有殼層，它底下的 Python 會繼續跑完。
   - 用 `git worktree` 做比較時，在工作資料夾裡建了 `node_modules` 的連結。`git worktree remove --force` 會順著連結刪掉專案真正的套件，事後要 `npm install`。**不要在工作資料夾裡建 node_modules 的連結**；要比較改動前的版本就另外 `npm install`。
 - **測試**：用顯示卡算繪跑音效、手把選單、格納庫、Boss（刁鑽度與專屬內容）、機獸、專屬敵人、空域、過場，464 項全部通過。舊素材拿掉之後，音效的兩組測試改成接受 AI 音效的鍵、等 AI 音效包載入。CPU 算繪時，格納庫、Boss、機獸的截圖會逾時（改動前的版本也一樣，不是這次造成的）。
+
+## 9. 之後的補充
+
+### 9.1 外殼機體的招式（2026-12-12）
+
+- 26 個外殼機型招式（`docs/shell-moves-design.md`）原本借用衝撞無人機的 `foe_rammer_*` 與共用的 `charge`／`bell`。`foe_rammer_*` 在 `foe_rammer` 群組，只有衝撞無人機出現時才載入，所以別的敵人放招常常沒有聲音。
+- 改成自己的 12 個鍵 `mv2_*`（24 個變化，清單 `docs/sfx-inventory/enemies.md` 第 14 節）。鍵不帶敵人的名字，不屬於任何群組，放在共用的 `lib/sfx3-assets.js`。程式 `entities/mech-moves2.js` 的 `mv2Snd`：還沒載入時退回舊的借用聲音。
+- 產生：`sfx-make.py gen/score/pack/page --keys=tools/sfxgen/sfx-mv2-keys.txt`（試聽頁 `tools/sfx-trial/pmv2.html`）。挑中的 CLAP 0.11～0.42。
+  - 躍擊起跳 `mv2_leap` 的提示詞改寫成「聽起來像什麼」。
+  - 輪流突擊預警 `mv2_pass_warn` 改寫提示詞並補 3 倍候選。
+  - 迴旋掃擊蓄力 `mv2_spin_warn` 補做之後第二個版本還是 −0.03，變化數改成 1。
+- **另一台電腦的環境**：`tools/sfxgen/` 不進 git，這台電腦（2026-12-12）原本沒有，重跑 `npm run sfx:setup` 安裝。
+  - 安裝腳本原本沒有指定 MOSS 的版本，下載到 Hugging Face 的新版（`517659d…`），違反第 8 節的固定版本。
+  - 修正：`scripts/sfx-setup.js` 的 `REV` 固定 11 月版 `e35df4d…`、下載後把 `refs/main` 寫回這個雜湊。
+  - `mv2_*` 刪掉新版的候選、用 11 月版重新產生。兩版產生的結果分數幾乎相同。
+  - Stable Audio Open 要登入 Hugging Face 同意條款才能下載，沒裝；第 6 節已定案只用 MOSS，不影響。
+
+### 9.2 小人的補齊（2026-12-12）
+
+使用者：「小人的音效全部做完」。第 5 期已經做了 14 項（`docs/sfx-inventory/general.md` 第 7 節的 `crowd_*`、`crew_eject`、`chute_*`）並接上 `game/crowd.js`。這次補上剩下沒有聲音的事件：
+
+- 步兵發現機甲、開始交戰時的喊叫 `crowd_shout`（`crowdShout`：同一處 25 m 內 6 秒只喊一次）。
+- 乘員彈射或降落傘落地 `crowd_land`（`crowdLandSnd`）。
+- 守在原地的步兵的循環 `crowd_squad_loop`：以前的循環音把步兵排除，守著的步兵完全沒有聲音。
+- 圍著物件做事的工人的工具聲 `crowd_work_loop`：疊在人聲上；客機沒有工作旗標，照顯示的規則判斷。
+- 單發的兩個在房主播，有位置的 `play` 自動轉送給客機。循環音各端照自己的小人清單算。
+- 產生：`--keys=tools/sfxgen/sfx-crowd2-keys.txt`（11 月版的 MOSS，試聽頁 `tools/sfx-trial/pcrowd2.html`），CLAP 0.17～0.45。
+- 冒煙測試 `testCrowd` 檢查喊叫與落地的次數。
+

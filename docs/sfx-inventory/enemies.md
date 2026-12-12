@@ -993,11 +993,12 @@
 
 ## 13. 彙總
 
-**項目數**：共 **559** 項（表格的每一列一項；每項再依「變化」欄產生 1～3 個取樣，取樣總數 904；其中 82 項是循環音）。
+**項目數**：共 **571** 項（表格的每一列一項；每項再依「變化」欄產生 1～3 個取樣，取樣總數 928；其中 82 項是循環音）。2026-12-12 加了第 14 節外殼機體的招式 12 項（24 個取樣），之前是 559 項、904 個。
 - 一般敵人 19 種（`e_`）：99 項；敵對 AC 11 種（`ac_`：10 名具名 AC＋隨機組裝的 ac）：54 項 → 一般敵人 30 種合計 153 項
 - 專屬敵人 58 種（`foe_`）：303 項
 - 專屬 AC 14 名（`ace_`）：70 項
 - 狀態效果（`st_`）15 項、場上機制（`hz_`）5 項、詞綴（`af_`）13 項
+- 外殼機體的招式（`mv2_`，共用）12 項
 
 **目前完全沒有聲音的事件**（152 列提到「沒有聲音」，其中 6 列只有一部分沒有：e_mtcmd_die 的混亂、ac_volker_shock 與 ace_stevedore_shock 的預備、foe_fueler_die 的燃燒、foe_spotter_mark 的呼叫砲擊、e_mth_volley_warn 有語音但沒有音效）。依種類：
 1. **移動與待機的循環音幾乎全部沒有**：程式模型的敵人（`modelKind 'boss'`）與履帶腳 `l_tk` 沒有引擎、履帶、旋翼、風扇的聲音（mth、tank、heli 旋翼、turret、junk、crane、forklift、patrol、gunboat、sprayer、skater、chimera、laserpost、underturret、cart、drill 空轉、harpoon、smoker、riveter、welder、watercannon、turbine、cryo、holo、parasite、fueler、slagger、bellows…）；飛行的只有共用的 `thrustLoop`。
@@ -1031,7 +1032,7 @@
 | `mv2_ram_warn` | 衝撞的預警（引擎拉高轉速） | `foe_rammer_warn` | entities/mech-moves2.js 的 ms_ram | 1.0 | 2 | Heavy armored vehicle engine revving up hard, turbine whine rising before a charge |
 | `mv2_ram_go` | 衝撞的出手（全速衝出去） | `foe_rammer_charge` | entities/mech-moves2.js 的 mv_ram | 1.2 | 2 | Heavy armored war machine charging forward at full speed, roaring engine and rumbling tracks |
 | `mv2_pass_warn` | 輪流突擊的預警（小型機拉高轉速） | `foe_rammer_warn` | entities/mech-moves2.js 的 ms_pass | 0.8 | 2 | Small drone engine revving up, rising high-pitched turbine whine |
-| `mv2_spin_warn` | 迴旋掃擊的扭身蓄力 | `foe_rammer_warn` | entities/mech-moves2.js 的 ms_spinSweep | 0.8 | 2 | Mech torso twisting to wind up, creaking servos and tightening hydraulic springs |
+| `mv2_spin_warn` | 迴旋掃擊的扭身蓄力 | `foe_rammer_warn` | entities/mech-moves2.js 的 ms_spinSweep | 0.8 | 1 | Mech torso twisting to wind up, creaking servos and tightening hydraulic springs |
 | `mv2_spin_go` | 迴旋掃擊的出手（整台轉一圈） | `foe_rammer_charge` | entities/mech-moves2.js 的 mv_spinSweep | 1.0 | 2 | Heavy machine spinning around with tools extended, whirling metal whoosh and grinding servo |
 | `mv2_rally` | 號令齊射（前線指揮車舉起天線發號令） | `bell`（共用） | entities/mech-moves2.js 的 mv_rally | 0.9 | 2 | Military command vehicle broadcasting an order: short radio chirp and two-tone electronic alert horn |
 | `mv2_netrain` | 撒網壓制（拋網無人機一次撒下好幾張網） | `foe_netter_fire`（拋網無人機自己的） | entities/mech-moves2.js 的 mv_netRain | 1.0 | 2 | Several pneumatic launchers firing capture nets at once, thumping bursts and fluttering cable mesh |
