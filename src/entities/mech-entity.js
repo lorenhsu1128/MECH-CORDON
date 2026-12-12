@@ -296,6 +296,7 @@ export class MechEntity {
   // 人形機甲幅度減小（上身的前傾在 animateMech）；坦克相反：加速時車頭微微抬起、煞車時往前點頭
   // 動作層（animateMech）要的移動資訊：水平速度÷機體速度、垂直速度、這次更新之間的轉向、落地速度、重量（0 輕～1 重）
   animExtra() {
+    const FA = this.flairAnim(); // 情境動作（mech-flair.js）：要在取閃避動作之前（落地的翻滾借用同一個通道）
     const y0 = this.animYaw0 === undefined ? this.yaw : this.animYaw0;
     this.animYaw0 = this.yaw;
     const dyaw = ((((this.yaw - y0 + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) - Math.PI;
@@ -332,6 +333,8 @@ export class MechEntity {
       bp: this.actP ? this.actNow() : null, // 招式的機身姿勢（mech-act.js）
       // 還沒察覺（待機）：砲塔左右掃視（房主看感知的狀態、客機看快照的 aw）
       calm: this.team === 'enemy' && (this.sn ? this.sn.st === 0 : ((this.aw || 0) & 7) === 1),
+      fl: FA ? FA.fl : null,
+      pc: FA ? FA.pc : null,
       ...this.animWeapons(),
     };
   }
@@ -3874,6 +3877,7 @@ export class MechEntity {
       stride: this.gaitAmp !== undefined,
       lockOK: this.gaitLockOK,
       glide: !!(this.model.an && this.model.an.gW > 0.5), // 滑行：兩腳都踩在地面上
+      noFeet: !!(this.model.an && this.model.an.roll), // 落地的翻滾：腳不貼地
       near: !g.camera || g.camera.position.distanceToSquared(this.pos) < 160 * 160 * this.dk * this.dk,
       off: !!this.lodIk, // 距離分級（Game.lodTick）：離鏡頭遠或在畫面外時 IK 淡出後略過
     };

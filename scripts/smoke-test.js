@@ -987,7 +987,7 @@ async function testHangar(browser) {
 
 async function testLabDemo(browser) {
   console.log(
-    '實驗室的動作展示：清掉兩隊、43 段依序播放（移動、機動、射擊、近戰、受擊、受擊展示、擊破）、換段落、回到觀看重建戰場',
+    '實驗室的動作展示：清掉兩隊、51 段依序播放（移動、機動、射擊、近戰、受擊、受擊展示、擊破）、換段落、回到觀看重建戰場',
   );
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
   const page = await ctx.newPage();
@@ -1129,6 +1129,147 @@ async function testLabDemo(browser) {
     return { mode: g.lab.mode, n: g.enemies.length, panel: !document.getElementById('labDemo').hidden };
   });
   check(back.mode === 'watch' && back.n >= 3 && !back.panel, `回到觀看：重新建立戰場（紅隊 ${back.n} 台）`);
+  await ctx.close();
+}
+
+// 人形機甲的情境動作（docs/mech-flair-design.md）：在實驗室的動作展示逐段檢查——落地的變化（三點著地、持械的重落地、
+// 翻滾、接滑行）、空中的姿勢控制、機型的個性
+async function testFlair(browser) {
+  console.log('人形機甲的情境動作：落地的變化、空中的姿勢控制、機型的個性');
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 760 } });
+  const page = await ctx.newPage();
+  watch(page, 'flair');
+  await page.goto('file:///' + HTML.replace(/\\/g, '/') + '?test');
+  await waitVisible(page, 'title');
+  await titleTool(page, '#btnStyleLab');
+  check(await waitVisible(page, 'labPanel', 15000), '開啟實驗室');
+  await wait(1500);
+  await page.click('#labDemoBtn');
+  await wait(500);
+  await freezeLoop(page);
+  // 先把會換武器、換零件的段落各進去一次（測試環境用模型組的 GLB：第一次用到的零件晚一點才換上模型，
+  // 換模型時情境動作的狀態會重來）
+  for (const seg of ['三點著地', '持械', '輕量機', '重裝機', '逆足']) {
+    await page.evaluate((seg) => {
+      const g = window.__game;
+      g.lab.demo.auto = false;
+      const names = [...document.querySelectorAll('#labDemoList button')].map((b) => b.textContent);
+      g.labDemoGo(names.findIndex((n) => n.includes(seg)));
+      window.__pump(0.1);
+    }, seg);
+    await wait(400);
+  }
+  const r = await page.evaluate(() => {
+    const g = window.__game,
+      D = g.lab.demo;
+    D.auto = false;
+    const names = [...document.querySelectorAll('#labDemoList button')].map((b) => b.textContent);
+    const go = (s) => {
+      const i = names.findIndex((n) => n.includes(s));
+      if (i >= 0) g.labDemoGo(i);
+      return i >= 0;
+    };
+    const out = { clips: Object.keys(window.__flairClips || {}) };
+    // 重落地：片段播完回到站姿
+    for (const [seg, key] of [
+      ['三點著地', 'land3'],
+      ['持械', 'land3w'],
+    ]) {
+      const o = (out[key] = { seg: go(seg) });
+      const p = () => g.player;
+      const y0 = p().model.torso.position.y;
+      o.hit = window.__pump(3, () => p().fla && p().fla.pc && p().fla.pc.key === key) >= 0;
+      o.landV = p().landV;
+      o.at = D.t; // 落下之後才播（換段落、換模型的那一格不算落地）
+      window.__pump(0.35);
+      const an = p().model.an;
+      o.low = y0 - p().model.torso.position.y; // 上身壓低了多少（建模尺寸的公尺）
+      o.relax = an.pcR ? [an.pcR.l, an.pcR.r] : null;
+      o.mirror = p().fla.pc ? p().fla.pc.mirror : null;
+      o.done = window.__pump(2, () => !p().fla.pc) >= 0;
+      window.__pump(0.6);
+      o.back = Math.abs(y0 - p().model.torso.position.y);
+    }
+    // 翻滾
+    {
+      const o = (out.roll = { seg: go('翻滾') });
+      const p = g.player;
+      o.hit = window.__pump(2, () => p.model.an && p.model.an.roll) >= 0;
+      window.__pump(0.2);
+      o.mid = p.model.an.flip;
+      o.rot = Math.abs(p.model.lift.rotation.x) + Math.abs(p.model.lift.rotation.z);
+      o.done = window.__pump(1.5, () => !p.model.an.roll && !(p.model.an.flip < 1)) >= 0;
+      window.__pump(0.5);
+      o.rot1 = Math.abs(p.model.lift.rotation.x) + Math.abs(p.model.lift.rotation.z);
+    }
+    // 接滑行
+    {
+      const o = (out.skid = { seg: go('接滑行') });
+      const p = g.player;
+      o.hit = window.__pump(2, () => p.model.an && p.model.an.skK === 1) >= 0;
+      o.roll = !!p.model.an.roll;
+      o.done = window.__pump(1.5, () => !p.model.an.skK) >= 0;
+    }
+    // 空中的姿勢控制：空中轉向時下半身落後、手臂瞄準放鬆
+    {
+      const o = (out.air = { seg: go('姿勢控制'), ly: 0, relax: 0, aw: 0 });
+      const p = g.player;
+      for (let k = 0; k < 40; k++) {
+        window.__pump(0.1);
+        const A = p.model.an && p.model.an.fl;
+        if (!A) continue;
+        o.aw = Math.max(o.aw, A.aw);
+        o.relax = Math.max(o.relax, A.relax);
+        if (!p.grounded) o.ly = Math.max(o.ly, Math.abs(p.model.legsG.rotation.y));
+      }
+    }
+    // 機型的個性
+    out.pk = {};
+    for (const [seg, k] of [
+      ['輕量機', 'lt'],
+      ['重裝機', 'hv'],
+      ['逆足', 'rv'],
+    ]) {
+      go(seg);
+      window.__pump(0.5);
+      const p = g.player;
+      out.pk[k] = { pk: p.fla && p.fla.fl.pk, type: p.model.type, legs: p.asm.legs };
+    }
+    go('待機');
+    window.__pump(0.3);
+    return out;
+  });
+  check(r.clips.includes('land3') && r.clips.includes('land3w'), `動作片段：${r.clips.join('、')}`);
+  for (const [key, name, mir] of [
+    ['land3', '三點著地（左手空著：左手撐地）', true],
+    ['land3w', '重落地（兩手都拿武器）', null],
+  ]) {
+    const o = r[key];
+    check(
+      o.seg && o.hit && o.landV > 31 && o.at > 0.8,
+      `${name}：從高處落下播片段（落下速度 ${o.landV.toFixed(1)}、第 ${o.at.toFixed(2)} 秒）`,
+    );
+    check(
+      o.low > 1 && o.relax && o.relax[0] > 1 && o.relax[1] > 1,
+      `${name}：壓低 ${o.low.toFixed(2)} m、兩手不瞄準`,
+    );
+    if (mir !== null) check(o.mirror === mir, `${name}：左右鏡像＝${o.mirror}`);
+    check(o.done && o.back < 0.25, `${name}：播完站起來（高度差 ${o.back.toFixed(2)} m）`);
+  }
+  check(
+    r.roll.seg && r.roll.hit && r.roll.mid < 1 && r.roll.rot > 0.5,
+    `翻滾：QB 中落地整台翻（進度 ${r.roll.mid.toFixed(2)}、轉了 ${r.roll.rot.toFixed(2)} rad）`,
+  );
+  check(r.roll.done && r.roll.rot1 < 0.5, `翻滾：翻完站好（${r.roll.rot1.toFixed(2)} rad）`);
+  check(r.skid.seg && r.skid.hit && !r.skid.roll && r.skid.done, '接滑行：高速落地用滑停的姿勢、結束後放開');
+  check(
+    r.air.aw > 0.5 && r.air.ly > 0.12 && r.air.relax > 0.2,
+    `空中的姿勢控制：下半身落後 ${r.air.ly.toFixed(2)} rad、手臂放鬆 ${r.air.relax.toFixed(2)}`,
+  );
+  const P = r.pk;
+  check(P.lt.pk && P.lt.pk[0] === 1 && P.lt.legs === 'l_bp2', `個性：輕量機（${JSON.stringify(P.lt.pk)}）`);
+  check(P.hv.pk && P.hv.pk[1] === 1 && P.hv.legs === 'l_hv', `個性：重裝機（${JSON.stringify(P.hv.pk)}）`);
+  check(P.rv.pk && P.rv.pk[2] === 1 && P.rv.type === 'reverse', `個性：逆足（${JSON.stringify(P.rv.pk)}）`);
   await ctx.close();
 }
 
@@ -41877,6 +42018,7 @@ const STEPS = [
   ['testEditorOptimize', (c) => testEditorOptimize(c.browser, c.base)],
   ['testPaint', (c) => testPaint(c.browser)],
   ['testLabDemo', (c) => testLabDemo(c.browser)],
+  ['testFlair', (c) => testFlair(c.browser)], // 人形機甲的情境動作（docs/mech-flair-design.md）
   ['testHangar', (c) => testHangar(c.browser)],
   ['testStyleLab', (c) => testStyleLab(c.browser)],
   ['testMapView', (c) => testMapView(c.browser)], // 地圖預覽器（docs/map-viewer-design.md）

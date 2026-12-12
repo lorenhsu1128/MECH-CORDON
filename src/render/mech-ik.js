@@ -283,7 +283,7 @@ export function applyIK(rig, ctx) {
   // ===== 下半身：腳貼地、身體傾斜、腳步鎖定、四足、履帶 =====
   const legFeat = legged ? 'feet' : type === 'quad' ? 'quad' : null;
   const groundOK = ctx.grounded && ctx.near;
-  const feetOn = legFeat && on(legFeat) && groundOK && (!ctx.knock || on('knock'));
+  const feetOn = legFeat && on(legFeat) && groundOK && (!ctx.knock || on('knock')) && !ctx.noFeet;
   W.feet = smooth(W.feet, feetOn ? 1 : 0, dt, 8);
   const tiltOn = on(type === 'tank' ? 'tank' : 'tilt') && groundOK && !ctx.knock;
   W.tilt = smooth(W.tilt, tiltOn ? 1 : 0, dt, 6);
@@ -483,8 +483,14 @@ function upperBody(rig, ctx, sc) {
     const rec = (ctx.recoil && ctx.recoil[k]) || 0;
     const firing = rec > 0.05;
     // 換彈中（槍往下翻）、待機時檢查武器：瞄準放鬆
+    // 動作片段寫到的手臂（an.pcR）、空中的姿勢控制（an.fl.relax，mech-flair-pose.js）也放鬆
     const rl = rig.an
-      ? Math.max((rig.an.rl && rig.an.rl[k]) || 0, (rig.an.relax && rig.an.relax[k]) || 0)
+      ? Math.max(
+          (rig.an.rl && rig.an.rl[k]) || 0,
+          (rig.an.relax && rig.an.relax[k]) || 0,
+          (rig.an.pcR && rig.an.pcR[k]) || 0,
+          (rig.an.fl && rig.an.fl.relax) || 0,
+        )
       : 0;
     const low = (rig.an && rig.an.lowS && rig.an.lowS[k]) || 0; // 過場：武器垂下時不瞄準
     const want =

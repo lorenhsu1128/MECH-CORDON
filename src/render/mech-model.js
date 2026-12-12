@@ -50,6 +50,7 @@ import { addPose, hrBody, hrKicks, hrPose } from './hit-react-pose.js';
 import { meleeHrOf } from '../data/hit-react.js';
 import { LAUNCH_PITCH, measureMuzzle, muzzleFromPoints } from './muzzle.js';
 import { partFlashTick } from './hit-parts.js';
+import { FLAIR0, flairPose } from './mech-flair-pose.js';
 
 // 武器的機匣：切角截面沿 Z 放樣（兩端收小），w×h×l，中心 (x, y, z)
 function recv(node, m, w, h, l, x = 0, y = 0, z = 0, k = 0.18) {
@@ -659,7 +660,7 @@ const ROOT_GLIDE = 0.32,
   SKID_T = 0.32, // QB 結束後的滑停（秒）
   FLIP_T = 0.42, // 空中跳的翻轉（秒）
   SLIDE_T = 0.5, // 敵人閃避的滑鏟（秒，docs/enemy-dodge-design.md）
-  EV_FLIP_T = { cart: 0.5, bflip: 0.56, aflip: 0.46 }, // 敵人閃避的翻轉：地面側翻、後空翻、空中側翻（秒）
+  EV_FLIP_T = { cart: 0.5, bflip: 0.56, aflip: 0.46, roll: 0.5 }, // 敵人閃避的翻轉：地面側翻、後空翻、空中側翻（秒）；roll＝落地的翻滾（mech-flair.js）
   ROOT_BANK = 0.8,
   ROOT_MAX = 0.42;
 const LEG_YAW = 0.7,
@@ -3122,10 +3123,12 @@ export function animateMech(m, dt, st) {
   // 受擊反應：被近戰打中（全身傾斜、轉身、翻、上身、壓低）＋依武器的受擊特徵（hit-react-pose.js）
   const RE = addPose(reactPose(st.react), hrPose(st.hr, t));
   // 近戰的關鍵影格（melee-anim.js）：片段寫到的關節改成跟著片段（比較硬的彈簧 SP.clip），其他照程式算的姿勢
+  // 一般的動作片段（st.pc＝{ clip, ph, mirror }，entities/mech-flair.js：重落地、收尾姿勢…）：不在近戰中才播，用同一套機制
+  const PC = !ML && st.pc && st.pc.clip ? st.pc : null;
   let CP = null,
     CO = null;
-  if (ML && ML.clip) {
-    CP = clipPose(ML.clip, ML.ph, ML.side < 0);
+  if ((ML && ML.clip) || PC) {
+    CP = PC ? clipPose(PC.clip, PC.ph, !!PC.mirror) : clipPose(ML.clip, ML.ph, ML.side < 0);
     CO = new Map();
     for (const j in CP) {
       const tg = clipTarget(m, j);
@@ -3179,9 +3182,18 @@ export function animateMech(m, dt, st) {
   if (st.qb && !an.qb0 && !ML) an.qAnt = QB_ANT;
   an.qAnt = Math.max(0, (an.qAnt || 0) - dt);
   if (!st.qb && an.qb0 && grounded && !ML) an.skid = SKID_T;
+  // 高速落地接滑行（st.fl.skid＝{ f, s } 一次，mech-flair.js）：用滑停的姿勢、時間長一點、壓得更低（an.skK）
+  if (st.fl && st.fl.skid && grounded && !ML) {
+    an.skid = SKID_T * 1.6;
+    an.skK = 1;
+    an.qF = st.fl.skid.f;
+    an.qS = st.fl.skid.s;
+  }
   an.skid = grounded && !ML ? Math.max(0, (an.skid || 0) - dt) : 0;
+  if (!(an.skid > 0)) an.skK = 0;
   const antW = an.qAnt > 0 ? Math.sin((1 - an.qAnt / QB_ANT) * Math.PI) : 0; // 預備（0→1→0）
-  const skW = an.skid > 0 ? Math.pow(an.skid / SKID_T, 0.7) : 0; // 滑停（1→0）
+  const skW = an.skid > 0 ? Math.min(1, Math.pow(an.skid / SKID_T, 0.7)) : 0; // 滑停（1→0）
+  const lsW = an.skK ? skW : 0; // 落地的滑行
   {
     const qq = an.qq || (an.qq = { x: 0 });
     const on = st.qb && !ML && an.qAnt <= 0;
@@ -3221,6 +3233,7 @@ export function animateMech(m, dt, st) {
     an.flipF = fwdV / spd;
     an.flipS = strafe / spd;
     an.flipT = FLIP_T;
+    an.roll = false;
   }
   // 空域的機動（entities/mech-air.js）：直接指定翻的方向（f＝前後、s＝左右）與秒數
   if (st.flipGo && legged && !ML) {
@@ -3228,6 +3241,7 @@ export function animateMech(m, dt, st) {
     an.flipF = st.flipGo.f || 0;
     an.flipS = st.flipGo.s || 0;
     an.flipT = st.flipGo.T || FLIP_T;
+    an.roll = false;
   }
   // 敵人的閃避（entities/mech-dodge.js 的 evadeGo）：地面側翻、後空翻、空中側翻（地面也翻：繞髖轉，頭碰不到地）、滑鏟
   if (st.evade && legged && !ML) {
@@ -3237,23 +3251,30 @@ export function animateMech(m, dt, st) {
       an.slF = E.f || 0;
       an.slS = E.s || 0;
     } else if (EV_FLIP_T[E.k]) {
+      const roll = E.k === 'roll'; // 落地的翻滾：往移動的方向、縮成一團貼著地面滾
       an.flip = 0;
-      an.flipF = E.k === 'bflip' ? -1 : 0;
-      an.flipS = E.k === 'bflip' ? 0 : (E.s || 0) >= 0 ? 1 : -1;
+      an.flipF = roll ? E.f || 0 : E.k === 'bflip' ? -1 : 0;
+      an.flipS = roll ? E.s || 0 : E.k === 'bflip' ? 0 : (E.s || 0) >= 0 ? 1 : -1;
       an.flipT = EV_FLIP_T[E.k];
       an.flipGround = true;
+      an.roll = roll;
     }
   }
   an.vy0 = vy;
   if (an.flip < 1)
     an.flip = (grounded && !an.flipGround) || ML ? 1 : Math.min(1, an.flip + dt / (an.flipT || FLIP_T));
-  if (!(an.flip < 1)) an.flipGround = false;
+  if (!(an.flip < 1)) an.flipGround = an.roll = false;
+  const rollW = an.roll && an.flip < 1 ? Math.min(1, Math.sin(an.flip * Math.PI) * 1.7) : 0; // 翻滾中縮起來（0→1→0）
   an.slide = ML ? 0 : Math.max(0, (an.slide || 0) - dt);
   // 滑鏟（1 秒內：壓低、往後仰，往滑的方向側傾）
   const slW = an.slide > 0 ? Math.min(1, (SLIDE_T - an.slide) / 0.08) * Math.min(1, an.slide / 0.16) : 0;
   if (land < 0.02) an.landK = clamp(((st.landV || 14) - 4) / 18, 0.35, 1.25);
   const lDur = 0.2 + 0.25 * an.landK;
-  const squat = land < lDur ? Math.sin((land / lDur) * Math.PI) * 0.62 * an.landK : 0; // 落地蹲踞：壓下再彈回
+  // 落地蹲踞：壓下再彈回（重落地的片段、翻滾、接滑行時由它們自己的姿勢代替）
+  const squat =
+    land < lDur && !PC
+      ? Math.sin((land / lDur) * Math.PI) * 0.62 * an.landK * (1 - rollW) * (1 - 0.5 * lsW)
+      : 0;
   const runK = grounded && moving ? clamp((vr - 0.4) / 0.4, 0, 1) * (1 - an.gW) : 0; // 跑步的程度（走路 0）
   // ===== 射擊動作（mech-fire.js）：開火瞬間給彈簧衝量（手臂／肩上武器上跳在 IK 之後套用）、撐住下盤、蓄力、換彈 =====
   if (!an.kk) {
@@ -3376,6 +3397,27 @@ export function animateMech(m, dt, st) {
     an.relax.l = fw;
     an.relax.r = Math.max(an.relax.r, fw);
   }
+  // 片段寫到的手臂與頭不瞄準（an.pcR：手臂瞄準 IK 完全放開，mech-ik.js）
+  an.pcR = an.pcR || { l: 0, r: 0 };
+  an.pcR.l = PC && (CP.upL || CP.foreL) ? 1.25 : 0;
+  an.pcR.r = PC && (CP.upR || CP.foreR) ? 1.25 : 0;
+  if (PC && CP.head) an.rh = 1;
+  // ===== 情境姿勢（mech-flair-pose.js）：機型的個性、空中的姿勢控制 =====
+  const FL = legged
+    ? flairPose(m, an, st, dt, {
+        t,
+        grounded,
+        moving,
+        idle,
+        vr,
+        fwdV,
+        strafe,
+        gp,
+        runK,
+        vy,
+        busy: !!(ML || PC || st.knock || st.grab || an.flip < 1 || slW > 0),
+      })
+    : FLAIR0;
   // ===== 機身姿勢（外殼的機體）：招式的姿勢 st.bp＋這個機型的運動 m.mot =====
   const BP = bodyPose(m, an, st, t, dt, grounded, moving, idle, vr, fwdV, turn, gp);
   const crouch =
@@ -3383,7 +3425,10 @@ export function animateMech(m, dt, st) {
     (0.08 * an.gW + 0.08 * an.bW + 0.08 * an.qW + 0.05 * an.brW + 0.09 * antW) * (grounded ? 1 : 0) +
     (CP && CP.drop ? CP.drop[0] : 0) + // 滑行／煞車／QB（含預備）的壓低（屈膝的部分由 IK 壓低骨盆）
     RE.crouch * (grounded ? 1 : 0) + // 受擊反應的屈膝
-    0.34 * slW; // 敵人閃避的滑鏟
+    0.34 * slW + // 敵人閃避的滑鏟
+    0.6 * rollW + // 落地的翻滾：縮成一團
+    0.2 * lsW + // 落地接滑行
+    FL.crouch;
   // ===== 全身傾斜（第四期）：lift 繞腳底（原點＝地面）轉，整台連腿一起倒向移動方向，轉彎往內側傾 =====
   // 軀幹的前傾（tX）疊在上面；IK 的地形傾斜只加坡度、不再把這個傾斜拉回垂直（mech-ik.js）
   if (legged && m.lift) {
@@ -3410,6 +3455,8 @@ export function animateMech(m, dt, st) {
         ROOT_AIR * 0.8 * av * dS -
         (st.leanZ || 0) * ROOT_BANK * (grounded ? 1 : 0.5) + // 側向加速（含轉彎的向心）→ 往內側再多傾（整台的 mesh 已傾 leanZ）
         Math.sin(t * 1.6) * 0.03 * an.gW; // 滑行時的重心左右移動
+      rx += FL.rx + 0.1 * lsW * an.qF;
+      rz += FL.rz;
       rx = clamp(rx, -ROOT_MAX, ROOT_MAX);
       rz = clamp(rz, -ROOT_MAX, ROOT_MAX);
     }
@@ -3448,7 +3495,7 @@ export function animateMech(m, dt, st) {
     spring(mr, 'x', CP && CP.root ? CP.root[1] : 0, SP.clip[0], SP.clip[1], dt);
     // 翻轉繞髖的高度轉（lift 的原點在腳底）：位移＝P − R·P；上一格加的先扣掉（ikRestore 只還原 y）
     const fo = an.flipOff || (an.flipOff = { x: 0, y: 0, z: 0 }),
-      h = (m.hipY || 1.9) * MB;
+      h = ((m.hipY || 1.9) - 0.75 * rollW) * MB; // 翻滾：繞壓低之後的髖轉（貼著地面滾）
     const ox = h * Math.sin(fz) + mr.x * MB,
       oy = h - h * Math.cos(fx) * Math.cos(fz),
       oz = -h * Math.sin(fx) - mr.z * MB;
@@ -3499,7 +3546,7 @@ export function animateMech(m, dt, st) {
       if (an.align && Math.abs(cur) < 0.05) an.align = false;
       lyT = an.align ? 0 : cur;
     } else an.align = false;
-    S(m.legsG.rotation, 'y', lyT, SP.hip);
+    S(m.legsG.rotation, 'y', lyT + FL.ly, SP.hip);
     if (an.align) an.alignPh += dt * 15;
   }
   const ly = m.legsG.rotation.y;
@@ -3620,6 +3667,19 @@ export function animateMech(m, dt, st) {
       kn -= squat * 1.0;
       ft += squat * 0.45;
       abd += L.side * squat * 0.25; // 落地蹲踞：屈膝、張腿
+      {
+        // 情境姿勢的增量；落地的翻滾：兩腳收到胸前
+        const fi = L.side > 0 ? 1 : 0;
+        th += FL.th[fi];
+        kn += FL.kn[fi];
+        ft -= FL.th[fi] + FL.kn[fi];
+        abd += L.side * FL.abd[fi];
+        if (rollW > 0) {
+          th = lerp(th, L.th + 1.5, rollW);
+          kn = lerp(kn, L.kn - 2.0, rollW);
+          ft = lerp(ft, L.ft + 0.4, rollW);
+        }
+      }
       if (ML) {
         const ph = ML.ph;
         const front = L.side === (ML.mirror ? -1 : 1);
@@ -3806,9 +3866,9 @@ export function animateMech(m, dt, st) {
       tX = ph < 0.3 ? 0.1 : -0.3;
     }
   }
-  if (CP && CP.twist) tYoff = ML.kind === 'spin' ? 0 : CP.twist[0];
-  tX += RE.tx;
-  tZ += RE.tz;
+  if (CP && CP.twist) tYoff = ML && ML.kind === 'spin' ? 0 : CP.twist[0];
+  tX += RE.tx + FL.tx - 0.55 * rollW;
+  tZ += RE.tz + FL.tz;
   tYoff += RE.tw;
   // 機身姿勢：人形的俯仰與側傾在上半身（四足的在整台）；上半身的扭轉都算
   if (legged) {
@@ -3838,10 +3898,16 @@ export function animateMech(m, dt, st) {
       'y',
       (idle ? Math.sin(t * 0.7 * (PS ? PS.look : 1)) * 0.12 * (PS ? PS.look : 1) : 0) *
         (st.calm && m.mot && m.mot.scan ? m.mot.scan : 1) - // 還沒察覺的外殼機體：頭（砲塔）左右掃視
-        0.45 * chkW,
+        0.45 * chkW +
+        FL.hy,
       SP.head,
     );
-    S(m.head.rotation, 'x', -ap * 0.5 + (st.boost ? 0.12 : 0) - tX * 0.4 + 0.3 * chkW + lagC(tvx), SP.head);
+    S(
+      m.head.rotation,
+      'x',
+      -ap * 0.5 + (st.boost ? 0.12 : 0) - tX * 0.4 + 0.3 * chkW + lagC(tvx) + FL.hx,
+      SP.head,
+    );
     S(m.head.rotation, 'z', -(st.leanZ || 0) * 0.5 - tZ * 0.5 + lagC(tvz), SP.head);
   }
   // ===== 附加晃動：背包隨加減速、側向加速晃動（受擊與 QB 的衝量在上面）=====
@@ -3915,6 +3981,18 @@ export function animateMech(m, dt, st) {
     const ck = kk === 'r' ? an.relax.r : 0; // 檢查武器：右手把槍舉到面前
     up += 0.55 * ck;
     foreT += 0.45 * ck;
+    {
+      // 情境姿勢的增量；落地的翻滾：兩手抱在胸前
+      const fi = side > 0 ? 1 : 0;
+      abd += FL.aAbd[fi];
+      up += FL.aUp[fi];
+      foreT += FL.aFore[fi];
+      if (rollW > 0) {
+        up = lerp(up, 0.9, rollW);
+        foreT = lerp(foreT, 1.9, rollW);
+        abd = lerp(abd, 0.15, rollW);
+      }
+    }
     const lw = an.lowS ? an.lowS[kk] : 0; // 過場：武器垂下（手臂放低、前臂往下）
     up -= 0.75 * lw;
     foreT -= 0.4 * lw;

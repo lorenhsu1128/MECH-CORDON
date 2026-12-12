@@ -202,6 +202,15 @@ const comboT = (id) => {
   return d * 2 + 2.2;
 };
 
+// 情境動作的段落：把機體放到 h 公尺（舊尺度）高，讓它落下來
+const drop = (g, h) => {
+  const p = g.player;
+  p.pos.y += h * p.dk;
+  p.grounded = false;
+  p.vel.y = 0;
+};
+// 機型的個性：待機 → 走 → 跑 → 停
+const persona = (D, t, dt, g) => g.labDemoMove(dt, 0, t < 1.6 ? 0 : t < 3.2 ? 0.45 : t < 5 ? 1 : 0);
 const DEMO_SEGS = [
   { n: '待機', d: 3.5, s: '呼吸、重心晃動', run: (D, t, dt, g) => g.labDemoMove(dt, 0, 0) },
   {
@@ -275,6 +284,77 @@ const DEMO_SEGS = [
     d: 4,
     s: '按住跳躍：定高懸浮',
     run: (D, t, dt, g) => g.labDemoMove(dt, 0, 0, { face: true, hover: t > 0.2 && t < 2.6 }),
+  },
+  // ---- 情境動作（docs/mech-flair-design.md）----
+  {
+    n: '落地：三點著地',
+    d: 4.2,
+    s: '從高處幾乎垂直落下：單膝單拳撐地、低頭再抬頭，地面留下裂痕',
+    w: { rarm: 'w_rifle', larm: 'w_none' },
+    run: (D, t, dt, g) => {
+      if (at(D, t, 0.3)) drop(g, 15);
+      g.labDemoMove(dt, 0, 0, { face: true });
+    },
+  },
+  {
+    n: '落地：重落地（持械）',
+    d: 4.2,
+    s: '兩手都拿著武器：不撐地，單膝跪下、兩手往外後方張開',
+    w: { rarm: 'w_rifle', larm: 'w_sg' },
+    run: (D, t, dt, g) => {
+      if (at(D, t, 0.3)) drop(g, 15);
+      g.labDemoMove(dt, 0, 0, { face: true });
+    },
+  },
+  {
+    n: '落地：翻滾',
+    d: 3.6,
+    s: 'QB／突擊推進中落地：往移動的方向縮成一團翻一圈再起身',
+    run: (D, t, dt, g) => {
+      if (at(D, t, 0.25)) drop(g, 5);
+      g.labDemoMove(dt, 0, t > 0.15 && t < 1.3 ? 1 : 0, { face: true, qb: at(D, t, 0.62), far: 130 });
+    },
+  },
+  {
+    n: '落地：接滑行',
+    d: 3.6,
+    s: '高速落地：不停下來，前腳撐住壓低滑一段',
+    run: (D, t, dt, g) => {
+      if (at(D, t, 0.3)) drop(g, 3.5);
+      g.labDemoMove(dt, 0, t > 0.15 && t < 1.5 ? 1 : 0, { face: true, far: 70 });
+    },
+  },
+  {
+    n: '空中的姿勢控制',
+    d: 5,
+    s: '空中轉向：外側的手腳甩出去、內側收起來，下半身晚一點跟上；快速下落時張開手腳',
+    run: (D, t, dt, g) =>
+      g.labDemoMove(dt, 0, 0, {
+        face: true,
+        hover: t > 0.2 && t < 3.6,
+        aim: t > 1 && t < 3.6 ? 1.5 * flip(t - 1, 0.7) : 0,
+      }),
+  },
+  {
+    n: '個性：輕量機',
+    d: 6.5,
+    s: '站姿低、上身前探、手肘收著；跑起來整台往前壓、兩手往後掠',
+    w: { head: 'h_lt', core: 'c_lt', arms: 'a_lt', legs: 'l_bp2' },
+    run: persona,
+  },
+  {
+    n: '個性：重裝機',
+    d: 6.5,
+    s: '兩腳站開、挺胸、手臂撐開；走路左右移重心、每一步往下一沉',
+    w: { head: 'h_hv', core: 'c_hv', arms: 'a_hv', legs: 'l_hv' },
+    run: persona,
+  },
+  {
+    n: '個性：逆足',
+    d: 6.5,
+    s: '待機時像鳥一樣一頓一頓地轉頭；跑起來一彈一彈',
+    w: { head: 'h_scan', core: 'c_nat', arms: 'a_ml', legs: 'l_rj' },
+    run: persona,
   },
   { n: '射擊：步槍', d: 3, s: '輕後座：槍口小跳', w: { rarm: 'w_rifle' }, run: shoot(['rarm']) },
   {
@@ -530,7 +610,9 @@ Object.assign(Game.prototype, {
     if (D.dummy) this.labDemoDummyClear();
     const seg = DEMO_SEGS[D.i];
     const want = { ...D.asm, ...(seg.w || {}) };
-    if (['rarm', 'larm', 'rback', 'lback'].some((k) => p.asm[k] !== want[k])) {
+    if (
+      ['rarm', 'larm', 'rback', 'lback', 'head', 'core', 'arms', 'legs'].some((k) => p.asm[k] !== want[k])
+    ) {
       p.asm = want;
       p.swapModel();
       p.initWeapons();
@@ -576,9 +658,9 @@ Object.assign(Game.prototype, {
     p.aimYaw = B + (o.aim || 0);
     p.aimPitch = 0;
     p.fpFace = !!o.face;
-    p.move(dt, wish, !!o.hover, !!o.qb, false, null);
+    p.move(dt, wish, !!o.hover, !!o.qb, !!o.ab, null);
     // 跑出太遠就拉回來（不撞到場地邊界與障礙物）
-    if (p.pos.distanceTo(D.C) > 40 && !p.melee.active) {
+    if (Math.hypot(p.pos.x - D.C.x, p.pos.z - D.C.z) > (o.far || 40) && !p.melee.active) {
       p.pos.copy(D.C);
       p.vel.set(0, 0, 0);
     }
