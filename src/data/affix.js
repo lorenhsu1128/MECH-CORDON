@@ -37,6 +37,7 @@ export const AF = {
   SPLIT_HP: 0.35, // 分裂出來的每台 AP（本體的比例）
   SPLIT_SC: 0.75, // 分裂出來的大小
   CLOAK_IDLE: 1.6, // 停火幾秒後隱形
+  CLOAK_MAX: 5, // 隱形最多幾秒就現形一次（只用光束、招式攻擊、不呼叫 fire 的敵人會一直隱形：2026-12-13 使用者回報軌道標定衛星打不到）
   BERSERK_AT: 0.5, // 狂暴的 AP 門檻
   BERSERK_SPD: 1.35,
   BERSERK_DMG: 1.4,

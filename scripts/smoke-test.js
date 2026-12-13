@@ -22734,6 +22734,19 @@ async function testAffix(browser, base) {
     ck.afShowT = ck.t;
     ck.afFx(0.016);
     out.cloak = [c1, ck.noLock];
+    // 不呼叫 fire 的敵人（軌道標定衛星：只用光束標定）也不會一直隱形：最多 CLOAK_MAX 秒就現形（2026-12-13 使用者回報）
+    const mkr = mk(4, -40, 40, 'marker');
+    mkr.afFx(0);
+    mkr.afShowT = mkr.t - 5;
+    let hid = 0,
+      shown = false;
+    for (let i = 0; i < 60 * 8; i++) {
+      mkr.t += 1 / 60;
+      mkr.afFx(1 / 60);
+      if (mkr.noLock) hid++;
+      else if (hid) shown = true;
+    }
+    out.cloakMax = [hid > 0, shown];
     // 疾風
     g.afForce = 0;
     const plain = g.spawnType('mt', 1, 1, at(50, 0), 1);
@@ -22793,6 +22806,7 @@ async function testAffix(browser, base) {
   check(r.regen, '再生：幾秒沒被打就回復 AP');
   check(r.berserk.every(Boolean), '狂暴：AP 剩一半時速度與火力上升');
   check(r.cloak[0] && !r.cloak[1], '隱形：停火時不能鎖定、開火時現形');
+  check(r.cloakMax[0] && r.cloakMax[1], '隱形：不開火的敵人（軌道標定衛星）隱形幾秒後一定會現形，鎖得到');
   check(Math.abs(r.swift - 1.45) < 0.01, `疾風：速度 ×${r.swift.toFixed(2)}`);
   check(r.magnet, '磁力：附近玩家的導彈改追它');
   check(r.leader[1] < r.leader[0] * 0.8, `指揮：範圍內的友軍受到的傷害 ${r.leader[0]} → ${r.leader[1]}`);

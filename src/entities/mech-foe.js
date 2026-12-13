@@ -1041,6 +1041,7 @@ Object.assign(MechEntity.prototype, {
     if (s.mkT <= 0 && d < 70 * DS && this.canAct()) {
       s.mkT = 6;
       pl.markT = 5;
+      if (this.af) this.afShowT = this.t; // 詞綴的隱形：標定時現形（mech-affix.js）
       g.fx.beam(this.muzzle('rarm'), pl.center(), 0xff5050, 0.12);
       g.fx.ring(pl.center(), 3, 0xff5050);
       SFX.aiPlay('foe_marker_mark', 1, 1, 0.05, 0.1, pl.center());

@@ -91,8 +91,12 @@ Object.assign(MechEntity.prototype, {
       let s = this.afs || 0;
       // 隱形：停火 CLOAK_IDLE 秒後
       if (this.afHas('cloak')) {
-        if (this.t - this.afShowT > AF.CLOAK_IDLE && this.staggerT <= 0) s |= AFS.CLOAK;
-        else s &= ~AFS.CLOAK;
+        // 隱形太久＝強制現形（停火 CLOAK_IDLE 秒之後才又隱形）
+        if (s & AFS.CLOAK && this.t - this.afCloakT0 > AF.CLOAK_MAX) this.afShowT = this.t;
+        if (this.t - this.afShowT > AF.CLOAK_IDLE && this.staggerT <= 0) {
+          if (!(s & AFS.CLOAK)) this.afCloakT0 = this.t;
+          s |= AFS.CLOAK;
+        } else s &= ~AFS.CLOAK;
       }
       // 狂暴：AP 剩一半（一次）
       if (this.afHas('berserk') && !(s & AFS.BERSERK) && this.hp < this.maxHp * AF.BERSERK_AT) {
