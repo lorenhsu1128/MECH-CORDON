@@ -128,6 +128,7 @@ import './entities/mech-terrain.js';
 import './entities/mech-grab.js';
 import './entities/mech-clash.js';
 import './entities/mech-flair-ai.js'; // 踢擊、受身、撞牆（docs/mech-flair-design.md 第 2a 期）
+import './entities/mech-fly-reach.js'; // 飛行的敵人：玩家一直打不到就降低、靠近
 import './entities/mech-vfx.js'; // 機甲特效：腳的噴口、地面互動、槍管發熱、狀態、殘影（docs/vfx-design.md 第 6 期）
 import './entities/mech-foe-d2.js';
 import './entities/mech-foe-b1.js';

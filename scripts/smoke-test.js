@@ -22747,6 +22747,25 @@ async function testAffix(browser, base) {
       else if (hid) shown = true;
     }
     out.cloakMax = [hid > 0, shown];
+    // 飛行的敵人：玩家一直打不到就降低、靠近，被打中之後回到原本的高度（mech-fly-reach.js）
+    g.afForce = 0;
+    const fly = g.spawnType('marker', 1, 1, at(30, -30), 1);
+    g.afForce = null;
+    fly.updateAI = () => {};
+    const fh0 = fly.flyHoverH(),
+      w0 = fly.aiState.want;
+    for (let i = 0; i < 60 * 16; i++) {
+      fly.t += 1 / 60;
+      fly.flyReachTick(1 / 60, p);
+    }
+    const low = [fly.flyHoverH() / fh0, fly.aiState.want / w0];
+    fly.plHitT = fly.t;
+    for (let i = 0; i < 60 * 20; i++) {
+      fly.t += 1 / 60;
+      fly.plHitT = fly.t;
+      fly.flyReachTick(1 / 60, p);
+    }
+    out.flyReach = [...low, fly.flyHoverH() / fh0];
     // 疾風
     g.afForce = 0;
     const plain = g.spawnType('mt', 1, 1, at(50, 0), 1);
@@ -22806,6 +22825,10 @@ async function testAffix(browser, base) {
   check(r.regen, '再生：幾秒沒被打就回復 AP');
   check(r.berserk.every(Boolean), '狂暴：AP 剩一半時速度與火力上升');
   check(r.cloak[0] && !r.cloak[1], '隱形：停火時不能鎖定、開火時現形');
+  check(
+    r.flyReach[0] < 0.5 && r.flyReach[1] < 0.7 && r.flyReach[2] > 0.99,
+    `飛行的敵人：打不到 16 秒後高度 ×${r.flyReach[0].toFixed(2)}、距離 ×${r.flyReach[1].toFixed(2)}，一直被打中回到 ×${r.flyReach[2].toFixed(2)}`,
+  );
   check(r.cloakMax[0] && r.cloakMax[1], '隱形：不開火的敵人（軌道標定衛星）隱形幾秒後一定會現形，鎖得到');
   check(Math.abs(r.swift - 1.45) < 0.01, `疾風：速度 ×${r.swift.toFixed(2)}`);
   check(r.magnet, '磁力：附近玩家的導彈改追它');

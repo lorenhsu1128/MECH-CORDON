@@ -2432,6 +2432,7 @@ export class MechEntity {
     if (this.ai === 'colossus') return; // 大型兵器的本體打不動：打部位與動力核心（mech-colossus.js）
     if (from && from.name) this.lastHitBy = from.name; // 主線失敗時的通訊用
     if (from && from.team && from !== this) this.lastHitEnt = from; // 宿敵（game/nemesis.js）
+    if (from && from.pilotEnt && from.pilotEnt()) this.plHitT = this.t; // 玩家打得到（mech-fly-reach.js）
     if (melee && from && from.pilotEnt && from.pilotEnt() && this.team === 'enemy')
       this.game.tauntHit(this, 'melee', from); // 垃圾話（game/taunts.js）
     // 委託板的「一擊必殺」：玩家打的、打玩家的傷害 ×5（game/board.js）
@@ -3422,7 +3423,7 @@ export class MechEntity {
       // 上下晃動：貼著水面的（電鰻、漂流水雷）只晃一點點，否則會跳出水面（skimH_b2 設 bobK）
       // 空域的飛行敵人（game/air.js 的 airSpawn）：照指定的高度，不看下面的地形
       const ty =
-        (this.airAlt !== undefined ? Math.max(this.airAlt, ground + 60) : ground + this.hoverH) +
+        (this.airAlt !== undefined ? Math.max(this.airAlt, ground + 60) : ground + this.flyHoverH()) +
         Math.sin(this.t * 2) * 0.6 * this.dk * (this.bobK ?? 1);
       this.vel.y = lerp(this.vel.y, (ty - this.pos.y) * 3, 0.2);
       this.grounded = false;
@@ -4135,6 +4136,7 @@ export class MechEntity {
     if (this.wing) pl = this.wingTarget(pl); // 僚機：集中攻擊玩家鎖定的目標、跟著我時不追遠的（mech-wing.js）
     this.lockAge(pl); // 導彈的鎖定時間
     if (pl || this.staggerT > 0 || !this.grounded) this.flairAITick(dt, pl); // 敵人的踢擊、抓取、受身、蹬牆（mech-flair-ai.js）
+    if (this.flying) this.flyReachTick(dt, pl); // 飛行的敵人：玩家一直打不到就降低、靠近（mech-fly-reach.js）
     // 不經過 move() 的 Boss（鑽地蟲、高速突擊機…）：閃避在這裡算，只有動作、防禦、反制（mech-dodge.js）
     if (this.isBoss && pl && !this.dgInMove && this.ai !== 'beast' && this.dgOn())
       this.dgMove(dt, _dgZero.set(0, 0, 0), false, false);

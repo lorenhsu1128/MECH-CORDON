@@ -322,6 +322,7 @@ library/             模型庫：library.js（入口）、grid.js（共用畫布
 - 類型定義在 `data/enemies.js` 的 `ENEMY_TYPES`（`ai` 決定行為）：盾牌 MT `shield`、迫擊砲 MT `mortar`、布雷無人機 `minelayer`、重踏機甲 `stomper`、修理無人機 `repair`、護盾產生器 `dome`、運輸機 `dropship`、指揮官 MT `commander`。`intro` 是該類型第一次出現時的提示（`spawnType`，每場任務一次）；`support: true` 的類型要先有其他敵人才會編入。無人機與運輸機的模型槽是 `vehicle/<vehKey>`（`opts.vehKey` 傳給 `buildDrone`／`buildHeli`）。
 - `updateAI` 先問 `aiSpecialMove`（移動，回傳 null 表示不是特殊敵人）與 `aiSpecialFire`（回傳 true 時略過一般武器迴圈）。受傷前 `specialDefense` 修正：在友方護盾裡且攻擊者在護盾外 → 護盾吸收（`domeAbsorb`，打破後產生器硬直、12 秒重新展開）；盾牌 MT 的正面（約 ±70°、攻擊者沒有高 4 m 以上）傷害 12%、衝擊 40%，近戰破盾（全額、衝擊 ×1.6、盾放下 2.5 秒），爆炸看爆炸點在哪一側。子彈與雷射另外在 `projBlock`／`beamStop` 停在護盾球面或盾面上（所以擋得住後面的友軍）。
 - 迫擊砲（`mortarShot`）與地雷（`layMine`／`updateSupport`：貼地（離地 1.5 m 以下）才觸發、子彈經過會引爆、只炸敵人）只在房主計算；客機收到 `warn`／`mine`／`mineX` 事件只顯示，房主遷移時 `promoteSupport` 接手地雷。修理、護盾比例、強化／混亂旗標隨快照的 `sx` 同步，運輸機飛走（`depart`：不算擊破、不給賞金）以 `gn` 同步，客機在 `specialFx` 畫護盾、修理光束與標記。
+- **飛行的敵人打不到時降低**（2026-12-13 使用者定案，`entities/mech-fly-reach.js`）：懸浮的一般敵人（Boss、部位、空域除外）交戰中 10 秒沒被玩家打中（`takeDamage` 記 `plHitT`）就在 4 秒內把懸浮高度降到 3 成（`flyHoverH`，`move` 的懸浮高度一律用它）、保持的距離（`aiState.want`）減半，被打中之後約 15 秒回到原本；新增懸浮的敵人自己改 `hoverH` 時照樣套用。
 - 指揮官 MT 每格把 30 m 內友軍的 `buffT` 設為 0.3 秒（武器擴散 ×0.6、速度 ×1.15），被擊破時 40 m 內的友軍 `confuseT` 4 秒（亂走、不開火）。
 
 ### 敵人 AI：感知、警戒、仇恨、攻擊權杖、預警招式（data/ai.js、entities/mech-sense.js、entities/mech-moves.js、game/ai-director.js）
