@@ -17,11 +17,12 @@ import {
   markText,
 } from './kit.js';
 
-// ---------- 海上（雲海上）的街區＋橋：洋上都市與高空軌道共用 ----------
-// o：{ h 街區高度, deep 海底高度, central 中央街區邊長, n [最少, 最多] 街區數, size [最小, 最大] 邊長, span 最長的橋 }
-// （o 的公尺數是舊尺度：機甲三倍高改版的街區、橋、高度在這裡乘上 G）
+// ---------- 街區（高起的廣場）＋周圍的下層地面：洋上都市與高空軌道共用 ----------
+// 2026-12-14 使用者定案（虛空地圖不好玩）：原本街區之間是虛空（掉下去扣 AP 拉回），改成幾乎平的下層地面——
+// 洋上都市＝淺水的海床、高空軌道＝下層甲板；街區只比下層高一小階（主題的 isleFloor），整張地圖都能走。
+// o：{ h 街區高度, central 中央街區邊長, n [最少, 最多] 街區數, size [最小, 最大] 邊長, gap 街區的間距 }
+// （o 的公尺數是舊尺度：機甲三倍高改版的街區、高度在這裡乘上 G）
 const G = WS;
-// 2026-11-07（虛空地圖太容易掉下去）：街區加大、間距縮短（各變體的參數一起乘，保留彼此的差異）
 const ISLE_SIZE_K = 1.15,
   ISLE_CENTRAL_K = 1.1,
   ISLE_GAP_K = 0.7;
@@ -29,10 +30,9 @@ export function planIslands(w, o0) {
   const o = {
     ...o0,
     h: o0.h * G,
-    deep: o0.deep * G,
+    floor: (w.theme.isleFloor ?? -0.4) * G,
     central: o0.central * G * ISLE_CENTRAL_K,
     size: o0.size.map((v) => v * G * ISLE_SIZE_K),
-    span: o0.span * G,
     gap: (o0.gap || 12) * G * ISLE_GAP_K,
   };
   const lim = w.lim - 6 * G;
@@ -50,54 +50,7 @@ export function planIslands(w, o0) {
       continue;
     blocks.push(b);
   }
-  // 橋的候選：兩街區在 X（或 Z）上重疊至少 12 m，就能沿 Z（或 X）架直橋
-  const cand = [];
-  // 相接的地圖（docs/torus-map-design.md）：另一個街區也看搬了一格的那幾份，橋可以跨過接縫
-  const SH = w.torus
-    ? [
-        [0, 0],
-        [w.size, 0],
-        [-w.size, 0],
-        [0, w.size],
-        [0, -w.size],
-      ]
-    : [[0, 0]];
-  for (let i = 0; i < blocks.length; i++)
-    for (let j = i + 1; j < blocks.length; j++)
-      for (const [sx, sz] of SH) {
-        const a = blocks[i],
-          b0 = blocks[j],
-          b = sx || sz ? { x0: b0.x0 + sx, x1: b0.x1 + sx, z0: b0.z0 + sz, z1: b0.z1 + sz } : b0;
-        const ox0 = Math.max(a.x0, b.x0),
-          ox1 = Math.min(a.x1, b.x1),
-          oz0 = Math.max(a.z0, b.z0),
-          oz1 = Math.min(a.z1, b.z1);
-        if (ox1 - ox0 >= 12 * G) {
-          const [lo, hi] = a.z1 < b.z0 ? [a, b] : [b, a];
-          const span = hi.z0 - lo.z1;
-          if (span > 0 && span <= o.span)
-            cand.push({ i, j, span, axis: 'z', at: (ox0 + ox1) / 2, s0: lo.z1, s1: hi.z0 });
-        } else if (oz1 - oz0 >= 12 * G) {
-          const [lo, hi] = a.x1 < b.x0 ? [a, b] : [b, a];
-          const span = hi.x0 - lo.x1;
-          if (span > 0 && span <= o.span)
-            cand.push({ i, j, span, axis: 'x', at: (oz0 + oz1) / 2, s0: lo.x1, s1: hi.x0 });
-        }
-      }
-  // 最小生成樹（每個街區都連得到），再多加幾座
-  cand.sort((a, b) => a.span - b.span);
-  const par = blocks.map((_, i) => i);
-  const find = (i) => (par[i] === i ? i : (par[i] = find(par[i])));
-  const bridges = [];
-  for (const e of cand) {
-    const a = find(e.i),
-      b = find(e.j);
-    if (a !== b) {
-      par[a] = b;
-      bridges.push(e);
-    } else if (RNG() < 0.25) bridges.push(e);
-  }
-  w.islands = { blocks, bridges, h: o.h };
+  w.islands = { blocks, h: o.h, floor: o.floor };
   return (x, z) => {
     let d = 1e9;
     if (w.torus)
@@ -111,108 +64,10 @@ export function planIslands(w, o0) {
           ),
         );
     else for (const b of blocks) d = Math.min(d, Math.max(b.x0 - x, x - b.x1, b.z0 - z, z - b.z1));
+    // 街區的邊緣是緩坡（約 6 m 爬升約 3 m），直接跑上跑下
     const t = clamp((d + G) / (2 * G), 0, 1);
-    return o.h + (o.deep - o.h) * t;
+    return o.h + (o.floor - o.h) * t;
   };
-}
-// 橋（沿 axis 跨過 s0～s1，寬 bw）；deck 由主題的地形特徵外觀決定；長橋下方加一根支柱
-export function buildBridges(w, bw0) {
-  const I = w.islands,
-    bw = bw0 * G;
-  I.bw = bw;
-  for (const e of I.bridges) {
-    const len = e.s1 - e.s0 + 3 * G,
-      mid = (e.s0 + e.s1) / 2;
-    const x = e.axis === 'z' ? e.at : mid,
-      z = e.axis === 'z' ? mid : e.at;
-    w.addDeck(x, z, e.axis === 'z' ? bw : len, e.axis === 'z' ? len : bw, I.h, G, e.axis === 'z', null);
-    if (len > 24 * G) w.addPillar(x, z, 1.2 * G, I.h - 40 * G, I.h - G, null);
-  }
-}
-// 接住墜落的下層平台（2026-11-07）：沿每個街區的外緣、比街區低 drop 的一圈平台（洋上都市＝海面的浮台，
-// 高空軌道＝下層的桁架），寬 width（舊尺度）；碰到別的街區時只伸到兩者中間，橋接上街區的地方留空（橋比較厚）。
-// 標成 ledge：isVoid 照樣當虛空（AI 不走下去、不生成東西、不記成站穩的位置），玩家掉下去後跳回上層
-export function buildLedges(w, width, drop) {
-  const I = w.islands,
-    W = width * G,
-    y = I.h - drop * G,
-    T = 0.8 * G;
-  const B = I.blocks;
-  const lim = w.lim + 6 * G;
-  // 從街區 b 的某一側往外，到別的街區（橫向有重疊的）的距離
-  const room = (b, side) => {
-    let d = 1e9;
-    for (const a of B) {
-      if (a === b) continue;
-      if (side === 'x0' || side === 'x1') {
-        if (a.z1 < b.z0 - W || a.z0 > b.z1 + W) continue;
-        if (side === 'x0' && a.x1 <= b.x0) d = Math.min(d, b.x0 - a.x1);
-        if (side === 'x1' && a.x0 >= b.x1) d = Math.min(d, a.x0 - b.x1);
-      } else {
-        if (a.x1 < b.x0 - W || a.x0 > b.x1 + W) continue;
-        if (side === 'z0' && a.z1 <= b.z0) d = Math.min(d, b.z0 - a.z1);
-        if (side === 'z1' && a.z0 >= b.z1) d = Math.min(d, a.z0 - b.z1);
-      }
-    }
-    return Math.min(W, d / 2 - 0.5);
-  };
-  // 橋在這一側接上街區的範圍（沿邊的座標，留 1 m）
-  const cuts = (b, side) => {
-    const out = [];
-    for (const e of I.bridges) {
-      const bw = (I.bw || 9 * G) / 2 + G;
-      if ((side === 'z0' || side === 'z1') && e.axis === 'z') {
-        const zEdge = side === 'z0' ? b.z0 : b.z1;
-        if (Math.abs(w.dx(e.s0, zEdge)) < 1 || Math.abs(w.dx(e.s1, zEdge)) < 1)
-          if (e.at > b.x0 - bw && e.at < b.x1 + bw) out.push([e.at - bw, e.at + bw]);
-      }
-      if ((side === 'x0' || side === 'x1') && e.axis === 'x') {
-        const xEdge = side === 'x0' ? b.x0 : b.x1;
-        if (Math.abs(w.dx(e.s0, xEdge)) < 1 || Math.abs(w.dx(e.s1, xEdge)) < 1)
-          if (e.at > b.z0 - bw && e.at < b.z1 + bw) out.push([e.at - bw, e.at + bw]);
-      }
-    }
-    return out.sort((p, q) => p[0] - q[0]);
-  };
-  const seg = (a0, a1, cs) => {
-    const out = [];
-    let s = a0;
-    for (const [c0, c1] of cs) {
-      if (c1 <= s || c0 >= a1) continue;
-      if (c0 > s) out.push([s, c0]);
-      s = Math.max(s, c1);
-    }
-    if (s < a1) out.push([s, a1]);
-    return out.filter(([p, q]) => q - p > 4 * G);
-  };
-  // 下層平台：標記，並且不投影（在街區下方，影子只落在海面或雲海上；一張地圖幾十個、三角形多，陰影那一次算繪很貴）
-  const ledge = (ob) => {
-    ob.ledge = true;
-    ob.group.traverse((o) => {
-      if (o.isMesh) o.castShadow = false;
-    });
-  };
-  for (const b of B) {
-    // 沿 X 的兩側（z0、z1）跨過角落，沿 Z 的兩側不跨（角落不重疊）
-    for (const side of ['z0', 'z1', 'x0', 'x1']) {
-      const r = room(b, side);
-      if (r < 3 * G) continue;
-      // 街區的地形在邊緣內外各 G 之間往下斜，所以平台從邊緣往內 G 開始（看不到縫）
-      if (side === 'z0' || side === 'z1') {
-        const z = side === 'z0' ? b.z0 + (G - r) / 2 : b.z1 - (G - r) / 2;
-        if (Math.abs(z) > lim) continue;
-        const ex0 = room(b, 'x0') >= 3 * G ? room(b, 'x0') : 0,
-          ex1 = room(b, 'x1') >= 3 * G ? room(b, 'x1') : 0;
-        for (const [p, q] of seg(Math.max(-lim, b.x0 - ex0), Math.min(lim, b.x1 + ex1), cuts(b, side)))
-          ledge(w.addDeck((p + q) / 2, z, q - p, r + G, y, T, false, null));
-      } else {
-        const x = side === 'x0' ? b.x0 + (G - r) / 2 : b.x1 - (G - r) / 2;
-        if (Math.abs(x) > lim) continue;
-        for (const [p, q] of seg(b.z0 + G, b.z1 - G, cuts(b, side)))
-          ledge(w.addDeck(x, (p + q) / 2, r + G, q - p, y, T, true, null));
-      }
-    }
-  }
 }
 
 // ---------- 物件 ----------
@@ -590,11 +445,9 @@ registerFeatureStyle('xylem', C, {
 
 const H = 0.5;
 function planTerrain(w) {
-  return planIslands(w, { h: H, deep: -30, central: 46, n: [5, 8], size: [30, 56], span: 44, gap: 12 });
+  return planIslands(w, { h: H, central: 46, n: [5, 8], size: [30, 56], gap: 12 });
 }
 function buildStructures(w) {
-  buildBridges(w, 12); // 2026-11-07：橋加寬（9 → 12）
-  buildLedges(w, 6, 2.3); // 海面的浮台（比街區低約 7 m）
   // 街區邊緣的護欄（裝飾，不擋）
   const rm = mat(0xe6eaee, { roughness: 0.4, metalness: 0.4 });
   for (const b of w.islands.blocks) {
@@ -676,12 +529,14 @@ export const XYLEM = {
   container2: 0x5aa0d0,
   hasRocks: false,
   props: 'xylem',
-  water: { level: -2.2, color: 0x1f4a66, opacity: 0.93, wide: true },
-  void: { y: -4, fall: -6, fallP: -10, ref: H }, // fallP：玩家操作的機體掉到這裡才拉回（有時間飛回來）
+  // 街區之間是淺水（水深約 1.2 m＝機體的腳踝：有水花、不會變慢；涉水變慢要 0.6×dk 以上）
+  water: { level: 0, color: 0x2a6a84, opacity: 0.85, wide: true },
+  low: { y: 0, c: 0x5a8a8a, fade: 0.8 }, // 淺水的海床（水面下透出來的顏色）
+  isleFloor: -0.4, // 海床（舊尺度；街區 0.5，高低差約 2.7 m）
   fogFar: 220,
   featureKinds: [],
   corridor: { p: 0.5, kinds: ['rail'] },
-  bossBan: ['worm', 'rampart'],
+  bossBan: ['worm'],
   planTerrain,
   buildStructures,
   buildProps,

@@ -6665,77 +6665,49 @@ async function mapMechanics(page, key) {
       r.l1 > 4 && r.l2 > 0 && r.lift && r.low < 12 * SC && r.mid > 14 * SC,
       `Lattice-9：第一層 ${r.l1}、第二層 ${r.l2} 塊平台；懸空坡道下方 ${r.low.toFixed(1)}、坡面上 ${r.mid.toFixed(1)}`,
     );
-  } else if (key === 'xylem') {
-    const r0 = await page.evaluate(() => {
-      const g = window.__game,
-        w = g.world,
-        p = g.player;
-      // 玩家附近（邊緣進場：起點不在中央，docs/map-pacing-design.md）；附近剛好沒有時改找整個作戰區域（地圖是隨機的）
-      const R = [60, w.lim * 1.5];
-      for (const rr of R)
-        for (let x = Math.round(p.pos.x) - rr; x <= p.pos.x + rr; x += 4)
-          for (let z = Math.round(p.pos.z) - rr; z <= p.pos.z + rr; z += 4)
-            if (
-              Math.hypot(x - p.pos.x, z - p.pos.z) < rr &&
-              w.inZone(x, z, 4) &&
-              // 周圍 8 m 都是虛空（貼著街區邊緣或高樓時會被推回街區上）
-              [
-                [0, 0],
-                [8, 0],
-                [-8, 0],
-                [0, 8],
-                [0, -8],
-              ].every(([dx, dz]) => w.isVoid(x + dx, z + dz)) &&
-              // 下方沒有下層平台（浮台上會站住，不會被拉回）
-              w.groundAt(x, z, 0.6) < w.theme.void.fallP
-            ) {
-              p.pos.set(x, 0.6, z);
-              p.vel.set(0, 0, 0);
-              p.voidAt = undefined; // 剛拉回過時 1 秒內不再扣 AP
-              return { hp0: p.hp };
-            }
-      return null;
-    });
-    // headless 的幀率低（遊戲時間比真實時間慢；平行跑的時候更慢）：等到被拉回（扣 AP）為止，最多 30 秒
-    for (let t = 0; t < 150 && r0; t++) {
-      await wait(200);
-      // 被拉回＝扣 AP 而且站回實地（敵機的子彈也會扣 AP，所以兩個都要看）
-      const st = await page.evaluate(() => {
-        const g = window.__game;
-        return { hp: g.player.hp, solid: !g.world.isVoid(g.player.pos.x, g.player.pos.z) };
-      });
-      if (st.hp < r0.hp0 && st.solid) break;
-    }
-    await wait(300);
+  } else if (key === 'xylem' || key === 'orbit') {
+    // 2026-12-14 拿掉虛空：整張地圖都是地面（洋上都市＝淺水的海床、高空軌道＝下層甲板），街區只高一小階
     const r = await page.evaluate(() => {
       const g = window.__game,
         w = g.world,
         p = g.player;
-      return {
-        y: p.pos.y,
-        hp: p.hp,
-        solid: !w.isVoid(p.pos.x, p.pos.z),
-        // 掉進虛空、已經低於拉回高度還沒被拉回的（正在往下掉的不算）
-        aiInVoid: g.enemies.filter(
-          (e) => !e.dead && !e.flying && w.isVoid(e.pos.x, e.pos.z) && e.pos.y < w.voidY - 1,
-        ).length,
-      };
+      let vd = 0,
+        lo = 1e9,
+        hi = -1e9,
+        low = null;
+      for (let i = 0; i < 40; i++)
+        for (let j = 0; j < 40; j++) {
+          const x = p.pos.x + (i / 40 - 0.5) * w.size,
+            z = p.pos.z + (j / 40 - 0.5) * w.size;
+          if (w.isVoid(x, z)) vd++;
+          const h = w.terrainHeight(x, z);
+          lo = Math.min(lo, h);
+          hi = Math.max(hi, h);
+          if (!low && h < lo + 0.01 && h < 0) low = [x, z];
+        }
+      const out = { vd, void: !!w.theme.void, step: hi - lo, wet: 0, k: 1, corridor: !!w.corridor };
+      if (low) {
+        out.wet = w.waterDepth(low[0], low[1]);
+        const st = g.state;
+        g.state = 'water-test';
+        p.pos.set(low[0], w.terrainHeight(low[0], low[1]), low[1]);
+        p.grounded = true;
+        out.k = p.waterK();
+        g.state = st;
+      }
+      return out;
     });
+    const nm = key === 'xylem' ? '洋上都市' : '高空軌道';
     check(
-      !!r0 && r.y > -2 && r.solid && r.hp < r0.hp0,
-      `洋上都市：掉進海裡被拉回平台（y ${r.y.toFixed(1)}、AP ${r0 && r0.hp0} → ${r.hp}）`,
+      !r.void && r.vd === 0 && r.step < 4,
+      `${nm}：沒有虛空（${r.vd} 格）、街區和下層只差 ${r.step.toFixed(1)} m`,
     );
-    check(r.aiInVoid === 0, `洋上都市：沒有敵機掉在虛空裡（${r.aiInVoid}）`);
-    const pv = await page.evaluate(() => {
-      const g = window.__game,
-        w = g.world;
-      const pts = [0, 1, 2, 3].map((i) => g.pvpSpawnPoint(i, 4));
-      return pts.filter((p) => w.isVoid(p.x, p.z)).length;
-    });
-    check(pv === 0, `洋上都市：PvP 出生點不在虛空（${pv} 個在虛空）`);
-  } else if (key === 'orbit') {
-    const r = await page.evaluate(() => ({ corridor: !!window.__game.world.corridor }));
-    check(!r.corridor, '高空軌道：沒有公路／鐵路');
+    if (key === 'xylem')
+      check(
+        r.wet > 0.3 && r.k === 1,
+        `洋上都市：下層是淺水（水深 ${r.wet.toFixed(2)} m、移動 ×${r.k}，不變慢）`,
+      );
+    else check(r.wet === 0 && !r.corridor, '高空軌道：下層甲板沒有水、沒有公路／鐵路');
   } else if (key === 'institute') {
     // 2026-11-12 起地下的主題有最低亮度（docs/brightness-design.md）：岩頂下照樣看得清楚
     const r = await page.evaluate(() => ({
@@ -21866,10 +21838,10 @@ async function testAudio2(browser, base) {
     g.ctrl.voice = 'gentle';
     g.voiceStop();
     // 其他角色的語音（委託方）與設定關閉
-    out.vCast = await g.voiceSay('通訊局的入口在橋梁群底下。進去，毀掉它，什麼都別聽。', 'castron');
+    out.vCast = await g.voiceSay('裂谷裡有我們的人。……如果還有的話。', 'castron');
     g.voiceStop();
     g.ctrl.voiceCast = 'off';
-    out.vCastOff = await g.voiceSay('通訊局的入口在橋梁群底下。進去，毀掉它，什麼都別聽。', 'castron');
+    out.vCastOff = await g.voiceSay('裂谷裡有我們的人。……如果還有的話。', 'castron');
     g.ctrl.voiceCast = 'on';
     // 敵兵的喊話：有腳的敵人察覺時喊、多人轉送高階呼叫、設定關閉時不播
     // 和 barkSay 的條件相同（精英、宿敵、飛行的、部位不喊；隨機的編成可能挑到它們）
@@ -21977,7 +21949,7 @@ async function testAudio2(browser, base) {
     out.vJa = await g.voiceSay('空降完成。這次作戰由我管制。');
     out.vJaId = g.vbufId;
     g.voiceStop();
-    out.vJaCast = await g.voiceSay('通訊局的入口在橋梁群底下。進去，毀掉它，什麼都別聽。', 'castron');
+    out.vJaCast = await g.voiceSay('裂谷裡有我們的人。……如果還有的話。', 'castron');
     out.vJaCastId = g.vbufId;
     g.voiceStop();
     out.vJaBark = !!(await g.voiceBuf('b_spot0', 'grunt1_ja'));
@@ -22325,7 +22297,7 @@ async function testBossZone(browser, base) {
     const cx = (bs.reduce((a, b) => a + b.pos.x, 0) + pl.pos.x) / (bs.length + 1),
       cz = (bs.reduce((a, b) => a + b.pos.z, 0) + pl.pos.z) / (bs.length + 1);
     out.centerIn = w.inZone(cx, cz);
-    // 把一台放到區域外的實地（虛空地圖：夾進區域會掉到海面、又被拉回平台）
+    // 把一台放到區域外的實地
     const Z = w.zone;
     let spot = null;
     for (let t = 0; t < 4000 && !spot; t++) {
@@ -22354,159 +22326,6 @@ async function testBossZone(browser, base) {
   check(r.centerIn, '縮小後的區域包含 Boss 與玩家的中間');
   check(r.spot && r.outBefore && r.inAfter && !r.voidAfter, '卡在區域外 2 秒的 Boss 移回區域內的實地');
   await ctx.close();
-}
-
-// 2026-11-07：虛空地圖（洋上都市、高空軌道）的下層平台、玩家比較深才拉回、電腦落到下層就拉回、HUD 的提示
-async function testVoidMaps(browser, base) {
-  console.log('虛空地圖：下層平台、玩家飛回去的時間、電腦落到下層拉回、指向平台的提示');
-  for (const map of ['xylem', 'orbit']) {
-    const { ctx, page } = await newPage(browser, 'void-' + map);
-    await seededRandom(page);
-    await page.addInitScript((m) => localStorage.setItem('mech_cordon_map', m), map);
-    await page.goto(base + '?test');
-    await waitVisible(page, 'title');
-    await freezeLoop(page);
-    const r = await page.evaluate(() => {
-      const g = window.__game;
-      g.save.level = 1;
-      g.startMission();
-      g.state = 'void-test';
-      const w = g.world,
-        pl = g.player;
-      pl.iFrames = 0;
-      // 這項只測虛空的拉回：敵人打到玩家的傷害擋掉（場上的敵人照常在跑，剛好在射程內會打中，AP 的檢查就不準；
-      // 拉回本身扣的 AP 沒有攻擊者，照算）
-      const td0 = pl.takeDamage.bind(pl);
-      pl.takeDamage = (d, im, from, ...x) => (from ? 0 : td0(d, im, from, ...x));
-      const out = { theme: w.theme.name, blocks: w.islands.blocks.length };
-      const L = w.obstacles.filter((o) => o.ledge);
-      out.ledges = L.length;
-      // 在作戰區域內、離橋與其他平台遠的下層平台中央
-      const lg = L.find((o) => w.inZone(o.x, o.z, 10) && w.isVoid(o.x, o.z));
-      out.lg = !!lg;
-      if (!lg) return out;
-      out.ledgeVoid = w.isVoid(lg.x, lg.z) && w.onLedge(lg.x, lg.z, lg.top);
-      out.drop = +(w.islands.h - lg.top).toFixed(1);
-      // 玩家掉到下層平台：站在上面、不拉回、提示＝2
-      pl.pos.set(lg.x, lg.top + 6, lg.z);
-      pl.vel.set(0, 0, 0);
-      const hp0 = pl.hp;
-      window.__pump(3, () => pl.grounded && g.voidWarn === 2);
-      out.onLedge = pl.grounded && Math.abs(pl.pos.y - lg.top) < 0.5 && pl.hp === hp0;
-      out.warn2 = g.voidWarn;
-      // 純虛空（沒有下層平台）：先顯示墜落提示、低於 void.fall 還沒拉回，到 fallP 才拉回、扣 5%
-      let sp = null;
-      for (let t = 0; t < 6000 && !sp; t++) {
-        const x = (Math.random() * 2 - 1) * w.lim * 0.9,
-          z = (Math.random() * 2 - 1) * w.lim * 0.9;
-        if (w.isVoid(x, z) && w.inZone(x, z, 10) && w.groundAt(x, z, w.islands.h) < w.theme.void.fallP)
-          sp = { x, z };
-      }
-      out.sp = !!sp;
-      if (!sp) return out;
-      pl.pos.set(sp.x, w.islands.h, sp.z);
-      pl.vel.set(0, 0, 0);
-      pl.grounded = false;
-      pl.safePos = null;
-      const hp1 = pl.hp;
-      let warn1 = false,
-        passedFall = false;
-      window.__pump(
-        6,
-        () => {
-          if (g.voidWarn === 1) warn1 = true;
-          if (pl.pos.y < w.voidY - 1) passedFall = true;
-          return !w.isVoid(pl.pos.x, pl.pos.z);
-        },
-        1 / 60,
-      );
-      out.warn1 = warn1;
-      out.passedFall = passedFall;
-      out.back = !w.isVoid(pl.pos.x, pl.pos.z);
-      out.lost = +((hp1 - pl.hp) / pl.maxHp).toFixed(3);
-      // 從橋的側邊掉到橋下（上面有橋面＝不算虛空）：拉回一次、回到平台的高度，不會卡在深淵底部每格扣 AP
-      // （2026-11-08 使用者回報：AP 一下子扣到剩 1、一直卡在下面）
-      const br = w.islands.bridges.find((e) => {
-        const mid = (e.s0 + e.s1) / 2;
-        return w.inZone(e.axis === 'z' ? e.at : mid, e.axis === 'z' ? mid : e.at, 10);
-      });
-      out.br = !!br;
-      if (br) {
-        const mid = (br.s0 + br.s1) / 2,
-          off = 0;
-        const x = br.axis === 'z' ? br.at + off : mid,
-          z = br.axis === 'z' ? mid : br.at + off;
-        pl.pos.set(x, w.islands.h - 8, z); // 從橋邊滑下去、跑到橋面下方
-        pl.vel.set(0, 0, 0);
-        pl.grounded = false;
-        pl.safePos = null;
-        pl.voidAt = undefined; // 上一步剛拉回過（1 秒內不重複扣）
-        let n = 0;
-        const fa = g.flashAlert.bind(g);
-        g.flashAlert = (m, ...a) => {
-          if (/墜落/.test(m)) n++;
-          return fa(m, ...a);
-        };
-        const hp2 = pl.hp;
-        // 這段只量拉回的扣 AP：敵人的攻擊擋掉（場上的敵人照常在跑，剛好在射程內時會打中，多扣的 AP 讓檢查失敗；
-        // 2026-11-15 的完整測試：突擊型步行機 6 發各 35）。沒有攻擊者的傷害照算，失敗時列出來源
-        const hits = [];
-        const td = pl.takeDamage.bind(pl);
-        pl.takeDamage = (d, im, from, ...a) => {
-          if (from) return 0;
-          const h0 = pl.hp;
-          const ret = td(d, im, from, ...a);
-          if (pl.hp < h0) hits.push(`無來源 ${Math.round(h0 - pl.hp)}`);
-          return ret;
-        };
-        window.__pump(6, () => n > 0 && pl.grounded);
-        window.__pump(2);
-        pl.takeDamage = td;
-        out.brHits = hits.slice(0, 6).join('、');
-        g.flashAlert = fa;
-        out.brN = n;
-        out.brY = +pl.pos.y.toFixed(1);
-        out.brLost = +((hp2 - pl.hp) / pl.maxHp).toFixed(3);
-      }
-      // 電腦落到下層平台（2026-11-18 使用者定案「敵人也能用平台」）：站在平台上不拉回，目標在上層時自己跳回去
-      // （不能懸浮的 8 秒後拉回、不扣 AP）
-      const e = g.enemies.find((x) => !x.dead && !x.flying && !x.isBoss);
-      out.e = !!e;
-      if (e) {
-        const safe = pl.pos.clone();
-        e.safePos = safe.clone();
-        e.pos.set(lg.x, lg.top + 2, lg.z);
-        e.vel.set(0, 0, 0);
-        const eh = e.hp;
-        let landed = false;
-        window.__pump(0.6, () => (landed = e.grounded && w.onLedge(e.pos.x, e.pos.z, e.pos.y)));
-        out.eLand = landed;
-        window.__pump(12, () => !w.isVoid(e.pos.x, e.pos.z) && e.grounded);
-        out.eBack = !w.isVoid(e.pos.x, e.pos.z);
-        out.eLost = e.hp < eh - e.maxHp * 0.05;
-      }
-      return out;
-    });
-    check(
-      r.ledges > 0 && r.lg && r.ledgeVoid,
-      `${r.theme}：${r.blocks} 個街區、${r.ledges} 塊下層平台（低 ${r.drop} m，仍算虛空）`,
-    );
-    check(r.onLedge && r.warn2 === 2, `${r.theme}：玩家落在下層平台上、不拉回，提示「跳躍返回上層」`);
-    check(
-      r.sp && r.warn1 && r.passedFall && r.back && Math.abs(r.lost - 0.05) < 0.01,
-      `${r.theme}：掉進虛空先顯示提示、掉到比較深才拉回到實地（AP −${(r.lost * 100).toFixed(1)}%）`,
-    );
-    check(
-      r.br && r.brN === 1 && r.brY > -1 && Math.abs(r.brLost - 0.05) < 0.01,
-      `${r.theme}：從橋邊掉到橋下，拉回 ${r.brN} 次到平台（y ${r.brY}、AP −${(r.brLost * 100).toFixed(1)}%）${Math.abs(r.brLost - 0.05) < 0.01 ? '' : '；其他傷害：' + (r.brHits || '無')}`,
-    );
-    check(
-      r.e && r.eLand && r.eBack && !r.eLost,
-      `${r.theme}：敵人落到下層平台站得住（${r.eLand}），目標在上層時回到街區（${r.eBack}），不扣 AP（${!r.eLost}）`,
-    );
-    await page.screenshot({ path: path.join(SHOT_DIR, `void-${map}.png`) });
-    await ctx.close();
-  }
 }
 
 // 2026-11-07：跳得很高時機體不跑出畫面（安全框）、鏡頭拉遠
@@ -25445,7 +25264,7 @@ async function testArk(browser, base) {
         const x = (Math.random() * 2 - 1) * w.lim,
           z = (Math.random() * 2 - 1) * w.lim;
         if (w.isVoid(x, z)) vd++;
-        else solid++;
+        else if (w.terrainHeight(x, z) > -5) solid++; // 主甲板以上（船邊外補成舷側高度的甲板，2026-12-14）
       }
       const sp = w.spawnPoint(new THREE.Vector3(), []);
       // 甲板的各層（docs/ark-redesign.md）：地形的高度種類、上層甲板、坡道、船體的牆
@@ -25604,10 +25423,8 @@ async function testArk(browser, base) {
   });
   const V = r.vars;
   check(
-    Object.entries(V).every(
-      ([k, v]) => v.ok && (k === 'hangar' ? v.vd === 0 : v.vd > 0) && v.solid > 0 && v.spawnOk,
-    ) && !r.bad.length,
-    `方舟的標準＋6 種變體都能生成、船邊外是虛空（艦內機庫沒有）、出生點在甲板上（` +
+    Object.entries(V).every(([k, v]) => v.ok && v.vd === 0 && v.solid > 0 && v.spawnOk) && !r.bad.length,
+    `方舟的標準＋6 種變體都能生成、沒有虛空（船邊外是甲板）、出生點在甲板上（` +
       Object.entries(V)
         .map(([k, v]) => `${k} ${v.solid}/${v.vd}`)
         .join('、') +
@@ -25629,7 +25446,6 @@ async function testArk(browser, base) {
     '中央艦體的各層：舷側 −10、主甲板 0、中央脊 +15、上層建築 +30（' + V.base.levels.join('、') + '）',
   );
   check(V.flank.levels.includes(-26), '側舷：沿船身的壕溝 −26（' + V.flank.levels.join('、') + '）');
-  check(V.base.ledges > 0 && V.flank.ledges > 0, `船側的下層平台（${V.base.ledges}、${V.flank.ledges}）`);
   check(V.fore.solid < V.base.solid, `艦首往前變窄（甲板 ${V.fore.solid} < ${V.base.solid}）`);
   check(V.hangar.walls >= 4 && V.hangar.deco > 0, `艦內維修機庫：四面的牆與維修架（${V.hangar.walls}）`);
   check(
@@ -28585,7 +28401,7 @@ async function testCinePeople(browser, base) {
 // 水面（docs/water-design.md）：品質 low／mid／high、模擬（水滴、機體推水、穿過水面的子彈、爆炸）、焦散、反射、
 // 水面下的霧、高空軌道的雲海（粒子）；截圖
 async function testWater(browser, base) {
-  console.log('水面：模擬、機體與爆炸推水、焦散、反射、水面下、雲海、截圖');
+  console.log('水面：模擬、機體與爆炸推水、焦散、反射、水面下、截圖');
   const { ctx, page } = await newPage(browser, 'water');
   await page.goto(base + '?test');
   await waitVisible(page, 'title');
@@ -28788,47 +28604,7 @@ async function testWater(browser, base) {
     return d.ter.tex !== t0 && !g.world.waterDirty;
   });
   check(rb, '地形改了（關卡編輯器的筆刷）：水面的地形高度貼圖重烘');
-  // 高空軌道的雲海：粒子的煙霧＋雲底，不是水面
-  const c = await page.evaluate(() => {
-    const g = window.__game;
-    localStorage.setItem('mech_cordon_map', 'orbit');
-    g.ctrl.water = 'mid';
-    g.startMission();
-    g.waves = [];
-    g.wavePend = null;
-    window.__pump(1);
-    const w = g.world;
-    return {
-      cloud: !!w.cloud,
-      n: g.cloudSea ? g.cloudSea.sys.n : 0,
-      water: !!g.water.g,
-      base: !!w.waterMesh && !w.waterMesh.userData.water,
-    };
-  });
-  check(c.cloud && c.n > 300 && !c.water && c.base, `雲海：粒子的煙霧（${c.n} 團）與雲底，不是水面`);
-  await page.evaluate(() => {
-    const g = window.__game,
-      w = g.world,
-      pl = g.player,
-      cam = g.camera;
-    let v = null;
-    for (let r = 20; r < 500 && !v; r += 10)
-      for (let a = 0; a < 32; a++) {
-        const x = pl.pos.x + Math.cos((a / 32) * 6.283) * r,
-          z = pl.pos.z + Math.sin((a / 32) * 6.283) * r;
-        if (w.isVoid(x, z)) {
-          v = [x, z];
-          break;
-        }
-      }
-    if (v) {
-      cam.position.set(v[0] - (v[0] - pl.pos.x) * 0.6, pl.pos.y + 12, v[1] - (v[1] - pl.pos.z) * 0.6);
-      cam.lookAt(v[0] + (v[0] - pl.pos.x) * 2, w.cloud.level, v[1] + (v[1] - pl.pos.z) * 2);
-      cam.updateMatrixWorld();
-    }
-    g.renderMain();
-  });
-  await page.screenshot({ path: path.join(SHOT_DIR, 'water-orbit-clouds.png') });
+  // 高空軌道的雲海：2026-12-14 拿掉虛空之後沒有主題用（fx/cloudsea.js 留著，主題的 water.cloud）
   await ctx.close();
 }
 
@@ -43044,7 +42820,6 @@ const STEPS = [
   ['testBossMoves:2', (c) => testBossMoves(c.browser, c.base, 1), { family: 'testBossMoves' }],
   ['testBossMoves:3', (c) => testBossMoves(c.browser, c.base, 2), { family: 'testBossMoves' }],
   ['testBossZone', (c) => testBossZone(c.browser, c.base)],
-  ['testVoidMaps', (c) => testVoidMaps(c.browser, c.base)],
   ['testJumpCam', (c) => testJumpCam(c.browser, c.base)],
   ['testSegOps', (c) => testSegOps(c.browser, c.base)],
   ['testAffix', (c) => testAffix(c.browser, c.base)],

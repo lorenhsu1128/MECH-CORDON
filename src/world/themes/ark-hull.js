@@ -19,8 +19,9 @@ const snap = (v) => Math.round(v / SN) * SN;
 // 各層的高度（公尺，現實尺寸）
 export const LV = { gun: -10, deck: 0, pit: -8, trench: -26, spine: 15, super: 30, deep: -150 };
 // 虛空（主題的 void，乘 G 之前）：−30 m 以下是虛空，船側的拉回照洋上都市
-export const ARK_VOID = { y: -10, fall: -13, fallP: -20, ref: 0 };
-const VOID_Y = ARK_VOID.y * G;
+// 2026-12-14 使用者定案：方舟不再有虛空（船身外側補成和舷側同高的甲板，planArk）；低於 VOID_Y 的外觀處理（船側往下的艦壁）
+// 只剩有邊界的地圖（不相接）用得到
+const VOID_Y = -10 * G;
 const HULL_BOT = -140; // 船側往下到哪裡（之下是遠方的地表）
 const TP = 30; // 甲板貼圖一張的公尺數（也是明暗交錯的區塊大小）
 const TW = 30; // 艦壁貼圖一張的公尺數
@@ -577,15 +578,13 @@ export function planArk(kind) {
   return (w) => {
     const P = PLANS[kind](w, mk(w, kind));
     w.arkP = P;
-    // 虛空的提示（HUD voidHud）與下層平台用：船邊的高度
-    w.islands = { blocks: [], bridges: [], h: P.edgeY * 1 };
     const R = P.rects;
     return (x, z) => {
       for (let i = R.length - 1; i >= 0; i--) {
         const r = R[i];
         if (x >= r.x0 - 0.01 && x <= r.x1 + 0.01 && z >= r.z0 - 0.01 && z <= r.z1 + 0.01) return r.y;
       }
-      return LV.deep;
+      return P.edgeY; // 版面以外＝和船邊同高的甲板（以前是虛空）
     };
   };
 }
@@ -993,29 +992,6 @@ function buildDecks(w) {
     for (const [x, z, y0] of d.pil || []) w.addPillar(x, z, 1.6, y0, d.y - (d.thick || 2));
   }
 }
-// 船側的下層平台（掉下去時接住：洋上都市的做法，標 ledge）：沿長的船側，每段 60 m、間隔 25 m
-function buildSponsons(w) {
-  const P = w.arkP;
-  const lim = w.lim + 6 * G;
-  for (const e of P.hullEdges || []) {
-    if (e.p1 - e.p0 < 50) continue;
-    const y = e.y - 12,
-      wd = 15;
-    for (let a = Math.max(e.p0 + 5, -lim); a + 40 < Math.min(e.p1 - 5, lim); a += 85) {
-      const b = Math.min(a + 60, e.p1 - 5, lim);
-      const c = e.at + (e.dir * wd) / 2;
-      const ob =
-        e.ax === 'x'
-          ? w.addDeck(c, (a + b) / 2, wd, b - a, y, 1.6, true, null)
-          : w.addDeck((a + b) / 2, c, b - a, wd, y, 1.6, false, null);
-      ob.ledge = true;
-      ob.group.traverse((m) => {
-        if (m.isMesh) m.castShadow = false;
-      });
-    }
-  }
-}
-
 // ---------- 小零件（純外觀，自己的亂數串；依 3×3 區域合併） ----------
 function buildGreebles(w) {
   const P = w.arkP;
@@ -1462,7 +1438,6 @@ export function buildHull(w) {
   buildSurfaces(w);
   buildRamps(w);
   buildDecks(w);
-  buildSponsons(w);
   if (w.opt && w.opt.sample) return; // 作戰室的全像戰略桌：只要地形與障礙物
   buildGreebles(w);
   if (!w.torus) buildFar(w); // 相接的地圖：沒有地圖外的船身（遠處用低解析度的地形）

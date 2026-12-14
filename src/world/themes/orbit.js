@@ -15,7 +15,7 @@ import {
   K,
   markText,
 } from './kit.js';
-import { buildBridges, buildLedges, planIslands } from './xylem.js';
+import { planIslands } from './xylem.js';
 
 // ---------- 物件 ----------
 // 太陽能板陣列：傾斜的板＋支柱，6 × 4 × 3（沿 X），原點在底面中心
@@ -434,52 +434,11 @@ const G = WS;
 const H = 0.5;
 const EQ_S = 2;
 function planTerrain(w) {
-  return planIslands(w, { h: H, deep: -40, central: 40, n: [7, 10], size: [24, 40], span: 40, gap: 14 });
+  return planIslands(w, { h: H, central: 40, n: [7, 10], size: [24, 40], gap: 14 });
 }
+// 平台之間是下層甲板（2026-12-14 使用者定案：拿掉虛空，整張地圖都能走；平台的邊緣是緩坡，直接跑上跑下）
 function buildStructures(w) {
-  buildBridges(w, 11); // 2026-11-07：橋加寬（8 → 11）
-  buildLedges(w, 6, 3); // 下層的桁架（比街區低 9 m）
   stars(w);
-  // 平台邊緣朝下的推進器
-  for (const b of w.islands.blocks) {
-    for (const [x, z] of [
-      [b.x0 + 4 * G, b.z0 + 4 * G],
-      [b.x1 - 4 * G, b.z0 + 4 * G],
-      [b.x0 + 4 * G, b.z1 - 4 * G],
-      [b.x1 - 4 * G, b.z1 - 4 * G],
-    ]) {
-      const t = buildThruster();
-      t.scale.setScalar(G);
-      t.position.set(x, (H - 1.5) * G, z);
-      w.addDecorMesh(t);
-    }
-    // 平台側面的厚板（從下方看是金屬平台）：倒角的板＋縮進的下層＋側面的加強肋＋上緣的標示燈帶
-    const sw = b.x1 - b.x0,
-      sd = b.z1 - b.z0;
-    const cx = (b.x0 + b.x1) / 2,
-      cz = (b.z0 + b.z1) / 2;
-    const sm = mat(0x6d757e, { roughness: 0.5, metalness: 0.6 });
-    const k = new PK();
-    k.scaled(G, () => {
-      const sw0 = sw / G,
-        sd0 = sd / G;
-      k.cb(sm, sw0, 3, sd0, 0, 0, 0, 0, 0, 0, 0.3);
-      k.cb(sm, Math.max(4, sw0 - 14), 1.6, Math.max(4, sd0 - 14), 0, -2.2, 0, 0, 0, 0, 0.3);
-      for (const s of [-1, 1]) {
-        for (let x = -sw0 / 2 + 2; x < sw0 / 2 - 1; x += 4)
-          k.box(DETAIL.dark, 0.4, 2.6, 0.2, x, -0.1, s * (sd0 / 2 + 0.05));
-        for (let z = -sd0 / 2 + 2; z < sd0 / 2 - 1; z += 4)
-          k.box(DETAIL.dark, 0.2, 2.6, 0.4, s * (sw0 / 2 + 0.05), -0.1, z);
-        k.box(DETAIL.lamp, sw0 - 1, 0.1, 0.06, 0, 1.2, s * (sd0 / 2 + 0.03));
-        k.box(DETAIL.lamp, 0.06, 0.1, sd0 - 1, s * (sw0 / 2 + 0.03), 1.2, 0);
-      }
-    });
-    const slab = k.build();
-    slab.position.set(cx, (H - 2) * G, cz);
-    w.scene.add(slab);
-    w.meshes.push(slab);
-    (w.rimMeshes = w.rimMeshes || []).push(slab); // 平台外緣（打得掉：docs/destruction-design.md 第 6 期）
-  }
 }
 function buildProps(w) {
   const E = EQ_S;
@@ -543,14 +502,14 @@ export const ORBIT = {
   container2: 0xd8a020,
   hasRocks: false,
   props: 'orbit',
-  water: { level: -16, color: 0xeef2f8, opacity: 0.97, rough: 1, wide: true, cloud: true }, // 雲海（粒子的煙霧，fx/cloudsea.js）
-  void: { y: -4, fall: -7, fallP: -14, ref: H }, // fallP：玩家操作的機體掉到這裡才拉回（雲海之上）
+  low: { y: 0, c: 0x4a5560, fade: 0.8, plate: 3, tone: 0.22 }, // 下層甲板：深色的鋼板，15 m 一片
+  isleFloor: -0.4, // 下層甲板（舊尺度；平台 0.5，高低差約 2.7 m）
   sunI: 1.15,
   fogNear: 90,
   fogFar: 280,
   featureKinds: [],
   noCorridor: true,
-  bossBan: ['worm', 'rampart', 'train'],
+  bossBan: ['worm', 'train'],
   planTerrain,
   buildStructures,
   buildProps,

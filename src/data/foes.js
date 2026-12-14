@@ -395,7 +395,7 @@ export const FOES = {
     group: 2,
     speedMul: 1.2,
     turnRate: 4,
-    intro: '衝撞無人機：預警線之後高速撞過來，會把你往甲板邊緣推——別背對虛空',
+    intro: '衝撞無人機：預警線之後高速撞過來，把你整台撞開——橫向閃掉',
     // 四足的小型機：兩側是衝撞用的樁
     ...qdrone({ ...LIGHT }, { sides: { r: 'ram', l: 'ram' } }),
   },

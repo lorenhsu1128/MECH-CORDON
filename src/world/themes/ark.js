@@ -4,7 +4,7 @@
 // 船體的版面與外觀在 ark-hull.js，艦內維修機庫在 ark-hangar.js；這裡是主題定義、大型結構與可破壞的物件。
 import { RNG, pick } from '../../core/math.js';
 import { DETAIL, PK, fadeMat, hazard, mat, propGlb, registerFeatureStyle } from './kit.js';
-import { ARK_VOID, GM, HULL, HULL_D, HULL_K, buildHull, hullProps, planArk } from './ark-hull.js';
+import { GM, HULL, HULL_D, HULL_K, buildHull, hullProps, planArk } from './ark-hull.js';
 import { buildHangar } from './ark-hangar.js';
 
 const M = {
@@ -344,7 +344,7 @@ export const ARK = {
   hasRocks: false,
   weather: 'arkwind',
   props: 'ark',
-  void: ARK_VOID,
+  floorMin: -10, // 自訂關卡的舊高度圖：船身外側（以前的虛空）墊到舷側的高度（world.js）
   noSmooth: true, // 船體各層的邊緣要俐落（World.buildTerrain）
   rockY: [1e4, 1],
   sunI: 0.85,

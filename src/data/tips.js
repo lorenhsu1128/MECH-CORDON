@@ -423,16 +423,16 @@ export const TIPS = [
 
   // ---------- 地圖（只在下一段是那個主題時抽）----------
   {
-    id: 'map_void',
+    id: 'map_isle',
     c: 'map',
-    t: '這裡腳下是虛空。掉下去之前還能飛回來，或落在下層平台再跳上來。',
+    t: '街區只比下層高一小階，邊緣是緩坡——直接跑上跑下，整張地圖都能走。',
     only: { theme: ['xylem', 'orbit'] },
   },
   {
     id: 'map_wade',
     c: 'map',
     t: '水深的地方涉水會變慢。兩棲機體例外。',
-    only: { theme: ['flooded', 'dam', 'xylem'] },
+    only: { theme: ['flooded', 'dam'] },
   },
   {
     id: 'map_dam',
@@ -631,7 +631,7 @@ export const TIPS = [
     t: '北部構造體 Lattice-9 和舊宇宙港：這顆星球往天上去的路，都從這裡開始。',
     ch: 4,
   },
-  { id: 'lore_reef', c: 'lore', t: '東岸的洋上都市 Reefhold 蓋在海上，街區之間只靠橋連著。', ch: 5 },
+  { id: 'lore_reef', c: 'lore', t: '東岸的洋上都市 Reefhold 蓋在淺海上，街區之間是走得過去的淺灘。', ch: 5 },
   { id: 'lore_orbit', c: 'lore', t: '高空軌道。從這裡看，荒野只是一條線。', ch: 6 },
   { id: 'lore_volcano', c: 'lore', t: '火山熔爐帶：熱得連感測器都會失真。熔岩流過的地方，別停下來。', ch: 7 },
   { id: 'lore_ark', c: 'lore', t: '移動要塞「方舟」：一直在前進的巨艦。這次的戰場，是它的甲板。', ch: 8 },

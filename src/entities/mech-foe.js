@@ -900,9 +900,9 @@ Object.assign(MechEntity.prototype, {
     this.stuckJump(dt, r);
     return r;
   },
-  // 把目標往「外」推的方向：地圖中心往外（洋上都市的街區外是虛空）
+  // 推擊的方向：從自己往目標（2026-12-14 起沒有虛空，不再往地圖外推）
   foeOutward(t) {
-    const v = new THREE.Vector3(t.pos.x, 0, t.pos.z);
+    const v = new THREE.Vector3(t.pos.x - this.pos.x, 0, t.pos.z - this.pos.z);
     if (v.lengthSq() < 1) v.set(Math.random() - 0.5, 0, Math.random() - 0.5);
     return v.normalize();
   },

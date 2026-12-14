@@ -1905,22 +1905,19 @@ export const VARIANTS = {
     cluster: {
       name: '密集模組區',
       theme: {
-        planTerrain: (w) =>
-          planIslands(w, { h: 0.5, deep: -40, central: 36, n: [10, 14], size: [20, 30], span: 30, gap: 10 }),
+        planTerrain: (w) => planIslands(w, { h: 0.5, central: 36, n: [10, 14], size: [20, 30], gap: 10 }),
       },
     },
     span: {
-      name: '長距桁架',
+      name: '分散模組區',
       theme: {
-        planTerrain: (w) =>
-          planIslands(w, { h: 0.5, deep: -40, central: 44, n: [4, 6], size: [26, 40], span: 60, gap: 18 }),
+        planTerrain: (w) => planIslands(w, { h: 0.5, central: 44, n: [4, 6], size: [26, 40], gap: 18 }),
       },
     },
     dock: {
       name: '對接港',
       theme: {
-        planTerrain: (w) =>
-          planIslands(w, { h: 0.5, deep: -40, central: 84, n: [3, 5], size: [22, 30], span: 40, gap: 12 }),
+        planTerrain: (w) => planIslands(w, { h: 0.5, central: 84, n: [3, 5], size: [22, 30], gap: 12 }),
       },
     },
     nightside: {
@@ -1938,9 +1935,8 @@ export const VARIANTS = {
     debris: {
       name: '殘骸帶',
       theme: {
-        // 很多小模組、間隔較大
-        planTerrain: (w) =>
-          planIslands(w, { h: 0.5, deep: -40, central: 30, n: [12, 16], size: [14, 20], span: 46, gap: 9 }),
+        // 很多小模組
+        planTerrain: (w) => planIslands(w, { h: 0.5, central: 30, n: [12, 16], size: [14, 20], gap: 9 }),
       },
     },
     sunlit: {
@@ -1960,26 +1956,23 @@ export const VARIANTS = {
     dense: {
       name: '密集街區',
       theme: {
-        // 小而多的街區、短橋
-        planTerrain: (w) =>
-          planIslands(w, { h: 0.5, deep: -30, central: 40, n: [9, 13], size: [22, 34], span: 30, gap: 10 }),
+        // 小而多的街區
+        planTerrain: (w) => planIslands(w, { h: 0.5, central: 40, n: [9, 13], size: [22, 34], gap: 10 }),
       },
     },
     open: {
       name: '外海',
       theme: {
         fogFar: 260,
-        // 少數大街區、長橋
-        planTerrain: (w) =>
-          planIslands(w, { h: 0.5, deep: -30, central: 50, n: [3, 5], size: [40, 64], span: 56, gap: 16 }),
+        // 少數大街區、開闊的淺海
+        planTerrain: (w) => planIslands(w, { h: 0.5, central: 50, n: [3, 5], size: [40, 64], gap: 16 }),
       },
     },
     harbor: {
       name: '中央港區',
       theme: {
         // 很大的中央街區＋周圍幾個小街區
-        planTerrain: (w) =>
-          planIslands(w, { h: 0.5, deep: -30, central: 80, n: [4, 6], size: [24, 36], span: 40, gap: 12 }),
+        planTerrain: (w) => planIslands(w, { h: 0.5, central: 80, n: [4, 6], size: [24, 36], gap: 12 }),
       },
     },
     squall: {
@@ -1992,15 +1985,14 @@ export const VARIANTS = {
         fogFar: 130,
         sunI: 0.55,
         hemiI: 0.8,
-        water: { level: -2.2, color: 0x1a3444, opacity: 0.95, wide: true },
+        water: { level: 0, color: 0x1a3e50, opacity: 0.9, wide: true },
       },
     },
     bridges: {
-      name: '橋梁群',
+      name: '運河街區',
       theme: {
-        // 中小街區、長橋多
-        planTerrain: (w) =>
-          planIslands(w, { h: 0.5, deep: -30, central: 34, n: [8, 12], size: [16, 22], span: 50, gap: 16 }),
+        // 中小街區、間距大（街區之間是寬的淺水運河）
+        planTerrain: (w) => planIslands(w, { h: 0.5, central: 34, n: [8, 12], size: [16, 22], gap: 16 }),
       },
     },
     night: { name: '夜景', theme: { ...NIGHT, sky: 0x0a1428, fog: 0x18243a, fogFar: 180 } },

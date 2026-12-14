@@ -785,6 +785,23 @@ export class World {
       c = this.tile0 * this.size;
     return this._zh || (this._zh = [c - h, c + h, c - h, c + h]);
   }
+  // 下層地面的顏色（主題的 low＝{ y 這個高度以下, c 顏色, fade 漸變的公尺數, plate 甲板一片的格數, tone 明暗 }：
+  // 洋上都市的淺水海床、高空軌道的下層甲板（2026-12-14 拿掉虛空後的下層）；甲板依格子分片、每片明暗不同
+  lowColor(out, x, y, z, steep) {
+    const L = this.theme.low;
+    out.lerp(
+      L.col || (L.col = new THREE.Color(L.c)),
+      clamp((L.y - y) / (L.fade || 1), 0, 1) * (1 - steep * 0.5),
+    );
+    if (L.plate) {
+      const n = L.plate * this.cell,
+        i = Math.floor(x / n),
+        j = Math.floor(z / n);
+      const h = (((i * 73856093) ^ (j * 19349663)) >>> 0) % 1000;
+      out.multiplyScalar(1 + (h / 1000 - 0.5) * (L.tone || 0.16));
+    }
+    return out;
+  }
   // 地形的顏色（依坡度與高度；遠景地形用，和 buildTerrainMesh 的規則相同、沒有每個面的明暗跳動）
   terrainColor(ny, y, out) {
     const T = this.theme;
@@ -794,6 +811,7 @@ export class World {
     if (T.shore && y < T.shore[0]) out.lerp(_tc.set(T.shore[1]), 0.75);
     if (y > RY[0]) out.lerp(_tc.set(T.rock), clamp((y - RY[0]) / RY[1], 0, 0.7));
     if (T.snowY && y > T.snowY) out.lerp(SNOW_C, clamp((y - T.snowY) / 60, 0, 0.85) * (1 - steep * 0.6));
+    if (T.low && y < T.low.y) out.lerp(_tc.set(T.low.c), clamp((T.low.y - y) / (T.low.fade || 1), 0, 1));
     return out;
   }
   terrainHeight(x, z) {
@@ -941,6 +959,9 @@ export class World {
     if (LH && LH.length === this.h.length) this.h = Float32Array.from(LH);
     else if (LH && Math.sqrt(LH.length) % 1 === 0)
       this.h = resampleGrid(LH, Math.round(Math.sqrt(this.h.length))); // 舊格子（三倍高改版前的關卡）
+    // 以前有虛空的主題（洋上都市、高空軌道、方舟，2026-12-14 補成地面）：舊關卡存的虛空深坑墊到下層地面的高度
+    const fm = T.floorMin ?? (T.isleFloor !== undefined ? T.isleFloor * G : undefined);
+    if (LH && fm !== undefined) for (let k = 0; k < this.h.length; k++) if (this.h[k] < fm) this.h[k] = fm;
     // 只取樣地形與障礙物（作戰室的全像戰略桌，opt.sample）：不建地形網格，但照樣抽它用掉的亂數（每個三角形一次），
     // 之後的生成才和真的地圖相同
     if (this.opt.sample) for (let k = 0, n = this.cells * this.cells * 2; k < n; k++) rnd(-0.02, 0.02);
@@ -995,6 +1016,11 @@ export class World {
       if (T.shore && y < T.shore[0]) tmp.lerp(T.shoreC || (T.shoreC = new THREE.Color(T.shore[1])), 0.75);
       if (y > RY[0]) tmp.lerp(cr, clamp((y - RY[0]) / RY[1], 0, 0.7));
       if (T.snowY && y > T.snowY) tmp.lerp(SNOW_C, clamp((y - T.snowY) / 60, 0, 0.85) * (1 - steep * 0.6));
+      if (T.low && y < T.low.y) {
+        const x = (pp.getX(f) + pp.getX(f + 1) + pp.getX(f + 2)) / 3,
+          z = (pp.getZ(f) + pp.getZ(f + 1) + pp.getZ(f + 2)) / 3;
+        this.lowColor(tmp, x, y, z, steep);
+      }
       tmp.offsetHSL(0, 0, keepMesh ? ((f * 0.618) % 1) * 0.04 - 0.02 : rnd(-0.02, 0.02));
       for (let q = 0; q < 3; q++) {
         col[(f + q) * 3] = tmp.r;

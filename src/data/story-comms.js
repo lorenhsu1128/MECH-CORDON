@@ -1410,7 +1410,7 @@ export const COMMS = [
     once: true,
     c2: 'castron',
     lines: [
-      ['castron', '守約的傭兵，上陸就交給你了。街區之間只有橋，掉下去就是海。'],
+      ['castron', '守約的傭兵，上陸就交給你了。街區之間是淺灘，腳踩得到底，放手去打。'],
       ['echo', '衝撞無人機會把你往邊緣推。待在街區中央。'],
     ],
   },
@@ -1420,7 +1420,7 @@ export const COMMS = [
     once: true,
     c2: 'aetheric',
     lines: [
-      ['castron', '懸賞我撤了，別讓我後悔。街區之間只有橋，掉下去就是海。'],
+      ['castron', '懸賞我撤了，別讓我後悔。街區之間是淺灘，跑得開，別拖拖拉拉。'],
       ['echo', '衝撞無人機會把你往邊緣推。待在街區中央。'],
     ],
   },
@@ -1524,7 +1524,7 @@ export const COMMS = [
     ace: 'undertow',
     lines: [
       ['undertow', '我們的祖先拉電纜，是為了逃。不是為了讓你們上去搶。'],
-      ['echo', 'UNDERTOW。待在街區中央，別背對虛空。'],
+      ['echo', 'UNDERTOW。它的推擊很重，被撞開之後立刻 QB 拉開距離。'],
     ],
   },
   {
@@ -1908,7 +1908,7 @@ export const COMMS = [
     once: true,
     lines: [
       ['sancta', '你上船了嗎？……我聽得到引擎的聲音。好大聲。'],
-      ['echo', '甲板分區之間是空的。掉下去會被拉回來，但會受傷。'],
+      ['echo', '甲板很寬，分成好幾層。坡道和緩坡都能直接衝上去。'],
     ],
   },
   {
@@ -2339,7 +2339,7 @@ export const COMMS = [
     event: 'sortieStart',
     sid: 'c5x',
     lines: [
-      ['castron', '通訊局的入口在橋梁群底下。進去，毀掉它，什麼都別聽。'],
+      ['castron', '通訊局的入口在運河街區底下。進去，毀掉它，什麼都別聽。'],
       ['echo', '訊號越來越清楚了。……那是我很熟悉的聲音。'],
     ],
   },
@@ -2760,7 +2760,7 @@ export const COMMS = [
     event: 'segStart',
     theme: 'xylem',
     once: true,
-    lines: [['echo', '洋上都市 Reefhold。街區外是海，掉下去會被拉回來但會受損。小心衝撞無人機。']],
+    lines: [['echo', '洋上都市 Reefhold。街區之間是淺灘，整片都能走。小心衝撞無人機。']],
   },
   {
     event: 'segStart',
@@ -2896,13 +2896,13 @@ export const COMMS = [
     killedBy: 'UNDERTOW',
     lines: [
       ['undertow', '沉下去吧。'],
-      ['echo', '被推到邊緣時用 QB 往內拉回來。和它保持中距離。'],
+      ['echo', '被它推開時用 QB 拉回來。和它保持中距離。'],
     ],
   },
   {
     event: 'fail',
     killedBy: '衝撞',
-    lines: [['echo', '衝撞無人機撞之前會有預警線。橫向閃開，別站在它和虛空之間。']],
+    lines: [['echo', '衝撞無人機撞之前會有預警線。橫向閃開，別站在它的路線上。']],
   },
   { event: 'fail', killedBy: '防空', lines: [['echo', '防空砲只打空中的目標。貼地接近，別在它附近跳。']] },
   {
