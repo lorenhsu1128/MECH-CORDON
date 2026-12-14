@@ -184,7 +184,10 @@ Object.assign(MechEntity.prototype, {
       if (sfxAi(k, vol, c, 1, true)) this.sndLoopT = this.t;
       return;
     }
-    SFX.loopAt(k + this.id, '@' + k, vol, rate, c);
+    // 這隻沒有專屬的蓄力循環（群組已經載入、還是找不到）：用共用的
+    const kk =
+      ev === 'charge_loop' && !SFX.aiVar(k).length && SFX.aiVar(pre + '_loop').length ? 'charge_loop' : k;
+    SFX.loopAt(k + this.id, '@' + kk, vol, rate, c);
   },
   // 擊破（bossDie，房主；疊在 die 的一般爆炸上）：Boss 本體、部位、多足要塞的腳、浮游砲、大型兵器的腳與引擎
   bossDieSnd() {

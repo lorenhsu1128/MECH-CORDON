@@ -183,6 +183,9 @@ Object.assign(Game.prototype, {
         for (const e of L)
           if (e && typeof e === 'object') {
             C.seen.add(e);
+            // 擊破的機體：段結束前一直留在名單裡（戰線段 15 分鐘下來好幾百台），記成看過、不進去掃
+            // （以前每次都整台掃，戰線段的這一格從 20 ms 越打越慢到 100 ms 以上）
+            if (e.dead && !e.isPlayer && e.team !== 'player') continue;
             for (const k in e) {
               if (SKIP_E.test(k)) continue;
               const v = e[k];

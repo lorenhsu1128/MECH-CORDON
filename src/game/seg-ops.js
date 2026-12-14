@@ -303,7 +303,7 @@ Object.assign(Game.prototype, {
     if (alive.some((v) => v.arrived) && this.state === 'play') {
       this.flashMsg('運輸車逃脫了', 0xff4d4d, 3, { k: 'warn', m: '目標逃脫' });
       this.state = 'ending';
-      return this.campDead(true);
+      return this.campDead(true, '運輸車逃脫了');
     }
     for (const v of alive)
       v.opts.convoySpeed = v.cs0 * (CH.SLOW + (1 - CH.SLOW) * clamp(v.hp / v.maxHp, 0, 1));

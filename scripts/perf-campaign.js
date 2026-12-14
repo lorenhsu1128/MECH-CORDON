@@ -13,7 +13,7 @@
 // 自動操作的玩家：不會被擊破、彈藥無限、對敵人的傷害 ×--dmg（預設 5，讓一段在 1～2 分鐘內打完）；
 // 一段超過 --segsecs 秒（實際時間）沒清除就強制清除（那之後的格不算進統計）。
 // 每個出擊用新的瀏覽器環境（和第一次玩的玩家一樣，沒有學到的著色器變體；--learn 改成帶著）。需要先 npm run build。
-/* global window, localStorage, THREE */
+/* global window, localStorage, THREE, document, Node */
 const path = require('path');
 const fs = require('fs');
 const { launch, initScript, instrument } = require('./perf-lib');
@@ -27,7 +27,9 @@ for (const a of process.argv.slice(2)) {
   if (m) args[m[1]] = m[2] === undefined ? true : m[2];
 }
 const TAG = args.tag || 'now';
-const SEG_SECS = +(args.segsecs || 100);
+// --full：真的把每一段的敵人打完（一段最多 15 分鐘才強制清除）、被判定失敗時從紀錄點重打這一段（最多 2 次）
+const FULL = !!args.full;
+const SEG_SECS = +(args.segsecs || (FULL ? 900 : 100));
 const HITCH = +(args.hitch || 50);
 const DMG = +(args.dmg || 5);
 const [VW, VH] = String(args.size || '1600x900')
@@ -55,6 +57,8 @@ function botInstall(cfg) {
     forced: false,
     seen: cfg.seen || {},
     log: [],
+    hurt: [],
+    death: null,
   });
   const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
   const hyp = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -67,7 +71,39 @@ function botInstall(cfg) {
       td = MP.takeDamage;
     MP.takeDamage = function (dmg, imp, from, ...r) {
       if (from && from === window.__game.player && this.team !== 'player') dmg *= cfg.dmg;
-      return td.call(this, dmg, imp, from, ...r);
+      const me = this === window.__game.player,
+        hp0 = this.hp;
+      const ret = td.call(this, dmg, imp, from, ...r);
+      // 自己受到的傷害（最後 8 次）：自動玩家每格補滿 AP，被擊破＝一下就超過最大 AP 或不經過傷害的擊破
+      if (me) {
+        B.hurt.push({
+          t: +B.segT.toFixed(1),
+          d: Math.round(hp0 - this.hp),
+          hp0: Math.round(hp0),
+          max: Math.round(this.maxHp),
+          by: from ? from.name || from.etype || from.ai || '?' : '（沒有來源）',
+          w: typeof r[3] === 'string' ? r[3] : '',
+          a: r[4] || '',
+        });
+        if (B.hurt.length > 8) B.hurt.shift();
+      }
+      return ret;
+    };
+    const di = MP.die;
+    MP.die = function (from, ...r) {
+      if (this === window.__game.player && !B.death)
+        B.death = {
+          t: +B.segT.toFixed(1),
+          by: from ? from.name || from.etype || from.ai || '?' : '（沒有來源）',
+          hp: Math.round(this.hp),
+          y: +this.pos.y.toFixed(1),
+          hurt: B.hurt.slice(),
+          stack: (new Error().stack || '')
+            .split('\n')
+            .slice(2, 7)
+            .map((s) => s.trim()),
+        };
+      return di.call(this, from, ...r);
     };
   };
   const pickTarget = (p) => {
@@ -102,6 +138,11 @@ function botInstall(cfg) {
       }
       return [c.exits[B.exit].pos, 'exit', 0];
     }
+    // 撤離：回收機到了就站進回收地點裝載
+    if (ss.ext && ss.ext.ph === 2 && ss.ext.lz) return [ss.ext.lz.pos, 'extract', 0];
+    // 大規模戰場：站在目前要佔領的據點裡（圈裡的敵人照樣打得到；我方比敵方多才會佔領）
+    if (ss.front && !ss.front.done && ss.front.pts[ss.front.cur])
+      return [ss.front.pts[ss.front.cur].pos, 'front', 6];
     if (ss.intel && !ss.intel.done) return [ss.intel.pos, 'intel', 0];
     if (ss.pad && !ss.pad.used) return [ss.pad.pos, 'pad', 0];
     let best = null,
@@ -116,8 +157,14 @@ function botInstall(cfg) {
         continue;
       }
       let d = hyp(e.pos, p.pos);
-      if (e.guardOf && d > 60) continue; // 據點的守衛不擋清除
+      // 據點的守衛不擋清除：排在其他敵人後面（以前打附近縮在甲板下、還沒啟動的砲塔，一直繞著它轉）
+      if (e.guardOf) {
+        if (d > 60) continue;
+        d += 1e4;
+      }
       if (e.isBoss) d *= 0.7;
+      if (e.ai === 'part') d *= 0.5; // 大型兵器的腳與動力核心、Boss 的部位：本體常常打不動
+      if (e.noLock) d += 5e3; // 鎖不到的（大型兵器的本體、潛地中）排在後面
       if (d < bd) {
         bd = d;
         best = e;
@@ -159,6 +206,7 @@ function botInstall(cfg) {
     const ss = (g.camp && g.camp.ss) || {};
     if (ss.defend && !ss.defend.dead) ss.defend.hp = ss.defend.maxHp;
     for (const a of ss.convoy || []) if (!a.dead) a.hp = a.maxHp;
+    if (g.airBase && !g.airBase.dead) g.airBase.hp = g.airBase.maxHp; // 空戰區段的友軍雷達站（自動玩家不會空戰防守）
     B.re -= dt;
     if (B.re <= 0 || !B.tgt) {
       B.re = 0.4;
@@ -170,6 +218,39 @@ function botInstall(cfg) {
       B.tgt = pos.clone();
       B.why = why;
       B.keep = keep;
+    }
+    // 瞬移 2 秒後：又被推開了多遠、附近最近的障礙物與機體（出口站不進去時找原因）
+    if (B.tpAt && B.segT - B.tpAt.t > 2) {
+      const a = B.tpAt,
+        w = g.world;
+      B.tpAt = null;
+      const moved = Math.hypot(p.pos.x - a.x, p.pos.z - a.z);
+      if (moved > 4) {
+        let ob = null,
+          od = Infinity;
+        for (const o of w.obstacles || []) {
+          const dd = Math.hypot(o.x - a.x, o.z - a.z) - (o.r || Math.max(o.w || 0, o.d || 0) / 2);
+          if (dd < od) {
+            od = dd;
+            ob = o;
+          }
+        }
+        let en = null,
+          ed = Infinity;
+        for (const e of [...g.enemies, ...g.allies, ...(g.vehicles || [])])
+          if (e && !e.dead && e.pos && hyp(e.pos, a) < ed) {
+            ed = hyp(e.pos, a);
+            en = e.name || e.etype || e.ai;
+          }
+        B.log.push({
+          t: +B.segT.toFixed(1),
+          pushed: Math.round(moved),
+          ob: ob ? `${ob.kind}${ob.yaw ? '↻' : ''}${ob.hull ? ' hull' : ''} ${Math.round(od)} m` : '',
+          en: en ? `${en} ${Math.round(ed)} m` : '',
+          oob: Math.round(w.zoneExcess ? w.zoneExcess(p.pos.x, p.pos.z) : 0),
+          st: p.sts ? Object.keys(p.sts).join(',') : '',
+        });
+      }
     }
     const V = {};
     const d = hyp(B.tgt, p.pos);
@@ -194,10 +275,19 @@ function botInstall(cfg) {
       p.pos.set(x, w.groundAt(x, z, 999) + 0.5, z);
       if (p.vel) p.vel.set(0, 0, 0);
       B.tp++;
+      B.tpAt = { t: B.segT, x, z };
       B.bestT = 0;
       B.best = Infinity;
       window.__botFlag = 'tp';
-      B.log.push({ t: +B.segT.toFixed(1), tp: B.why });
+      // 落點的高度與目標的高度（出口站不進去時看得出是不是被放到上面一層）
+      B.log.push({
+        t: +B.segT.toFixed(1),
+        tp: B.why,
+        d: Math.round(d),
+        y: +p.pos.y.toFixed(1),
+        ty: +B.tgt.y.toFixed(1),
+        th: +w.terrainHeight(x, z).toFixed(1),
+      });
     } else if (window.__botFlag === 'tp') window.__botFlag = B.forced ? 'forced' : 0;
     if (B.jumpT > 0) {
       B.jumpT -= dt;
@@ -358,6 +448,38 @@ function botForce() {
     c = g.camp;
   B.forced = true;
   window.__botFlag = 'forced';
+  // 打不完的敵人：記下種類、距離、高度、能不能鎖定（報告列出來，看是哪種敵人打不到）
+  const p = g.player;
+  B.left = (g.enemies || [])
+    .filter((e) => !e.dead && e.team !== 'player' && !e.decoy)
+    .slice(0, 12)
+    .map((e) => ({
+      k: e.name || e.etype || e.ai,
+      ai: e.ai,
+      d: p ? Math.round(Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z)) : null,
+      h: p && g.world ? Math.round(e.pos.y - g.world.groundAt(e.pos.x, e.pos.z, e.pos.y + 1)) : null,
+      hp: Math.round((100 * e.hp) / Math.max(1, e.maxHp)),
+      nl: e.noLock ? 1 : 0,
+      gd: e.guardOf ? 1 : 0,
+    }));
+  B.leftN = (g.enemies || []).filter((e) => !e.dead && e.team !== 'player' && !e.decoy).length;
+  if (B.left.length < B.leftN) B.left.push({ k: `…共 ${B.leftN} 台` });
+  // 敵人打完了還沒清除時，卡在哪裡
+  if (c && c.ss)
+    B.leftWhy = [
+      c.cleared ? '已清除' : '',
+      (g.waves || []).length ? `增援還有 ${g.waves.length} 波` : '',
+      g.wavePend ? '增援預告中' : '',
+      (g.encGroups || []).some((q) => q.pend) ? '敵群還沒派出' : '',
+      (g.spawnQ || []).length ? '生成排隊中' : '',
+      c.ss.intel && !c.ss.intel.done ? '資料終端' : '',
+      (c.ss.convoy || []).some((a) => !a.dead && !a.arrived) ? '車隊還沒到' : '',
+      c.ss.front && !c.ss.front.done ? '戰線的據點' : '',
+      c.ss.col && !c.ss.col.done ? '大型兵器' : '',
+      c.ss.ext && c.ss.ext.ph < 3 ? '撤離' : '',
+    ]
+      .filter(Boolean)
+      .join('、');
   if (!c || !c.ss) return;
   const ss = c.ss;
   if (ss.intel) ss.intel.done = true;
@@ -407,6 +529,86 @@ function botForce() {
 }
 
 // 這一段的統計與卡頓（頁面裡算，只回傳摘要）
+// --wrapdbg：無邊界地圖的通用掃描（game/torus.js 的 wrapDeep）每一個欄位底下走過幾個節點（找越積越多的陣列）
+function wrapCount() {
+  const g = window.__game;
+  const SKIP_G =
+    /^(world|scene|renderer|camera|save|net|fx|sfx|stylePipe|garagePipe|post|water|garageScene|hub|hubS|hangar|hg|cine|cineSets|lab|mapv|ed|ctrl|keys|pad|mouse|touch|styleP|tfx|textFx|gaze|player|players|enemies|allies|vehicles|projectiles|popups|bountyPops|wrapHooks|crushW)$/;
+  const SKIP_E =
+    /^(game|world|model|def|defs|asm|stats|pilot|weapons|opts0|target|lock|lockTarget|lastHitEnt|lastHitBy|parent|owner|src|pos|vel)$/;
+  const seen = new Set([g, g.world, g.scene]);
+  const cnt = {};
+  let cur = '';
+  const walk = (o, d, maxD, skip) => {
+    if (!o || typeof o !== 'object' || seen.has(o)) return;
+    seen.add(o);
+    cnt[cur] = (cnt[cur] || 0) + 1;
+    if (Array.isArray(o)) {
+      for (const v of o) if (v && typeof v === 'object') walk(v, d + 1, maxD, skip);
+      return;
+    }
+    if (o.isObject3D || o.isMaterial || o.isBufferGeometry || o.isTexture || ArrayBuffer.isView(o)) return;
+    if (o.isVector3 || o.isBox3) return;
+    if (d >= maxD) return;
+    if (o instanceof Map) {
+      for (const v of o.values()) walk(v, d + 1, maxD, skip);
+      return;
+    }
+    if (o instanceof Set || o instanceof WeakMap || o instanceof WeakSet || o instanceof Node) return;
+    for (const k in o) {
+      const v = o[k];
+      if (v && typeof v === 'object' && !skip.test(k)) walk(v, d + 1, maxD, skip);
+    }
+  };
+  const ents = [g.players, g.enemies, g.allies, g.vehicles].flat().filter(Boolean);
+  for (const e of ents) seen.add(e);
+  for (const p of g.projectiles || []) seen.add(p);
+  for (const e of ents)
+    for (const k in e) {
+      if (SKIP_E.test(k)) continue;
+      cur = 'e.' + k;
+      walk(e[k], 1, 3, SKIP_E);
+    }
+  for (const k in g) {
+    if (SKIP_G.test(k)) continue;
+    cur = 'g.' + k;
+    walk(g[k], 1, 4, SKIP_G);
+  }
+  const tot = Object.values(cnt).reduce((a, b) => a + b, 0);
+  return (
+    `合計 ${tot}、機體 ${ents.length}；` +
+    Object.entries(cnt)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 15)
+      .map(([k, v]) => `${k} ${v}`)
+      .join('、')
+  );
+}
+
+// 沒出聲的分兩種：有素材但還沒載入（真的沒出聲）／根本沒有這個鍵的素材（呼叫端多半改播後備的聲音：
+// 先試 e_ 再試 foe_、空域的合成風聲…，只列成參考）
+const SFX3_KEYS = new Set(
+  (fs.existsSync(path.join(ROOT, 'src/assets/sfx3'))
+    ? fs.readdirSync(path.join(ROOT, 'src/assets/sfx3'))
+    : []
+  ).map((f) => f.replace(/_\d+\.mp3$/, '')),
+);
+function splitMiss(a) {
+  if (!a || !a.miss) return;
+  const late = {},
+    none = {};
+  let n = 0;
+  for (const [k, v] of Object.entries(a.miss)) {
+    if (SFX3_KEYS.has(k)) {
+      late[k] = v;
+      n += v.n;
+    } else none[k] = v;
+  }
+  a.miss = late;
+  a.missN = n;
+  a.noAsset = none;
+}
+
 function segSum(o) {
   const W = window.__prof,
     g = window.__game;
@@ -529,6 +731,66 @@ function segSum(o) {
       nanAt: window.__nanAt,
     },
   };
+  // 聲音：音訊時鐘的跳動（兩格之間輸出時間戳和畫面時鐘的差變了 AO_JUMP ms 以上＝斷音或補了靜音）
+  const AO_JUMP = 20;
+  const A = W.au || {};
+  const glitch = [];
+  let lastAo = null,
+    aoN = 0,
+    aoJit = [];
+  for (let i = 0; i < fr.length; i++) {
+    const r = fr[i];
+    if (r.ao === undefined || r.st !== 'play' || r.prep) {
+      lastAo = null;
+      continue;
+    }
+    if (lastAo !== null) {
+      const dj = r.ao - lastAo;
+      aoN++;
+      aoJit.push(Math.abs(dj));
+      if (Math.abs(dj) >= AO_JUMP)
+        glitch.push({ t: +((r.t0 - tGo) / 1000).toFixed(1), ms: +dj.toFixed(0), gap: +r.gap.toFixed(0) });
+    }
+    lastAo = r.ao;
+  }
+  aoJit.sort((a, b) => a - b);
+  const voice = (A.voice || []).map((v) => ({
+    ...v,
+    t: fr[v.f] ? +((fr[v.f].t0 - tGo) / 1000).toFixed(1) : null,
+  }));
+  out.audio = {
+    glitch: glitch.length,
+    glitchList: glitch.slice(0, 20),
+    aoJitP99: q(aoJit, 0.99),
+    aoN,
+    susp: fr.filter((r) => r.as).length,
+    plays: A.plays || 0,
+    vmax: A.vmax || 0,
+    missN: A.missN || 0,
+    miss: A.miss || {},
+    dropN: A.dropN || 0,
+    drop: A.drop || {},
+    steal: A.steal || 0,
+    voice,
+    bgm: (A.bgm || []).map((b) => ({ ...b, t: fr[b.f] ? +((fr[b.f].t0 - tGo) / 1000).toFixed(1) : null })),
+  };
+  out.left = window.__bot.left || null;
+  out.leftWhy = window.__bot.leftWhy || '';
+  out.fails = window.__bot.fails || 0;
+  out.death = window.__bot.death || null;
+  // 原地清空（頁面裡的包裝函式拿著同一個物件）
+  if (W.au)
+    Object.assign(W.au, {
+      miss: {},
+      missN: 0,
+      drop: {},
+      dropN: 0,
+      steal: 0,
+      plays: 0,
+      vmax: 0,
+      voice: [],
+      bgm: [],
+    });
   // 下一段重新記錄
   W.frames.length = 0;
   W.ev.length = 0;
@@ -572,17 +834,22 @@ async function runSortie(browser, sid, done, seen) {
     await sleep(2000);
     await page.evaluate(instrument);
     await page.evaluate(botInstall, { dmg: DMG, seen });
-    const nSeg = await page.evaluate((sid) => {
-      const g = window.__game;
-      window.__reseed(4242);
-      g.encLazy = true; // 和玩家的瀏覽器相同（?test 時預設關掉）
-      g.autoPickMod = true; // 三選一、抉擇說明卡不擋住流程
-      if (window.__raid) g.raidForce = true; // --raid：機獸出擊一定有獅型亂入（game/beast-raid.js）
-      g.save.level = Math.max(g.save.level || 1, 12);
-      window.__prof.on = true;
-      g.campBegin(sid);
-      return g.camp ? g.campSortie().segs.length : 0;
-    }, sid);
+    const nSeg = await page.evaluate(
+      ([sid, types, maxSeg]) => {
+        const g = window.__game;
+        window.__reseed(4242);
+        g.encLazy = true; // 和玩家的瀏覽器相同（?test 時預設關掉）
+        g.autoPickMod = true; // 三選一、抉擇說明卡不擋住流程
+        if (window.__raid) g.raidForce = true; // --raid：機獸出擊一定有獅型亂入（game/beast-raid.js）
+        g.save.level = Math.max(g.save.level || 1, 12);
+        window.__prof.on = true;
+        g.campBegin(sid, types ? { types } : {});
+        const n = g.camp ? g.campSortie().segs.length : 0;
+        return maxSeg ? Math.min(n, maxSeg) : n;
+      },
+      [sid, args.types ? String(args.types).split(',') : null, +args.segs || 0],
+    );
+    const retries = {};
     for (let seg = 0; seg < nSeg; seg++) {
       // 轉場畫面：等一下再「直接出擊」
       await page.waitForFunction(() => window.__game.state === 'camptrans', null, { timeout: 60000 });
@@ -590,7 +857,19 @@ async function runSortie(browser, sid, done, seen) {
       const go = await page.evaluate(() => {
         const g = window.__game,
           B = window.__bot;
-        Object.assign(B, { on: false, segT: 0, tp: 0, forced: false, exit: null, tgt: null, log: [] });
+        Object.assign(B, {
+          on: false,
+          segT: 0,
+          tp: 0,
+          forced: false,
+          exit: null,
+          tgt: null,
+          log: [],
+          left: null,
+          leftWhy: '',
+          hurt: [],
+          death: null,
+        });
         window.__botFlag = 0;
         window.__prof.frames.length = 0;
         window.__prof.ev.length = 0;
@@ -647,7 +926,14 @@ async function runSortie(browser, sid, done, seen) {
         }
         if (forcedAt && el > forcedAt + 80) break;
       }
+      // 「結束中」可能是出擊完成、也可能是目標失敗（2.6 秒後才進失敗畫面）：等它落定
+      for (let i = 0; i < 12 && state === 'ending'; i++) {
+        await sleep(500);
+        state = await page.evaluate(() => window.__game.state);
+      }
+      if (args.wrapdbg) console.log('    掃描的節點數（前 15）：' + (await page.evaluate(wrapCount)));
       const s = await page.evaluate(segSum, { t0: go.t0, tPlay: meta.tPlay, hitch: HITCH });
+      splitMiss(s.audio);
       const row = { seg, ...meta, sync: go.sync, warm: Math.round(meta.tPlay - go.t0), end: state, ...s };
       seen[row.type] = (seen[row.type] || 0) + 1;
       await page.evaluate((s) => (window.__bot.seen = s), seen);
@@ -663,9 +949,29 @@ async function runSortie(browser, sid, done, seen) {
           `間隔 p99 ${row.gap.p99} 最長 ${row.gap.max}、fps ${row.fps}／1% ${row.low1}、卡頓 ${row.hitch}（進場 ${row.hitchOpen}）小 ${row.mini}、` +
           `繪製 ${row.calls}、敵 ${row.en}/${row.enMax}、heap ${row.mem.heap} MB 幾何 ${row.mem.geo} 貼圖 ${row.mem.tex}` +
           (row.bot.forced ? '、逾時強制清除' : '') +
-          (row.bot.tp ? `、脫困瞬移 ${row.bot.tp}` : ''),
+          (row.bot.tp ? `、脫困瞬移 ${row.bot.tp}` : '') +
+          (row.audio
+            ? `；聲音：斷音 ${row.audio.glitch}、沒出聲 ${row.audio.missN}、被丟掉 ${row.audio.dropN}、語音 ${row.audio.voice.length} 句（最晚 ${Math.max(0, ...row.audio.voice.filter((v) => v.d > 0).map((v) => v.ms))} ms）、換曲 ${row.audio.bgm.length} 次（最晚 ${Math.max(0, ...row.audio.bgm.map((b) => b.ms))} ms）`
+            : ''),
       );
       if (state === 'ending' || state === 'result' || state === 'epilogue' || state === 'story') break;
+      // --full：被判定失敗（自動操作的玩家不會被擊破，所以是目標失敗）時從紀錄點重打這一段
+      if (FULL && state === 'campfail') {
+        const why = await page.evaluate(() => {
+          const g = window.__game;
+          const t = document.getElementById('cfTitle');
+          return (t && t.textContent) || g.campKilledBy || '';
+        });
+        row.failWhy = why;
+        const n = (retries[seg] = (retries[seg] || 0) + 1);
+        console.log(`  ${sid}：段 ${seg + 1} 失敗（${why}），從紀錄點重打（第 ${n} 次）`);
+        if (row.death) console.log(`    被擊破：${JSON.stringify(row.death)}`);
+        if (n <= 2) {
+          await page.evaluate(() => window.__game.campRetry(false));
+          seg--;
+          continue;
+        }
+      }
       if (state !== 'camptrans') {
         console.log(`  ${sid}：段 ${seg + 1} 結束在 ${state}，這個出擊停在這裡`);
         res.stop = state;
@@ -689,7 +995,7 @@ function report(all) {
   const segs = Object.values(all).flatMap((r) => r.segs.map((s) => ({ sid: r.sid, ...s })));
   L.push(`# 主線各區段的卡頓量測（${TAG}）`, '');
   L.push(
-    `門檻：兩格間隔 ≥ ${HITCH} ms 算一次卡頓；「進場」＝「戰場準備中」結束後 3 秒內（準備畫面中的停頓不算卡頓，另記在「進場」欄的預熱）。自動操作的傷害 ×${DMG}、一段最多 ${SEG_SECS} 秒。`,
+    `門檻：兩格間隔 ≥ ${HITCH} ms 算一次卡頓；「進場」＝「戰場準備中」結束後 3 秒內（準備畫面中的停頓不算卡頓，另記在「進場」欄的預熱）。自動操作的傷害 ×${DMG}、一段最多 ${SEG_SECS} 秒${FULL ? '（--full：敵人全部打完才走、失敗時從紀錄點重打）' : ''}。`,
     '',
   );
   // 原因的總計
@@ -796,6 +1102,120 @@ function report(all) {
         (h.gc ? `；GC ${h.gc} MB` : '') +
         `；程式 +${h.prog}、幾何 ${h.geo >= 0 ? '+' : ''}${h.geo}、敵 ${h.en}、繪製 ${h.calls}`,
     );
+  // ---------- 聲音與影音同步 ----------
+  const au = segs.filter((s) => s.audio);
+  if (au.length) {
+    const sum = (f) => au.reduce((a, s) => a + (f(s) || 0), 0);
+    const voices = au.flatMap((s) => (s.audio.voice || []).map((v) => ({ s, v })));
+    const played = voices.filter((x) => x.v.d > 0);
+    const late = played.filter((x) => x.v.ms > 1500);
+    const vms = played.map((x) => x.v.ms).sort((a, b) => a - b);
+    const bgms = au.flatMap((s) => (s.audio.bgm || []).map((b) => ({ s, b })));
+    const bms = bgms
+      .filter((x) => x.b.ok)
+      .map((x) => x.b.ms)
+      .sort((a, b) => a - b);
+    const qq = (a, p) => (a.length ? a[Math.min(a.length - 1, Math.floor(a.length * p))] : 0);
+    L.push(
+      '',
+      '## 聲音與影音同步',
+      '',
+      `- 斷音（音訊時鐘跳動 ≥ 20 ms）：${sum((s) => s.audio.glitch)} 次（平時每格的抖動 p99 最大 ${Math.max(...au.map((s) => s.audio.aoJitP99))} ms）；音訊停住的格數 ${sum((s) => s.audio.susp)}`,
+      `- 音效：播放 ${sum((s) => s.audio.plays)} 次、同時發聲最多 ${Math.max(...au.map((s) => s.audio.vmax))} 個；` +
+        `要播時素材還沒載入（沒出聲）${sum((s) => s.audio.missN)} 次、發聲數滿了被丟掉 ${sum((s) => s.audio.dropN)} 次、搶走別的聲音 ${sum((s) => s.audio.steal)} 次`,
+      `- 通訊語音：${voices.length} 句、實際唸出 ${played.length} 句；通訊框出現到開始唸 p50 ${qq(vms, 0.5)} ms、p90 ${qq(vms, 0.9)} ms、最長 ${qq(vms, 1)} ms；` +
+        `超過 1.5 秒（字幕先出來、語音晚到＝不同步）${late.length} 句`,
+      `- 配樂換曲：${bgms.length} 次、換成功 ${bms.length} 次；從要換到新的一首開始 p50 ${qq(bms, 0.5)} ms、最長 ${qq(bms, 1)} ms`,
+      '',
+    );
+    const missK = {};
+    for (const s of au)
+      for (const [k, m] of Object.entries(s.audio.miss || {})) {
+        const x = (missK[k] = missK[k] || { n: 0, at: [] });
+        x.n += m.n;
+        if (x.at.length < 3) x.at.push(`${s.sid} 段${s.seg + 1}`);
+      }
+    if (Object.keys(missK).length) {
+      L.push('### 要播時還沒載入的音效（這幾次沒出聲）', '', '| 音效 | 次數 | 出現在 |', '|---|---|---|');
+      for (const [k, x] of Object.entries(missK)
+        .sort((a, b) => b[1].n - a[1].n)
+        .slice(0, 40))
+        L.push(`| ${k} | ${x.n} | ${x.at.join('、')} |`);
+      L.push('');
+    }
+    const noK = {};
+    for (const s of au)
+      for (const [k, m] of Object.entries(s.audio.noAsset || {})) noK[k] = (noK[k] || 0) + m.n;
+    if (Object.keys(noK).length) {
+      L.push(
+        '### 沒有自己素材的音效鍵（參考：呼叫端多半改播後備的聲音）',
+        '',
+        Object.entries(noK)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 30)
+          .map(([k, n]) => `${k} ${n}`)
+          .join('、'),
+        '',
+      );
+    }
+    const dropK = {};
+    for (const s of au)
+      for (const [k, n] of Object.entries(s.audio.drop || {})) dropK[k] = (dropK[k] || 0) + n;
+    if (Object.keys(dropK).length) {
+      L.push('### 發聲數滿了被丟掉的音效', '', '| 音效 | 次數 |', '|---|---|');
+      for (const [k, n] of Object.entries(dropK)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 25))
+        L.push(`| ${k} | ${n} |`);
+      L.push('');
+    }
+    if (late.length) {
+      L.push('### 語音比字幕晚的通訊（超過 1.5 秒）', '');
+      for (const { s, v } of late.sort((a, b) => b.v.ms - a.v.ms).slice(0, 30))
+        L.push(`- ${v.ms} ms：${s.sid} 段${s.seg + 1} ${v.t} 秒（${v.kind}）${v.k}`);
+      L.push('');
+    }
+    const slowB = bgms.filter((x) => x.b.ms > 500).sort((a, b) => b.b.ms - a.b.ms);
+    if (slowB.length) {
+      L.push('### 換曲超過 0.5 秒的配樂', '');
+      for (const { s, b } of slowB.slice(0, 30))
+        L.push(`- ${b.ms} ms：${s.sid} 段${s.seg + 1} ${b.t} 秒 強度 ${b.key} → ${b.name || '（沒換成）'}`);
+      L.push('');
+    }
+    const gl = au.flatMap((s) => (s.audio.glitchList || []).map((g) => ({ s, g })));
+    if (gl.length) {
+      L.push('### 斷音的位置', '');
+      for (const { s, g } of gl.sort((a, b) => Math.abs(b.g.ms) - Math.abs(a.g.ms)).slice(0, 40))
+        L.push(
+          `- 跳 ${g.ms} ms：${s.sid} 段${s.seg + 1}（${s.theme} ${s.type}）${g.t} 秒，那一格的畫面間隔 ${g.gap} ms`,
+        );
+      L.push('');
+    }
+  }
+  // ---------- 沒打完（逾時強制清除）與失敗重打 ----------
+  const forced = segs.filter((s) => s.bot && s.bot.forced);
+  const failed = segs.filter((s) => s.failWhy);
+  if (forced.length || failed.length) {
+    L.push('## 沒打完的段與失敗重打', '');
+    for (const s of forced)
+      L.push(
+        `- ${s.sid} 段${s.seg + 1}（${s.theme} ${s.type}）逾時強制清除：` +
+          (s.left && s.left.length
+            ? '剩下 ' +
+              s.left
+                .map((e) =>
+                  e.ai === undefined
+                    ? e.k
+                    : `${e.k}（距離 ${e.d} m、離地 ${e.h} m、AP ${e.hp}%${e.nl ? '、不能鎖定' : ''}${e.gd ? '、據點守衛' : ''}）`,
+                )
+                .join('、')
+            : '敵人已經打完') +
+          (s.leftWhy ? `；卡在：${s.leftWhy}` : ''),
+      );
+    for (const s of failed)
+      L.push(`- ${s.sid} 段${s.seg + 1}（${s.theme} ${s.type}）失敗：${s.failWhy}，從紀錄點重打`);
+    L.push('');
+  }
   const errs = Object.values(all).flatMap((r) => [
     ...(r.errs || []).map((e) =>
       typeof e === 'string'

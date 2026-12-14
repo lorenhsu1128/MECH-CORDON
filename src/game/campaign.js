@@ -21,7 +21,7 @@ import { boardRegister } from '../data/board.js';
 import { AC_ROSTER, ENEMY_TYPES, PART_DEFS, enemyScale } from '../data/enemies.js';
 import { campaignTier } from '../data/boss-tier.js';
 import { ACES, THEME_ACE } from '../data/foes.js';
-import { FACTIONS, MEM_N, MEMORIES, speakerBadge, SPEAKERS } from '../data/story.js';
+import { BRIEFINGS, briefClient, FACTIONS, MEM_N, MEMORIES, speakerBadge, SPEAKERS } from '../data/story.js';
 import { partById } from '../data/parts.js';
 import { MechEntity } from '../entities/mech-entity.js';
 import { PALETTES } from '../render/materials.js';
@@ -237,6 +237,11 @@ Object.assign(Game.prototype, {
     if (this.srvGate(() => this.campBegin(sid, o))) return; // 伺服器預設組還在讀：讀完再進來（local-lib.js）
     const so = SORTIES[sid],
       st = this.campStory();
+    {
+      // 語音包先載入（轉場畫面與建地圖的時間），第一句通訊就不用等
+      const B = BRIEFINGS[sid];
+      if (this.voicePrefetch) this.voicePrefetch(B ? [B.speaker || briefClient(B, st.choices || {})] : []);
+    }
     this.bossRank = null; // Boss 擊破評價（boss-tier.js）
     this.tierPartsBroken = 0;
     this.hkReset(); // 人員擊殺數（crowd.js）
@@ -273,8 +278,9 @@ Object.assign(Game.prototype, {
         this.camp.wingHire = true; // 僚機（wing.js）：照委託板的雇用
         this.camp.wingK = o.free.wing;
       }
-      if (o.types) this.camp.types = o.types.slice();
     }
+    // 指定各段的類型（自由出擊的作戰設定；量測腳本 perf-campaign.js 的 --types 也用）
+    if (Array.isArray(o.types)) this.camp.types = o.types.slice();
     // 戰術模組：這一章持有的（換章時清空）；放棄出擊時退回出擊開始時的狀態
     this.camp.mods0 = this.campMods(so.chapter).map((m) => ({ ...m }));
     const pool0 = so.segs[0].pool.filter(
@@ -782,7 +788,15 @@ Object.assign(Game.prototype, {
         o.kind === 'box'
           ? Math.abs(x - o.x) < o.w / 2 + 4 * MS && Math.abs(z - o.z) < o.d / 2 + 4 * MS
           : Math.hypot(x - o.x, z - o.z) < o.r + 4 * MS,
-      );
+      ) &&
+      // 機體站得進去：用機體的碰撞試一次，會被推開的不要（上面只看沒有旋轉的方塊與圓柱；2026-12-14 完整遊玩量測：
+      // 研究特區的洞窟變體出口在障礙物裡，機體走到旁邊就被推回 12 m 外，那一段永遠出不去）
+      standable(x, z);
+    const standable = (x, z) => {
+      const y = w.terrainHeight(x, z);
+      const [cx, cz] = w.collide(x, z, y, 1.4 * MS);
+      return Math.hypot(cx - x, cz - z) < 0.3;
+    };
     const gap = kind === 'near' ? 0 : ex * 0.35;
     // 推進型區段（邊緣進場）：出口在起點的另一側（往前的深度 60% 以後）
     const s = w.start,
@@ -980,12 +994,12 @@ Object.assign(Game.prototype, {
     if (this.campRule('timed') && c.time > 300 && this.state === 'play') {
       this.flashMsg('超過作戰時限', 0xff4d4d, 3);
       this.state = 'ending';
-      return this.campDead(true);
+      return this.campDead(true, '超過作戰時限');
     }
     if (c.heat && c.heat.timed && c.time > 1500 && this.state === 'play') {
       this.flashMsg('超過作戰時限', 0xff4d4d, 3);
       this.state = 'ending';
-      return this.campDead(true);
+      return this.campDead(true, '超過作戰時限');
     }
     // Boss 剩一半時的通訊
     if (this.bosses && this.bosses.length && this.isBossLevel && !ss.half) {
@@ -1011,7 +1025,7 @@ Object.assign(Game.prototype, {
     if (ss.defend && ss.defend.dead && this.state === 'play') {
       this.flashMsg('防衛目標被摧毀', 0xff4d4d, 3);
       this.state = 'ending';
-      return this.campDead(true);
+      return this.campDead(true, '防衛目標被摧毀');
     }
     if (ss.convoy) this.campConvoyTick(dt);
     if (this.state !== 'play') return;
@@ -1105,7 +1119,7 @@ Object.assign(Game.prototype, {
     if (!alive.length && this.state === 'play') {
       this.flashMsg('護送車隊全滅', 0xff4d4d, 3);
       this.state = 'ending';
-      return this.campDead(true);
+      return this.campDead(true, '護送車隊全滅');
     }
     if (alive.length && alive.every((a) => a.arrived)) {
       ss.convoyDone = true;
@@ -1474,8 +1488,10 @@ Object.assign(Game.prototype, {
 
   // ---------- 失敗／結束 ----------
   // 陣亡或目標失敗（obj：防衛目標被毀、車隊全滅，這時 state 已是 ending）
-  campDead(obj) {
+  // why：失敗畫面的標題（目標失敗的原因；沒給＝機體被擊破）
+  campDead(obj, why = '') {
     this.campKilledBy = obj ? '' : (this.player && this.player.lastHitBy) || '';
+    this.campFailWhy = why;
     setTimeout(() => {
       if ((this.state === 'play' || (obj && this.state === 'ending')) && this.camp) this.campFail();
     }, 2600);
@@ -1490,7 +1506,8 @@ Object.assign(Game.prototype, {
     this.showScreen('campFail');
     const so = this.campSortie(),
       ck = this.campCkGet();
-    document.getElementById('cfTitle').textContent = '機體已被擊破';
+    document.getElementById('cfTitle').textContent = this.campFailWhy || '機體已被擊破';
+    this.campFailWhy = '';
     document.getElementById('cfInfo').textContent =
       `${so.name}　紀錄點：區段 ${ck.seg + 1}／${so.segs.length} 的轉場起點（失敗 ${c.fails} 次）`;
     document.getElementById('ctBtns2').style.display = '';
@@ -1510,6 +1527,7 @@ Object.assign(Game.prototype, {
     if (this.campMp()) {
       c.lastFail = {
         t: 'cfail',
+        title: document.getElementById('cfTitle').textContent,
         info: document.getElementById('cfInfo').textContent,
         lines: e ? e.lines : [],
       };
@@ -1575,6 +1593,7 @@ Object.assign(Game.prototype, {
   // 機庫的「繼續出擊」：從存檔的紀錄點接回
   campResume() {
     if (this.srvGate(() => this.campResume())) return; // 伺服器預設組還在讀：讀完再進來（local-lib.js）
+    this.voicePrefetch([]); // ECHO 的語音包先載入
     SFX.ui();
     if (this.campCkGet() && this.campRestore())
       this.campShowTrans(this.camp.trans[this.camp.seg] || TRANSITIONS.drop, 'resume');

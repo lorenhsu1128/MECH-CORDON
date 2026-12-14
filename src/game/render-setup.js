@@ -509,6 +509,17 @@ Object.assign(Game.prototype, {
       R.setRenderTarget(rt0);
       R.shadowMap.needsUpdate = true;
     }
+    // 水面的模擬、焦散、反射（game/water.js）第一次更新時才建立與編譯，一次 120～130 ms：載入畫面還蓋著時先跑一次
+    // （以前在有水的地圖進場的第一格停 0.2～0.33 秒）
+    if (this.world && this.world.waterMesh && this.waterTick) {
+      try {
+        this.waterTick();
+      } catch (e) {
+        /* 水面的準備失敗：照舊在第一格建立 */
+      } finally {
+        R.setRenderTarget(rt0);
+      }
+    }
   },
   // 非同步預熱：單人才用（多人時房主停住會讓客機以為房主失聯）；自動化測試照舊同步（__pump 一次推進好幾格時
   // Promise 不會完成），要測非同步時設 window.__warmAsync

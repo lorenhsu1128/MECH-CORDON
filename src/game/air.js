@@ -619,7 +619,7 @@ Object.assign(Game.prototype, {
       this.flashMsg('友軍雷達站被摧毀', 0xff4d4d, 2.4, { k: 'warn', m: '任務失敗', s: '友軍雷達站被摧毀' });
       SFX.aiPlay('air_radar_lost', 1, 1, 0.02, 1, null, 'ui');
       if (this.camp) {
-        this.campDead(true); // 主線的空戰區段（seg-air.js）
+        this.campDead(true, '友軍雷達站被摧毀'); // 主線的空戰區段（seg-air.js）
         return true;
       }
       setTimeout(() => this.state === 'ending' && this.endMission(false, false), 1800);

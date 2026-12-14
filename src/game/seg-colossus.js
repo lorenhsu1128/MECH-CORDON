@@ -188,7 +188,7 @@ Object.assign(Game.prototype, {
         this.flashMsg(`${K.name} 突破了防衛線`, 0xff4d4d, 3, { k: 'warn', m: '防衛線失守' });
         SFX.aiPlay('colossus_breach', 1.2, 1, 0.02, 1, b.center());
         this.state = 'ending';
-        return this.campDead(true);
+        return this.campDead(true, `${K.name}突破了防衛線`);
       }
       return;
     }

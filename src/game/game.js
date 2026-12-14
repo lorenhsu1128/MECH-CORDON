@@ -693,7 +693,7 @@ export class Game {
         this.state = 'ending';
         this.flashMsg('全員倒下 — 任務失敗', 0xff4d4d, 2.5);
         if (this.camp)
-          this.campDead(true); // 主線：回到紀錄點
+          this.campDead(true, '全員倒下'); // 主線：回到紀錄點
         else if (this.lv) {
           this.state = 'play';
           this.lvEnd(false, '全員倒下');

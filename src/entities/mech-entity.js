@@ -146,6 +146,17 @@ const _hsS = new THREE.Vector3(),
   _hsN = new THREE.Vector3(),
   _hsT = new THREE.Vector3();
 const _dgZero = new THREE.Vector3(); // 不用移動的閃避（防禦）
+const PVE_HIT_MAX = 0.5; // PvE 時玩家一下最多扣 AP 上限的幾成（Boss 的大招除外；takeDamage）
+// 沒有自己的擊破聲的敵人類型借用的音效（MechEntity.dieSfx）
+const DIE_ALT = {
+  siege: 'e_strider_die',
+  qtank: 'e_tank_die',
+  scout: 'e_drone_die',
+  patrol3: 'foe_patrol_die',
+  cmdcar: 'e_mtcmd_die',
+  mauler: 'e_mth_die',
+  hoplite: 'e_mt_die',
+};
 export class MechEntity {
   constructor(game, asm, pal, opts = {}) {
     this.game = game;
@@ -2709,6 +2720,18 @@ export class MechEntity {
     if (g.pilotCreditHit) g.pilotCreditHit(from, this, wid, Math.min(real, hpBefore));
     let take = this.pm && real > 0 ? this.lgBufTake(real, from) : real; // 傳說模組「緩衝裝甲」：一部分改成慢慢扣
     if (this.isBoss && take > 0) take = this.tierGate(take); // Boss 的型態閘門：傷害不溢出型態門檻（mech-boss-tier.js）
+    // PvE 的玩家機體：Boss 的大招以外，一下最多扣 AP 上限的一半（2026-12-14 完整遊玩量測：精英 UNDERTOW 的打樁機、
+    // KESTREL 的光束大劍連段在失衡的直擊補正之後一下 1.1～1.2 萬，滿血也一擊被打倒；Boss 的 3 成上限在補正之前）
+    if (
+      take > 0 &&
+      !this.bigHitNow &&
+      !g.pvp &&
+      from &&
+      from !== this &&
+      from.team !== this.team &&
+      this.pilotEnt()
+    )
+      take = Math.min(take, this.maxHp * PVE_HIT_MAX);
     this.hp -= take;
     // 節奏調整室的統計（game/pace-lab.js）：玩家受到的傷害、玩家打中的次數
     if (this.game.paceLab && take > 0) {
@@ -4614,10 +4637,16 @@ export class MechEntity {
       cart: 'foe_cart_blast',
       crystal: 'foe_crystal_shatter',
       buoy: 'foe_buoy_blast',
+      crawlmine: 'e_kami_blast',
     };
     if (BLAST[t] && SFX.aiPlay(BLAST[t], 1, 1, 0.05, 0.05, c)) return;
     const k = t === 'mt_dome' ? 'e_dome_die' : 'e_' + t.replace(/_/g, '') + '_die';
-    if (!SFX.aiPlay(k, 0.9, 1, 0.05, 0.05, c)) SFX.aiPlay('foe_' + t + '_die', 0.9, 1, 0.05, 0.05, c);
+    if (SFX.aiPlay(k, 0.9, 1, 0.05, 0.05, c) || SFX.aiPlay('foe_' + t + '_die', 0.9, 1, 0.05, 0.05, c))
+      return;
+    // 沒有自己的擊破聲的類型（2026-12-09 新增的敵人、外殼機體）：借外形相近的
+    const t0 = t.replace(/_[a-e]$/, '');
+    const alt = DIE_ALT[t0] || DIE_ALT[t] || 'e_mt_die';
+    SFX.aiPlay(alt, 0.9, 1, 0.05, 0.05, c);
   }
   // 地面衝擊波的預備與放出的聲音（重踏機甲、bastion 型 AC、專屬 AC）
   shockSfx(dl) {

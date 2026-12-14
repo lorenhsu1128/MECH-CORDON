@@ -291,6 +291,7 @@ Object.assign(Game.prototype, {
       F = clientInfo(cl),
       spk = B.speaker || cl,
       S = SPEAKERS[spk];
+    this.voicePrefetch([spk]); // 簡報與之後的通訊用得到
     // 說話的人（委託方的代表）＋委託方
     const who = S && spk !== 'echo' ? `${S.name}　` : '';
     this.briefSid = sid;

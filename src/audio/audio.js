@@ -276,6 +276,7 @@ export const SFX = {
           (b) => {
             this.buf[k] = b;
             this.aiV = {};
+            if (this.aiPendQ) this.aiPendFlush();
           },
           () => {},
         );
@@ -629,11 +630,12 @@ export const SFX = {
     if (this.barkSrc) this.barkSrc(key, pos);
   },
   // 解碼好的喊話在位置上播（高通＝無線電的薄）；同時最多 2 句
+  // （鍵不能用 '@' 開頭：play 會把 '@鍵' 當成 AI 音效去找「鍵_0」，以前因此喊話一句都沒播出來）
   barkPlay(b, pos) {
-    this.buf['@bark'] = b;
+    this.buf.barkClip = b;
     this.netDepth++;
     try {
-      this.play('@bark', 1.4, 1, 0.02, 0.05, pos, null, 0, { pr: 1.4, hp: 280, max: 2, vr: 0 });
+      this.play('barkClip', 1.4, 1, 0.02, 0.05, pos, null, 0, { pr: 1.4, hp: 280, max: 2, vr: 0 });
     } finally {
       this.netDepth--;
     }
@@ -717,9 +719,30 @@ export const SFX = {
   aiV: {},
   // 有 AI 音效（'@鍵'）時播它並回傳 true（呼叫端就不再疊舊的分層）；參數同 play
   aiPlay(k, vol = 1, rate = 1, detune = 0.05, minGap = 0.03, pos = null, bus = null, delay = 0, o = null) {
-    if (!this.aiVar(k).length) return false;
+    if (!this.aiVar(k).length) {
+      // 登場音（Boss、專屬 AC；機獸的吼叫另有後備的叫聲）：群組在生成時才開始載入，第一次播的時候還沒解碼好 → 解碼好之後補播
+      if (/_intro$/.test(k) && !/roar_intro$/.test(k) && this.ctx)
+        this.aiPend(k, [k, vol, rate, detune, minGap, pos, bus, delay, o]);
+      return false;
+    }
     this.play('@' + k, vol, rate, detune, minGap, pos, bus, delay, o);
     return true;
+  },
+  aiPendQ: null,
+  aiPend(k, args) {
+    const Q = (this.aiPendQ = this.aiPendQ || []);
+    if (Q.some((p) => p.k === k) || Q.length >= 8) return;
+    Q.push({ k, args, t: this.ctx.currentTime });
+  },
+  // 排隊中的登場音：素材到了就播，等超過 2.5 秒的丟掉（已經錯過時機）
+  aiPendFlush() {
+    const now = this.ctx.currentTime;
+    const Q = this.aiPendQ.filter((p) => now - p.t < 2.5);
+    this.aiPendQ = null;
+    for (const p of Q) {
+      if (this.aiV[p.k] || this.buf[p.k + '_0']) this.aiPlay(...p.args);
+      else (this.aiPendQ = this.aiPendQ || []).push(p);
+    }
   },
   pickKey(list) {
     // '@a>@b'：a 有素材就只用 a，沒有才用 b（新素材的後備，recipes.js）
@@ -1959,7 +1982,9 @@ export const SFX = {
     if (this.aiPlay('kill_confirm', 0.5, Math.pow(2, (st * 2) / 12), 0, 0.03, null, 'ui')) {
       this.play('@sub_thump_mid', 0.45, 0.9, 0.03, 0.05, null, 'ui');
       if (big) {
-        this.aiPlay('kill_confirm_big', 0.7, 1, 0.02, 0.1, null, 'ui');
+        // 精英的重音（沒有專屬素材時：同一個確認音低一個八度再疊一次）
+        if (!this.aiPlay('kill_confirm_big', 0.7, 1, 0.02, 0.1, null, 'ui'))
+          this.aiPlay('kill_confirm', 0.55, 0.5, 0, 0, null, 'ui', 0.07);
         this.duck(0.35, 0.4);
       }
       return;

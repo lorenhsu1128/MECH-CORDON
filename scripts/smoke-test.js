@@ -21865,17 +21865,17 @@ async function testAudio2(browser, base) {
       S.mirrorCall = (f, a) => sent2.push(f);
       g.barkCd = null;
       grunt.barkT = -99;
-      S.buf['@bark'] = null;
+      S.buf.barkClip = null;
       g.barkSay(grunt, 'spot');
       S.mirrorCall = mc0;
       const t0 = performance.now();
-      while (!S.buf['@bark'] && performance.now() - t0 < 8000)
+      while (!S.buf.barkClip && performance.now() - t0 < 8000)
         await new Promise((res) => setTimeout(res, 100));
-      out.bark = { played: !!S.buf['@bark'], sent: sent2.join() };
+      out.bark = { played: !!S.buf.barkClip, sent: sent2.join() };
       g.ctrl.barks = 'off';
-      S.buf['@bark'] = null;
+      S.buf.barkClip = null;
       await g.barkPlay('grunt1/b_spot0', grunt.pos);
-      out.bark.off = !S.buf['@bark'];
+      out.bark.off = !S.buf.barkClip;
       g.ctrl.barks = 'on';
     }
     // 動態配樂：載入後依戰況選強度（測試的 state 不是任務中，主迴圈的 bgmFrame 會停掉配樂，所以先換掉）
@@ -21883,6 +21883,9 @@ async function testAudio2(browser, base) {
     g.bgmFrame = () => {};
     out.bLoad = await g.bgmLoad();
     for (const x of g.enemies) x.sn && (x.sn.st = 0);
+    // 沒有感知系統的（隨機編成抽到的護盾產生器等）在附近一律算交戰，先移開
+    for (const x of g.enemies)
+      if (!(x.sn && x.sn.on) && x.pos.distanceTo(pl.pos) < 60 * pl.dk) x.pos.x += 80 * pl.dk;
     g.bgmHp = pl.hp;
     g.bgmHitT = -99; // 主迴圈照常在跑，前面可能被打過（最近被打＝交戰）
     out.lv0 = g.bgmTarget();

@@ -456,6 +456,7 @@ Object.assign(Game.prototype, {
         this.clearMission();
         this.state = 'campfail';
         this.showScreen('campFail');
+        $('cfTitle').textContent = typeof d.title === 'string' && d.title ? d.title : '機體已被擊破';
         $('cfInfo').textContent = d.info + '　等待房主決定…';
         $('ctBtns2').style.display = 'none';
         $('cfComm').innerHTML = (d.lines || [])

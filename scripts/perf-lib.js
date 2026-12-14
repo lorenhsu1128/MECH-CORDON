@@ -239,6 +239,103 @@ function instrument() {
   };
   // AI 音效包：base64 轉成 ArrayBuffer 在主執行緒（敵人生成時才載入的群組，docs/sfx-gen-design.md）
   if (window.__sfx) for (const n of ['b64', 'needGroup']) wrap(window.__sfx, n, 'sfx.' + n);
+  // ---------- 聲音：沒出聲、被擠掉、通訊語音比字幕晚、配樂換曲晚、音訊時鐘跳動（斷音） ----------
+  const S = window.__sfx;
+  const A = (W.au = {
+    miss: {},
+    missN: 0,
+    drop: {},
+    dropN: 0,
+    steal: 0,
+    plays: 0,
+    vmax: 0,
+    voice: [],
+    bgm: [],
+  });
+  if (S) {
+    // AI 音效要播時群組還沒載入（aiVar 回傳空的＝這一次不出聲；舊素材已全部拿掉）：同一格同一個鍵只算一次
+    const av = S.aiVar;
+    let mf = -1,
+      mset = null;
+    S.aiVar = function (k) {
+      const r = av.call(this, k);
+      if (W.on && (!r || !r.length)) {
+        if (mf !== W.frames.length) {
+          mf = W.frames.length;
+          mset = new Set();
+        }
+        if (!mset.has(k)) {
+          mset.add(k);
+          A.missN++;
+          const m = A.miss[k] || (A.miss[k] = { n: 0, f: W.frames.length });
+          m.n++;
+        }
+      }
+      return r;
+    };
+    // 同時發聲數滿了：優先度不夠被丟掉（drop）、搶走別人的（steal）
+    const adm = S.voiceAdmit;
+    S.voiceAdmit = function (k, ...a) {
+      const r = adm.call(this, k, ...a);
+      if (W.on && !r) {
+        A.dropN++;
+        A.drop[k] = (A.drop[k] || 0) + 1;
+      }
+      return r;
+    };
+    const vk = S.voiceKill;
+    S.voiceKill = function (...a) {
+      if (W.on) A.steal++;
+      return vk.apply(this, a);
+    };
+    const vs = S.voiceStart;
+    S.voiceStart = function (...a) {
+      const r = vs.apply(this, a);
+      if (W.on) {
+        A.plays++;
+        A.vmax = Math.max(A.vmax, (this.voices || []).length);
+      }
+      return r;
+    };
+  }
+  // 通訊語音：通訊框出現（voiceSay）到開始唸（解碼完＋排程的 0.05 秒）；1.5 秒還沒好時字幕先出來＝字幕和語音不同步
+  const vp = P.voicePlay;
+  if (vp)
+    P.voicePlay = function (key, prio, kind, ...r) {
+      const t = performance.now();
+      const pr = vp.call(this, key, prio, kind, ...r);
+      if (W.on)
+        Promise.resolve(pr).then((d) =>
+          A.voice.push({
+            f: W.frames.length,
+            k: String(key).slice(0, 40),
+            kind: kind || 'comm',
+            ms: Math.round(performance.now() - t) + 50,
+            d: +(+d || 0).toFixed(2),
+          }),
+        );
+      return pr;
+    };
+  // 配樂換曲：bgmSwitch 被呼叫到新的一首開始（整首解碼）
+  const bs = P.bgmSwitch;
+  if (bs)
+    P.bgmSwitch = function (key) {
+      const t = performance.now();
+      const f = W.frames.length;
+      const pr = bs.call(this, key);
+      if (W.on)
+        Promise.resolve(pr).then(() => {
+          const B = this.bgm;
+          A.bgm.push({
+            f,
+            key: String(key),
+            ms: Math.round(performance.now() - t),
+            ok: !!(B && B.key === key && B.cur),
+            name: B && B.cur ? B.cur.name : '',
+          });
+        });
+      return pr;
+    };
   if (g.world)
     for (const n of ['updateOcclusion', 'poolTick']) wrap(Object.getPrototypeOf(g.world), n, 'world.' + n);
   for (const n of [
@@ -342,6 +439,15 @@ function instrument() {
       for (const e of this.enemies || []) if (!e.dead) en++;
       rec.en = en;
       if (window.__botFlag) rec.bot = window.__botFlag;
+      // 音訊時鐘：輸出時間戳（音效卡播到哪裡）和畫面時鐘的差；兩格之間突然跳＝音訊斷掉或補了靜音（斷音、爆音）
+      const ac = S && S.ctx;
+      if (ac) {
+        if (ac.state !== 'running') rec.as = 1;
+        else if (ac.getOutputTimestamp) {
+          const ts = ac.getOutputTimestamp();
+          if (ts.performanceTime > 0) rec.ao = +(ts.contextTime * 1000 - ts.performanceTime).toFixed(1);
+        }
+      }
       // 「戰場準備中」還蓋著（預熱的編譯、warmPrime）：畫面本來就停著，卡頓另外算
       if (prep0 || window.__warmN !== wn0 || this.warmBusy || (this.world && this.warmWorld !== this.world)) {
         rec.prep = 1;

@@ -157,6 +157,13 @@ Object.assign(Game.prototype, {
       setTimeout(() => res(!!window[G]), 15000);
     }));
   },
+  // 出擊開始前先載入會說話的人的語音包（ECHO 約 23 MB）：以前第一句通訊才開始載入，語音比字幕晚 1～1.6 秒
+  voicePrefetch(sps = []) {
+    for (const sp of new Set(['echo', ...sps])) {
+      const f = sp && this.voiceFolder(sp);
+      if (f) this.voiceLoad(f);
+    }
+  },
   // 鍵 → AudioBuffer（沒有這句的語音＝null）；folder＝聲音資料夾（預設＝ECHO 目前的聲音）
   async voiceBuf(key, folder = this.voiceFolder()) {
     if (!SFX.ctx || !folder) return null;
