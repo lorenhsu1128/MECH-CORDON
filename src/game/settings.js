@@ -392,6 +392,7 @@ Object.assign(Game.prototype, {
     $('ctrlCamAngle').value = this.ctrl.camAngle === 'wide' ? 'wide' : 'std';
     $('ctrlCamCU').value = this.ctrl.camCU || 'on';
     $('ctrlMechFx').value = this.ctrl.mechFx || 'full';
+    $('ctrlMbAnim').value = this.ctrl.mbAnim || 'new';
     $('ctrlFxLv').value = this.ctrl.fxLv || 'rich';
     $('ctrlGhost').value = this.ctrl.ghost || 'on';
     $('ctrlWater').value = this.ctrl.water || '';

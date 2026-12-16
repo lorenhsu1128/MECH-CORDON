@@ -11,13 +11,16 @@ import { usesAmmo } from '../data/parts.js';
 import { emitPreset } from '../fx/presets.js';
 import { MS } from '../core/scale.js';
 import { FLAIR_CLIPS } from '../render/flair-clips.js';
+import { MB_CLIPS } from '../render/mb-clips.js';
 import { MechEntity } from './mech-entity.js';
 
 const _p = new THREE.Vector3(),
   _s = new THREE.Vector3();
 // 自動化測試與截圖工具（scripts/flair-shots.js 的 --set）：直接改片段的數值試姿勢
-if (typeof window !== 'undefined' && /[?&]test\b/.test(window.location.search))
+if (typeof window !== 'undefined' && /[?&]test\b/.test(window.location.search)) {
   window.__flairClips = FLAIR_CLIPS;
+  window.__mbClips = MB_CLIPS;
+}
 // 落地的速度門檻（landV：舊尺度的 m/s；二足從跳躍的最高點落下約 19、逆足約 27）
 const ROLL_V = 16, // 推進／QB 中落地：翻滾
   SLIDE_V = 10, // 高速落地：接滑行
@@ -29,7 +32,21 @@ const ROLL_V = 16, // 推進／QB 中落地：翻滾
   SCAN_R = 150, // 警戒掃視：這個距離（舊尺度的公尺）內有敵人
   LOW_AP = 0.25, // 低 AP 的跛行（AP 比例）
   SHEATH_T = 4.5, // 刀劍停手多久收刀（秒）
-  FIN_WAIT = 3; // 收尾姿勢：在空中、還在出招時最多等幾秒
+  FIN_WAIT = 3, // 收尾姿勢：在空中、還在出招時最多等幾秒
+  FADE_IN = 0.2, // 動作工坊的片段（direct）：開頭這麼多秒用彈簧從原本的姿勢接過去，之後才直接套角度
+  ROOT_K = 9.72 / 1.75; // 片段的根節點路線（人體尺度的公尺）→ 機甲（9.72 m 高）
+// 根節點路線 [[進度, 往前, 往右, 轉向], …] 在進度 ph 的值（線性內插）
+function rootAt(path, ph, out) {
+  let i = 0;
+  while (i < path.length - 2 && path[i + 1][0] < ph) i++;
+  const a = path[i],
+    b = path[Math.min(path.length - 1, i + 1)];
+  const u = b[0] > a[0] ? clamp((ph - a[0]) / (b[0] - a[0]), 0, 1) : 0;
+  for (let n = 1; n < 4; n++) out[n - 1] = a[n] + (b[n] - a[n]) * u;
+  return out;
+}
+const _ra = [0, 0, 0],
+  _rb = [0, 0, 0];
 const ARMS = ['l', 'r'];
 // 這把武器是槍（舉槍、甩槍、敲槍用）
 const isGun = (w) =>
@@ -96,7 +113,7 @@ Object.assign(MechEntity.prototype, {
             ventT: 9,
             em: { l: this.flairDry('larm'), r: this.flairDry('rarm') }, // 沒彈（換模型時不重演）
             calmT: 0, // 沒開火、沒移動多久
-            pcO: { clip: null, ph: 0, mirror: false },
+            pcO: { clip: null, ph: 0, mirror: false, w: 1, mask: null },
             res: { fl: null, pc: null },
           }
         : null;
@@ -123,7 +140,7 @@ Object.assign(MechEntity.prototype, {
       firing = !!(R && (R.l > 0.05 || R.r > 0.05));
     const P = F.pc;
     if (P) {
-      P.t += dt;
+      P.t += dt * (P.spd || 1);
       const body = !P.clip.arms; // 只寫手臂的片段（甩槍、敲槍）：走路、跳起來照播，開火就中斷
       if (
         this.melee.active ||
@@ -131,10 +148,19 @@ Object.assign(MechEntity.prototype, {
         this.downed ||
         (body ? (!this.grounded || this.qbT > 0) && !P.clip.air : firing) // clip.air：空中、QB 中也照播（被彈回、翻越、蹬牆）
       )
-        F.pc = null;
+        this.flairStop(F);
       else {
         if (body && this.moving && !P.clip.direct && P.t > P.T * 0.3) P.t += dt * 1.5; // 過了最低點之後有移動：加快站起來（動捕片段照原速）
-        if (P.t >= P.T) F.pc = null;
+        if (P.cut !== undefined && P.t > P.T * P.cut && this.wishIn)
+          this.flairStop(F); // 過了 cut 之後要移動：交回操作（彈簧接回程式算的姿勢）
+        else if (P.t >= P.T) {
+          const nx = P.clip.next && this.flairClipOf(P.clip.next);
+          if (P.clip.loop)
+            P.t %= P.T; // 循環
+          else if (nx)
+            F.pc = { ...P, clip: nx, key: P.clip.next, t: P.t - P.T, T: nx.T || 1, fade: false }; // 動作串的下一段
+          else F.pc = null;
+        }
       }
     }
     F.calmT = firing || this.moving || !this.grounded ? 0 : F.calmT + dt;
@@ -180,6 +206,8 @@ Object.assign(MechEntity.prototype, {
       F.pcO.clip = FLAIR_CLIPS[KK.clip];
       F.pcO.ph = clamp(KK.t / KK.T, 0, 1);
       F.pcO.mirror = false;
+      F.pcO.w = 1;
+      F.pcO.mask = null;
       F.res.pc = F.pcO;
       return F.res;
     }
@@ -192,6 +220,8 @@ Object.assign(MechEntity.prototype, {
       F.pcO.clip = FLAIR_CLIPS.plungeFall;
       F.pcO.ph = clamp(PG.t / FLAIR_CLIPS.plungeFall.T, 0, 1);
       F.pcO.mirror = !!PG.mirror;
+      F.pcO.w = 1;
+      F.pcO.mask = null;
       F.res.pc = F.pcO;
       return F.res;
     }
@@ -199,6 +229,8 @@ Object.assign(MechEntity.prototype, {
       F.pcO.clip = F.pc.clip;
       F.pcO.ph = clamp(F.pc.t / F.pc.T, 0, 1);
       F.pcO.mirror = F.pc.mirror;
+      F.pcO.w = F.pc.fade ? clamp(F.pc.t / FADE_IN, 0, 1) : 1;
+      F.pcO.mask = F.pc.mask || F.pc.clip.mask || null;
       F.res.pc = F.pcO;
     }
     return F.res;
@@ -363,11 +395,74 @@ Object.assign(MechEntity.prototype, {
     const w = this.weapons && this.weapons[slot];
     return !w || w.dropped || !w.def || w.def.type === 'none' || w.def.id === 'w_fist';
   },
-  // 播一個動作片段（FLAIR_CLIPS 的鍵）
-  flairClip(F, key, mirror) {
-    const clip = FLAIR_CLIPS[key];
-    if (!clip) return;
-    F.pc = { clip, key, t: 0, T: clip.T || 1, mirror: !!mirror };
+  // 動作的版本（設定「動作的版本」ctrl.mbAnim）：新＝動作工坊的片段優先（docs/motion-workshop-design.md 第 10 節）
+  mbAnimOn() {
+    const g = this.game;
+    return !(g && g.ctrl && g.ctrl.mbAnim === 'old');
+  },
+  // 片段：動作工坊的（MB_CLIPS，同一個鍵）優先，沒有或設定成舊的時用手寫的 FLAIR_CLIPS
+  flairClipOf(key) {
+    return (this.mbAnimOn() && MB_CLIPS[key]) || FLAIR_CLIPS[key] || null;
+  },
+  // 播一個動作片段（FLAIR_CLIPS／MB_CLIPS 的鍵）。o：{ spd 播放的倍率, mask 不播的群組（armR／armL／head／torso／legs）,
+  // cut 進度過了這個比例之後要移動就交回操作, mb: false＝只用手寫的 }
+  flairClip(F, key, mirror, o = {}) {
+    const clip = o.mb === false ? FLAIR_CLIPS[key] : this.flairClipOf(key);
+    if (!clip) return null;
+    F.pc = {
+      clip,
+      key,
+      t: 0,
+      T: clip.T || 1,
+      mirror: !!mirror,
+      fade: !!clip.direct, // 動作工坊的片段：開頭淡入（FADE_IN）
+      spd: o.spd || 1,
+      mask: o.mask || null,
+      cut: o.cut,
+    };
+    return F.pc;
+  },
+  // 停掉播放中的片段（彈簧接回程式算的姿勢）；它帶的根節點位移一起停
+  flairStop(F) {
+    const P = F.pc;
+    F.pc = null;
+    if (P && this.rmo && this.rmo.key === P.key) this.rmo = null;
+  },
+  // 根節點的位移（房主／單機；片段的 rootPath，人體尺度 → 機甲）：key＝MB_CLIPS 的鍵，move 每格的 rootMoTick 把速度交給 target。
+  // 只是位移、和畫面上播哪一版的動作無關（設定成舊的動作也一樣移動，多人各端的設定不同時判定一致）
+  rootMoStart(key, mirror) {
+    const c = MB_CLIPS[key];
+    if (!c || !c.rootPath || this.remote) return false;
+    this.rmo = { key, path: c.rootPath, T: c.T || 1, t: 0, m: mirror ? -1 : 1, k: ROOT_K * (this.dk / 3) };
+    return true;
+  },
+  rootMoTick(dt, target) {
+    const R = this.rmo;
+    if (
+      this.qbT > 0 ||
+      this.melee.active ||
+      this.staggerT > 0 ||
+      this.kick ||
+      this.grab ||
+      this.thrown ||
+      this.dead
+    ) {
+      this.rmo = null;
+      return false;
+    }
+    const p0 = R.t / R.T;
+    R.t += dt;
+    const p1 = Math.min(1, R.t / R.T);
+    rootAt(R.path, p0, _ra);
+    rootAt(R.path, p1, _rb);
+    const k = R.k / Math.max(dt, 1e-4),
+      vf = (_rb[0] - _ra[0]) * k,
+      vr = (_rb[1] - _ra[1]) * k * R.m;
+    const fx = -Math.sin(this.yaw),
+      fz = -Math.cos(this.yaw); // 機體的正面；右＝(fz, -fx)
+    target.set(fx * vf + fz * vr, target.y, fz * vf - fx * vr);
+    if (p1 >= 1) this.rmo = null;
+    return true;
   },
   // 落地的變化：依落下的速度與水平速度
   flairLand(F) {

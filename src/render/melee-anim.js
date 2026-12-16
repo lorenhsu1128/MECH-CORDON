@@ -1625,6 +1625,17 @@ export function mirrorPose(P) {
   return out;
 }
 // 關節鍵 → 模型上的物件與用法：{ o: 旋轉的 Euler 或其他, kind: 'rot'|'twist'|'drop' }
+// 片段的關節 → 遮罩的群組（和動作工坊的 torso／head／armR／armL／legs 相同）
+export const clipGroup = (j) =>
+  /^(up|fore|wpn)R$/.test(j)
+    ? 'armR'
+    : /^(up|fore|wpn)L$/.test(j)
+      ? 'armL'
+      : j === 'head'
+        ? 'head'
+        : j === 'torso' || j === 'twist'
+          ? 'torso'
+          : 'legs';
 export function clipTarget(rig, j) {
   if (j === 'twist') return { kind: 'twist' };
   if (j === 'drop') return { kind: 'drop' };

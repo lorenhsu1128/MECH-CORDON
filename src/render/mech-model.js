@@ -45,7 +45,7 @@ import { tagStyle } from './style/shader.js';
 import { kick, spring, springSet, springSnap, springVel } from './mech-spring.js';
 import { SHELL_MOT, actZero } from '../data/act-poses.js';
 import { FIRE } from './mech-fire.js';
-import { MJ_AXES, clipPose, clipStrike, clipTarget } from './melee-anim.js';
+import { MJ_AXES, clipGroup, clipPose, clipStrike, clipTarget } from './melee-anim.js';
 import { addPose, hrBody, hrKicks, hrPose } from './hit-react-pose.js';
 import { meleeHrOf } from '../data/hit-react.js';
 import { LAUNCH_PITCH, measureMuzzle, muzzleFromPoints } from './muzzle.js';
@@ -3129,6 +3129,13 @@ export function animateMech(m, dt, st) {
     CO = null;
   if ((ML && ML.clip) || PC) {
     CP = PC ? clipPose(PC.clip, PC.ph, !!PC.mirror) : clipPose(ML.clip, ML.ph, ML.side < 0);
+    // 遮罩（st.pc.mask＝不播的群組：armR／armL／head／torso／legs）：那些關節照程式算的姿勢（例如手臂照武器的持握）
+    const MK = PC && PC.mask;
+    if (MK && MK.length) {
+      const cp = {};
+      for (const j in CP) if (!MK.includes(clipGroup(j))) cp[j] = CP[j]; // 鏡像之後的名稱＝機體實際的左右
+      CP = cp;
+    }
     CO = new Map();
     for (const j in CP) {
       const tg = clipTarget(m, j);
@@ -3139,7 +3146,8 @@ export function animateMech(m, dt, st) {
     }
   }
   // 片段的 direct（動捕轉來的片段，tools/motionbricks）：寫到的關節直接套角度、不經過彈簧（快又細的動作彈簧跟不上）
-  const DIR = !!(PC && PC.clip.direct);
+  // 淡入（st.pc.w < 1）的期間照一般片段用彈簧從原本的姿勢接過去
+  const DIR = !!(PC && PC.clip.direct && !(PC.w < 1));
   const SNAP = DIR ? [] : null; // S() 的參數：直接套
   const S = (o, key, to, p) => {
     const ov = CO && CO.get(o);

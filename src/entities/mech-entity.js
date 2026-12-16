@@ -3366,6 +3366,9 @@ export class MechEntity {
     // 翻越、落下攻擊、下坡滑降（mech-terrain.js）
     if (this.vault) this.vaultTick(dt, target);
     if (this.plunge) this.plungeTick(dt, target);
+    // 動作片段的根節點位移（受身之後撐起…，mech-flair.js 的 rootMoStart）：這段期間照片段的路線移動
+    this.wishIn = wish.lengthSq() > 0.04;
+    const rootMo = !!(this.rmo && this.rootMoTick(dt, target));
     const slideS =
       this.pilotEnt() && !(this.qbT > 0) && !(this.abT > 0) && !this.vault ? this.slideCheck(wish) : null;
     if (slideS) this.slideTick(slideS, target);
@@ -3402,7 +3405,7 @@ export class MechEntity {
         ? 60
         : this.kick
           ? 40
-          : this.vault || this.plunge
+          : this.vault || this.plunge || rootMo
             ? 30
             : slideS
               ? 6

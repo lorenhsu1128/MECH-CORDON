@@ -1432,6 +1432,39 @@ async function testFlair(browser) {
       o.st1 = p.staggerT;
       o.guard = p.stagGuardT > 0;
       o.inv = p.iFrames > 0;
+      // 動作工坊的片段（docs/motion-workshop-design.md 第 10 節）：撐地往後蹬起、淡入、手臂的遮罩、往後的位移
+      const F = p.fla,
+        P = F && F.pc;
+      o.key = P && P.key;
+      o.w = F && F.pcO.w;
+      o.mask = F && F.pcO.mask && F.pcO.mask.join(',');
+      o.rmo = !!p.rmo;
+      const y = p.yaw,
+        x0 = p.pos.x,
+        z0 = p.pos.z;
+      window.__pump(3, () => D.t > 2.8);
+      o.back = ((p.pos.x - x0) * Math.sin(y) + (p.pos.z - z0) * Math.cos(y)) / p.dk; // 往後（正面的反方向）幾公尺（舊尺度）
+      o.end = !p.rmo;
+      // 設定「動作的版本」＝舊：照舊後翻滾，往後的位移一樣
+      g.ctrl.mbAnim = 'old';
+      go('. 受身');
+      window.__pump(3, () => D.t > 1.45);
+      o.oldPc = !!(p.fla && p.fla.pc);
+      o.oldRmo = !!p.rmo;
+      g.ctrl.mbAnim = 'new';
+      // 播放器：接續（next）與循環（loop），用測試的假片段
+      const MB = window.__mbClips,
+        pose = (v) => ({ t: 0, e: 'lin', p: { kneeR: [v] } });
+      MB.__tA = { T: 0.4, direct: true, air: true, next: '__tB', keys: [pose(-10), { ...pose(-30), t: 1 }] };
+      MB.__tB = { T: 0.3, direct: true, air: true, loop: true, keys: [pose(-30), { ...pose(-10), t: 1 }] };
+      p.flairClip(p.fla, '__tA');
+      window.__pump(0.5);
+      o.next = p.fla.pc && p.fla.pc.key;
+      window.__pump(0.5);
+      o.loop = !!(p.fla.pc && p.fla.pc.key === '__tB' && p.fla.pc.t < 0.3);
+      p.flairStop(p.fla);
+      delete MB.__tA;
+      delete MB.__tB;
     }
     // 踢擊鍵：鍵盤 B、手把 B＋A 同時按、觸控「踢」
     {
@@ -1581,6 +1614,12 @@ async function testFlair(browser) {
       U.seg && U.st0 > 0.1 && U.st1 === 0 && U.guard && U.inv,
       '受身：失衡快結束時按 QB，馬上站穩、短暫無敵',
     );
+    check(
+      U.key === 'ukemiUp' && U.w > 0 && U.w < 1 && U.mask === 'armR,armL' && U.rmo && U.back > 2 && U.end,
+      `受身之後撐起（動作工坊的片段）：淡入、手臂照持握、往後退（${JSON.stringify(U)}）`,
+    );
+    check(!U.oldPc && U.oldRmo, '設定「動作的版本」＝舊：照舊後翻滾，往後的位移一樣');
+    check(U.next === '__tB' && U.loop, `片段播放器：接續下一段與循環（${U.next}）`);
     const KY = r.keys;
     check(KY.kb === 'KeyB' && KY.pad === 'B＋A' && KY.btn, '踢擊鍵：鍵盤 B、手把 B＋A、觸控的「踢」');
     check(KY.e1 && !KY.e2 && !KY.e3 && !KY.e4, '手把的 B＋A：同時按才算、按住只算一次、隔太久不算');

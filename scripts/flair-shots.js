@@ -23,6 +23,11 @@ const SETS = process.argv
   .filter((a) => a.startsWith('--set='))
   .map((a) => a.slice(6).split(':'))
   .map(([c, k, j, v]) => ({ c, k: +k, j, v: v.split(',').map(Number) }));
+// --ctrl=設定:值（可以給很多個）：遊戲設定 mech_cordon_ctrl，例如 --ctrl=mbAnim:old 看舊的手寫動作；--tag＝輸出檔名的後綴
+const CTRL = Object.fromEntries(
+  process.argv.filter((a) => a.startsWith('--ctrl=')).map((a) => a.slice(7).split(':')),
+);
+const TAG = (process.argv.find((a) => a.startsWith('--tag=')) || '--tag=').slice(6);
 const OUT = path.join(__dirname, '..', 'test-results', 'flair');
 fs.mkdirSync(OUT, { recursive: true });
 const W = 640,
@@ -45,11 +50,18 @@ const W = 640,
     '?test';
   try {
     const page = await browser.newPage({ viewport: { width: W, height: H } });
-    await page.addInitScript(() => {
+    await page.addInitScript((ctrl) => {
       window.Element.prototype.requestPointerLock = () => {}; // 不鎖住使用者的滑鼠
       localStorage.setItem('mech_cordon_map', 'industrial');
       localStorage.setItem('mech_cordon_variant', 'base');
-    });
+      if (Object.keys(ctrl).length) {
+        let c = {};
+        try {
+          c = JSON.parse(localStorage.getItem('mech_cordon_ctrl') || '{}');
+        } catch (e) {}
+        localStorage.setItem('mech_cordon_ctrl', JSON.stringify({ ...c, ...ctrl }));
+      }
+    }, CTRL);
     const errs = [];
     page.on('pageerror', (e) => errs.push(e.message));
     page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
@@ -97,7 +109,8 @@ const W = 640,
           const g = window.__game,
             D = g.lab.demo;
           const list = [...document.querySelectorAll('#labDemoList button')].map((b) => b.textContent);
-          const i = list.findIndex((n) => n.includes(name));
+          const e = list.findIndex((n) => n.replace(/^\d+\.\s*/, '').trim() === name),
+            i = e >= 0 ? e : list.findIndex((n) => n.includes(name)); // 名稱完全相同的優先
           if (i < 0) return null;
           D.auto = false;
           const A = [-Math.PI / 4, -Math.PI / 2, 0, Math.PI * 0.8];
@@ -132,7 +145,10 @@ const W = 640,
           )
           .join('')}</body>`,
       );
-      const file = path.join(OUT, `${ok.replace(/[^\w\u4e00-\u9fff]+/g, '_')}-c${CAM}.jpg`);
+      const file = path.join(
+        OUT,
+        `${ok.replace(/[^\w\u4e00-\u9fff]+/g, '_')}-c${CAM}${TAG ? '-' + TAG : ''}.jpg`,
+      );
       await sheet.screenshot({ path: file, type: 'jpeg', quality: 88 });
       await sheet.close();
       console.log(ok + ' → ' + file);

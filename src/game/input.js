@@ -1038,6 +1038,10 @@ Object.assign(Game.prototype, {
       this.ctrl.mechFx = e.target.value;
       this.saveKeys();
     };
+    document.getElementById('ctrlMbAnim').onchange = (e) => {
+      this.ctrl.mbAnim = e.target.value; // 動作的版本（entities/mech-flair.js 的 mbAnimOn，下一個動作就生效）
+      this.saveKeys();
+    };
     document.getElementById('ctrlFxLv').onchange = (e) => {
       this.ctrl.fxLv = e.target.value; // 砲火特效（fx.rich，下一顆子彈、下一個爆炸就生效）
       this.saveKeys();

@@ -316,6 +316,30 @@ export class MechRig {
     const keys = [],
       track = [],
       errs = [];
+    // 扭轉的連續（docs/motion-workshop-design.md 10.2）：手臂與腿從上一格的角度開始找、加一點和上一格差多少的懲罰，
+    // 上臂下垂、手肘伸直時沿骨頭的扭轉沒有唯一解，從零開始找會左右跳
+    const prev = new Map(),
+      REG = 0.02;
+    const warm = (params) => {
+      const p0 = params.map(([ob, ax]) => {
+        const v = prev.get(ob);
+        if (v && v[ax] !== undefined) ob.rotation[ax] = v[ax];
+        return v ? v[ax] : undefined;
+      });
+      params[0][0].updateMatrixWorld(true);
+      return () =>
+        params.reduce(
+          (s, [ob, ax], n) => (p0[n] === undefined ? s : s + REG * (ob.rotation[ax] - p0[n]) ** 2),
+          0,
+        );
+    };
+    const keep = (params) => {
+      for (const [ob, ax] of params) {
+        const v = prev.get(ob) || {};
+        v[ax] = ob.rotation[ax];
+        prev.set(ob, v);
+      }
+    };
     const f0 = frames[0];
     frames.forEach((f, i) => {
       this.zero();
@@ -359,16 +383,19 @@ export class MechRig {
         const el = toMech(toBody(f[ix(S + 'ForeArm')].clone().sub(f[ix(S + 'Arm')]), B)).normalize(),
           wr = toMech(toBody(f[ix(S + 'Hand')].clone().sub(f[ix(S + 'ForeArm')]), B)).normalize();
         const pa = P['arm' + s];
+        const ap = [
+          [a.up, 'x'],
+          [a.up, 'y', -1.6, 1.6],
+          [a.up, 'z'],
+          [a.fore, 'x', -0.05, 2.6],
+          [a.fore, 'y', -0.9, 0.9],
+        ];
+        const reg = warm(ap);
         e += fit(
-          [
-            [a.up, 'x'],
-            [a.up, 'y', -1.6, 1.6],
-            [a.up, 'z'],
-            [a.fore, 'x', -0.05, 2.6],
-            [a.fore, 'y', -0.9, 0.9],
-          ],
-          () => cosErr(dirOf(a.up, pa.elbow), el) + 0.7 * cosErr(dirOf(a.fore, pa.wrist), wr),
+          ap,
+          () => cosErr(dirOf(a.up, pa.elbow), el) + 0.7 * cosErr(dirOf(a.fore, pa.wrist), wr) + reg(),
         );
+        keep(ap);
         const U = s.toUpperCase();
         pose['up' + U] = [a.up.rotation.x * D2, a.up.rotation.y * D2, a.up.rotation.z * D2];
         pose['fore' + U] = [a.fore.rotation.x * D2, a.fore.rotation.y * D2];
@@ -381,15 +408,18 @@ export class MechRig {
           pl = P['leg' + s];
         const kd = toMech(toBody(f[ix(S + 'Shin')].clone().sub(f[ix(S + 'Leg')]), B)).normalize(),
           ad = toMech(toBody(f[ix(S + 'Foot')].clone().sub(f[ix(S + 'Shin')]), B)).normalize();
+        const lp = [
+          [L.thigh, 'x', -1.4, 2.3],
+          [L.thigh, 'y', -0.6, 0.6],
+          [L.thigh, 'z', -0.9, 0.9],
+          [L.knee, 'x', -2.6, 0.03],
+        ];
+        const lreg = warm(lp);
         e += fit(
-          [
-            [L.thigh, 'x', -1.4, 2.3],
-            [L.thigh, 'y', -0.6, 0.6],
-            [L.thigh, 'z', -0.9, 0.9],
-            [L.knee, 'x', -2.6, 0.03],
-          ],
-          () => cosErr(dirOf(L.thigh, pl.knee), kd) + cosErr(dirOf(L.knee, pl.ankle), ad),
+          lp,
+          () => cosErr(dirOf(L.thigh, pl.knee), kd) + cosErr(dirOf(L.knee, pl.ankle), ad) + lreg(),
         );
+        keep(lp);
         const el = toeElev(f, B, S) - te0[S];
         fit([[L.foot, 'x', -1.2, 1.2]], () => {
           const d = dirOf(L.foot, pl.toe);

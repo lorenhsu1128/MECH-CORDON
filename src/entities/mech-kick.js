@@ -37,7 +37,9 @@ const KICK_CD = 0.7, // 收招之後多久才能再踢（秒）
   SLAM_V = 5, // 撞牆的速度門檻（舊尺度的 m/s）
   SLAM_STUN = 0.8, // 撞牆的硬直（秒；一般敵人）
   UKEMI_WIN = 0.9, // 受身：失衡剩下這麼多秒以內
-  UKEMI_IF = 0.3; // 受身的無敵（秒）
+  UKEMI_IF = 0.3, // 受身的無敵（秒）
+  UKEMI_CUT = 0.6, // 受身之後撐起的片段：過了這個進度（已經落地）要移動就交回操作
+  UKEMI_MASK = ['armR', 'armL']; // 手臂照武器的持握（繼續瞄準）
 const _v = new THREE.Vector3();
 
 Object.assign(MechEntity.prototype, {
@@ -350,8 +352,17 @@ Object.assign(MechEntity.prototype, {
       if (air) this.vel.y = Math.max(this.vel.y, 4 * this.dk);
       this.tutE('ukemi', { air });
       g.popDamage(this.center(), '受身', true, false, false, 0, this.id);
-    }
-    this.evQ = air ? { k: 'bflip', f: 0, s: 0 } : { k: 'roll', f: -1, s: 0 };
+    } else if (!air) this.staggerT = 0; // 客機看到的別人：快照還沒更新前不要讓失衡中斷片段
+    // 地上：撐地往後蹬起（動作工坊的 ukemiUp，docs/motion-workshop-design.md 第 10 節；往後的位移照它的根節點路線，
+    // 不看設定，所以各端判定一致）；設定「動作的版本」是舊的、或不是人形時照舊後翻滾
+    const mir = (this.id || 0) % 2 === 1;
+    if (!air) this.rootMoStart('ukemiUp', mir);
+    const F =
+      !air && this.mbAnimOn() && this.flairOn && this.flairOn()
+        ? this.fla || (this.flairAnim(), this.fla)
+        : null;
+    if (F && this.flairClip(F, 'ukemiUp', mir, { cut: UKEMI_CUT, mask: UKEMI_MASK })) this.evQ = null;
+    else this.evQ = air ? { k: 'bflip', f: 0, s: 0 } : { k: 'roll', f: -1, s: 0 };
     g.fx.chevrons(this.pos.clone(), _v.set(0, 1, 0).clone(), 0xffffff);
     if (this.isPlayer) {
       if (g.rumble) g.rumble(0.2, 0.3, 80);

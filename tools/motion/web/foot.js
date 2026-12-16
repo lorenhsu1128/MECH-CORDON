@@ -80,6 +80,8 @@ export function footLock(rig, sk, clip, contacts, root, k, o = {}) {
   ];
   const lock = { l: null, r: null };
   const last = { l: null, r: null };
+  const dlt = { l: null, r: null }; // 放開之後：上一格 IK 改了多少（度），幾格內淡出（不要瞬間跳回擬合的姿勢）
+  const reach = o.reach ?? 0.25 * k;
   for (let i = 0; i < n; i++) {
     rig.apply(sk.toRad(keys[i].p));
     for (const [s, U, h, t] of legs) {
@@ -90,19 +92,31 @@ export function footLock(rig, sk, clip, contacts, root, k, o = {}) {
       if (!c) {
         lock[s] = null;
         last[s] = null;
+        const D = dlt[s];
+        if (D) {
+          D.w *= RELEASE;
+          for (const j in D.d) keys[i].p[j] = keys[i].p[j].map((v, n) => v + D.d[j][n] * D.w);
+          rig.apply(sk.toRad(keys[i].p));
+          if (D.w < 0.05) dlt[s] = null;
+        }
         continue;
       }
       if (!lock[s]) lock[s] = cur.clone();
       if (last[s]) slide0 += Math.hypot(cur.x - last[s].x, cur.z - last[s].z);
       last[s] = cur.clone();
-      const tgt = toLocal(V(lock[s].x, cur.y, lock[s].z), i); // 高度照生成的（腳跟抬起、踩下的變化）
-      // 鎖的點離現在的腳太遠（模型說著地、其實腳在走）：改鎖現在的位置
-      if (Math.hypot(cur.x - lock[s].x, cur.z - lock[s].z) > (o.reach ?? 0.25 * k)) {
-        lock[s] = cur.clone();
-        continue;
+      // 鎖的點離現在的腳太遠（模型說著地、其實腳在走）：鎖點往現在的腳拉近（連續地滑過去，不瞬間跳）
+      const dd = Math.hypot(cur.x - lock[s].x, cur.z - lock[s].z);
+      if (dd > reach) {
+        const q = reach / dd;
+        lock[s].x = cur.x + (lock[s].x - cur.x) * q;
+        lock[s].z = cur.z + (lock[s].z - cur.z) * q;
       }
+      const tgt = toLocal(V(lock[s].x, cur.y, lock[s].z), i); // 高度照生成的（腳跟抬起、踩下的變化）
       const out = solveLeg(rig, sk, 'foot' + U, tgt);
       if (o.flat !== false) sk.flatFoot(s, out);
+      const d = {};
+      for (const j in out) if (keys[i].p[j]) d[j] = out[j].map((v, n) => v - (keys[i].p[j][n] || 0));
+      dlt[s] = { d, w: 1 };
       Object.assign(keys[i].p, out);
       rig.apply(sk.toRad(keys[i].p));
     }
@@ -125,6 +139,8 @@ export function footLock(rig, sk, clip, contacts, root, k, o = {}) {
   rig.zero();
   return { clip: { ...clip, keys }, slide0, slide1 };
 }
+const RELEASE = 0.75; // 放開之後每格留下的比例
+const REG_LEG = 0.002; // 角度（弧度²）的懲罰，對位置的誤差（公尺²）
 // 腳（大腿＋膝）在上下限裡數值逼近：末端到 tgt（角色的世界，原地的座標）
 function solveLeg(rig, sk, k, tgt) {
   const js = sk.ikJoints(k);
@@ -139,9 +155,12 @@ function solveLeg(rig, sk, k, tgt) {
   }
   const eff = sk.eff(k),
     p = V();
+  // 大腿 3 軸＋膝 1 軸只對到位置（3 個條件），多出來的自由度（沿大腿的扭轉）會亂飄：加一點離開擬合姿勢的懲罰
+  const p0 = params.map(([o, a]) => o.rotation[a]);
+  const reg = () => params.reduce((s, [o, a], n) => s + (o.rotation[a] - p0[n]) ** 2, 0) * REG_LEG;
   const err = () => {
     sk.refresh();
-    return eff.getWorldPosition(p).distanceToSquared(tgt);
+    return eff.getWorldPosition(p).distanceToSquared(tgt) + reg();
   };
   let best = err();
   for (const st of [0.06, 0.02, 0.006, 0.002]) {
