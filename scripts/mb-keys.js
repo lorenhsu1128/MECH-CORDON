@@ -12,7 +12,10 @@ const argS = (k, d) => {
   return a ? a.slice(k.length + 3) : d;
 };
 const OUT = path.resolve(argS('out', path.join('test-results', 'mb', 'keys.json')));
+// --src＝手寫的關鍵姿勢檔（module.exports＝{ 名稱: 片段 }，例如 scripts/mb-src/collapse.js），沒給名稱時量檔案裡的全部
+const SRC = argS('src', '') ? require(path.resolve(argS('src', ''))) : null;
 let names = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+if (!names.length && SRC) names = Object.keys(SRC);
 if (!names.length) names = ['vault', 'land3', 'kickFront', 'finBlade', 'grabThrow'];
 
 // ---------- 在頁面裡執行：量測 ----------
@@ -169,6 +172,7 @@ function pageMeasure() {
       g.labDemoGo(0);
       window.__pump(1.5);
     });
+    if (SRC) await page.evaluate((src) => Object.assign(window.__flairClips, src), SRC);
     await page.evaluate(pageSetup);
     for (const name of names) {
       const r = await page.evaluate(

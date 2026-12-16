@@ -27,6 +27,8 @@ import { GhostFx } from '../render/ghost.js';
 import { ThrusterFx } from './thruster.js';
 import { RibbonFx } from './trail.js';
 import { MB } from '../core/scale.js';
+import { MJ_AXES, clipPose, clipTarget } from '../render/melee-anim.js';
+import { MB_CLIPS } from '../render/mb-clips.js';
 import { PMAT, propDebrisCol } from '../data/destruct.js';
 
 // 擊破時跪倒崩落的秒數（之後才碎裂）
@@ -587,9 +589,62 @@ export class Effects {
   task(life, fn, end) {
     this.list.push({ mesh: null, life, max: life, fn, end });
   }
+  // 擊破時二足的人形機甲：播 MotionBricks 補出來的倒下片段（render/mb-clips.js；往前跪倒／往後坐倒／側身崩倒，左右隨機），
+  // 片段的前 BLEND 秒從擊破當下的姿勢混過去；播完才碎裂（end）。實體已經不更新，直接改關節。
+  collapseClip(ent, end) {
+    const m = ent.model;
+    const r = frand();
+    const clip = r < 0.5 ? MB_CLIPS.dieFwd : r < 0.75 ? MB_CLIPS.dieBack : MB_CLIPS.dieSide;
+    const mirror = frand() < 0.5;
+    const BLEND = 0.15;
+    // 片段寫到的關節：擊破當下的角度（混合的起點）
+    const tg = [];
+    for (const j in clip.keys[0].p) {
+      const t = clipTarget(m, j);
+      if (t && t.kind === 'rot') tg.push({ j, o: t.o, r0: t.o.clone() });
+    }
+    const s0 = { ly: m.legsG.position.y, ty: m.torso.position.y, tw: m.torso.rotation.y };
+    const sc = ent.scale || 1;
+    let acc = 0;
+    this.task(
+      clip.T,
+      (e, t, dt) => {
+        const P = clipPose(clip, t, mirror);
+        const w = Math.min(1, (t * clip.T) / BLEND);
+        const k = w * w * (3 - 2 * w);
+        for (const g of tg) {
+          const v = P[g.j]; // clipPose 鏡像時已經換過左右
+          if (!v) continue;
+          const ax = MJ_AXES[g.j];
+          ax.forEach((a, n) => {
+            if (v[n] !== undefined) g.o[a] = g.r0[a] + (v[n] - g.r0[a]) * k;
+          });
+        }
+        if (P.twist) m.torso.rotation.y = s0.tw + (P.twist[0] - s0.tw) * k;
+        const d = P.drop ? P.drop[0] * MB * k : 0;
+        m.legsG.position.y = s0.ly - d;
+        m.torso.position.y = s0.ty - d;
+        acc += dt;
+        if (acc > 0.09) {
+          acc = 0;
+          const c = ent.center();
+          this.streaks(
+            c.add(new THREE.Vector3(rnd(-0.6, 0.6), rnd(-0.4, 0.6), rnd(-0.6, 0.6)).multiplyScalar(sc)),
+            5,
+            0xffc060,
+            12,
+            0.25,
+            10,
+          );
+        }
+      },
+      end,
+    );
+  }
   // 擊破時人形機甲先跪倒崩落（COLLAPSE_T 秒、冒火花），之後才碎裂（end）；動作直接改關節（實體已經不更新）
   collapse(ent, end) {
     const m = ent.model;
+    if (m.type === 'biped' && MB_CLIPS.dieFwd) return this.collapseClip(ent, end);
     const side = frand() < 0.5 ? -1 : 1,
       back = frand() < 0.35; // 往後倒（否則往前跪倒）
     const legs = m.legs.map((L) => ({

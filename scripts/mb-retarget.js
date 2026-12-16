@@ -40,6 +40,7 @@ const TS = arg('ts', 1.4), // 放慢的倍率（機甲比人重）
 const OUT = path.join(__dirname, '..', 'test-results', 'mb');
 fs.mkdirSync(OUT, { recursive: true });
 const DATA = JSON.parse(fs.readFileSync(IN, 'utf8'));
+const SRC = argS('src', '') ? require(path.resolve(argS('src', ''))) : null; // --orig 時播的手寫來源
 let names = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 if (!names.length) names = Object.keys(DATA.motions);
 const W = 640,
@@ -406,6 +407,7 @@ function pageFit({ data, name, ts, warp }) {
     for (const name of names) {
       await page.evaluate((J) => (window.__mbJ = J), DATA.joints);
       await page.evaluate((o) => (window.__mbOrig = o), ORIG);
+      if (SRC) await page.evaluate((src) => Object.assign(window.__flairClips, src), SRC);
       if (process.env.MB_OVERRIDE) await page.evaluate(() => (window.__mbDirect = true)); // 舊的：測試端直接改關節
       if (process.env.MB_NODROP) await page.evaluate(() => (window.__mbNoDrop = true));
       const r = await page.evaluate(pageFit, {
