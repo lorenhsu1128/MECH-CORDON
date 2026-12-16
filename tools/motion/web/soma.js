@@ -158,6 +158,33 @@ export class Soma {
     out[0] = [rp[0] + p[0], rp[1] + p[1], rp[2] + p[2], ...qmul(rq, L[0].slice(3))];
     return out;
   }
+  // ---------- 根節點（第 4 期：路線、轉場） ----------
+  // 姿勢（執行時的座標）的朝向：右腿 − 左腿的水平方向（弧度，繞 Z）
+  heading(pose) {
+    const W = this.world(pose);
+    const r = [
+      W[this.ix.RightLeg][0] - W[this.ix.LeftLeg][0],
+      W[this.ix.RightLeg][1] - W[this.ix.LeftLeg][1],
+    ];
+    return Math.atan2(r[1], r[0]);
+  }
+  // 整個人繞原點的垂直軸轉 dyaw、再平移 (dx, dy)（執行時的座標：Z 朝上）
+  place(pose, dx, dy, dyaw) {
+    const out = pose.map((x) => x.slice());
+    const qz = [0, 0, Math.sin(dyaw / 2), Math.cos(dyaw / 2)];
+    const p = qrot(qz, pose[0].slice(0, 3));
+    out[0] = [p[0] + dx, p[1] + dy, p[2], ...qmul(qz, pose[0].slice(3))];
+    return out;
+  }
+  // 身體座標的根節點位移（從標準的朝向看：前、右，公尺；轉向＝弧度，正＝左轉）
+  withRoot(pose, fwd, right, yaw) {
+    if (!fwd && !right && !yaw) return pose;
+    // 參考姿勢的朝向（正前方）→ 執行時的前、右
+    const h = this.heading(this.refPose());
+    const R = [Math.cos(h), Math.sin(h)],
+      F = [-R[1], R[0]]; // 上(+Z) × 右
+    return this.place(pose, fwd * F[0] + right * R[0], fwd * F[1] + right * R[1], yaw || 0);
+  }
   // 參考姿勢（執行時的座標）
   refPose() {
     return this.toRuntime(this.ref.local.map((x) => x.slice()));

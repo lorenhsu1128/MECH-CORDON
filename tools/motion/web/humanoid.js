@@ -409,7 +409,8 @@ export class HumanRig {
       b.quaternion.copy(pw.invert().multiply(D).multiply(this.restWq.get(b)));
     };
     const C = (this.chainC = {});
-    const Dh = dq('hips');
+    let Dh = dq('hips');
+    const ro = this.rootOff; // { p: 世界的位移, yaw }：輸出帶位移的動畫時（export.js）
     // 骨盆：旋轉與壓低
     const hb = this.B.hips;
     hb.position.copy(this.hipsRestP);
@@ -419,6 +420,20 @@ export class HumanRig {
       const w = this.hipsParent.localToWorld(this.hipsRestP.clone());
       w.y -= this.drop * this.dropK;
       hb.position.copy(this.hipsParent.worldToLocal(w));
+    }
+    if (ro) {
+      hb.parent.updateWorldMatrix(true, false);
+      const O = this.root.getWorldPosition(V());
+      const w = hb
+        .getWorldPosition(V())
+        .sub(O)
+        .applyAxisAngle(V(0, 1, 0), ro.yaw)
+        .add(O)
+        .add(ro.p);
+      hb.position.copy(hb.parent.worldToLocal(w));
+      Dh = Q()
+        .setFromAxisAngle(V(0, 1, 0), ro.yaw)
+        .multiply(Dh);
     }
     C.hips = Q();
     setW(hb, Dh);

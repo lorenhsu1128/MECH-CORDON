@@ -25,6 +25,16 @@ function packClip(c, { step = 2, speed = 1 } = {}) {
     T: r(c.T / speed, 3),
     air: !!c.air,
     direct: true,
+    // 循環、動作串的下一段、根節點的路線 [t, 前, 右, 轉向]（MB 人體尺度的公尺；遊戲端之後才用）
+    ...(c.loop ? { loop: true } : {}),
+    ...(c.next ? { next: c.next } : {}),
+    ...(c.rootPath
+      ? {
+          rootPath: c.rootPath
+            .filter((_, i) => i % step === 0 || i === c.rootPath.length - 1)
+            .map((x) => x.map((v, n) => r(v, n ? 3 : 4))),
+        }
+      : {}),
     keys: keys.map((k) => ({
       t: r(k.t, 4),
       e: 'lin',

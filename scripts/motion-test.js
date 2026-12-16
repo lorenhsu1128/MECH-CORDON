@@ -707,6 +707,23 @@ async function testHuman(browser) {
     const glb = await exportGlb(W.rig, W.sk, clip, 30);
     const bvh = await exportBvh(W.rig, W.sk, clip, 30);
     const js = JSON.parse(await exportJson(W.rig, W.sk, clip, 30));
+    // 帶位移：假的根節點路線往前 2 m（人體尺度）
+    const fake = clip.keys.map((k) => [k.t * 2, 0, 0]);
+    const jm = JSON.parse(
+      await exportJson(W.rig, W.sk, clip, 30, { move: true, root: fake, keys: clip.keys, k: 1 }),
+    );
+    const hp = (J, i) => J.hipsPosition.slice(i * 3, i * 3 + 3);
+    // GLB 讀回來播到最後：骨盆的世界位置比原地版多走的距離（原本的單位）÷（2 ÷ 顯示的倍率）
+    const gm = await exportGlb(W.rig, W.sk, clip, 30, { move: true, root: fake, keys: clip.keys, k: 1 });
+    const endHip = async (buf) => {
+      const G = await new Promise((res, rej) => new THREE.GLTFLoader().parse(buf.slice(0), '', res, rej));
+      const mx = new THREE.AnimationMixer(G.scene);
+      mx.clipAction(G.animations[0]).play();
+      mx.setTime(G.animations[0].duration - 1e-4);
+      G.scene.updateMatrixWorld(true);
+      return G.scene.getObjectByName(W.rig.B.hips.name).getWorldPosition(new THREE.Vector3());
+    };
+    const mvd = (await endHip(gm)).distanceTo(await endHip(glb)) / (2 / W.rig.showK);
     const g = await new Promise((res, rej) => new THREE.GLTFLoader().parse(glb.slice(0), '', res, rej));
     const an = g.animations[0];
     // 讀回來的模型播到一半，和工坊的骨架比：右膝相對骨盆的位置（原本的單位）
@@ -735,6 +752,8 @@ async function testHuman(browser) {
       jsFrames: js.frames,
       jsBones: js.bones.length,
       jsRot: js.rotations[0].length,
+      mvd,
+      mv0: Math.hypot(...hp(jm, 0).map((x, n) => x - hp(js, 0)[n])),
     };
   });
   check(
@@ -747,6 +766,10 @@ async function testHuman(browser) {
   );
   check(ex.bvh === 'HIERARCHY' && ex.bvhFrames === ex.jsFrames, `輸出 BVH（${ex.bvhFrames} 格）`);
   check(ex.jsBones > 20 && ex.jsRot === ex.jsFrames * 4, `輸出動畫 JSON（${ex.jsBones} 根骨頭）`);
+  check(
+    Math.abs(ex.mvd - 1) < 0.05 && ex.mv0 < 1e-4,
+    `帶位移的輸出：GLB 的骨盆照路線走（${(ex.mvd * 100).toFixed(1)}%）、第一格不變`,
+  );
   await page.evaluate(() => window.__motion.save(true));
   // VRM：照擴充對應
   await sel('vgame');
@@ -775,6 +798,215 @@ async function testHuman(browser) {
   await page.close();
 }
 
+// 第 4 期：根節點路線、循環、腳底鎖定、轉場、動作串、分段輸出
+async function testFlow(browser) {
+  console.log('連續動作（第 4 期）');
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  const errs = [];
+  page.on('pageerror', (e) => errs.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
+  await page.goto(SRV.url + 'motion/#mech_cordon');
+  await page.waitForFunction(
+    () => window.__motion && window.__motion.sk && window.__motion.sk.kind === 'mech',
+    null,
+    {
+      timeout: 30000,
+    },
+  );
+  const GT = REAL ? 240000 : 30000;
+  const mk = async (id, name, src, extra) => {
+    await page.click('#btnNew');
+    await page.fill('#nmId', id);
+    await page.fill('#nmName', name);
+    await page.selectOption('#nmSrc', src);
+    if (extra) await extra();
+    await page.click('#modal [data-ok]');
+    await page.waitForFunction((x) => window.__motion.st.cur && window.__motion.st.cur.motion.id === x, id, {
+      timeout: 30000,
+    });
+  };
+  const gen = async () => {
+    await page.click('#btnGen');
+    await page.waitForFunction(
+      () => window.__motion.st.cur.result && !window.__motion.st.busy && !window.__motion.st.stale,
+      null,
+      {
+        timeout: GT,
+      },
+    );
+  };
+  // 走一步的循環：空白動作，中間一個關鍵影格抬右腿，循環＋往前 1.2 m 的步幅
+  await mk('walkLoop', '走路循環（測試）', '');
+  await page.evaluate(() => {
+    const M = window.__motion,
+      m = M.st.cur.motion;
+    m.T = 1.2;
+    m.keys = [
+      {
+        t: 0,
+        e: 'io',
+        p: { thighR: [25, 0, 0], kneeR: [-10, 0, 0], thighL: [-20, 0, 0], kneeL: [-15, 0, 0] },
+      },
+      {
+        t: 0.5,
+        e: 'io',
+        p: { thighR: [-20, 0, 0], kneeR: [-15, 0, 0], thighL: [25, 0, 0], kneeL: [-10, 0, 0] },
+        root: [0.6, 0, 0],
+      },
+      { t: 1, e: 'io', p: {} },
+    ];
+    M.st.dirty = true;
+  });
+  await page.evaluate(() => window.__motion.save(false).then(() => window.__motion.open('walkLoop')));
+  await page.waitForFunction(() => window.__motion.st.cur && window.__motion.st.cur.motion.id === 'walkLoop');
+  await page.click('#gLoop');
+  await page.waitForFunction(() => (window.__motion.st.cur.motion.gen || {}).loop);
+  await page.fill('.gSd[data-n="0"]', '1.2');
+  await page.dispatchEvent('.gSd[data-n="0"]', 'change');
+  const kp = await page.evaluate(() => {
+    const M = window.__motion,
+      m = M.st.cur.motion;
+    const P = M.keyPoses(m);
+    const s = M.soma;
+    return {
+      same: JSON.stringify(m.keys[2].p) === JSON.stringify(m.keys[0].p),
+      p0: P[0][0].slice(0, 3),
+      p1: P[1][0].slice(0, 3),
+      p2: P[2][0].slice(0, 3),
+      h: [s.heading(P[0]), s.heading(P[2])],
+    };
+  });
+  const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  check(kp.same, '循環：最後一個關鍵影格換成第一個姿勢');
+  check(
+    Math.abs(dist(kp.p0, kp.p1) - 0.6) < 0.02 && Math.abs(dist(kp.p0, kp.p2) - 1.2) < 0.02,
+    `根節點路線：目標姿勢往前 ${dist(kp.p0, kp.p1).toFixed(2)}／${dist(kp.p0, kp.p2).toFixed(2)} m`,
+  );
+  check(Math.abs(kp.h[0] - kp.h[1]) < 1e-3, '步幅沒有轉向時朝向不變');
+  await gen();
+  const g1 = await page.evaluate(() => {
+    const M = window.__motion,
+      r = M.st.cur.result;
+    const f = M.finalOf(r);
+    const ks = f.clip.keys;
+    return {
+      loop: r.loop && f.clip.loop,
+      seam: JSON.stringify(ks[0].p) === JSON.stringify(ks[ks.length - 1].p),
+      root: r.root.length === r.frames.length,
+      fwd: r.root[r.root.length - 1][0],
+      side: r.root[r.root.length - 1][1],
+      path: (f.clip.rootPath || []).length,
+    };
+  });
+  check(g1.loop && g1.seam, '循環的結果：頭尾同一個姿勢、片段標成循環');
+  check(
+    g1.root && Math.abs(g1.fwd - 1.2) < 0.15 && Math.abs(g1.side) < 0.15,
+    `生成的根節點軌跡：最後往前 ${g1.fwd.toFixed(2)} m、往右 ${g1.side.toFixed(2)} m`,
+  );
+  check(
+    g1.path === (await page.evaluate(() => window.__motion.st.cur.result.frames.length)),
+    '片段帶根節點的路線',
+  );
+  // 位移的預覽
+  await page.evaluate(() => (window.__motion.st.ph = 0.9));
+  await page.check('#vRoot');
+  await wait(300);
+  const moved = await page.evaluate(() => window.__motion.rig.root.position.length());
+  check(moved > 1, `預覽顯示位移：角色移動 ${moved.toFixed(2)}`);
+  await page.screenshot({ path: path.join(SHOTS, 'flow-loop.png') });
+  await page.uncheck('#vRoot');
+  // 腳底鎖定：著地的期間腳不滑（假推論與 WSL 都有著地預測）
+  // 假推論的著地全是 1：換成走路的樣子（前半段右腳著地、後半段左腳）
+  if (!REAL)
+    await page.evaluate(() => {
+      const r = window.__motion.st.cur.result,
+        n = r.frames.length;
+      r.contacts = r.frames.map((_, i) => (i < n / 2 ? [0, 0, 1, 1] : [1, 1, 0, 0]));
+    });
+  await page.check('#gFoot');
+  await wait(200);
+  const fl = await page.evaluate(() => {
+    const M = window.__motion,
+      f = M.finalOf(M.st.cur.result);
+    return f.slide;
+  });
+  check(
+    fl && fl[1] <= fl[0] * 0.7 + 0.05,
+    `腳底鎖定：著地的腳滑動 ${fl && fl[0].toFixed(2)} → ${fl && fl[1].toFixed(2)}`,
+  );
+  check(/著地的腳滑動/.test(await page.textContent('#overStat')), '修整的統計顯示滑動距離');
+  await page.click('#btnSave');
+  // 轉場：walkLoop 的結尾 → vaultTest 的開頭
+  await mk('walkToVault', '走 → 翻越（測試）', '@trans', async () => {
+    await page.selectOption('#nmA', 'walkLoop');
+    await page.selectOption('#nmB', 'vaultTest');
+  });
+  const tr = await page.evaluate(() => window.__motion.st.cur.motion);
+  check(tr.trans && tr.trans.a === 'walkLoop' && tr.keys.length === 2, '建立轉場（A 的結尾 → B 的開頭）');
+  await gen();
+  const tg = await page.evaluate(() => {
+    const M = window.__motion,
+      r = M.st.cur.result;
+    return { n: r.frames.length, f0: r.frames[0][0].slice(0, 3) };
+  });
+  const aEnd = await page.evaluate(async () => {
+    const r = await window.__motion.api(`/api/motion/motion?p=mech_cordon&id=walkLoop`);
+    const R = r.result.versions[r.result.pick || 0];
+    return R.frames[R.frames.length - 1][0].slice(0, 3);
+  });
+  check(tg.n > 4 && dist(tg.f0, aEnd) < 0.01, `轉場從 A 的最後一格接下去（${tg.n} 格）`);
+  // 動作串：walkLoop → vaultTest
+  await mk('chainTest', '動作串（測試）', '@chain', async () => {
+    await page.fill('#nmChain', 'walkLoop, vaultTest');
+    await page.fill('#nmGap', '0.4');
+  });
+  const ch = await page.evaluate(() => window.__motion.st.cur.motion);
+  check(
+    ch.chain && ch.chain.length === 2 && ch.chain[1].t0 > ch.chain[0].t1 && ch.T > 1.6 + 0.3,
+    `動作串：${ch.chain && ch.chain.length} 段、${ch.keys.length} 個關鍵影格、${ch.T} 秒`,
+  );
+  await gen();
+  const sp = await page.evaluate(() => {
+    const M = window.__motion,
+      c = M.st.cur;
+    const parts = M.splitClip(M.finalOf(c.result).clip, c.motion.chain);
+    return parts.map((x) => ({
+      n: x.clip.keys.length,
+      t0: x.clip.keys[0].t,
+      t1: x.clip.keys[x.clip.keys.length - 1].t,
+      T: x.clip.T,
+    }));
+  });
+  check(
+    sp.length === 2 && sp.every((x) => x.n >= 2 && x.t0 === 0 && x.t1 === 1 && x.T > 0.3),
+    `分段：${sp.map((x) => `${x.n} 格 ${x.T.toFixed(2)} 秒`).join('／')}`,
+  );
+  // 分段輸出到遊戲的片段
+  await page.evaluate(() => {
+    const g = window.__motion.st.cur.motion.gen;
+    g.outKey = 'mbChainTest';
+  });
+  await page.waitForSelector('#btnOutSplit', { timeout: 5000 }).catch(() => {});
+  if (await page.$('#btnOutSplit')) {
+    await page.click('#btnOutSplit');
+    await wait(1500);
+  }
+  const game = fs.readFileSync(SRV.GAME, 'utf8');
+  if (!/mbChainTest_2/.test(game)) console.log('    toast：' + (await page.textContent('#toast')));
+  const MBc = new Function('return ' + game.match(/export const MB_CLIPS = (\{[\s\S]*\});/)[1])();
+  check(
+    MBc.mbChainTest_1 &&
+      MBc.mbChainTest_2 &&
+      MBc.mbChainTest_1.next === 'mbChainTest_2' &&
+      !MBc.mbChainTest_2.next,
+    '分段輸出：每段一個遊戲片段，第一段的 next 指到第二段',
+  );
+  check(/rootPath/.test(game), '遊戲片段帶根節點的路線');
+  await page.screenshot({ path: path.join(SHOTS, 'flow-chain.png') });
+  check(!errs.length, '連續動作：沒有頁面錯誤' + (errs.length ? '：' + errs.slice(0, 3).join(' / ') : ''));
+  await page.close();
+}
+
 (async () => {
   const t0 = Date.now();
   SRV = await startServer();
@@ -793,6 +1025,7 @@ async function testHuman(browser) {
     await testApi();
     await testUi(browser);
     await testHuman(browser);
+    await testFlow(browser);
   } catch (e) {
     check(false, '例外：' + e.message);
     console.log(SRV.log().slice(-2000));

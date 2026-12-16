@@ -7,6 +7,7 @@ import { finalClip } from './post.js';
 import { PoseEditor } from './pose-edit.js';
 import { HumanRig, detectBones, detectByName, SLOTS, OPTIONAL } from './humanoid.js';
 import { exportGlb, exportBvh, exportJson, download } from './export.js';
+import { rootTrack, rootAt, rootToWorld, footLock } from './foot.js';
 
 // 內建的姿勢（姿勢庫裡永遠有的；專案自己存的在伺服器 poses.json）
 const MECH_POSES = {
@@ -242,12 +243,46 @@ const finCache = new WeakMap();
 function finalOf(res) {
   const m = st.cur.motion,
     g = m.gen || {};
-  const key = JSON.stringify([sk.kind, g.mask || {}, g.clamp !== false, m.edit || 0]);
+  const key = JSON.stringify([sk.kind, g.mask || {}, g.clamp !== false, m.edit || 0, !!g.loop, !!g.footLock]);
   const c = finCache.get(res);
   if (c && c.key === key) return c.v;
-  const v = finalClip(sk, res.clip, clipOf(m), { mask: g.mask, clamp: g.clamp !== false });
+  const v = bare(() => {
+    const v = finalClip(sk, res.clip, clipOf(m), { mask: g.mask, clamp: g.clamp !== false });
+    // 腳底鎖定：著地的期間腳不滑
+    if (g.footLock && res.contacts) {
+      const fl = footLock(rig, sk, v.clip, res.contacts, res.root, res.k || 1);
+      v.clip = fl.clip;
+      v.slide = [fl.slide0, fl.slide1];
+    }
+    // 循環：最後一格＝第一格（接回去沒有跳動）
+    if (res.loop) {
+      const ks = v.clip.keys;
+      ks[ks.length - 1] = { ...ks[ks.length - 1], p: JSON.parse(JSON.stringify(ks[0].p)) };
+      v.clip.loop = true;
+    }
+    if (res.root) v.clip.rootPath = res.root.map((r, i) => [v.clip.keys[i] ? v.clip.keys[i].t : 1, ...r]);
+    return v;
+  });
   finCache.set(res, { key, v });
   return v;
+}
+// 量測、擬合、修整時角色要在原點（預覽顯示位移時會搬動 root）
+function bare(fn) {
+  const ps = [rig, rig2].filter(Boolean).map((r) => [r, r.root.position.clone(), r.root.rotation.y]);
+  for (const [r] of ps) {
+    r.root.position.set(0, 0, 0);
+    r.root.rotation.y = 0;
+    r.root.updateMatrixWorld(true);
+  }
+  try {
+    return fn();
+  } finally {
+    for (const [r, p, y] of ps) {
+      r.root.position.copy(p);
+      r.root.rotation.y = y;
+      r.root.updateMatrixWorld(true);
+    }
+  }
 }
 // 弧度的姿勢 → 片段的度數（只取有寫的關節）
 function toDeg(P) {
@@ -259,11 +294,27 @@ function toDeg(P) {
 }
 
 // ───────── 生成 ─────────
+// 關鍵影格 → 人體姿勢（執行時的座標）；k.root＝[前, 右, 轉向（度）] 的根節點路線（人體尺度的公尺）
+// 循環：最後一個關鍵影格的目標＝第一個姿勢＋步幅（m.gen.stride）
 function keyPoses(m) {
   const clip = clipOf(m);
-  return m.keys.map((k) => {
-    rig.apply(sk.pose(clip, k.t));
-    return soma.solve(rig.measure());
+  const g = m.gen || {};
+  return bare(() => {
+    const base = m.keys.map((k) => {
+      rig.apply(sk.pose(clip, k.t));
+      return soma.solve(rig.measure());
+    });
+    const at = (pose, r) => soma.withRoot(pose, r[0] || 0, r[1] || 0, ((r[2] || 0) * Math.PI) / 180);
+    const out = base.map((p, i) => at(p, m.keys[i].root || []));
+    if (g.loop && out.length >= 2) {
+      const r0 = m.keys[0].root || [],
+        sd = g.stride || [];
+      out[out.length - 1] = at(
+        base[0],
+        [0, 1, 2].map((n) => (r0[n] || 0) + (sd[n] || 0)),
+      );
+    }
+    return out;
   });
 }
 // 版本的做法：time＝照關鍵影格的時間（或照設定）、long＝每段多 2 個 token、auto＝模型自己選
@@ -313,27 +364,43 @@ async function genOne(m, poses, vk) {
       const sec = (k.t - m.keys[i].t) * m.T * (g.ts || 1);
       return [Math.max(6, Math.min(16, Math.round((sec * soma.hz) / soma.P4) + add))];
     });
+    // 轉場：從 A 的最後 4 格接下去，目標放到 A 結束的位置與朝向
+    let ctx = null,
+      targets = poses.slice(1);
+    if (m.trans && m.trans.a) {
+      const A = await loadResult(m.trans.a);
+      if (!A) throw new Error(`轉場的來源「${m.trans.a}」還沒有生成`);
+      ctx = A.frames.slice(-soma.P4);
+      const end = ctx[ctx.length - 1];
+      const dh = soma.heading(end) - soma.heading(soma.refPose());
+      targets = targets.map((t) => soma.place(t, end[0][0], end[0][1], dh));
+    }
     const r = await api(`/api/motion/gen?p=${st.proj}`, {
       body: {
-        start: poses[0],
-        targets: poses.slice(1),
+        start: ctx ? undefined : poses[0],
+        ctx: ctx || undefined,
+        targets,
         tok: vk !== 'auto' && g.tok && g.tok.length ? g.tok : null,
         tokSeg,
         correct: g.correct !== false,
       },
     });
     const pos = r.frames.map((f) => soma.world(f));
-    const fit = rig.fit(pos, soma.refPos(), {
-      names: soma.names,
-      hz: soma.hz,
-      keysT: m.keys.map((k) => k.t),
-      seg: r.seg,
-      T: m.T,
-      ts: g.ts || 1,
-      warp: g.warp !== false,
-      name: m.name,
-    });
+    const fit = bare(() =>
+      rig.fit(pos, soma.refPos(), {
+        names: soma.names,
+        hz: soma.hz,
+        keysT: m.keys.map((k) => k.t),
+        seg: r.seg,
+        T: m.T,
+        ts: g.ts || 1,
+        warp: g.warp !== false,
+        name: m.name,
+      }),
+    );
     return {
+      root: rootTrack(pos, soma.ix),
+      loop: !!g.loop,
       label: VARIANTS[vk],
       frames: r.frames,
       seg: r.seg,
@@ -346,6 +413,14 @@ async function genOne(m, poses, vk) {
       targets: poses,
     };
   }
+}
+
+// 別的動作的生成結果（轉場用）
+async function loadResult(id) {
+  const r = await api(`/api/motion/motion?p=${st.proj}&id=${encodeURIComponent(id)}`);
+  const R = r.result;
+  if (!R) return null;
+  return R.versions ? R.versions[Math.min(R.pick || 0, R.versions.length - 1)] : R;
 }
 
 // ───────── 存讀 ─────────
@@ -413,14 +488,22 @@ async function newMotion() {
   }
   const opt = (k, c) =>
     `<option value="${esc(k)}">${esc(k)}${c && c.name ? '　' + esc(c.name) : ''}</option>`;
+  const mine = st.items
+    .map((x) => `<option value="${esc(x.id)}">${esc(x.id)}　${esc(x.name)}</option>`)
+    .join('');
   modal(
     `<h3>新的動作</h3><div class="kv">
       <span>代號</span><input id="nmId" placeholder="英數字，例如 getUp" />
       <span>名稱</span><input id="nmName" placeholder="例如 受身後爬起" />
-      <span>來源</span><select id="nmSrc"><option value="">空白（站立→站立）</option>${groups
-        .map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`)
-        .join('')}</select>
-      <span>片段</span><select id="nmClip"></select>
+      <span>來源</span><select id="nmSrc"><option value="">空白（站立→站立）</option>${
+        st.items.length
+          ? '<option value="@trans">轉場：A 的結尾 → B 的開頭</option><option value="@chain">動作串：幾個動作依序接起來</option>'
+          : ''
+      }${groups.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('')}</select>
+      <span data-f="clip">片段</span><select id="nmClip" data-f="clip"></select>
+      <span data-f="trans" hidden>A → B</span><span class="sl" data-f="trans" hidden><select id="nmA">${mine}</select><select id="nmB">${mine}</select></span>
+      <span data-f="chain" hidden>依序</span><input id="nmChain" data-f="chain" hidden placeholder="代號用逗號隔開，例如 idle,run,stop" />
+      <span data-f="chain" hidden>接縫（秒）</span><input id="nmGap" data-f="chain" hidden type="number" step="0.05" value="0.4" />
     </div><p class="dim">來源的關鍵影格會複製過來（之後改的是這個動作自己的，不影響遊戲）。</p>`,
     async (m) => {
       const id = $('#nmId', m).value.trim();
@@ -431,7 +514,53 @@ async function newMotion() {
       let mo = { id, name: $('#nmName', m).value.trim() || id, T: 1.2, keys: [] };
       const grp = groups.find((x) => x[0] === gk);
       const c = grp && grp[2][ck];
-      if (c) {
+      const getM = async (x) =>
+        (await api(`/api/motion/motion?p=${st.proj}&id=${encodeURIComponent(x)}`)).motion;
+      if (gk === '@trans') {
+        // 轉場：第一格＝A 生成結果的最後一格（顯示用；生成時從 A 的最後 4 格接下去），第二格＝B 的第一個關鍵影格
+        const a = $('#nmA', m).value,
+          b = $('#nmB', m).value;
+        const A = await loadResult(a);
+        if (!A) throw new Error(`「${a}」還沒有生成，轉場要從它的生成結果接下去`);
+        const B = await getM(b);
+        const ak = A.clip.keys[A.clip.keys.length - 1];
+        mo.T = 0.8;
+        mo.keys = [
+          { t: 0, e: 'io', p: JSON.parse(JSON.stringify(ak.p)) },
+          { t: 1, e: 'io', p: JSON.parse(JSON.stringify(B.keys[0].p)) },
+        ];
+        mo.trans = { a, b };
+        mo.from = `trans:${a}>${b}`;
+      } else if (gk === '@chain') {
+        // 動作串：成員的關鍵影格依序排上去，成員之間留接縫（模型補過渡）
+        const ids = $('#nmChain', m)
+          .value.split(/[,\s]+/)
+          .filter(Boolean);
+        if (ids.length < 2) throw new Error('動作串至少要兩個動作');
+        const gap = Math.max(0.1, +$('#nmGap', m).value || 0.4);
+        const ms = [];
+        for (const x of ids) {
+          if (!st.items.some((y) => y.id === x)) throw new Error(`沒有這個動作：${x}`);
+          ms.push(await getM(x));
+        }
+        const total = ms.reduce((a, x) => a + x.T, 0) + gap * (ms.length - 1);
+        let o = 0;
+        mo.keys = [];
+        mo.chain = [];
+        for (const x of ms) {
+          mo.chain.push({ id: x.id, name: x.name, t0: o / total, t1: (o + x.T) / total });
+          for (const k of x.keys)
+            mo.keys.push({
+              t: +((o + k.t * x.T) / total).toFixed(4),
+              e: k.e || 'io',
+              p: JSON.parse(JSON.stringify(k.p)),
+              root: k.root,
+            });
+          o += x.T + gap;
+        }
+        mo.T = +total.toFixed(3);
+        mo.from = 'chain:' + ids.join(',');
+      } else if (c) {
         mo.T = c.T || 1;
         mo.keys = c.keys.map((k) => ({ t: k.t, e: k.e || 'io', p: JSON.parse(JSON.stringify(k.p)) }));
         mo.from = `${gk}:${ck}`;
@@ -461,6 +590,8 @@ async function newMotion() {
           .join('')
       : '';
     $('#nmClip').disabled = !grp;
+    for (const el of $('#modal').querySelectorAll('[data-f]'))
+      el.hidden = el.dataset.f === 'clip' ? gk === '@trans' || gk === '@chain' : el.dataset.f !== gk.slice(1);
   };
   $('#nmSrc').onchange = fill;
   fill();
@@ -513,6 +644,7 @@ function renderMain() {
         <label><input type="checkbox" id="vMech" checked /> ${sk.kind === 'human' ? '角色' : '機甲'}</label>
         <label><input type="checkbox" id="vSkel" checked /> 人體骨架</label>
         <label><input type="checkbox" id="vGhost" /> 目標姿勢</label>
+        <label title="生成的根節點路線（模型自己走的位移）"><input type="checkbox" id="vRoot" /> 位移</label>
         ${sk.kind === 'mech' ? '<label><input type="checkbox" id="vWpn" /> 武器</label>' : ''}
         <label><select id="vPlace"><option value="side">並排</option><option value="over">重疊</option></select></label>
       </div><div class="vInfo" id="vInfo"></div></div>
@@ -718,6 +850,8 @@ function renderSide() {
     <span>時間對齊</span><label class="ck"><input type="checkbox" id="gWarp"${g.warp !== false ? ' checked' : ''} /> 每段壓回關鍵影格的時間</label>
     <span>放慢</span><input id="gTs" type="number" step="0.05" min="0.3" max="4" value="${g.ts || 1}" />
     <span>結尾對準</span><label class="ck"><input type="checkbox" id="gCorr"${g.correct !== false ? ' checked' : ''} /> 每段結尾修正到目標姿勢</label>
+    <span>循環</span><label class="ck"><input type="checkbox" id="gLoop"${g.loop ? ' checked' : ''} /> 最後一個關鍵影格接回第一個姿勢</label>
+    ${g.loop ? `<span>步幅</span><span class="sl">${[0, 1, 2].map((n) => `<input type="number" class="gSd" data-n="${n}" step="${n === 2 ? 5 : 0.05}" value="${(g.stride || [])[n] || 0}" title="${['往前（公尺）', '往右（公尺）', '轉向（度，＋左轉）'][n]}" />`).join('')}</span>` : ''}
   </div>
   <div class="row" style="margin-top:8px"><button id="btnGen" class="btn primary" style="flex:1"${st.busy ? ' disabled' : ''}>${st.busy ? '生成中…' : '生成'}</button><button id="btnGen3" class="btn" title="同樣的關鍵影格用三種長度各生成一次，並排挑一個"${st.busy ? ' disabled' : ''}>三個版本</button></div>
   <div class="stat" id="genStat">${
@@ -756,10 +890,17 @@ function renderSide() {
         .join('')}</select>`;
     })
     .join('')}
-    <span>上下限</span><label class="ck"><input type="checkbox" id="gClamp"${g.clamp !== false ? ' checked' : ''} /> 超出關節上下限的夾回</label></div>
+    <span>上下限</span><label class="ck"><input type="checkbox" id="gClamp"${g.clamp !== false ? ' checked' : ''} /> 超出關節上下限的夾回</label>
+    <span>腳底</span><label class="ck"><input type="checkbox" id="gFoot"${g.footLock ? ' checked' : ''} /> 著地時鎖住（模型預測的著地，去掉滑步）</label></div>
     <div class="stat" id="overStat"></div></div>
   <div class="panel"><h3>關鍵影格 ${st.sel + 1}／${m.keys.length}</h3>
     <div class="kv"><span>時間</span><span>${(k.t * m.T).toFixed(2)} 秒（${k.t.toFixed(3)}）</span>
+    <span>根節點</span><span class="sl">${[0, 1, 2]
+      .map(
+        (n) =>
+          `<input type="number" class="kR" data-n="${n}" step="${n === 2 ? 5 : 0.1}" value="${(k.root || [])[n] || 0}" title="${['往前（公尺，人體尺度）', '往右（公尺）', '轉向（度，＋左轉）'][n]}" />`,
+      )
+      .join('')}</span>
     <span>緩動</span><select id="kE">${MR.EASES.map(
       ([e, n]) => `<option value="${e}"${(k.e || 'io') === e ? ' selected' : ''}>${esc(n)}</option>`,
     ).join('')}</select></div>
@@ -781,10 +922,13 @@ function renderSide() {
   </div>
   <div class="row" style="margin-top:8px">
     ${st.proj === 'mech_cordon' ? '<button id="btnOutGame" class="btn primary">輸出到遊戲</button>' : ''}
-    <button id="btnOutJson" class="btn">下載片段 JSON</button></div>
+    <button id="btnOutJson" class="btn">下載片段 JSON</button>
+    ${m.chain ? '<button id="btnOutSplit" class="btn">分段輸出</button>' : ''}</div>
+  ${m.chain ? `<p class="dim">動作串：${m.chain.map((c) => esc(c.name)).join(' → ')}；分段輸出＝每一段一個片段（鍵名加 _1、_2…），連同轉場表。</p>` : ''}
   ${
     sk.kind === 'human'
       ? `<div class="kv" style="margin-top:8px"><span>格率</span><select id="oFps">${[24, 30, 60].map((n) => `<option${(g.fps || 30) === n ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
+  <div class="kv"><span>位移</span><select id="oRoot"><option value="place">原地（遊戲自己移動角色）</option><option value="move"${g.rootOut === 'move' ? ' selected' : ''}>帶位移（根節點的路線）</option></select></div>
   <div class="row"><button id="btnOutGlb" class="btn primary">GLB（含動畫）</button><button id="btnOutBvh" class="btn">BVH</button><button id="btnOutAnim" class="btn">動畫 JSON</button></div>
   <p class="dim">GLB＝角色模型＋這段動畫（Unity、Godot、Blender、three.js 直接讀）；BVH 的單位是公分；動畫 JSON＝每格每根骨頭的局部旋轉（四元數）與骨盆位置。</p>`
       : '<p class="dim">輸出到遊戲＝寫進 src/render/mb-clips.js（MB_CLIPS），之後 npm run build。遊戲裡用到它的地方另外接。</p>'
@@ -808,6 +952,26 @@ function renderSide() {
   $('#gWarp').onchange = () => ((g.warp = $('#gWarp').checked), edited());
   $('#gByTime').onchange = () => ((g.byTime = $('#gByTime').checked), edited());
   $('#gCorr').onchange = () => ((g.correct = $('#gCorr').checked), edited());
+  $('#gLoop').onchange = () => {
+    g.loop = $('#gLoop').checked;
+    // 循環時最後一個關鍵影格的姿勢＝第一個（目標是第一個姿勢＋步幅）
+    if (g.loop) m.keys[m.keys.length - 1].p = JSON.parse(JSON.stringify(m.keys[0].p));
+    edited();
+    renderAll();
+  };
+  for (const el of side.querySelectorAll('.gSd'))
+    el.onchange = () => {
+      g.stride = g.stride || [0, 0, 0];
+      g.stride[+el.dataset.n] = +el.value || 0;
+      edited();
+    };
+  for (const el of side.querySelectorAll('.kR'))
+    el.onchange = () => {
+      k.root = k.root || [0, 0, 0];
+      k.root[+el.dataset.n] = +el.value || 0;
+      if (!k.root.some((x) => x)) delete k.root;
+      edited();
+    };
   $('#btnGen').onclick = () => generate(['time']);
   $('#btnGen3').onclick = () => generate(['time', 'long', 'auto']);
   for (const el of side.querySelectorAll('input[name="ver"]'))
@@ -838,6 +1002,11 @@ function renderSide() {
       st.dirty = true;
       renderOver();
     };
+  $('#gFoot').onchange = () => {
+    g.footLock = $('#gFoot').checked;
+    st.dirty = true;
+    renderOver();
+  };
   $('#gClamp').onchange = () => {
     g.clamp = $('#gClamp').checked;
     st.dirty = true;
@@ -906,12 +1075,42 @@ function renderSide() {
         toast(e.message, true);
       }
     };
+  if ($('#btnOutSplit'))
+    $('#btnOutSplit').onclick = async () => {
+      try {
+        const key = (g.outKey || m.id).trim();
+        const parts = splitClip(outClip(), m.chain);
+        if (sk.kind === 'human') {
+          const data = await exportGlb(rig, sk, parts[0].clip, g.fps || 30, {
+            clips: parts.map((x) => x.clip),
+          });
+          return download(data, `${key}.glb`);
+        }
+        if (!/^[A-Za-z][A-Za-z0-9_]{0,38}$/.test(key)) throw new Error('鍵名要英文字母開頭、只有英數字與 _');
+        const clips = {};
+        parts.forEach((x, i) => {
+          clips[`${key}_${i + 1}`] = { ...x.clip, next: i + 1 < parts.length ? `${key}_${i + 2}` : null };
+        });
+        const res = await api(`/api/motion/export-game?p=${st.proj}`, {
+          body: { clips, step: g.step || 2, speed: g.speed || 1 },
+        });
+        toast(`已寫進 ${res.file}：${res.keys.join(' → ')}`);
+      } catch (e) {
+        toast(e.message, true);
+      }
+    };
   if ($('#oFps')) $('#oFps').onchange = () => ((g.fps = +$('#oFps').value), (st.dirty = true));
+  if ($('#oRoot')) $('#oRoot').onchange = () => ((g.rootOut = $('#oRoot').value), (st.dirty = true));
   const outAnim = async (fn, ext) => {
     try {
       const clip = outClip();
       clip.T /= g.speed || 1;
-      const data = await fn(rig, sk, clip, g.fps || 30);
+      const data = await fn(rig, sk, clip, g.fps || 30, {
+        move: g.rootOut === 'move',
+        root: r.root,
+        k: r.k || 1,
+        keys: finalOf(r).clip.keys,
+      });
       download(data, `${(g.outKey || m.id).trim() || m.id}.${ext}`);
     } catch (e) {
       toast(e.message, true);
@@ -933,6 +1132,20 @@ function renderSide() {
     }
   };
 }
+// 動作串的分段：片段 → [{ name, clip }]（每段的關鍵影格重新換算成 0～1，頭尾補上邊界的姿勢）
+function splitClip(clip, chain) {
+  return chain.map((c) => {
+    const t0 = c.t0,
+      t1 = c.t1,
+      span = Math.max(1e-6, t1 - t0);
+    const at = (t) => toDeg(sk.pose(clip, t));
+    const keys = [{ t: 0, e: 'lin', p: at(t0) }];
+    for (const k of clip.keys)
+      if (k.t > t0 + 1e-6 && k.t < t1 - 1e-6) keys.push({ ...k, t: (k.t - t0) / span });
+    keys.push({ t: 1, e: 'lin', p: at(t1) });
+    return { name: c.name, clip: { ...clip, name: c.name, T: clip.T * span, keys, rootPath: undefined } };
+  });
+}
 // 修整的統計：超出上下限的格數
 function renderOver() {
   const el = $('#overStat'),
@@ -940,9 +1153,11 @@ function renderOver() {
   if (!el) return;
   if (!r || st.stale) return (el.textContent = '');
   const f = finalOf(r);
-  el.innerHTML = f.over
-    ? `<span class="stale">${f.over} 格有關節超出上下限${(st.cur.motion.gen || {}).clamp !== false ? '（已夾回）' : ''}</span>`
-    : '關節都在上下限裡';
+  el.innerHTML =
+    (f.over
+      ? `<span class="stale">${f.over} 格有關節超出上下限${(st.cur.motion.gen || {}).clamp !== false ? '（已夾回）' : ''}</span>`
+      : '關節都在上下限裡') +
+    (f.slide ? `\n著地的腳滑動：${f.slide[0].toFixed(2)} → ${f.slide[1].toFixed(2)}（角色的公尺）` : '');
 }
 // 擺姿勢的面板（選中的關鍵影格）
 function renderPosePanel() {
@@ -1010,6 +1225,15 @@ function frame(now) {
   if (cv) {
     rig2.apply(sk.pose(finalOf(cv).clip, st.ph));
     rig2.root.position.copy(rig.ax.mR).multiplyScalar(11);
+  }
+  // 位移：生成的根節點路線（只在預覽；片段本身是原地的）
+  if ($('#vRoot') && $('#vRoot').checked && r && r.root && st.mode === 'gen') {
+    const w = rootToWorld(rig, rootAt(r.root, r.clip.keys, st.ph), r.k || 1);
+    rig.root.position.copy(w.p);
+    rig.root.rotation.y = w.yaw;
+  } else {
+    rig.root.position.set(0, 0, 0);
+    rig.root.rotation.y = 0;
   }
   if (pe) pe.tick();
   // 人體骨架：生成的那一格（依片段的關鍵影格時間找最近的一格）
@@ -1317,6 +1541,8 @@ async function main() {
       return rig2;
     },
     finalOf,
+    keyPoses,
+    splitClip,
     st,
     api,
     generate,
