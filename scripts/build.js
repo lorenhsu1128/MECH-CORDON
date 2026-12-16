@@ -513,6 +513,44 @@ async function writeGaze() {
   );
 }
 
+// 動作工坊（docs/motion-workshop-design.md）的機甲骨架：src/motion/rig-entry.js → dist/lib/motion-rig.js（全域 MotionRig）。
+// 工坊的網頁在 tools/motion/web/（伺服器的 /motion/），不內嵌進遊戲
+async function writeMotionRig() {
+  const r = await esbuild.build({
+    entryPoints: [path.join(SRC, 'motion', 'rig-entry.js')],
+    bundle: true,
+    format: 'iife',
+    target: 'es2020',
+    charset: 'utf8',
+    minify: !dev,
+    write: false,
+    logLevel: 'warning',
+    loader: { '.glb': 'binary', '.mp3': 'empty', '.woff2': 'empty' },
+    // 工坊只用程式模型：內嵌的 GLB（virtual:models／player-mech）換成空的，關節設定照舊
+    plugins: [
+      {
+        name: 'no-glb',
+        setup(b) {
+          b.onResolve({ filter: /^virtual:(models|player-mech)$/ }, (a) => ({
+            path: a.path,
+            namespace: 'noglb',
+          }));
+          b.onLoad({ filter: /.*/, namespace: 'noglb' }, (a) => ({
+            contents:
+              a.path === 'virtual:player-mech'
+                ? 'export default { joints: {}, models: {} };'
+                : 'export default {};',
+            loader: 'js',
+          }));
+        },
+      },
+      modelsPlugin,
+    ],
+  });
+  fs.mkdirSync(LIB, { recursive: true });
+  fs.writeFileSync(path.join(LIB, 'motion-rig.js'), r.outputFiles[0].text);
+}
+
 // 子專案（納入本版本庫的純靜態網站，不需建置）原樣複製到 dist/ 底下，伺服器在 /<資料夾>/ 提供：
 // 文字動畫 APNG 產生器 mech_cordon_apng_gen/ → dist/apng/；貼圖繪製 mech_cordon_paint/ → dist/paint/。
 const SUBPROJECTS = [
@@ -580,6 +618,7 @@ async function main() {
   writeSounds();
   await writeGaze();
   copySubprojects();
+  await writeMotionRig();
   writePortraits();
   writeCineArt();
   copyServerDefault();

@@ -1,0 +1,50 @@
+# 動作工坊（Motion Workshop）
+
+擺關鍵姿勢 → NVIDIA MotionBricks 補出中間的連續動作 → 擬合到角色骨架 → 預覽 → 輸出。
+設計與分期：`docs/motion-workshop-design.md`；MotionBricks 本身的安裝與實驗紀錄：`tools/motionbricks/README.md`。
+
+## 開啟
+
+- 開發模式的伺服器（從專案執行 `npm start`／`node server.js`，Windows）：`http://localhost/motion/`，或標題「工具與其他」的「動作工坊」。
+- 推論在 WSL（Ubuntu-22.04 的 `~/motionbricks`，uv 的環境）：第一次生成時伺服器啟動常駐的 `wsl/worker.py`（約數秒到 1 分鐘），之後一段幾十毫秒；閒置 10 分鐘自動結束。**不動 Windows 的 ComfyUI、不改 conda 環境。**
+
+## 檔案
+
+| 檔案                                     | 內容                                                                                                          |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `web/index.html`、`app.js`、`motion.css` | 網頁（伺服器的 `/motion/`）                                                                                   |
+| `web/soma.js`                            | SOMA 人體骨架：正向運算、從骨頭方向解姿勢（和 `tools/motionbricks/fromkeys.py` 的 Solver 相同，差 1e-5 以內） |
+| `web/mech.js`                            | MECH CORDON 的機甲骨架：套姿勢、量骨頭方向、逐格擬合（從 `scripts/mb-keys.js`、`mb-retarget.js` 搬過來）      |
+| `soma-ref.json`                          | SOMA 的參考資料（`wsl/dump_soma.py` 匯出）                                                                    |
+| `wsl/worker.py`                          | WSL 的常駐推論程序（stdin／stdout 一行一個 JSON）                                                             |
+| `fake-worker.js`                         | 測試用的假推論（`MECH_CORDON_MECHSHEET_FAKE=1`）                                                              |
+| `projects/mech_cordon/`                  | 內建專案的動作（關鍵影格與設定，進 git）                                                                      |
+| `../../server-motion.js`                 | 伺服器端（`/api/motion/…`）                                                                                   |
+| `../../src/motion/rig-entry.js`          | 機甲骨架與片段的打包 → `dist/lib/motion-rig.js`（全域 `MotionRig`）                                           |
+
+其他專案與生成的結果在 gitignore 的 `motion-data/`（環境變數 `MECH_CORDON_MOTION_DIR`）。
+
+## 流程（第 1 期）
+
+1. **新的動作**：來源＝遊戲的片段（情境動作、近戰、MotionBricks 片段）、`scripts/mb-src/` 的手寫檔，或空白。
+2. **關鍵影格**：時間軸上拖動（頭尾固定）、加入（目前畫面上的姿勢）、刪除、左右鏡像；右邊可以直接改姿勢的數值。
+3. **生成**：每個關鍵影格套到機甲 → 量骨頭方向 → 解成 SOMA 姿勢 → WSL 依序補中間 → 每格擬合回機甲的關節角度。
+   - 每段長度：預設照關鍵影格的時間換算 token（6～16 個，每個 4 格）；時間軸上點一段可以指定。
+   - 時間對齊：每段補出來的格數壓回關鍵影格的時間。
+4. **預覽**：機甲、生成的人體骨架、目標姿勢（關鍵影格解出來的人體）；並排或重疊；關鍵影格的內插 ↔ 生成的結果。
+5. **輸出**：MECH CORDON 專案＝寫進 `src/render/mb-clips.js`（`MB_CLIPS`，之後 `npm run build`）；也可以下載片段的 JSON。
+
+## 第 2 期
+
+- **擺姿勢**：「擺姿勢」鍵 → 點機甲的零件選關節、拖旋轉環或右邊的滑桿；黃色（手）／藍色（腳）的球是 IK。
+- **姿勢庫**：內建 5 個＋「存成姿勢…」存進專案（`poses.json`）。
+- **修整**：每個部位用生成的／手寫的／混合（持槍的動作讓手臂用手寫的）；超出關節上下限的夾回。
+- **版本**：「三個版本」一次用三種長度生成，「並排比較」看另一個版本。
+
+## 測試
+
+```bash
+npm run build                      # dist/lib/motion-rig.js
+node scripts/motion-test.js        # 假推論：API 與網頁（約 10 秒）
+node scripts/motion-test.js --real # WSL 真的跑 MotionBricks
+```

@@ -1,0 +1,419 @@
+// 動作工坊（docs/motion-workshop-design.md）的伺服器端：網頁 /motion/（tools/motion/web/）與 /api/motion/…。
+// 只在開發模式＋Windows（和機甲設計圖、模型工坊相同的條件，server-mechsheet.js 的 shared.dev）。
+// - 專案：MECH CORDON 內建的 mech_cordon（動作的關鍵姿勢存在 tools/motion/projects/mech_cordon/，進 git），
+//   其他專案在 gitignore 的 motion-data/<專案>/（環境變數 MECH_CORDON_MOTION_DIR 可改）；生成的結果一律在 motion-data/<專案>/results/。
+// - 推論：WSL 的 ~/motionbricks（uv 的環境）常駐一個 tools/motion/wsl/worker.py，以 stdin／stdout 的 JSON 一行一個工作；
+//   第一次生成時啟動（載入約 1 分鐘），閒置 10 分鐘自動結束（放掉顯示卡記憶體）。MECHSHEET_FAKE＝1 時改用 tools/motion/fake-worker.js。
+// - 輸出到遊戲：mech_cordon 專案的片段寫進 src/render/mb-clips.js（scripts/mb-clips-io.js），之後要 npm run build。
+const fs = require('fs'),
+  path = require('path'),
+  { spawn } = require('child_process');
+
+const ID_RE = /^[a-z0-9_-]{1,48}$/i;
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.png': 'image/png',
+  '.glb': 'model/gltf-binary',
+};
+const BUILTIN = 'mech_cordon';
+const IDLE_MS = 10 * 60 * 1000;
+
+module.exports = function motion({ base, env, readBody, log, mechsheet }) {
+  const S = mechsheet.shared;
+  const DEV = S.dev,
+    FAKE = S.fake;
+  const WEB = path.join(base, 'tools', 'motion', 'web');
+  const REF = path.join(base, 'tools', 'motion', 'soma-ref.json');
+  const WORKER = path.join(base, 'tools', 'motion', 'wsl', 'worker.py');
+  // 測試的伺服器把內建專案與遊戲的片段檔換到暫存資料夾（MECH_CORDON_MOTION_BUILTIN／MOTION_GAMECLIPS）
+  const BUILTIN_DIR = path.resolve(
+    env('MOTION_BUILTIN') || path.join(base, 'tools', 'motion', 'projects', BUILTIN),
+  );
+  const GAME_CLIPS = env('MOTION_GAMECLIPS') ? path.resolve(env('MOTION_GAMECLIPS')) : null;
+  const DATA = path.resolve(env('MOTION_DIR') || path.join(base, 'motion-data'));
+  const MB_SRC = path.join(base, 'scripts', 'mb-src');
+  const DISTRO = env('MECHSHEET_DISTRO') || 'Ubuntu-22.04';
+
+  const json = (resp, o, code = 200) => {
+    resp.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    resp.end(JSON.stringify(o));
+  };
+  const readJson = (f, d = null) => {
+    try {
+      return JSON.parse(fs.readFileSync(f, 'utf8'));
+    } catch (e) {
+      return d;
+    }
+  };
+  const writeJson = (f, o) => {
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    const tmp = f + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(o, null, 1));
+    fs.renameSync(tmp, f);
+  };
+  const body = async (req, max = 64 << 20) => {
+    const b = await readBody(req, max);
+    if (!b) return null;
+    try {
+      return JSON.parse(b.toString('utf8'));
+    } catch (e) {
+      return null;
+    }
+  };
+  const clean = (s, n) =>
+    String(s == null ? '' : s)
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, n);
+
+  // ───────── 專案 ─────────
+  const projDir = (p) => (p === BUILTIN ? BUILTIN_DIR : path.join(DATA, p));
+  const motionsDir = (p) => path.join(projDir(p), 'motions');
+  const resultFile = (p, id) => path.join(DATA, p, 'results', id + '.json');
+  function projMeta(p) {
+    const m = readJson(path.join(projDir(p), 'project.json'));
+    if (m) return m;
+    if (p === BUILTIN) return { id: BUILTIN, name: 'MECH CORDON', rig: { kind: 'mech' }, builtin: true };
+    return null;
+  }
+  function projects() {
+    const out = [projMeta(BUILTIN)];
+    if (fs.existsSync(DATA))
+      for (const d of fs.readdirSync(DATA)) {
+        if (d === BUILTIN || !ID_RE.test(d)) continue;
+        const m = projMeta(d);
+        if (m) out.push(m);
+      }
+    return out;
+  }
+  function motions(p) {
+    const d = motionsDir(p);
+    if (!fs.existsSync(d)) return [];
+    return fs
+      .readdirSync(d)
+      .filter((f) => f.endsWith('.json'))
+      .map((f) => {
+        const m = readJson(path.join(d, f));
+        if (!m) return null;
+        const r = fs.existsSync(resultFile(p, m.id)) ? fs.statSync(resultFile(p, m.id)).mtimeMs : 0;
+        return { id: m.id, name: m.name, keys: (m.keys || []).length, T: m.T, t: m.t || 0, gen: r };
+      })
+      .filter(Boolean)
+      .sort((a, b) => b.t - a.t);
+  }
+  // 手寫的關鍵姿勢檔 scripts/mb-src/*.js（module.exports＝{ 鍵: 片段 }）
+  function mbSources() {
+    const out = {};
+    if (!fs.existsSync(MB_SRC)) return out;
+    for (const f of fs.readdirSync(MB_SRC)) {
+      if (!f.endsWith('.js')) continue;
+      const fp = path.join(MB_SRC, f);
+      try {
+        delete require.cache[require.resolve(fp)];
+        out[f.replace(/\.js$/, '')] = require(fp);
+      } catch (e) {
+        out[f.replace(/\.js$/, '')] = { error: e.message };
+      }
+    }
+    return out;
+  }
+
+  // ───────── 推論程序（常駐） ─────────
+  const W = {
+    proc: null,
+    ready: false,
+    starting: false,
+    err: '',
+    buf: '',
+    waits: new Map(),
+    seq: 1,
+    idle: null,
+    since: 0,
+  };
+  function wStop() {
+    if (!W.proc) return;
+    try {
+      W.proc.stdin.write(JSON.stringify({ op: 'quit' }) + '\n');
+    } catch (e) {}
+    const p = W.proc;
+    setTimeout(() => {
+      try {
+        p.kill();
+      } catch (e) {}
+    }, 3000);
+    W.proc = null;
+    W.ready = false;
+  }
+  function wIdle() {
+    clearTimeout(W.idle);
+    W.idle = setTimeout(() => {
+      log('[motion] 推論程序閒置，結束');
+      wStop();
+    }, IDLE_MS);
+  }
+  function wStart() {
+    if (W.proc) return;
+    W.err = '';
+    W.starting = true;
+    W.ready = false;
+    W.since = Date.now();
+    let cmd, args;
+    if (FAKE) {
+      cmd = process.execPath;
+      args = [path.join(base, 'tools', 'motion', 'fake-worker.js'), REF];
+    } else {
+      cmd = 'wsl.exe';
+      args = [
+        '-d',
+        DISTRO,
+        '--',
+        'bash',
+        '-lc',
+        `cd ~/motionbricks && exec ~/.local/bin/uv run python '${S.toWsl(WORKER)}'`,
+      ];
+    }
+    const p = spawn(cmd, args, { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    W.proc = p;
+    let errTail = '';
+    p.stdout.on('data', (d) => {
+      W.buf += d.toString('utf8');
+      let i;
+      while ((i = W.buf.indexOf('\n')) >= 0) {
+        const line = W.buf.slice(0, i).replace(/\0/g, '').trim();
+        W.buf = W.buf.slice(i + 1);
+        if (!line.startsWith('@@')) continue;
+        let o;
+        try {
+          o = JSON.parse(line.slice(2));
+        } catch (e) {
+          continue;
+        }
+        if (o.ready) {
+          W.ready = true;
+          W.starting = false;
+          log(`[motion] 推論程序就緒（${((Date.now() - W.since) / 1000).toFixed(0)} 秒）`);
+          continue;
+        }
+        const w = W.waits.get(o.id);
+        if (w) {
+          W.waits.delete(o.id);
+          w(o);
+        }
+      }
+    });
+    p.stderr.on('data', (d) => {
+      errTail = (errTail + d.toString('utf8').replace(/\0/g, '')).slice(-3000);
+    });
+    p.on('exit', (code) => {
+      if (W.proc === p) {
+        W.proc = null;
+        W.ready = false;
+        W.starting = false;
+        if (code) W.err = `推論程序結束（${code}）：` + errTail.split('\n').slice(-6).join('\n');
+      }
+      for (const [, w] of W.waits) w({ ok: false, error: W.err || '推論程序結束了' });
+      W.waits.clear();
+    });
+    wIdle();
+  }
+  async function wCall(job, timeout = 180000) {
+    wStart();
+    const t0 = Date.now();
+    while (!W.ready) {
+      if (!W.proc) throw new Error(W.err || '推論程序沒有啟動');
+      if (Date.now() - t0 > timeout) throw new Error('推論程序啟動逾時');
+      await new Promise((r) => setTimeout(r, 200));
+    }
+    wIdle();
+    const id = W.seq++;
+    return new Promise((res, rej) => {
+      const tm = setTimeout(() => {
+        W.waits.delete(id);
+        rej(new Error('生成逾時'));
+      }, 120000);
+      W.waits.set(id, (o) => {
+        clearTimeout(tm);
+        if (o.ok) res(o);
+        else rej(new Error(o.error || '生成失敗'));
+      });
+      W.proc.stdin.write(JSON.stringify({ ...job, id }) + '\n');
+    });
+  }
+
+  // ───────── API ─────────
+  async function api(req, resp, u, q) {
+    const M = req.method;
+    const p = q.get('p') || BUILTIN;
+    if (!ID_RE.test(p)) return json(resp, { error: '專案名稱不對' }, 400);
+    if (u === '/api/motion/state' && M === 'GET') {
+      const st = S.state();
+      return json(resp, {
+        dev: true,
+        fake: FAKE,
+        worker: { up: !!W.proc, ready: W.ready, starting: W.starting, err: W.err },
+        gpuJob: st.job || null,
+        projects: projects(),
+      });
+    }
+    if (u === '/api/motion/soma' && M === 'GET') {
+      const r = readJson(REF);
+      return r
+        ? json(resp, r)
+        : json(resp, { error: '沒有 soma-ref.json（tools/motion/wsl/dump_soma.py）' }, 500);
+    }
+    if (u === '/api/motion/project' && M === 'POST') {
+      const b = await body(req);
+      const id = clean(b && b.id, 48).toLowerCase();
+      if (!ID_RE.test(id) || id === BUILTIN)
+        return json(resp, { error: '專案的代號只能用英數字、- 與 _' }, 400);
+      if (projMeta(id)) return json(resp, { error: '已經有這個專案' }, 409);
+      const m = { id, name: clean(b.name, 60) || id, rig: { kind: 'mech' }, t: Date.now() };
+      writeJson(path.join(DATA, id, 'project.json'), m);
+      return json(resp, m);
+    }
+    if (u === '/api/motion/motions' && M === 'GET') return json(resp, { items: motions(p) });
+    // 姿勢庫：{ 名稱: 姿勢 }（專案的資料夾 poses.json）
+    if (u === '/api/motion/poses') {
+      const f = path.join(projDir(p), 'poses.json');
+      if (M === 'GET') return json(resp, { poses: readJson(f, {}) });
+      if (M === 'PUT') {
+        const b = await body(req, 4 << 20);
+        if (!b || typeof b.poses !== 'object') return json(resp, { error: '內容不對' }, 400);
+        const out = {};
+        for (const n of Object.keys(b.poses).slice(0, 500)) out[clean(n, 40)] = b.poses[n];
+        writeJson(f, out);
+        return json(resp, { ok: true });
+      }
+    }
+    if (u === '/api/motion/sources' && M === 'GET') return json(resp, { mbsrc: mbSources() });
+    if (u === '/api/motion/motion') {
+      const id = q.get('id') || '';
+      if (!ID_RE.test(id)) return json(resp, { error: '動作的代號不對' }, 400);
+      const f = path.join(motionsDir(p), id + '.json');
+      if (M === 'GET') {
+        const m = readJson(f);
+        return m
+          ? json(resp, { motion: m, result: readJson(resultFile(p, id)) })
+          : json(resp, { error: '找不到' }, 404);
+      }
+      if (M === 'PUT') {
+        const b = await body(req);
+        if (!b || !b.motion || !Array.isArray(b.motion.keys)) return json(resp, { error: '內容不對' }, 400);
+        const m = { ...b.motion, id, name: clean(b.motion.name, 80) || id, t: Date.now() };
+        writeJson(f, m);
+        if (b.result) writeJson(resultFile(p, id), b.result);
+        return json(resp, { ok: true, t: m.t });
+      }
+      if (M === 'DELETE') {
+        fs.rmSync(f, { force: true });
+        fs.rmSync(resultFile(p, id), { force: true });
+        return json(resp, { ok: true });
+      }
+    }
+    // 生成：{ start 或 ctx, targets, tok, correct } → { frames, seg, contacts, ms }
+    if (u === '/api/motion/gen' && M === 'POST') {
+      const b = await body(req);
+      if (!b || !Array.isArray(b.targets) || !b.targets.length || !(b.start || b.ctx))
+        return json(resp, { error: '要有起點與至少一個目標姿勢' }, 400);
+      if (b.targets.length > 64) return json(resp, { error: '目標姿勢太多' }, 400);
+      try {
+        const r = await wCall({
+          op: 'gen',
+          start: b.start,
+          ctx: b.ctx,
+          targets: b.targets,
+          tok:
+            Array.isArray(b.tok) && b.tok.length ? b.tok.map((x) => Math.max(6, Math.min(16, x | 0))) : null,
+          tokSeg: Array.isArray(b.tokSeg)
+            ? b.tokSeg.map((t) =>
+                Array.isArray(t) && t.length ? t.map((x) => Math.max(6, Math.min(16, x | 0))) : null,
+              )
+            : null,
+          correct: b.correct !== false,
+        });
+        return json(resp, { frames: r.frames, seg: r.seg, contacts: r.contacts, ms: r.ms });
+      } catch (e) {
+        return json(resp, { error: e.message }, 500);
+      }
+    }
+    if (u === '/api/motion/worker' && M === 'POST') {
+      const b = (await body(req)) || {};
+      if (b.stop) wStop();
+      else wStart();
+      return json(resp, { ok: true });
+    }
+    // 輸出到遊戲（只有 mech_cordon 專案）：{ clips: { 鍵: 片段（工坊的格式） }, step, speed } → src/render/mb-clips.js
+    if (u === '/api/motion/export-game' && M === 'POST') {
+      if (p !== BUILTIN) return json(resp, { error: '只有 MECH CORDON 專案可以輸出到遊戲' }, 400);
+      const b = await body(req);
+      if (!b || !b.clips) return json(resp, { error: '沒有片段' }, 400);
+      const io = require('./scripts/mb-clips-io.js');
+      const all = io.readMbClips(GAME_CLIPS || io.OUT);
+      const done = [];
+      for (const k in b.clips) {
+        if (!/^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(k)) continue;
+        all[k] = io.packClip(b.clips[k], { step: b.step || 2, speed: b.speed || 1 });
+        done.push(k);
+      }
+      const f = await io.writeMbClips(all, GAME_CLIPS || io.OUT);
+      log(`[motion] 輸出到遊戲：${done.join('、')}`);
+      return json(resp, { ok: true, file: path.relative(base, f), keys: done, all: Object.keys(all) });
+    }
+    if (u === '/api/motion/game-clips' && M === 'GET') {
+      const io = require('./scripts/mb-clips-io.js');
+      return json(resp, { clips: io.readMbClips(GAME_CLIPS || io.OUT) });
+    }
+    return json(resp, { error: '不認得的指令' }, 404);
+  }
+
+  function serveWeb(resp, u) {
+    let rel = '';
+    try {
+      rel = decodeURIComponent(u.slice('/motion/'.length));
+    } catch (e) {
+      rel = '\0';
+    }
+    const f = path.resolve(WEB, rel || 'index.html');
+    if (!f.startsWith(WEB + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) {
+      resp.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
+      return resp.end('not found');
+    }
+    resp.writeHead(200, {
+      'Content-Type': MIME[path.extname(f)] || 'application/octet-stream',
+      'Cache-Control': 'no-cache',
+    });
+    fs.createReadStream(f).pipe(resp);
+  }
+
+  process.on('exit', () => wStop());
+  return {
+    stop: wStop,
+    handle(req, resp, u) {
+      if (u === '/motion') {
+        resp.writeHead(301, { Location: '/motion/' });
+        resp.end();
+        return true;
+      }
+      if (u.startsWith('/motion/')) {
+        serveWeb(resp, u);
+        return true;
+      }
+      if (!u.startsWith('/api/motion/')) return false;
+      if (!DEV) {
+        json(resp, { dev: false });
+        return true;
+      }
+      const q = new URL(req.url, 'http://x').searchParams;
+      api(req, resp, u, q).catch((e) => {
+        log('[motion] 錯誤：' + e.message);
+        try {
+          json(resp, { error: e.message }, 500);
+        } catch (e2) {}
+      });
+      return true;
+    },
+  };
+};

@@ -29,3 +29,5 @@ tools/mech-src/*/pieces/_preview.glb
 # 機甲設計圖的設計資料（tools/mechsheet/README.md；各台電腦自己的）
 mechsheet-data/
 forge-data/
+# 動作工坊（server-motion.js）的其他專案與生成結果
+motion-data/

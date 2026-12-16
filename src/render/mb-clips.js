@@ -1,5 +1,5 @@
-// MotionBricks 產生的動作片段（tools/motionbricks、scripts/mb-export.js 自動產生，不要手改）：
-// 格式同 render/flair-clips.js，direct＝不經過彈簧直接套角度。來源的關鍵姿勢在 scripts/mb-src/。
+// MotionBricks 產生的動作片段（動作工坊／scripts/mb-export.js 自動產生，不要手改）：
+// 格式同 render/flair-clips.js，direct＝不經過彈簧直接套角度。來源的關鍵姿勢在動作工坊（tools/motion/）與 scripts/mb-src/。
 export const MB_CLIPS = {
   dieFwd: {
     name: 'MB dieFwd',

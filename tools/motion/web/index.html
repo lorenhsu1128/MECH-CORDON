@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>動作工坊 — MECH CORDON</title>
+    <link rel="icon" href="data:," />
+    <!-- 版面沿用機甲設計圖（/mechsheet/app.css），工坊自己的在 motion.css -->
+    <link rel="stylesheet" href="/mechsheet/app.css" />
+    <link rel="stylesheet" href="motion.css" />
+    <!-- three.js（遊戲的打包，全域 THREE）與機甲骨架（src/motion/rig-entry.js 的打包，全域 MotionRig） -->
+    <script src="/lib/three/three.js"></script>
+    <script src="/lib/motion-rig.js"></script>
+  </head>
+  <body>
+    <header>
+      <h1>動作工坊</h1>
+      <select id="projSel" title="專案：每個遊戲一個（MECH CORDON 是內建的）"></select>
+      <button id="btnProj" class="btn small" title="新增一個專案（別的遊戲）">＋ 專案</button>
+      <div id="hdStatus" class="hdStatus"></div>
+    </header>
+    <div id="app">
+      <aside>
+        <button id="btnNew" class="primary wide">＋ 新的動作</button>
+        <div id="list"></div>
+      </aside>
+      <main id="main"><p class="dim">讀取中…</p></main>
+    </div>
+    <div id="modal" hidden></div>
+    <div id="toast"></div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
