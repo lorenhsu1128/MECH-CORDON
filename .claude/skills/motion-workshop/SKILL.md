@@ -39,7 +39,8 @@ description: 用動作工坊（MotionBricks，WSL）幫使用者做角色的連�
    - MECH CORDON：`node scripts/motion.js out <id> --game=<鍵名> [--step=2] [--speed=1]`（寫進 `src/render/mb-clips.js`，不要手改那個檔），
      之後 `npm run build`；遊戲裡要用到它的地方另外接（例如 `fx.collapseClip`）。動作串：`--split`（每段一個片段＋ next）。
      **鍵名和 `render/flair-clips.js` 的手寫片段同名時直接取代它**（`mech-flair.js` 的 `flairClipOf`，設定「動作的版本」是舊的時照舊）；
-     播的時候可以給遮罩（`flairClip` 的 `mask`，例如手臂照武器的持握）與 `cut`，帶 `root` 的片段由 `rootMoStart` 移動機體（docs/motion-workshop-design.md 10.5）。
+     輸出時 `--gmask=armR,armL` 讓遊戲播的時候那些群組跟著同名的手寫片段（持械的手）、`--arms`＝只動手臂的片段（再加 `--gmask=legs,torso`）；
+     播的時候也可以給遮罩（`flairClip` 的 `mask`）與 `cut`，帶 `root` 的片段由 `rootMoStart` 移動機體（docs/motion-workshop-design.md 10.5）。
    - 別的遊戲（人形）：`--glb=<檔>`（模型＋動畫）、`--bvh=<檔>`、`--json=<檔>`，`--move` 帶根節點的位移、`--fps=30`。
 
 ## 連續動作

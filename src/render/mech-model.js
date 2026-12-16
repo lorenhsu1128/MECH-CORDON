@@ -3130,10 +3130,16 @@ export function animateMech(m, dt, st) {
   if ((ML && ML.clip) || PC) {
     CP = PC ? clipPose(PC.clip, PC.ph, !!PC.mirror) : clipPose(ML.clip, ML.ph, ML.side < 0);
     // 遮罩（st.pc.mask＝不播的群組：armR／armL／head／torso／legs）：那些關節照程式算的姿勢（例如手臂照武器的持握）
-    const MK = PC && PC.mask;
-    if (MK && MK.length) {
+    // st.pc.base＝同名的手寫片段：被遮掉的群組改跟著它（收尾姿勢舉槍、處決持刀的手臂照手寫的，身體用動作工坊補過的）
+    // 動作工坊的片段沒有的關節（武器的手腕 wpn）也跟著手寫的
+    const MK = (PC && PC.mask) || [];
+    if (MK.length || (PC && PC.base)) {
       const cp = {};
       for (const j in CP) if (!MK.includes(clipGroup(j))) cp[j] = CP[j]; // 鏡像之後的名稱＝機體實際的左右
+      if (PC.base) {
+        const bp = clipPose(PC.base, PC.ph, !!PC.mirror);
+        for (const j in bp) if (MK.includes(clipGroup(j)) || !(j in cp)) cp[j] = bp[j];
+      }
       CP = cp;
     }
     CO = new Map();

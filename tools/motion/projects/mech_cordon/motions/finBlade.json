@@ -1,0 +1,117 @@
+{
+  "id": "finBlade",
+  "name": "finBlade",
+  "T": 2.3,
+  "keys": [
+    {
+      "t": 0,
+      "e": "io",
+      "p": {
+        "drop": [0],
+        "torso": [0, 0],
+        "twist": [0],
+        "head": [0, 0],
+        "thighR": [5, 0, 4],
+        "kneeR": [-12],
+        "footR": [7],
+        "thighL": [5, 0, -4],
+        "kneeL": [-12],
+        "footL": [7],
+        "upR": [20, 0, 22],
+        "foreR": [66, 0],
+        "wpnR": [0, 0, 0],
+        "upL": [20, 0, -22],
+        "foreL": [66, 0]
+      }
+    },
+    {
+      "t": 0.1,
+      "e": "out",
+      "p": {
+        "upR": [30, 0, 20],
+        "foreR": [70, 0],
+        "wpnR": [-30, 0, 0],
+        "twist": [-10],
+        "drop": [0.08]
+      }
+    },
+    {
+      "t": 0.24,
+      "e": "back",
+      "p": {
+        "drop": [0.18],
+        "torso": [-4, 2],
+        "twist": [22],
+        "head": [2, -16],
+        "upR": [-18, 0, 48],
+        "foreR": [14, 0],
+        "wpnR": [36, 0, 0],
+        "upL": [6, 0, -26],
+        "foreL": [70, 0],
+        "thighR": [22, 0, 12],
+        "kneeR": [-38],
+        "footR": [16],
+        "thighL": [-14, 0, -10],
+        "kneeL": [-22],
+        "footL": [36]
+      }
+    },
+    {
+      "t": 0.74,
+      "e": "io",
+      "p": {
+        "drop": [0.18],
+        "torso": [-4, 2],
+        "twist": [22],
+        "head": [4, -18],
+        "upR": [-18, 0, 48],
+        "foreR": [14, 0],
+        "wpnR": [36, 0, 0],
+        "upL": [6, 0, -26],
+        "foreL": [70, 0],
+        "thighR": [22, 0, 12],
+        "kneeR": [-38],
+        "footR": [16],
+        "thighL": [-14, 0, -10],
+        "kneeL": [-22],
+        "footL": [36]
+      }
+    },
+    {
+      "t": 1,
+      "e": "io",
+      "p": {
+        "drop": [0],
+        "torso": [0, 0],
+        "twist": [0],
+        "head": [0, 0],
+        "thighR": [5, 0, 4],
+        "kneeR": [-12],
+        "footR": [7],
+        "thighL": [5, 0, -4],
+        "kneeL": [-12],
+        "footL": [7],
+        "upR": [20, 0, 22],
+        "foreR": [66, 0],
+        "wpnR": [0, 0, 0],
+        "upL": [20, 0, -22],
+        "foreL": [66, 0]
+      }
+    }
+  ],
+  "gen": {
+    "tok": null,
+    "warp": true,
+    "ts": 1,
+    "correct": true,
+    "footLock": true,
+    "outKey": "finBlade",
+    "step": 2,
+    "speed": 1,
+    "outMask": ["armR", "armL"],
+    "outArms": false
+  },
+  "from": "flair:finBlade",
+  "t": 1797408193765,
+  "edit": 1797407970694
+}

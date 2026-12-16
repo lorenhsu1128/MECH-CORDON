@@ -1182,7 +1182,13 @@ function renderSide() {
         const key = (g.outKey || m.id).trim();
         if (!/^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(key)) throw new Error('鍵名要英文字母開頭、只有英數字與 _');
         const res = await api(`/api/motion/export-game?p=${st.proj}`, {
-          body: { clips: { [key]: outClip() }, step: g.step || 2, speed: g.speed || 1 },
+          body: {
+            clips: { [key]: outClip() },
+            step: g.step || 2,
+            speed: g.speed || 1,
+            mask: g.outMask || null, // 遊戲播的時候不播的群組（改用同名的手寫片段或程式算的姿勢）
+            arms: !!g.outArms, // 只動手臂的片段：走路、跳起來照播
+          },
         });
         await save(true);
         toast(`已寫進 ${res.file} 的 ${key}（現在有 ${res.all.join('、')}）；npm run build 後進遊戲`);

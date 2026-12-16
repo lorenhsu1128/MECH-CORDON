@@ -1,0 +1,56 @@
+{
+  "id": "sheath",
+  "name": "sheath",
+  "T": 1.2,
+  "keys": [
+    {
+      "t": 0,
+      "e": "io",
+      "p": {
+        "upR": [20, 0, 22],
+        "foreR": [66, 0],
+        "wpnR": [0, 0, 0]
+      }
+    },
+    {
+      "t": 0.3,
+      "e": "out",
+      "p": {
+        "upR": [-12, 0, 46],
+        "foreR": [14, 0],
+        "wpnR": [40, 0, 0]
+      }
+    },
+    {
+      "t": 0.55,
+      "e": "io",
+      "p": {
+        "upR": [-16, 0, 30],
+        "foreR": [20, 0],
+        "wpnR": [70, 0, 0]
+      }
+    },
+    {
+      "t": 1,
+      "e": "io",
+      "p": {
+        "upR": [-10, 0, 18],
+        "foreR": [26, 0],
+        "wpnR": [90, 0, 0]
+      }
+    }
+  ],
+  "gen": {
+    "tok": null,
+    "warp": true,
+    "ts": 1,
+    "correct": true,
+    "outKey": "sheath",
+    "step": 2,
+    "speed": 1,
+    "outMask": ["legs", "torso"],
+    "outArms": true
+  },
+  "from": "flair:sheath",
+  "t": 1797408213131
+}

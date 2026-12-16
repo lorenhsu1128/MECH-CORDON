@@ -1,0 +1,106 @@
+{
+  "id": "finGun",
+  "name": "finGun",
+  "T": 2.1,
+  "keys": [
+    {
+      "t": 0,
+      "e": "io",
+      "p": {
+        "drop": [0],
+        "torso": [0, 0],
+        "twist": [0],
+        "head": [0, 0],
+        "thighR": [5, 0, 4],
+        "kneeR": [-12],
+        "footR": [7],
+        "thighL": [5, 0, -4],
+        "kneeL": [-12],
+        "footL": [7],
+        "upR": [20, 0, 22],
+        "foreR": [66, 0],
+        "wpnR": [0, 0, 0],
+        "upL": [20, 0, -22],
+        "foreL": [66, 0]
+      }
+    },
+    {
+      "t": 0.16,
+      "e": "back",
+      "p": {
+        "drop": [0.06],
+        "torso": [5, -3],
+        "twist": [-14],
+        "head": [9, 12],
+        "upR": [8, 0, 34],
+        "foreR": [122, 0],
+        "wpnR": [-18, 0, 0],
+        "upL": [-14, 0, -34],
+        "foreL": [78, 0],
+        "thighR": [10, 0, 12],
+        "kneeR": [-18],
+        "footR": [8],
+        "thighL": [-8, 0, -10],
+        "kneeL": [-14],
+        "footL": [22]
+      }
+    },
+    {
+      "t": 0.72,
+      "e": "io",
+      "p": {
+        "drop": [0.06],
+        "torso": [4, -3],
+        "twist": [-14],
+        "head": [7, 14],
+        "upR": [8, 0, 34],
+        "foreR": [122, 0],
+        "wpnR": [-18, 0, 0],
+        "upL": [-14, 0, -34],
+        "foreL": [78, 0],
+        "thighR": [10, 0, 12],
+        "kneeR": [-18],
+        "footR": [8],
+        "thighL": [-8, 0, -10],
+        "kneeL": [-14],
+        "footL": [22]
+      }
+    },
+    {
+      "t": 1,
+      "e": "io",
+      "p": {
+        "drop": [0],
+        "torso": [0, 0],
+        "twist": [0],
+        "head": [0, 0],
+        "thighR": [5, 0, 4],
+        "kneeR": [-12],
+        "footR": [7],
+        "thighL": [5, 0, -4],
+        "kneeL": [-12],
+        "footL": [7],
+        "upR": [20, 0, 22],
+        "foreR": [66, 0],
+        "wpnR": [0, 0, 0],
+        "upL": [20, 0, -22],
+        "foreL": [66, 0]
+      }
+    }
+  ],
+  "gen": {
+    "tok": null,
+    "warp": true,
+    "ts": 1,
+    "correct": true,
+    "footLock": true,
+    "outKey": "finGun",
+    "step": 2,
+    "speed": 1,
+    "outMask": ["armR", "armL"],
+    "outArms": false
+  },
+  "from": "flair:finGun",
+  "t": 1797408191927,
+  "edit": 1797407970593
+}

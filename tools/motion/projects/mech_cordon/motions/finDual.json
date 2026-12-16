@@ -1,0 +1,106 @@
+{
+  "id": "finDual",
+  "name": "finDual",
+  "T": 2.1,
+  "keys": [
+    {
+      "t": 0,
+      "e": "io",
+      "p": {
+        "drop": [0],
+        "torso": [0, 0],
+        "twist": [0],
+        "head": [0, 0],
+        "thighR": [5, 0, 4],
+        "kneeR": [-12],
+        "footR": [7],
+        "thighL": [5, 0, -4],
+        "kneeL": [-12],
+        "footL": [7],
+        "upR": [20, 0, 22],
+        "foreR": [66, 0],
+        "wpnR": [0, 0, 0],
+        "upL": [20, 0, -22],
+        "foreL": [66, 0]
+      }
+    },
+    {
+      "t": 0.18,
+      "e": "back",
+      "p": {
+        "drop": [0.04],
+        "torso": [7, 0],
+        "twist": [0],
+        "head": [12, 0],
+        "upR": [-6, 0, 40],
+        "foreR": [22, 0],
+        "wpnR": [16, 0, 0],
+        "upL": [-6, 0, -40],
+        "foreL": [22, 0],
+        "thighR": [6, 0, 14],
+        "kneeR": [-10],
+        "footR": [4],
+        "thighL": [6, 0, -14],
+        "kneeL": [-10],
+        "footL": [4]
+      }
+    },
+    {
+      "t": 0.72,
+      "e": "io",
+      "p": {
+        "drop": [0.04],
+        "torso": [7, 0],
+        "twist": [0],
+        "head": [10, 6],
+        "upR": [-6, 0, 40],
+        "foreR": [22, 0],
+        "wpnR": [16, 0, 0],
+        "upL": [-6, 0, -40],
+        "foreL": [22, 0],
+        "thighR": [6, 0, 14],
+        "kneeR": [-10],
+        "footR": [4],
+        "thighL": [6, 0, -14],
+        "kneeL": [-10],
+        "footL": [4]
+      }
+    },
+    {
+      "t": 1,
+      "e": "io",
+      "p": {
+        "drop": [0],
+        "torso": [0, 0],
+        "twist": [0],
+        "head": [0, 0],
+        "thighR": [5, 0, 4],
+        "kneeR": [-12],
+        "footR": [7],
+        "thighL": [5, 0, -4],
+        "kneeL": [-12],
+        "footL": [7],
+        "upR": [20, 0, 22],
+        "foreR": [66, 0],
+        "wpnR": [0, 0, 0],
+        "upL": [20, 0, -22],
+        "foreL": [66, 0]
+      }
+    }
+  ],
+  "gen": {
+    "tok": null,
+    "warp": true,
+    "ts": 1,
+    "correct": true,
+    "footLock": true,
+    "outKey": "finDual",
+    "step": 2,
+    "speed": 1,
+    "outMask": ["armR", "armL"],
+    "outArms": false
+  },
+  "from": "flair:finDual",
+  "t": 1797408195653,
+  "edit": 1797407970796
+}

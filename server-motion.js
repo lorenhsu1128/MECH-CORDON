@@ -409,7 +409,12 @@ module.exports = function motion({ base, env, readBody, log, mechsheet }) {
       const done = [];
       for (const k in b.clips) {
         if (!/^[A-Za-z][A-Za-z0-9_]{0,40}$/.test(k)) continue;
-        all[k] = io.packClip(b.clips[k], { step: b.step || 2, speed: b.speed || 1 });
+        all[k] = io.packClip(b.clips[k], {
+          step: b.step || 2,
+          speed: b.speed || 1,
+          mask: Array.isArray(b.mask) ? b.mask.filter((x) => /^(armR|armL|head|torso|legs)$/.test(x)) : null,
+          arms: !!b.arms,
+        });
         done.push(k);
       }
       const f = await io.writeMbClips(all, GAME_CLIPS || io.OUT);

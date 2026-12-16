@@ -1465,6 +1465,29 @@ async function testFlair(browser) {
       p.flairStop(p.fla);
       delete MB.__tA;
       delete MB.__tB;
+      // 第 2 期：和手寫片段同名的鍵直接取代（收尾姿勢、處決、甩槍…），被遮掉的手臂跟著同名的手寫片段
+      const FC = window.__flairClips;
+      o.rep = [
+        'sx_back',
+        'sx_air',
+        'sx_wall',
+        'finGun',
+        'finBlade',
+        'finDual',
+        'sheath',
+        'vent',
+        'tap',
+        'tap2',
+      ].filter((k) => p.flairClipOf(k) === MB[k] && MB[k] && MB[k].direct).length;
+      o.keep3 = p.flairClipOf('land3') === FC.land3; // 三點著地照舊用手寫的
+      p.flairClip(p.fla, 'finGun');
+      p.flairAnim();
+      o.finBase = p.fla.pcO.base === FC.finGun && (p.fla.pcO.mask || []).join(',') === 'armR,armL';
+      o.ventArms = !!(MB.vent && MB.vent.arms);
+      p.flairStop(p.fla);
+      g.ctrl.mbAnim = 'old';
+      o.oldFin = p.flairClipOf('finGun') === FC.finGun;
+      g.ctrl.mbAnim = 'new';
     }
     // 踢擊鍵：鍵盤 B、手把 B＋A 同時按、觸控「踢」
     {
@@ -1620,6 +1643,10 @@ async function testFlair(browser) {
     );
     check(!U.oldPc && U.oldRmo, '設定「動作的版本」＝舊：照舊後翻滾，往後的位移一樣');
     check(U.next === '__tB' && U.loop, `片段播放器：接續下一段與循環（${U.next}）`);
+    check(
+      U.rep === 10 && U.keep3 && U.finBase && U.ventArms && U.oldFin,
+      `長動作換成動作工坊的片段（處決、收尾、收刀、甩槍、敲槍 ${U.rep}／10；三點著地照舊；手臂跟著手寫的；設定成舊的時用手寫的）`,
+    );
     const KY = r.keys;
     check(KY.kb === 'KeyB' && KY.pad === 'B＋A' && KY.btn, '踢擊鍵：鍵盤 B、手把 B＋A、觸控的「踢」');
     check(KY.e1 && !KY.e2 && !KY.e3 && !KY.e4, '手把的 B＋A：同時按才算、按住只算一次、隔太久不算');

@@ -140,6 +140,7 @@ export function footLock(rig, sk, clip, contacts, root, k, o = {}) {
   return { clip: { ...clip, keys }, slide0, slide1 };
 }
 const RELEASE = 0.75; // 放開之後每格留下的比例
+const H_W = 10; // 解腿時高度誤差的權重
 const REG_LEG = 0.002; // 角度（弧度²）的懲罰，對位置的誤差（公尺²）
 // 腳（大腿＋膝）在上下限裡數值逼近：末端到 tgt（角色的世界，原地的座標）
 function solveLeg(rig, sk, k, tgt) {
@@ -160,7 +161,9 @@ function solveLeg(rig, sk, k, tgt) {
   const reg = () => params.reduce((s, [o, a], n) => s + (o.rotation[a] - p0[n]) ** 2, 0) * REG_LEG;
   const err = () => {
     sk.refresh();
-    return eff.getWorldPosition(p).distanceToSquared(tgt) + reg();
+    eff.getWorldPosition(p);
+    // 高度的誤差加重：鎖點構不到時寧可水平差一點，也不要把腳拉進地面
+    return (p.x - tgt.x) ** 2 + (p.z - tgt.z) ** 2 + H_W * (p.y - tgt.y) ** 2 + reg();
   };
   let best = err();
   for (const st of [0.06, 0.02, 0.006, 0.002]) {

@@ -113,7 +113,7 @@ Object.assign(MechEntity.prototype, {
             ventT: 9,
             em: { l: this.flairDry('larm'), r: this.flairDry('rarm') }, // 沒彈（換模型時不重演）
             calmT: 0, // 沒開火、沒移動多久
-            pcO: { clip: null, ph: 0, mirror: false, w: 1, mask: null },
+            pcO: { clip: null, ph: 0, mirror: false, w: 1, mask: null, base: null },
             res: { fl: null, pc: null },
           }
         : null;
@@ -207,7 +207,7 @@ Object.assign(MechEntity.prototype, {
       F.pcO.ph = clamp(KK.t / KK.T, 0, 1);
       F.pcO.mirror = false;
       F.pcO.w = 1;
-      F.pcO.mask = null;
+      F.pcO.mask = F.pcO.base = null;
       F.res.pc = F.pcO;
       return F.res;
     }
@@ -221,7 +221,7 @@ Object.assign(MechEntity.prototype, {
       F.pcO.ph = clamp(PG.t / FLAIR_CLIPS.plungeFall.T, 0, 1);
       F.pcO.mirror = !!PG.mirror;
       F.pcO.w = 1;
-      F.pcO.mask = null;
+      F.pcO.mask = F.pcO.base = null;
       F.res.pc = F.pcO;
       return F.res;
     }
@@ -231,6 +231,8 @@ Object.assign(MechEntity.prototype, {
       F.pcO.mirror = F.pc.mirror;
       F.pcO.w = F.pc.fade ? clamp(F.pc.t / FADE_IN, 0, 1) : 1;
       F.pcO.mask = F.pc.mask || F.pc.clip.mask || null;
+      F.pcO.base =
+        F.pc.clip.direct && FLAIR_CLIPS[F.pc.key] !== F.pc.clip ? FLAIR_CLIPS[F.pc.key] || null : null;
       F.res.pc = F.pcO;
     }
     return F.res;

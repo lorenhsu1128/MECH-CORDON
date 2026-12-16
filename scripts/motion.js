@@ -12,7 +12,8 @@
 //   node scripts/motion.js check <id> [--p] [--sheet=<檔案.png>] [--n=8]     品質指標＋總表（n 格）
 //   node scripts/motion.js photo <id> <圖檔> [--p] [--key=第幾個（從 1）] [--mirror]   照片的姿勢 → 關鍵影格
 //   node scripts/motion.js video <id> <影片> [--p] [--step=0.5] [--mirror]  影片 → 一串關鍵影格（取代原本的）
-//   node scripts/motion.js out <id> [--p] --game=<鍵> [--step=2] [--speed=1] [--split]   寫進 src/render/mb-clips.js（MECH CORDON）
+//   node scripts/motion.js out <id> [--p] --game=<鍵> [--step=2] [--speed=1] [--split] [--gmask=armR,armL] [--arms]
+//       寫進 src/render/mb-clips.js（MECH CORDON）；--gmask＝遊戲播的時候不播的群組（改用同名的手寫片段），--arms＝只動手臂的片段
 //   node scripts/motion.js out <id> [--p] --glb=<檔> | --bvh=<檔> | --json=<檔> [--fps=30] [--move]   人形專案的輸出
 //
 // 共用：--host=http://localhost:80（沒給時照 mech-cordon-server.json 的 port）、--show（顯示瀏覽器視窗）
@@ -316,14 +317,22 @@ const CMDS = {
     if (!has) throw new Error('還沒生成（或關鍵影格改過）：先 gen');
     if (opt.game) {
       await pg.evaluate(
-        ([k, step, speed]) => {
+        ([k, step, speed, mask, arms]) => {
           const g = window.__motion.st.cur.motion.gen;
           g.outKey = k;
           g.step = step;
           g.speed = speed;
+          g.outMask = mask;
+          g.outArms = arms;
           window.__motion.renderAll();
         },
-        [String(opt.game), +opt.step || 2, +opt.speed || 1],
+        [
+          String(opt.game),
+          +opt.step || 2,
+          +opt.speed || 1,
+          opt.gmask ? String(opt.gmask).split(',') : null,
+          !!opt.arms && opt.arms !== '0',
+        ],
       );
       await pg.click(opt.split ? '#btnOutSplit' : '#btnOutGame');
       await pg.waitForFunction(

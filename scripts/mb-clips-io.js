@@ -15,8 +15,9 @@ function readMbClips(file = OUT) {
   return new Function('return ' + m[1])();
 }
 const r = (v, d) => +v.toFixed(d);
-// 片段整理成檔案裡的樣子：每 step 格取一個關鍵影格、角度 0.1 度、長度 0.001 m；speed＝播放加快的倍數
-function packClip(c, { step = 2, speed = 1 } = {}) {
+// 片段整理成檔案裡的樣子：每 step 格取一個關鍵影格、角度 0.1 度、長度 0.001 m；speed＝播放加快的倍數；
+// mask＝遊戲播的時候不播的群組（armR／armL／head／torso／legs：改用同名的手寫片段，沒有時照程式算的姿勢），arms＝只動手臂的片段
+function packClip(c, { step = 2, speed = 1, mask = null, arms = false } = {}) {
   const keys = [];
   for (let i = 0; i < c.keys.length; i += step) keys.push(c.keys[i]);
   if (keys[keys.length - 1] !== c.keys[c.keys.length - 1]) keys.push(c.keys[c.keys.length - 1]);
@@ -25,6 +26,8 @@ function packClip(c, { step = 2, speed = 1 } = {}) {
     T: r(c.T / speed, 3),
     air: !!c.air,
     direct: true,
+    ...(mask && mask.length ? { mask } : {}),
+    ...(arms ? { arms: true } : {}),
     // 循環、動作串的下一段、根節點的路線 [t, 前, 右, 轉向]（MB 人體尺度的公尺；遊戲端之後才用）
     ...(c.loop ? { loop: true } : {}),
     ...(c.next ? { next: c.next } : {}),

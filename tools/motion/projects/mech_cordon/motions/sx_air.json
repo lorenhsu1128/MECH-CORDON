@@ -1,0 +1,129 @@
+{
+  "id": "sx_air",
+  "name": "sx_air",
+  "T": 1,
+  "keys": [
+    {
+      "t": 0,
+      "e": "out",
+      "p": {
+        "drop": [0],
+        "torso": [-14, 0],
+        "twist": [0],
+        "head": [-24, 0],
+        "upR": [40, 0, 40],
+        "foreR": [50, 0],
+        "upL": [40, 0, -40],
+        "foreL": [50, 0],
+        "thighR": [70, 0, 10],
+        "kneeR": [-120],
+        "footR": [50],
+        "thighL": [60, 0, -10],
+        "kneeL": [-110],
+        "footL": [50]
+      }
+    },
+    {
+      "t": 0.22,
+      "e": "in",
+      "p": {
+        "thighR": [96, 0, 10],
+        "kneeR": [-130],
+        "footR": [34],
+        "thighL": [50, 0, -10],
+        "kneeL": [-100],
+        "footL": [50]
+      }
+    },
+    {
+      "t": 0.3,
+      "e": "out",
+      "p": {
+        "torso": [-24, 0],
+        "thighR": [10, 0, 6],
+        "kneeR": [-10],
+        "footR": [0],
+        "thighL": [60, 0, -10],
+        "kneeL": [-110],
+        "footL": [50]
+      }
+    },
+    {
+      "t": 0.55,
+      "e": "in",
+      "p": {
+        "torso": [10, 0],
+        "upR": [80, 0, 60],
+        "upL": [80, 0, -60],
+        "thighR": [90, 0, 10],
+        "kneeR": [-130],
+        "footR": [40],
+        "thighL": [90, 0, -10],
+        "kneeL": [-130],
+        "footL": [40]
+      }
+    },
+    {
+      "t": 0.68,
+      "e": "out",
+      "p": {
+        "torso": [-30, 0],
+        "head": [-30, 0],
+        "upR": [20, 0, 50],
+        "upL": [20, 0, -50],
+        "thighR": [6, 0, 6],
+        "kneeR": [-8],
+        "footR": [2],
+        "thighL": [6, 0, -6],
+        "kneeL": [-8],
+        "footL": [2]
+      }
+    },
+    {
+      "t": 0.85,
+      "e": "io",
+      "p": {
+        "torso": [10, 0],
+        "head": [0, 0],
+        "thighR": [60, 0, 10],
+        "kneeR": [-110],
+        "footR": [50],
+        "thighL": [40, 0, -10],
+        "kneeL": [-90],
+        "footL": [50]
+      }
+    },
+    {
+      "t": 1,
+      "e": "io",
+      "p": {
+        "torso": [0, 0],
+        "head": [0, 0],
+        "upR": [20, 0, 22],
+        "foreR": [66, 0],
+        "wpnR": [0, 0, 0],
+        "upL": [20, 0, -22],
+        "foreL": [66, 0],
+        "thighR": [24, 0, 8],
+        "kneeR": [-40],
+        "footR": [16],
+        "thighL": [10, 0, -8],
+        "kneeL": [-30],
+        "footL": [20]
+      }
+    }
+  ],
+  "gen": {
+    "tok": null,
+    "warp": true,
+    "ts": 1,
+    "correct": true,
+    "outKey": "sx_air",
+    "step": 2,
+    "speed": 1,
+    "outMask": ["armR", "armL"],
+    "outArms": false
+  },
+  "from": "flair:sx_air",
+  "t": 1797408188086
+}
