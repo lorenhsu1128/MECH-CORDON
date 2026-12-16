@@ -339,7 +339,9 @@ export function flairPose(m, an, st, dt, K) {
     F.tx -= 0.08 * k;
     F.hx -= 0.1 * k;
     F.crouch += 0.03 * k;
-    if (grounded && moving) {
+    if (grounded && moving && K.loco) {
+      // 動作工坊的跛行片段在播（mech-flair.js 的 flairLoops）：腳照片段，這裡只留上身的
+    } else if (grounded && moving) {
       const lf = legLift(st, gp, h) * gk,
         sp = legSup(st, gp, h) * gk;
       F.kn[h] += 0.35 * k * lf; // 傷腳抬不起來

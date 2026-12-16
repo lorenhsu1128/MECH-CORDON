@@ -34,7 +34,10 @@ const ROLL_V = 16, // 推進／QB 中落地：翻滾
   SHEATH_T = 4.5, // 刀劍停手多久收刀（秒）
   FIN_WAIT = 3, // 收尾姿勢：在空中、還在出招時最多等幾秒
   FADE_IN = 0.2, // 動作工坊的片段（direct）：開頭這麼多秒用彈簧從原本的姿勢接過去，之後才直接套角度
+  IDLE_T = 3, // 站著不動多久開始播待機的換重心（秒）
   ROOT_K = 9.72 / 1.75; // 片段的根節點路線（人體尺度的公尺）→ 機甲（9.72 m 高）
+// 沒有片段在播，或在播的是待機、轉身、跛行（flairLoops；短動作可以插隊）
+const pcFree = (F) => !F.pc || !!F.pc.kind;
 // 根節點路線 [[進度, 往前, 往右, 轉向], …] 在進度 ph 的值（線性內插）
 function rootAt(path, ph, out) {
   let i = 0;
@@ -113,7 +116,7 @@ Object.assign(MechEntity.prototype, {
             ventT: 9,
             em: { l: this.flairDry('larm'), r: this.flairDry('rarm') }, // 沒彈（換模型時不重演）
             calmT: 0, // 沒開火、沒移動多久
-            pcO: { clip: null, ph: 0, mirror: false, w: 1, mask: null, base: null },
+            pcO: { clip: null, ph: 0, mirror: false, w: 1, mask: null, base: null, kind: null, y0: 0 },
             res: { fl: null, pc: null },
           }
         : null;
@@ -153,6 +156,8 @@ Object.assign(MechEntity.prototype, {
         if (body && this.moving && !P.clip.direct && P.t > P.T * 0.3) P.t += dt * 1.5; // 過了最低點之後有移動：加快站起來（動捕片段照原速）
         if (P.cut !== undefined && P.t > P.T * P.cut && this.wishIn)
           this.flairStop(F); // 過了 cut 之後要移動：交回操作（彈簧接回程式算的姿勢）
+        else if (P.kind && this.flairLoopEnd(F, P, firing))
+          this.flairStop(F); // 待機、轉身、跛行的結束條件
         else if (P.t >= P.T) {
           const nx = P.clip.next && this.flairClipOf(P.clip.next);
           if (P.clip.loop)
@@ -181,6 +186,7 @@ Object.assign(MechEntity.prototype, {
       }
       if (FF.scan) F.fl.scan = F.calmT > 1.2 ? 1 : 0;
     }
+    this.flairLoops(F, firing);
     this.flairArms(F, dt);
     this.flairBlades(F, dt);
     // 收尾姿勢：落地、出完招才播
@@ -192,7 +198,7 @@ Object.assign(MechEntity.prototype, {
         !this.melee.active &&
         !this.staggerT &&
         !this.downed &&
-        !(F.pc && !F.pc.clip.arms)
+        (pcFree(F) || F.pc.clip.arms)
       )
         this.flairFinGo(F);
     }
@@ -207,7 +213,7 @@ Object.assign(MechEntity.prototype, {
       F.pcO.ph = clamp(KK.t / KK.T, 0, 1);
       F.pcO.mirror = false;
       F.pcO.w = 1;
-      F.pcO.mask = F.pcO.base = null;
+      F.pcO.mask = F.pcO.base = F.pcO.kind = null;
       F.res.pc = F.pcO;
       return F.res;
     }
@@ -221,7 +227,7 @@ Object.assign(MechEntity.prototype, {
       F.pcO.ph = clamp(PG.t / FLAIR_CLIPS.plungeFall.T, 0, 1);
       F.pcO.mirror = !!PG.mirror;
       F.pcO.w = 1;
-      F.pcO.mask = F.pcO.base = null;
+      F.pcO.mask = F.pcO.base = F.pcO.kind = null;
       F.res.pc = F.pcO;
       return F.res;
     }
@@ -233,6 +239,11 @@ Object.assign(MechEntity.prototype, {
       F.pcO.mask = F.pc.mask || F.pc.clip.mask || null;
       F.pcO.base =
         F.pc.clip.direct && FLAIR_CLIPS[F.pc.key] !== F.pc.clip ? FLAIR_CLIPS[F.pc.key] || null : null;
+      F.pcO.kind = F.pc.kind || null;
+      F.pcO.y0 = F.pc.y0 || 0;
+      // 跛行：進度跟著步伐的相位（實體的 gaitPh，右腳＝gp、往前踩在 π/2；鏡像＝左腳受傷，差半個步伐），腳才不會滑
+      if (F.pc.kind === 'loco')
+        F.pcO.ph = ((((this.gaitPh - Math.PI / 2) / (Math.PI * 2) + (F.pc.mirror ? 0.5 : 0)) % 1) + 1) % 1;
       F.res.pc = F.pcO;
     }
     return F.res;
@@ -330,7 +341,7 @@ Object.assign(MechEntity.prototype, {
         F.fa[k] += dt + F.gap[k] * (F.gap[k] < 0.35 ? 1 : 0); // 連射的間隔也算在連續開火裡
         F.gap[k] = 0;
       } else if ((F.gap[k] += dt) > 0.35) {
-        if (F.fa[k] > VENT_T && F.ventT > VENT_CD && !F.pc && isGun(w) && w.def.rof && w.def.rof <= 0.2) {
+        if (F.fa[k] > VENT_T && F.ventT > VENT_CD && pcFree(F) && isGun(w) && w.def.rof && w.def.rof <= 0.2) {
           // 連射之後：把槍往外一甩、槍口冒煙
           this.flairClip(F, 'vent', k === 'l');
           F.ventT = 0;
@@ -342,7 +353,7 @@ Object.assign(MechEntity.prototype, {
       }
       // 彈藥用完的那一刻：把槍拿到面前看、敲一敲
       const em = this.flairDry(slot);
-      if (em && !F.em[k] && !F.pc && !this.melee.active)
+      if (em && !F.em[k] && pcFree(F) && !this.melee.active)
         this.flairClip(F, this.flairEmpty(k === 'l' ? 'rarm' : 'larm') ? 'tap2' : 'tap', k === 'l');
       F.em[k] = em;
     }
@@ -362,7 +373,13 @@ Object.assign(MechEntity.prototype, {
       if (this.melee.active && this.melee.slot === k + 'arm') {
         F.bd[k] = true;
         F.bdT[k] = 0;
-      } else if (F.bd[k] && (F.bdT[k] += dt) > SHEATH_T && this.grounded && !F.pc && !(R && R[k] > 0.03)) {
+      } else if (
+        F.bd[k] &&
+        (F.bdT[k] += dt) > SHEATH_T &&
+        this.grounded &&
+        pcFree(F) &&
+        !(R && R[k] > 0.03)
+      ) {
         F.bd[k] = false;
         this.flairClip(F, 'sheath', k === 'l');
       }
@@ -424,6 +441,63 @@ Object.assign(MechEntity.prototype, {
     };
     return F.pc;
   },
+  // 第 3 期（docs/motion-workshop-design.md 10.7）：待機的換重心、原地轉身、低 AP 的跛行（動作工坊的片段；設定成舊的時照程式算的）
+  flairLoops(F, firing) {
+    if (F.pc || !this.mbAnimOn() || !this.grounded || this.loopBusy()) return;
+    const fl = F.fl,
+      MAIN = ['armR', 'armL']; // 遮掉：手臂照持握
+    // 跛行：低 AP、往前走（不是倒退）、有步伐的相位
+    if (fl.low > 0 && this.moving) {
+      if (this.gaitPh === undefined || !MB_CLIPS.limpWalk) return;
+      const v = Math.hypot(this.vel.x, this.vel.z),
+        f = -(this.vel.x * Math.sin(this.yaw) + this.vel.z * Math.cos(this.yaw));
+      if (f > -0.3 * v && this.flairClip(F, 'limpWalk', fl.lowS < 0, { mask: [...MAIN, 'head'] }))
+        F.pc.kind = 'loco';
+      return;
+    }
+    if (this.moving || firing) return;
+    // 原地轉身：上下半身差太多（animateMech 的 an.align：原本是兩腳交替踏步）
+    const an = this.model.an,
+      y0 = this.model.legsG ? this.model.legsG.rotation.y : 0;
+    if (an && an.align && Math.abs(y0) > 0.3) {
+      const key = Math.abs(y0) > 1.6 ? 'turn180' : 'turn90';
+      // 片段是往左轉；下半身在右邊（y0 < 0）時要往左轉回來＝照原樣，在左邊（y0 > 0）時鏡像
+      if (MB_CLIPS[key] && this.flairClip(F, key, y0 > 0, { mask: [...MAIN, 'head', 'torso'] })) {
+        F.pc.kind = 'turn';
+        F.pc.y0 = y0;
+        an.align = false;
+      }
+      return;
+    }
+    // 待機：沒有敵人在附近（警戒掃視）、沒靠牆、沒受傷，站著不動一陣子
+    if (F.calmT > IDLE_T && !fl.scan && !fl.lean && !(fl.low > 0) && MB_CLIPS.idleShift) {
+      if (this.flairClip(F, 'idleShift', (this.id || 0) % 2 === 1, { mask: MAIN })) F.pc.kind = 'idle';
+    }
+  },
+  // 其他動作進行中（近戰、失衡、倒地、踢擊、閃避、滑降、翻越、落下攻擊、受擊反應、QB）：待機、轉身、跛行不播
+  loopBusy() {
+    return !!(
+      this.melee.active ||
+      this.staggerT > 0 ||
+      this.downed ||
+      this.kick ||
+      this.evK ||
+      this.slide ||
+      this.vault ||
+      this.plunge ||
+      this.react ||
+      this.hrs ||
+      this.qbT > 0 ||
+      this.cine
+    );
+  },
+  flairLoopEnd(F, P, firing) {
+    if (this.loopBusy() || !this.grounded) return true;
+    if (P.kind === 'loco') return !this.moving || !(F.fl.low > 0) || !this.grounded || this.qbT > 0;
+    if (P.kind === 'idle') return this.moving || firing || !this.grounded || F.fl.scan || F.fl.lean;
+    if (P.kind === 'turn') return this.moving || !this.grounded || this.qbT > 0;
+    return false;
+  },
   // 停掉播放中的片段（彈簧接回程式算的姿勢）；它帶的根節點位移一起停
   flairStop(F) {
     const P = F.pc;
@@ -482,11 +556,12 @@ Object.assign(MechEntity.prototype, {
       this.kick || // 踢擊中（mech-kick.js）
       this.plunge ||
       this.vault || // 落下攻擊、翻越（mech-terrain.js）
-      (F.pc && !F.pc.clip.arms && (F.pc.t < 0.05 || F.pc.key === 'plungeLand')) || // 落下攻擊的落地正在播
+      (F.pc && !F.pc.kind && !F.pc.clip.arms && (F.pc.t < 0.05 || F.pc.key === 'plungeLand')) || // 落下攻擊的落地正在播
       this.air ||
       this.cine
     )
       return;
+    if (F.pc && F.pc.kind) this.flairStop(F); // 落地：待機、轉身、跛行讓給落地的變化
     const R = this.recoil,
       firing = !!(R && (R.l > 0.02 || R.r > 0.02));
     // 機體座標的移動方向（前、右）

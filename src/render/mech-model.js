@@ -3050,6 +3050,18 @@ function footWheels(m, dt, k, preview) {
 }
 const NO_WK = {},
   NO_LR = { l: 0, r: 0 };
+// 原地轉身的片段在進度 ph 時轉了多少（0～1：根節點路線的轉向 ÷ 最後的轉向）
+function turnProg(clip, ph) {
+  const P = clip.rootPath;
+  if (!P || P.length < 2) return ph;
+  const end = P[P.length - 1][3] || 1e-6;
+  let i = 0;
+  while (i < P.length - 2 && P[i + 1][0] < ph) i++;
+  const a = P[i],
+    b = P[i + 1],
+    u = b[0] > a[0] ? clamp((ph - a[0]) / (b[0] - a[0]), 0, 1) : 0;
+  return clamp((a[3] + (b[3] - a[3]) * u) / end, 0, 1);
+}
 export function animateMech(m, dt, st) {
   const t = st.t;
   if (m.pfT > 0) partFlashTick(m, dt); // 被打中的部位閃紅（render/hit-parts.js）
@@ -3136,6 +3148,7 @@ export function animateMech(m, dt, st) {
     if (MK.length || (PC && PC.base)) {
       const cp = {};
       for (const j in CP) if (!MK.includes(clipGroup(j))) cp[j] = CP[j]; // 鏡像之後的名稱＝機體實際的左右
+      if (PC.kind === 'turn' || PC.kind === 'loco') delete cp.hip; // 下半身的朝向照程式算的（轉身由下面依轉向的進度追上去）
       if (PC.base) {
         const bp = clipPose(PC.base, PC.ph, !!PC.mirror);
         for (const j in bp) if (MK.includes(clipGroup(j)) || !(j in cp)) cp[j] = bp[j];
@@ -3436,7 +3449,15 @@ export function animateMech(m, dt, st) {
         gp,
         runK,
         vy,
-        busy: !!(ML || (PC && !PC.clip.arms) || st.knock || st.grab || an.flip < 1 || slW > 0), // 只寫手臂的片段不算
+        busy: !!(
+          ML ||
+          (PC && !PC.clip.arms && PC.kind !== 'loco') ||
+          st.knock ||
+          st.grab ||
+          an.flip < 1 ||
+          slW > 0
+        ), // 只寫手臂的片段、跛行的循環不算
+        loco: !!(PC && PC.kind === 'loco'), // 跛行的片段在播：腳不要再疊程式算的跛腳
       })
     : FLAIR0;
   // ===== 機身姿勢（外殼的機體）：招式的姿勢 st.bp＋這個機型的運動 m.mot =====
@@ -3558,6 +3579,11 @@ export function animateMech(m, dt, st) {
       if (Math.abs(a) > 1.75) a -= Math.PI * Math.sign(a); // 往後：腿朝反方向（倒退跑／履帶倒車）
       const lim = tank ? Math.PI / 2 : LEG_YAW + (LEG_YAW_GLIDE - LEG_YAW) * an.gW;
       lyT = clamp(a, -lim, lim);
+      an.align = false;
+    } else if (grounded && !ML && !st.knock && PC && PC.kind === 'turn') {
+      // 原地轉身的片段（mech-flair.js 的 flairLoops）：下半身照片段的轉向進度從 y0 轉回 0
+      m.legsG.rotation.y = PC.y0 * (1 - turnProg(PC.clip, PC.ph));
+      lyT = m.legsG.rotation.y;
       an.align = false;
     } else if (grounded && !ML && !st.knock) {
       // 原地轉向：腳留在地面上（下半身反向轉回），差太多時踏步轉過去

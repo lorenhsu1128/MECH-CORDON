@@ -489,6 +489,9 @@ export class MechEntity {
       lz = d.x * s + d.z * c,
       l = Math.hypot(lx, lz);
     if (l < 1e-4) return;
+    const F = this.fla;
+    if (F && F.pc && F.pc.kind && F.pc.kind !== 'loco') this.flairStop(F); // 被打：待機、原地轉身的片段讓給受擊反應（mech-flair.js）
+    if (F) F.calmT = 0;
     const h = this.animHits || (this.animHits = []);
     h.push({ x: lx / l, z: lz / l, k });
     if (this.game && this.game.hmOnHit) this.game.hmOnHit(this, lx / l, lz / l, k); // HUD 的動態（game/hud-motion.js）

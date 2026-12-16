@@ -1488,6 +1488,99 @@ async function testFlair(browser) {
       g.ctrl.mbAnim = 'old';
       o.oldFin = p.flairClipOf('finGun') === FC.finGun;
       g.ctrl.mbAnim = 'new';
+      // 第 3 期：待機的換重心、原地轉身、低 AP 的跛行
+      const F3 = p.fla,
+        L3 = {};
+      const run3 = (setup) => {
+        p.flairStop(F3);
+        setup();
+        p.flairLoops(F3, false);
+        if (!F3.pc && !L3.why)
+          L3.why = [
+            p.mbAnimOn(),
+            p.grounded,
+            p.melee.active,
+            p.staggerT,
+            p.downed,
+            !!p.cine,
+            !!g.cine,
+            F3.calmT,
+          ].join(',');
+        const r = F3.pc ? F3.pc.key + ':' + F3.pc.kind + (F3.pc.mirror ? ':m' : '') : '-';
+        p.flairStop(F3);
+        return r;
+      };
+      const sv = {
+        m: p.moving,
+        c: F3.calmT,
+        low: F3.fl.low,
+        lowS: F3.fl.lowS,
+        sc: F3.fl.scan,
+        ln: F3.fl.lean,
+      };
+      const sv2 = { hrs: p.hrs, react: p.react, qb: p.qbT, st: p.staggerT, ev: p.evK, g: p.grounded };
+      const reset3 = () => {
+        // 其他動作進行中（loopBusy）時不播：清掉前面的測試留下的受擊反應、QB、閃避
+        p.hrs = null;
+        p.react = null;
+        p.qbT = 0;
+        p.staggerT = 0;
+        p.evK = null;
+        p.grounded = true;
+        p.kick = p.slide = p.vault = p.plunge = null;
+        p.moving = false;
+        F3.calmT = 0;
+        F3.fl.low = 0;
+        F3.fl.scan = F3.fl.lean = 0;
+        p.model.an.align = false;
+        p.model.legsG.rotation.y = 0;
+      };
+      L3.idle = run3(() => {
+        reset3();
+        F3.calmT = 5;
+      });
+      L3.idleScan = run3(() => {
+        reset3();
+        F3.calmT = 5;
+        F3.fl.scan = 1;
+      });
+      L3.limp = run3(() => {
+        reset3();
+        p.moving = true;
+        p.vel.set(-Math.sin(p.yaw) * 5, 0, -Math.cos(p.yaw) * 5);
+        F3.fl.low = 0.6;
+        F3.fl.lowS = -1;
+      });
+      L3.turn = run3(() => {
+        reset3();
+        p.model.an.align = true;
+        p.model.legsG.rotation.y = 1.0;
+      });
+      L3.turn180 = run3(() => {
+        reset3();
+        p.model.an.align = true;
+        p.model.legsG.rotation.y = -2.2;
+      });
+      g.ctrl.mbAnim = 'old';
+      L3.old = run3(() => {
+        reset3();
+        F3.calmT = 5;
+      });
+      g.ctrl.mbAnim = 'new';
+      reset3();
+      p.vel.set(0, 0, 0);
+      Object.assign(F3.fl, { low: sv.low, lowS: sv.lowS, scan: sv.sc, lean: sv.ln });
+      p.moving = sv.m;
+      F3.calmT = sv.c;
+      Object.assign(p, {
+        hrs: sv2.hrs,
+        react: sv2.react,
+        qbT: sv2.qb,
+        staggerT: sv2.st,
+        evK: sv2.ev,
+        grounded: sv2.g,
+      });
+      o.L3 = L3;
     }
     // 踢擊鍵：鍵盤 B、手把 B＋A 同時按、觸控「踢」
     {
@@ -1647,6 +1740,18 @@ async function testFlair(browser) {
       U.rep === 10 && U.keep3 && U.finBase && U.ventArms && U.oldFin,
       `長動作換成動作工坊的片段（處決、收尾、收刀、甩槍、敲槍 ${U.rep}／10；三點著地照舊；手臂跟著手寫的；設定成舊的時用手寫的）`,
     );
+    {
+      const L3 = U.L3 || {};
+      check(
+        L3.idle === 'idleShift:idle' &&
+          L3.idleScan === '-' &&
+          L3.limp === 'limpWalk:loco:m' &&
+          L3.turn === 'turn90:turn:m' &&
+          L3.turn180 === 'turn180:turn' &&
+          L3.old === '-',
+        `待機、跛行、原地轉身換成動作工坊的循環與轉身（${JSON.stringify(L3)}）`,
+      );
+    }
     const KY = r.keys;
     check(KY.kb === 'KeyB' && KY.pad === 'B＋A' && KY.btn, '踢擊鍵：鍵盤 B、手把 B＋A、觸控的「踢」');
     check(KY.e1 && !KY.e2 && !KY.e3 && !KY.e4, '手把的 B＋A：同時按才算、按住只算一次、隔太久不算');
