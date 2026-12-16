@@ -1,0 +1,4 @@
+pose_landmarker_full.task — MediaPipe Pose Landmarker（full，float16, v1）
+來源：https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task
+授權：Apache License 2.0（Google）。https://ai.google.dev/edge/mediapipe/solutions/vision/pose_landmarker
+用途：動作工坊（tools/motion/）從照片／影片取關鍵姿勢，不進遊戲。

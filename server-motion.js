@@ -258,6 +258,14 @@ module.exports = function motion({ base, env, readBody, log, mechsheet }) {
         projects: projects(),
       });
     }
+    // 從照片／影片取姿勢的模型（MediaPipe Pose Landmarker，Apache-2.0；tools/motion/models/CREDITS.txt）
+    if (u === '/api/motion/pose-model' && M === 'GET') {
+      const f = path.join(base, 'tools', 'motion', 'models', 'pose_landmarker_full.task');
+      if (!fs.existsSync(f))
+        return json(resp, { error: '沒有 tools/motion/models/pose_landmarker_full.task' }, 404);
+      resp.writeHead(200, { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'max-age=86400' });
+      return fs.createReadStream(f).pipe(resp);
+    }
     if (u === '/api/motion/soma' && M === 'GET') {
       const r = readJson(REF);
       return r

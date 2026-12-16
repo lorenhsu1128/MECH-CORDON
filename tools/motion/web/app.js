@@ -8,6 +8,8 @@ import { PoseEditor } from './pose-edit.js';
 import { HumanRig, detectBones, detectByName, SLOTS, OPTIONAL } from './humanoid.js';
 import { exportGlb, exportBvh, exportJson, download } from './export.js';
 import { rootTrack, rootAt, rootToWorld, footLock } from './foot.js';
+import { toBody, detectImage, detectVideo, drawPose } from './pose-photo.js';
+import { quality, drawStrip, qualityHtml } from './quality.js';
 
 // 內建的姿勢（姿勢庫裡永遠有的；專案自己存的在伺服器 poses.json）
 const MECH_POSES = {
@@ -261,6 +263,11 @@ function finalOf(res) {
       v.clip.loop = true;
     }
     if (res.root) v.clip.rootPath = res.root.map((r, i) => [v.clip.keys[i] ? v.clip.keys[i].t : 1, ...r]);
+    try {
+      v.q = quality(rig, sk, v.clip, res.clip, res);
+    } catch (e) {
+      v.q = null;
+    }
     return v;
   });
   finCache.set(res, { key, v });
@@ -408,6 +415,7 @@ async function genOne(m, poses, vk) {
       ms: r.ms,
       clip: fit.clip,
       err: +fit.err.toFixed(4),
+      errs: fit.errs.map((e) => +e.toFixed(4)),
       k: fit.k,
       t: Date.now(),
       targets: poses,
@@ -470,6 +478,110 @@ function edited() {
   st.stale = !!st.cur.result;
   st.cur.motion.edit = Date.now();
   if (st.stale) st.mode = 'keys';
+}
+
+// ───────── 從照片／影片取姿勢（第 5 期） ─────────
+// 身體座標的骨頭方向（照片抓到的）→ 角色骨架的姿勢（度）；照片看不到的部位照 base（目前的關鍵影格）
+function poseFromBody(b, base, mirror) {
+  return bare(() => {
+    rig.apply(sk.toRad(base || {}));
+    const full = { ...rig.measure(), ...b };
+    const w = soma.world(soma.solve(full));
+    const f = rig.fit([w, w], soma.refPos(), {
+      names: soma.names,
+      hz: soma.hz,
+      keysT: [0, 1],
+      seg: [1],
+      T: 1,
+      ts: 1,
+      warp: false,
+      name: 'photo',
+    });
+    rig.zero();
+    let p = f.clip.keys[0].p;
+    if (mirror) p = toDeg(sk.mirror(sk.toRad(p)));
+    // 只留關鍵影格會寫的關節（和其他關鍵影格同一種格式）
+    return JSON.parse(JSON.stringify(p));
+  });
+}
+function photoDialog() {
+  const m = st.cur.motion;
+  modal(
+    `<h3>從照片／影片取姿勢</h3>
+    <p class="dim">照片＝選中的關鍵影格（第 ${st.sel + 1} 個）換成照片的姿勢；影片＝每隔幾秒取一個關鍵影格，取代這個動作的關鍵影格。
+    全身入鏡、側面或斜前方拍比較準；看不到的手腳照原本的姿勢。</p>
+    <div class="kv"><span>檔案</span><input type="file" id="phFile" accept="image/*,video/*" />
+      <span>鏡像</span><label class="ck"><input type="checkbox" id="phMirror" /> 左右對調（自拍、鏡子裡的）</label>
+      <span>影片間隔</span><input type="number" id="phStep" step="0.1" min="0.2" value="0.5" title="秒" />
+    </div>
+    <canvas id="phCv" style="max-width:100%;margin-top:6px;display:block"></canvas>
+    <p class="dim" id="phMsg"></p>`,
+    async (box) => {
+      const got = box._got;
+      if (!got) throw new Error('先選一張照片或一段影片');
+      const mirror = $('#phMirror', box).checked;
+      if (got.kind === 'image') {
+        const k = m.keys[st.sel];
+        k.p = poseFromBody(got.b, k.p, mirror);
+        toast(
+          `第 ${st.sel + 1} 個關鍵影格換成照片的姿勢${got.miss.length ? '（看不到：' + got.miss.join('、') + '）' : ''}`,
+        );
+      } else {
+        const fr = got.frames;
+        if (fr.length < 2) throw new Error('影片裡抓到人的格太少');
+        const t0 = fr[0].t,
+          span = Math.max(0.2, fr[fr.length - 1].t - t0);
+        let prev = m.keys[0] ? m.keys[0].p : {};
+        m.keys = fr.map((x) => {
+          const { b } = toBody(x.wl);
+          prev = poseFromBody(b, prev, mirror);
+          return { t: +((x.t - t0) / span).toFixed(4), e: 'lin', p: prev };
+        });
+        m.T = +span.toFixed(2);
+        m.from = 'video';
+        st.sel = 0;
+        toast(`從影片取了 ${m.keys.length} 個關鍵影格（${m.T} 秒）`);
+      }
+      edited();
+      renderAll();
+    },
+    '套用',
+  );
+  const box = $('#modal');
+  $('#phFile').onchange = async () => {
+    const file = $('#phFile').files[0];
+    if (!file) return;
+    const msg = $('#phMsg'),
+      cv = $('#phCv');
+    box._got = null;
+    try {
+      if (file.type.startsWith('video/')) {
+        msg.textContent = '抓影片的每一格…';
+        const step = Math.max(0.1, +$('#phStep').value || 0.5);
+        const r = await detectVideo(
+          file,
+          step,
+          (u) => (msg.textContent = `抓影片的每一格… ${Math.round(u * 100)}%`),
+        );
+        box._got = { kind: 'video', frames: r.frames };
+        msg.textContent = `影片 ${r.dur.toFixed(1)} 秒：抓到人的 ${r.frames.length} 格`;
+        cv.width = 0;
+      } else {
+        const img = new Image();
+        img.src = URL.createObjectURL(file);
+        await img.decode();
+        msg.textContent = '找人…';
+        const d = await detectImage(img);
+        drawPose(cv, img, d && d.lm);
+        if (!d) return (msg.textContent = '照片裡找不到人');
+        const { b, miss } = toBody(d.wl);
+        box._got = { kind: 'image', b, miss };
+        msg.textContent = '抓到了' + (miss.length ? '；看不到：' + miss.join('、') + '（照原本的姿勢）' : '');
+      }
+    } catch (e) {
+      msg.textContent = '失敗：' + e.message;
+    }
+  };
 }
 
 // ───────── 新的動作 ─────────
@@ -655,10 +767,12 @@ function renderMain() {
         <div class="seg" id="modeSeg"><button data-m="keys">關鍵影格</button><button data-m="gen">生成</button></div>
       </div>
       <div class="tl" id="tl"></div>
+      <canvas id="qStrip" class="qStrip" title="每格的品質：綠＝好、黃＝注意、紅＝嚴重（修整的統計列出各項）"></canvas>
       <div class="row">
         <button id="btnAddKey" class="btn small" title="在目前的時間加一個關鍵影格（姿勢＝目前畫面上的）">＋ 關鍵影格</button>
         <button id="btnDelKey" class="btn small">刪除選中的</button>
         <button id="btnMirror" class="btn small" title="選中的關鍵影格左右鏡像">左右鏡像</button>
+        <button id="btnPhoto" class="btn small" title="從照片取選中的關鍵影格的姿勢，或從影片取一串關鍵影格（MediaPipe Pose）">照片／影片</button>
         <button id="btnPose" class="btn small${st.posing ? ' primary' : ''}" title="在 3D 裡擺選中的關鍵影格的姿勢">${st.posing ? '擺姿勢中（點這裡結束）' : '擺姿勢'}</button>
         <span class="dim" id="keyInfo"></span>
       </div>
@@ -740,6 +854,7 @@ function renderMain() {
     edited();
     renderAll();
   };
+  $('#btnPhoto').onclick = () => photoDialog();
   $('#btnMirror').onclick = () => {
     const k = m.keys[st.sel];
     k.p = toDeg(sk.mirror(sk.toRad(k.p)));
@@ -1151,13 +1266,18 @@ function renderOver() {
   const el = $('#overStat'),
     r = st.cur && st.cur.result;
   if (!el) return;
-  if (!r || st.stale) return (el.textContent = '');
+  if (!r || st.stale) {
+    if ($('#qStrip')) drawStrip($('#qStrip'), null);
+    return (el.textContent = '');
+  }
   const f = finalOf(r);
   el.innerHTML =
     (f.over
       ? `<span class="stale">${f.over} 格有關節超出上下限${(st.cur.motion.gen || {}).clamp !== false ? '（已夾回）' : ''}</span>`
       : '關節都在上下限裡') +
-    (f.slide ? `\n著地的腳滑動：${f.slide[0].toFixed(2)} → ${f.slide[1].toFixed(2)}（角色的公尺）` : '');
+    (f.slide ? `\n著地的腳滑動：${f.slide[0].toFixed(2)} → ${f.slide[1].toFixed(2)}（角色的公尺）` : '') +
+    (f.q ? '<div class="qual">' + qualityHtml(f.q) + '</div>' : '');
+  if ($('#qStrip')) drawStrip($('#qStrip'), f.q, f.clip.keys);
 }
 // 擺姿勢的面板（選中的關鍵影格）
 function renderPosePanel() {
@@ -1525,10 +1645,15 @@ async function main() {
     if (st.dirty) e.preventDefault();
   });
   await refreshState();
+  // 網址的 #專案 或 #專案/動作 優先（命令列與分享的連結）
+  const h = location.hash.slice(1).split('/');
+  if (h[0] && h[0] !== st.proj && (st.projects || []).some((p) => p.id === h[0])) {
+    st.proj = h[0];
+    localStorage.setItem('mech_cordon_motion_proj', st.proj);
+  }
   await buildRigs().catch((e) => toast(e.message, true));
   await loadPoses();
   await loadList();
-  const h = location.hash.slice(1).split('/');
   if (h.length === 2 && h[0] === st.proj && st.items.some((x) => x.id === h[1])) await open(h[1]);
   else renderAll();
   setInterval(refreshState, 3000);
@@ -1543,6 +1668,10 @@ async function main() {
     finalOf,
     keyPoses,
     splitClip,
+    poseFromBody,
+    renderAll,
+    quality: { quality },
+    photo: { toBody, detectImage, detectVideo },
     st,
     api,
     generate,

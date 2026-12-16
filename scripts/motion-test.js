@@ -3,7 +3,7 @@
 //   --real：用 WSL 真的跑 MotionBricks（第一次載入約 1 分鐘）
 //   --keep：留下暫存資料夾
 // 截圖存到 test-results/motion/。要先 npm run build（dist/lib/three/three.js、dist/lib/motion-rig.js）。
-/* global window, document, THREE -- page.evaluate 的回呼在瀏覽器端執行 */
+/* global window, document, THREE, MediaRecorder, requestAnimationFrame -- page.evaluate 的回呼在瀏覽器端執行 */
 'use strict';
 const fs = require('fs'),
   os = require('os'),
@@ -935,6 +935,36 @@ async function testFlow(browser) {
     `腳底鎖定：著地的腳滑動 ${fl && fl[0].toFixed(2)} → ${fl && fl[1].toFixed(2)}`,
   );
   check(/著地的腳滑動/.test(await page.textContent('#overStat')), '修整的統計顯示滑動距離');
+  // 品質指標：每格的等級、色帶；故意在一格加抖動，那一格要標出來
+  const qa = await page.evaluate(() => {
+    const M = window.__motion,
+      r = M.st.cur.result,
+      f = M.finalOf(r);
+    const q = f.q;
+    const cv = document.querySelector('#qStrip');
+    const clip = JSON.parse(JSON.stringify(f.clip));
+    const mid = Math.floor(clip.keys.length / 2);
+    clip.keys[mid].p.thighR = clip.keys[mid].p.thighR.map((v, i) => (i ? v : v + 30));
+    const q2 = M.quality.quality(M.rig, M.sk, clip, clip, r);
+    return {
+      ok: !!q && q.n === f.clip.keys.length && q.score >= 0 && q.score <= 100,
+      score:
+        q &&
+        q.score +
+          ' ' +
+          Object.entries(q.sum)
+            .map(([k, v]) => k + ':' + v.max.toFixed(3) + '/' + v.bad)
+            .join(' '),
+      errs: (r.errs || []).length === r.frames.length,
+      strip: cv && cv.width > 0,
+      jit: q2.per[mid].jit,
+      lv: q2.lv[mid],
+      txt: document.querySelector('#overStat').textContent,
+    };
+  });
+  check(qa.ok && qa.errs && qa.strip, `品質指標：每格的等級與色帶（分數 ${qa.score}）`);
+  check(qa.jit >= 0.05 && qa.lv === 2, `故意加的抖動被標成嚴重（${(qa.jit * 100).toFixed(1)}% 身高）`);
+  check(/品質/.test(qa.txt) && /抖動/.test(qa.txt), '修整的統計列出各項品質');
   await page.click('#btnSave');
   // 轉場：walkLoop 的結尾 → vaultTest 的開頭
   await mk('walkToVault', '走 → 翻越（測試）', '@trans', async () => {
@@ -1007,6 +1037,253 @@ async function testFlow(browser) {
   await page.close();
 }
 
+// 第 5 期：從照片取姿勢（MediaPipe Pose）。照片＝人形模型（src/assets/people/biz.glb，CC0）擺好姿勢算繪出來的，
+// 所以知道正確答案：抓到的骨頭方向和模型自己量的比
+async function testPhoto(browser) {
+  console.log('照片取姿勢（第 5 期）');
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  const errs = [];
+  page.on('pageerror', (e) => errs.push(e.message));
+  page.on(
+    'console',
+    (m) => m.type() === 'error' && !/TensorFlow|XNNPACK|delegate/i.test(m.text()) && errs.push(m.text()),
+  );
+  await page.goto(SRV.url + 'motion/#mech_cordon');
+  await page.waitForFunction(
+    () => window.__motion && window.__motion.sk && window.__motion.sk.kind === 'mech',
+    null,
+    {
+      timeout: 30000,
+    },
+  );
+  const b64 = fs.readFileSync(path.join(ROOT, 'src', 'assets', 'people', 'biz.glb')).toString('base64');
+  const r = await page.evaluate(async (b64) => {
+    const W = window.__motion,
+      { HumanRig, detectByName } = W.mods;
+    const s = atob(b64),
+      u = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+    const g = await new Promise((res, rej) => new THREE.GLTFLoader().parse(u.buffer, '', res, rej));
+    const bones = [];
+    g.scene.traverse((o) => o.isBone && bones.push(o));
+    const rig = new HumanRig(g, detectByName(bones));
+    const sk = rig.spec();
+    const P = {
+      thighR: [50, 0, 0],
+      kneeR: [-70, 0, 0],
+      thighL: [-15, 0, 0],
+      upR: [0, 0, 70],
+      foreR: [0, 0, 30],
+      upL: [35, 0, 0],
+      spine: [-8, 0, 0],
+    };
+    rig.apply(sk.toRad(P));
+    const truth = rig.measure();
+    // 算繪：斜前方 35°、白底
+    rig.root.rotation.y = 0.6;
+    rig.root.updateMatrixWorld(true);
+    const sc = new THREE.Scene();
+    sc.background = new THREE.Color(0xd8d8d8);
+    sc.add(new THREE.HemisphereLight(0xffffff, 0x666666, 1.2));
+    const dl = new THREE.DirectionalLight(0xffffff, 1.2);
+    dl.position.set(3, 8, 6);
+    sc.add(dl);
+    sc.add(rig.root);
+    const box = new THREE.Box3().setFromObject(rig.root);
+    const c = box.getCenter(new THREE.Vector3()),
+      h = box.max.y - box.min.y;
+    const cam = new THREE.PerspectiveCamera(30, 0.75, 0.1, 1000);
+    cam.position.set(c.x, c.y, c.z + h * 2.4);
+    cam.lookAt(c);
+    const cv = document.createElement('canvas');
+    cv.width = 600;
+    cv.height = 800;
+    const rd = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
+    rd.render(sc, cam);
+    const d = await W.photo.detectImage(cv);
+    if (!d) return { none: true, png: cv.toDataURL('image/png') };
+    const { b, miss } = W.photo.toBody(d.wl);
+    const ang = (a, x) =>
+      (Math.acos(Math.max(-1, Math.min(1, a[0] * x[0] + a[1] * x[1] + a[2] * x[2]))) * 180) / Math.PI;
+    const keys = ['thighr', 'shinr', 'thighl', 'shinl', 'upr', 'forer', 'upl', 'forel'];
+    const errsA = Object.fromEntries(keys.map((k) => [k, b[k] ? Math.round(ang(b[k], truth[k])) : null]));
+    // 換成機甲的關鍵影格
+    const k0 = JSON.stringify(W.st.cur ? W.st.cur.motion.keys[0].p : {});
+    const p = W.poseFromBody(b, {}, false);
+    return { errsA, miss, png: cv.toDataURL('image/png'), p, k0, hipY: b.hipY };
+  }, b64);
+  const png = Buffer.from(r.png.split(',')[1], 'base64');
+  fs.writeFileSync(path.join(SHOTS, 'photo-src.png'), png);
+  if (!check(!r.none, '照片裡找到人（MediaPipe Pose）')) {
+    await page.close();
+    return;
+  }
+  const vals = Object.values(r.errsA).filter((x) => x != null);
+  const mean = vals.reduce((a, x) => a + x, 0) / (vals.length || 1);
+  check(
+    vals.length >= 6 && mean < 25,
+    `骨頭方向和正確答案平均差 ${mean.toFixed(1)}°（${Object.entries(r.errsA)
+      .map(([k, v]) => `${k} ${v}`)
+      .join('、')}）`,
+  );
+  check(
+    r.p && r.p.thighR && r.p.kneeR && r.p.kneeR[0] < -25,
+    `換成機甲的姿勢（右膝 ${r.p.kneeR && r.p.kneeR[0]}°）`,
+  );
+  // 網頁的流程：選照片 → 預覽 → 套用到選中的關鍵影格
+  const file = path.join(WORK, 'pose.png');
+  fs.writeFileSync(file, png);
+  await page.evaluate(() => window.__motion.open('walkLoop'));
+  await page.waitForFunction(() => window.__motion.st.cur && window.__motion.st.cur.motion.id === 'walkLoop');
+  const before = await page.evaluate(() => JSON.stringify(window.__motion.st.cur.motion.keys[0].p));
+  await page.click('#btnPhoto');
+  await page.setInputFiles('#phFile', file);
+  await page.waitForFunction(
+    () => /抓到了|找不到|失敗/.test(document.querySelector('#phMsg').textContent),
+    null,
+    {
+      timeout: 60000,
+    },
+  );
+  const msg = await page.textContent('#phMsg');
+  check(/抓到了/.test(msg), `對話框的預覽：${msg}`);
+  await page.screenshot({ path: path.join(SHOTS, 'photo-dialog.png') });
+  await page.click('#modal [data-ok]');
+  const after = await page.evaluate(() => ({
+    p: JSON.stringify(window.__motion.st.cur.motion.keys[0].p),
+    stale: window.__motion.st.stale,
+  }));
+  check(after.p !== before && after.stale, '套用：選中的關鍵影格換成照片的姿勢、結果標成過期');
+  // 影片：同一個模型膝蓋慢慢彎下去，錄成 webm，每 0.25 秒取一格
+  const vid = await page.evaluate(async (b64) => {
+    const W = window.__motion,
+      { HumanRig, detectByName } = W.mods;
+    const s = atob(b64),
+      u = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+    const g = await new Promise((res, rej) => new THREE.GLTFLoader().parse(u.buffer, '', res, rej));
+    const bones = [];
+    g.scene.traverse((o) => o.isBone && bones.push(o));
+    const rig = new HumanRig(g, detectByName(bones));
+    const sk = rig.spec();
+    rig.root.rotation.y = 0.6;
+    const sc = new THREE.Scene();
+    sc.background = new THREE.Color(0xd8d8d8);
+    sc.add(new THREE.HemisphereLight(0xffffff, 0x666666, 1.4));
+    sc.add(rig.root);
+    const box = new THREE.Box3().setFromObject(rig.root);
+    const c = box.getCenter(new THREE.Vector3()),
+      h = box.max.y - box.min.y;
+    const cam = new THREE.PerspectiveCamera(30, 0.75, 0.1, 1000);
+    cam.position.set(c.x, c.y, c.z + h * 2.4);
+    cam.lookAt(c);
+    const cv = document.createElement('canvas');
+    cv.width = 480;
+    cv.height = 640;
+    const rd = new THREE.WebGLRenderer({ canvas: cv, preserveDrawingBuffer: true });
+    const rec = new MediaRecorder(cv.captureStream(30), { mimeType: 'video/webm' });
+    const chunks = [];
+    rec.ondataavailable = (e) => chunks.push(e.data);
+    const done = new Promise((r) => (rec.onstop = r));
+    rec.start();
+    const t0 = performance.now();
+    await new Promise((res) => {
+      const tick = () => {
+        const t = Math.min(1, (performance.now() - t0) / 1600);
+        rig.apply(sk.toRad({ thighR: [60 * t, 0, 0], kneeR: [-80 * t, 0, 0], upR: [0, 0, 70 * t] }));
+        rd.render(sc, cam);
+        if (t < 1) requestAnimationFrame(tick);
+        else res();
+      };
+      tick();
+    });
+    rec.stop();
+    await done;
+    const blob = new Blob(chunks, { type: 'video/webm' });
+    const r = await W.photo.detectVideo(blob, 0.25);
+    const knee = r.frames.map((f) => {
+      const { b } = W.photo.toBody(f.wl);
+      const sh = b.shinr,
+        th = b.thighr;
+      return Math.round((Math.acos(sh[0] * th[0] + sh[1] * th[1] + sh[2] * th[2]) * 180) / Math.PI);
+    });
+    return { n: r.frames.length, knee };
+  }, b64);
+  check(
+    vid.n >= 4 && Math.max(...vid.knee) - vid.knee[0] > 20,
+    `影片：${vid.n} 格抓到人，右膝的彎曲 ${vid.knee.join('→')}°`,
+  );
+  check(!errs.length, '照片：沒有頁面錯誤' + (errs.length ? '：' + errs.slice(0, 3).join(' / ') : ''));
+  await page.evaluate(() => (window.__motion.st.dirty = false));
+  await page.close();
+}
+
+// 第 5 期：命令列 scripts/motion.js（對測試的伺服器）
+function testCli() {
+  console.log('命令列（第 5 期）');
+  const { execFileSync } = require('child_process');
+  const run = (...a) => {
+    try {
+      return {
+        ok: true,
+        out: execFileSync(process.execPath, ['scripts/motion.js', ...a, '--host=' + SRV.url], {
+          cwd: ROOT,
+          encoding: 'utf8',
+          timeout: REAL ? 600000 : 180000,
+        }),
+      };
+    } catch (e) {
+      return { ok: false, out: String(e.stdout || '') + String(e.stderr || '') };
+    }
+  };
+  const ls = run('list');
+  check(ls.ok && /walkLoop/.test(ls.out) && /vaultTest/.test(ls.out), '命令列 list：列出動作');
+  const nw = run('new', 'cliVault', '--src=flair:vault', '--name=命令列翻越');
+  check(
+    nw.ok && /建立 mech_cordon\/cliVault/.test(nw.out),
+    '命令列 new：從遊戲的片段建立' + (nw.ok ? '' : '：' + nw.out),
+  );
+  const nk = run('new', 'cliCollapse', '--keys=scripts/mb-src/collapse.js:dieFwd');
+  check(
+    nk.ok && /個關鍵影格/.test(nk.out),
+    '命令列 new：從手寫的關鍵姿勢檔建立' + (nk.ok ? '' : '：' + nk.out),
+  );
+  const st = run('set', 'cliVault', '--foot=1', '--mask=armR:keys');
+  check(
+    st.ok && /"footLock":true/.test(st.out),
+    '命令列 set：改生成與修整的設定' + (st.ok ? '' : '：' + st.out),
+  );
+  const gn = run('gen', 'cliVault');
+  check(
+    gn.ok && /生成完成/.test(gn.out) && /品質 \d+/.test(gn.out),
+    '命令列 gen：生成並列出品質' + (gn.ok ? '' : '：' + gn.out),
+  );
+  const sheetF = path.join(SHOTS, 'cli-sheet.png');
+  const ck = run('check', 'cliVault', '--sheet=' + sheetF, '--n=6');
+  check(
+    ck.ok && fs.existsSync(sheetF) && fs.statSync(sheetF).size > 20000,
+    '命令列 check：品質與總表' + (ck.ok ? '' : '：' + ck.out),
+  );
+  const og = run('out', 'cliVault', '--game=cliVaultClip');
+  check(
+    og.ok && /cliVaultClip/.test(fs.readFileSync(SRV.GAME, 'utf8')),
+    '命令列 out --game：寫進遊戲的片段' + (og.ok ? '' : '：' + og.out),
+  );
+  const ph = run('photo', 'cliVault', path.join(WORK, 'pose.png'), '--key=2');
+  check(
+    ph.ok && /第 2 個關鍵影格/.test(ph.out),
+    '命令列 photo：照片的姿勢 → 關鍵影格' + (ph.ok ? '' : '：' + ph.out),
+  );
+  const glbF = path.join(WORK, 'cli.glb');
+  const oh = run('out', 'squat', '--p=hgame', '--glb=' + glbF, '--move');
+  check(
+    oh.ok && fs.existsSync(glbF) && fs.readFileSync(glbF).readUInt32LE(0) === 0x46546c67,
+    '命令列 out --glb：人形專案輸出 GLB' + (oh.ok ? '' : '：' + oh.out),
+  );
+  const bad = run('gen', 'noSuch');
+  check(!bad.ok, '命令列：不存在的動作回報失敗');
+}
+
 (async () => {
   const t0 = Date.now();
   SRV = await startServer();
@@ -1026,6 +1303,8 @@ async function testFlow(browser) {
     await testUi(browser);
     await testHuman(browser);
     await testFlow(browser);
+    await testPhoto(browser);
+    testCli();
   } catch (e) {
     check(false, '例外：' + e.message);
     console.log(SRV.log().slice(-2000));

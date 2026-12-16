@@ -549,6 +549,29 @@ async function writeMotionRig() {
   });
   fs.mkdirSync(LIB, { recursive: true });
   fs.writeFileSync(path.join(LIB, 'motion-rig.js'), r.outputFiles[0].text);
+  // 從照片／影片取姿勢（第 5 期）：MediaPipe 的 PoseLandmarker（window.MotionPoseLib）；
+  // wasm 沿用 lib/gaze-assets.js 的，模型由伺服器提供（tools/motion/models/）
+  if (fs.existsSync(path.join(NODE_MODULES, '@mediapipe/tasks-vision'))) {
+    const p = await esbuild.build({
+      stdin: {
+        contents:
+          "import { PoseLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';\n" +
+          'window.MotionPoseLib = { PoseLandmarker, FilesetResolver };\n',
+        resolveDir: ROOT,
+      },
+      bundle: true,
+      format: 'iife',
+      target: 'es2020',
+      minify: true,
+      write: false,
+      logLevel: 'warning',
+    });
+    fs.writeFileSync(
+      path.join(LIB, 'motion-pose.js'),
+      '// 動作工坊：@mediapipe/tasks-vision（Apache-2.0）的 PoseLandmarker，由 scripts/build.js 產生\n' +
+        p.outputFiles[0].text,
+    );
+  }
 }
 
 // 子專案（納入本版本庫的純靜態網站，不需建置）原樣複製到 dist/ 底下，伺服器在 /<資料夾>/ 提供：
