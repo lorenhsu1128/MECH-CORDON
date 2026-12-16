@@ -42,7 +42,7 @@ import PLAYER_MECH from 'virtual:player-mech';
 import { matsOf } from './glb.js';
 import { providedModel } from './model-provider.js';
 import { tagStyle } from './style/shader.js';
-import { kick, spring, springSet, springVel } from './mech-spring.js';
+import { kick, spring, springSet, springSnap, springVel } from './mech-spring.js';
 import { SHELL_MOT, actZero } from '../data/act-poses.js';
 import { FIRE } from './mech-fire.js';
 import { MJ_AXES, clipPose, clipStrike, clipTarget } from './melee-anim.js';
@@ -3138,9 +3138,15 @@ export function animateMech(m, dt, st) {
       CO.set(tg.o, ov);
     }
   }
+  // 片段的 direct（動捕轉來的片段，tools/motionbricks）：寫到的關節直接套角度、不經過彈簧（快又細的動作彈簧跟不上）
+  const DIR = !!(PC && PC.clip.direct);
+  const SNAP = DIR ? [] : null; // S() 的參數：直接套
   const S = (o, key, to, p) => {
     const ov = CO && CO.get(o);
-    if (ov && ov[key] !== undefined) spring(o, key, ov[key], SP.clip[0], SP.clip[1], dt);
+    if (ov && ov[key] !== undefined) {
+      if (DIR) springSnap(o, key, ov[key]);
+      else spring(o, key, ov[key], SP.clip[0], SP.clip[1], dt);
+    } else if (p === SNAP) springSnap(o, key, to);
     else spring(o, key, to, p[0], p[1], dt);
   };
   const ek = (r) => Math.min(1, dt * r);
@@ -3809,7 +3815,9 @@ export function animateMech(m, dt, st) {
     }
   }
   // 位移的數字照舊尺度，乘 MB 換成建模尺寸
-  S(m.legsG.position, 'y', ((grounded ? 0 : Math.sin(t * 4) * 0.05) - crouch) * MB, SP.pos);
+  // direct 片段的壓低也直接套（腳底貼地是逐格算好的）
+  const SPOS = DIR && CP.drop ? SNAP : SP.pos;
+  S(m.legsG.position, 'y', ((grounded ? 0 : Math.sin(t * 4) * 0.05) - crouch) * MB, SPOS);
   // ===== 軀幹：上下起伏、蹲踞下沉、俯仰跟瞄準、加減速前傾後仰 =====
   S(
     m.torso.position,
@@ -3823,7 +3831,7 @@ export function animateMech(m, dt, st) {
           ? Math.sin(t * 1.3) * 0.025
           : Math.sin(t * 3) * 0.04)) *
       MB,
-    SP.pos,
+    SPOS,
   );
   // 俯仰正值＝後仰（機體正面是 −Z）：瞄準往上時後仰；跑步、滑行、加速、QB 前傾（動漫風格：幅度大），
   // 後退、煞車後仰、落地蹲踞前傾
@@ -3889,7 +3897,8 @@ export function animateMech(m, dt, st) {
   // 上半身扭轉（近戰）：迴旋斬轉完一圈之後換回 ±180° 以內，不倒轉回去
   const tw = an.tw || (an.tw = { y: m.torsoTwist || 0 });
   if (!ML && Math.abs(tw.y) > Math.PI) tw.y -= Math.PI * 2 * Math.round(tw.y / (Math.PI * 2));
-  S(tw, 'y', tYoff, CP && CP.twist ? SP.clip : SP.snap);
+  if (DIR && CP.twist) springSnap(tw, 'y', tYoff);
+  else S(tw, 'y', tYoff, CP && CP.twist ? SP.clip : SP.snap);
   m.torsoTwist = tw.y;
   // ===== 頭：偏航領先軀幹看向目標、俯仰跟瞄準、側傾隨機體傾斜 =====
   if (m.head) {

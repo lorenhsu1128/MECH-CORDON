@@ -31,6 +31,13 @@ export function spring(obj, key, to, w, z, dt) {
   v[i] = vv;
 }
 
+// 直接設定（不經過彈簧）並清掉這個軸的速度：動捕片段的直接播放（flair-clips.js 的 direct）
+export function springSnap(obj, key, to) {
+  obj[key] = to;
+  const v = VEL.get(obj);
+  if (v) v[AX[key]] = 0;
+}
+
 // 給彈簧一個衝量（速度加 dv）：開火的後座、受擊
 export function kick(obj, key, dv) {
   let v = VEL.get(obj);

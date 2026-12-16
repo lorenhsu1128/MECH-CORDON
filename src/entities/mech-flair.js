@@ -133,7 +133,7 @@ Object.assign(MechEntity.prototype, {
       )
         F.pc = null;
       else {
-        if (body && this.moving && P.t > P.T * 0.3) P.t += dt * 1.5; // 過了最低點之後有移動：加快站起來
+        if (body && this.moving && !P.clip.direct && P.t > P.T * 0.3) P.t += dt * 1.5; // 過了最低點之後有移動：加快站起來（動捕片段照原速）
         if (P.t >= P.T) F.pc = null;
       }
     }
