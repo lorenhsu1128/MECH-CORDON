@@ -1581,6 +1581,18 @@ async function testFlair(browser) {
         grounded: sv2.g,
       });
       o.L3 = L3;
+      // 第 4 期：過場的 anim 指令與站起來（cineRise，拉長到 rise 秒）
+      const A4 = { e: p, pup: {} };
+      o.c4 = [
+        g.cineAnim(A4, { anim: 'cineRise', dur: 6.4 }),
+        p.fla.pc && p.fla.pc.key,
+        p.fla.pc && p.fla.pc.spd,
+      ];
+      p.flairStop(p.fla);
+      g.ctrl.mbAnim = 'old';
+      o.c4.push(g.cineAnim(A4, { anim: 'cineRise', dur: 3 }));
+      g.ctrl.mbAnim = 'new';
+      p.flairStop(p.fla);
     }
     // 踢擊鍵：鍵盤 B、手把 B＋A 同時按、觸控「踢」
     {
@@ -1750,6 +1762,14 @@ async function testFlair(browser) {
           L3.turn180 === 'turn180:turn' &&
           L3.old === '-',
         `待機、跛行、原地轉身換成動作工坊的循環與轉身（${JSON.stringify(L3)}）`,
+      );
+      check(
+        U.c4 &&
+          U.c4[0] === true &&
+          U.c4[1] === 'cineRise' &&
+          Math.abs(U.c4[2] - 0.5) < 0.01 &&
+          U.c4[3] === false,
+        `過場：站起來播動作工坊的片段、拉長到指定秒數，設定成舊的時照原本的壓低再升起（${JSON.stringify(U.c4)}）`,
       );
     }
     const KY = r.keys;

@@ -1034,7 +1034,10 @@ Object.assign(Game.prototype, {
       e.vel.set(0, 0, 0);
     }
     if (st.die && e && !e.dead) e.die(null);
-    if (st.rise) A.rise = { t0: A.lt || 0, d: st.rise }; // 從蹲低／埋在坑裡站起來
+    // 從蹲低／埋在坑裡站起來：動作工坊的片段 cineRise（設定「動作的版本」是新的時，片段拉長到 rise 秒），否則整台壓低再升起來
+    if (st.rise && !(e && this.cineAnim(A, { anim: 'cineRise', dur: st.rise })))
+      A.rise = { t0: A.lt || 0, d: st.rise };
+    if (st.anim && e) this.cineAnim(A, st); // 播一段動作（mech-flair.js 的片段：anim＝鍵、mirror、mask、dur＝拉長到幾秒）
     if (st.crouch !== undefined) A.crouch = st.crouch; // 蹲低（休息、跪坐）
     if (st.hide !== undefined) (A.e ? A.e.mesh : A.obj).visible = !st.hide;
     // 小動作（3D 動畫化第 4 期）：look＝頭看哪裡（演員 id／點／null＝跟著瞄準）、scan＝頭左右張望（幅度弧度，0＝停）、
@@ -1050,6 +1053,21 @@ Object.assign(Game.prototype, {
       }
       if (st.chk) G.chk = true;
     }
+  },
+  // 人形機甲演員播一段動作片段（動作工坊的 MB_CLIPS 或手寫的 FLAIR_CLIPS，docs/motion-workshop-design.md 10.8）；回傳有沒有播
+  cineAnim(A, st) {
+    const e = A.e;
+    if (!e || !e.flairOn || !e.flairOn()) return false;
+    if (e.fla === undefined) e.flairAnim();
+    const F = e.fla,
+      clip = F && e.flairClipOf(st.anim);
+    if (!clip || (st.anim === 'cineRise' && !clip.direct)) return false;
+    const pc = e.flairClip(F, st.anim, !!st.mirror, {
+      mask: st.mask || null,
+      spd: st.dur ? (clip.T || 1) / st.dur : st.spd || 1,
+    });
+    if (pc) pc.fade = false; // 過場的鏡頭一開始就要是片段的姿勢
+    return !!pc;
   },
   cineMelee(A, slot) {
     const e = A.e,
