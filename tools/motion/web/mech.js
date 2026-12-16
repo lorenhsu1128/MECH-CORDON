@@ -3,6 +3,8 @@
 // - 量測：目前的姿勢 → 身體座標（右, 上, 前）的骨頭方向（交給 soma.js 解成人體姿勢）
 // - 擬合：人體動作（每格的關節世界位置）→ 每格的關節角度（數值擬合，有關節的上下限）
 // 從 scripts/mb-keys.js、scripts/mb-retarget.js 搬過來（那兩支是用遊戲頁面量的，結果相同）。
+import { GROUPS, LIMITS } from './post.js';
+
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const D2 = 180 / Math.PI,
   R = Math.PI / 180;
@@ -68,6 +70,55 @@ export class MechRig {
       }
     }
     this.root.updateMatrixWorld(true);
+  }
+  // 骨架的說明（和 humanoid.js 的 HumanRig.spec() 同一個介面：擺姿勢、修整、鏡像、求值都看它）
+  spec() {
+    const MR = this.MR,
+      m = this.rig;
+    const obj = { torso: m.torso, twist: m.torso, head: m.head, hip: m.legsG };
+    for (const s of ['r', 'l']) {
+      const U = s.toUpperCase(),
+        a = this.A[s],
+        L = this.LR[s];
+      if (a) Object.assign(obj, { ['up' + U]: a.up, ['fore' + U]: a.fore, ['wpn' + U]: a.weapon });
+      if (L) Object.assign(obj, { ['thigh' + U]: L.thigh, ['knee' + U]: L.knee, ['foot' + U]: L.foot });
+    }
+    const pick = new Map(
+      Object.entries(obj)
+        .filter(([k, o]) => k !== 'twist' && o)
+        .map(([k, o]) => [o, k]),
+    );
+    return {
+      kind: 'mech',
+      joints: MR.MJ.filter(([k]) => k !== 'root' && (k === 'drop' || obj[k])),
+      axes: MR.MJ_AXES,
+      groups: GROUPS,
+      limits: LIMITS,
+      obj,
+      pose: (clip, ph) => MR.clipPose(clip, ph),
+      mirror: (P) => MR.mirrorPose(P),
+      toRad: MechRig.toRad,
+      eff: (k) => {
+        const s = k.endsWith('R') ? 'r' : 'l';
+        if (k.startsWith('hand')) return this.A[s] && (this.A[s].hand || this.A[s].weapon);
+        return this.LR[s] && this.LR[s].foot;
+      },
+      ikJoints: (k) => {
+        const U = k.slice(-1);
+        return k.startsWith('hand') ? ['up' + U, 'fore' + U] : ['thigh' + U, 'knee' + U];
+      },
+      refresh: () => this.root.updateMatrixWorld(true),
+      pickJoint: (hit) => {
+        for (let o = hit.object; o; o = o.parent) if (pick.has(o)) return pick.get(o);
+        return null;
+      },
+      // 腳掌保持水平（大腿＋膝＋腳掌＝0）
+      flatFoot: (side, out) => {
+        const U = side.toUpperCase();
+        if (out['thigh' + U] && out['knee' + U])
+          out['foot' + U] = [Math.round(-(out['thigh' + U][0] + out['knee' + U][0]) * 10) / 10];
+      },
+    };
   }
   // 片段格式的度數 → 弧度
   static toRad(p) {

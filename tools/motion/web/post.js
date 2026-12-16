@@ -70,21 +70,65 @@ export const LIMITS = {
 };
 const isLen = (j) => j === 'drop' || j === 'root';
 
-// 生成的片段 gen＋手寫的片段 hand（MotionRig 的片段格式）→ 最後的片段
+// ---------- 片段的求值（任何骨架：axes＝{ 關節: 軸 }；和遊戲 melee-anim.js 的 clipPose 同一套規則） ----------
+const EASE = {
+  lin: (u) => u,
+  in: (u) => u * u * u,
+  out: (u) => 1 - (1 - u) ** 3,
+  io: (u) => (u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2),
+  back: (u) => {
+    const c = 1.9;
+    return 1 + (c + 1) * (u - 1) ** 3 + c * (u - 1) ** 2;
+  },
+  hold: (u) => (u < 1 ? 0 : 1),
+};
+const TRACKS = new WeakMap();
+// 進度 ph（0～1）的姿勢：{ 關節: [值] }（角度換成弧度、壓低是長度）
+export function evalClip(clip, ph, axes) {
+  let T = TRACKS.get(clip);
+  if (!T) {
+    T = {};
+    for (const k of [...clip.keys].sort((a, b) => a.t - b.t))
+      for (const [j, v] of Object.entries(k.p || {}))
+        if (axes[j] && Array.isArray(v)) (T[j] = T[j] || []).push({ t: k.t, v, e: k.e });
+    TRACKS.set(clip, T);
+  }
+  const out = {};
+  for (const j in T) {
+    const tr = T[j];
+    let v;
+    if (ph <= tr[0].t) v = tr[0].v;
+    else if (ph >= tr[tr.length - 1].t) v = tr[tr.length - 1].v;
+    else {
+      let i = 0;
+      while (i < tr.length - 2 && tr[i + 1].t <= ph) i++;
+      const a = tr[i],
+        b = tr[i + 1];
+      const u = (EASE[b.e] || EASE.io)((ph - a.t) / Math.max(1e-6, b.t - a.t));
+      v = a.v.map((x, n) => x + ((b.v[n] !== undefined ? b.v[n] : x) - x) * u);
+    }
+    out[j] = isLen(j) ? v.slice() : v.map((x) => (x * Math.PI) / 180);
+  }
+  return out;
+}
+
+// 生成的片段 gen＋手寫的片段 hand → 最後的片段（sk＝骨架的 spec()：groups、limits、pose）
 // o.mask：{ 部位: 'gen'｜'keys'｜0～1（生成的比例） }，o.clamp：超出上下限的夾回
 // 回傳 { clip, over: 超出上下限的格數（夾回之前）, overAt: [格的索引] }
-export function finalClip(MR, gen, hand, o = {}) {
+export function finalClip(sk, gen, hand, o = {}) {
   const mask = o.mask || {};
+  const LIM = sk.limits;
+  const gOf = Object.fromEntries(Object.entries(sk.groups).flatMap(([g, x]) => x.j.map((j) => [j, g])));
   const anyMask = Object.values(mask).some((v) => v !== 'gen' && v !== undefined && v !== 1);
   const overAt = [];
   const keys = gen.keys.map((k, i) => {
     let p = k.p;
     if (anyMask) {
-      const H = MR.clipPose(hand, k.t); // 弧度
+      const H = sk.pose(hand, k.t); // 弧度
       p = {};
       const js = new Set([...Object.keys(k.p), ...Object.keys(H)]);
       for (const j of js) {
-        const m = mask[groupOf(j)];
+        const m = mask[gOf[j]];
         const w = m === 'keys' ? 0 : typeof m === 'number' ? m : 1;
         const hv = H[j] ? H[j].map((x) => (isLen(j) ? x : (x * 180) / Math.PI)) : null;
         const gv = k.p[j];
@@ -97,7 +141,7 @@ export function finalClip(MR, gen, hand, o = {}) {
     let bad = false;
     const out = {};
     for (const j in p) {
-      const L = LIMITS[j];
+      const L = LIM[j];
       out[j] = p[j].map((x, n) => {
         if (!L || !L[n]) return x;
         const [lo, hi] = L[n];

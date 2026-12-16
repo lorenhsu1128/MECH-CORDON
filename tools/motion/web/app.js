@@ -1,12 +1,15 @@
 // 動作工坊（docs/motion-workshop-design.md）的網頁：關鍵姿勢 → MotionBricks 補中間 → 擬合到角色骨架 → 預覽 → 輸出。
-// 第 1 期：MECH CORDON 的機甲骨架（關節角度格式）。關鍵影格的來源＝遊戲的片段、scripts/mb-src/ 的手寫檔、目前的姿勢。
+// 骨架：MECH CORDON 的機甲（mech.js，關節角度格式）或一般的人形 GLB（humanoid.js：Mixamo／VRM／UE…，第 3 期），
+// 兩種都經過 rig.spec()（關節、上下限、求值、鏡像、擺姿勢），其他部分不分兩套。
 import { Soma, somaBones } from './soma.js';
 import { MechRig } from './mech.js';
-import { finalClip, GROUPS } from './post.js';
+import { finalClip } from './post.js';
 import { PoseEditor } from './pose-edit.js';
+import { HumanRig, detectBones, detectByName, SLOTS, OPTIONAL } from './humanoid.js';
+import { exportGlb, exportBvh, exportJson, download } from './export.js';
 
 // 內建的姿勢（姿勢庫裡永遠有的；專案自己存的在伺服器 poses.json）
-const BUILTIN_POSES = {
+const MECH_POSES = {
   站立: {},
   蹲低: { drop: [0.55], torso: [-14, 0], ...legs2(55, -100) },
   落地屈膝: { drop: [0.35], torso: [-20, 0], head: [10, 0], ...legs2(38, -70) },
@@ -32,6 +35,33 @@ const BUILTIN_POSES = {
     footL: [50],
   },
 };
+// 人形 GLB（身體座標的 Euler：x＋＝大腿往前／上身往後，膝往後彎是負的）
+const HUMAN_POSES = {
+  站立: {},
+  蹲低: { drop: [0.55], spine: [-14, 0, 0], ...hLegs(55, -100) },
+  落地屈膝: { drop: [0.35], spine: [-20, 0, 0], head: [10, 0, 0], ...hLegs(38, -70) },
+  單膝跪地: {
+    drop: [0.95],
+    spine: [-8, 0, 0],
+    thighR: [80, 0, 0],
+    kneeR: [-80, 0, 0],
+    footR: [0, 0, 0],
+    thighL: [-10, 0, 0],
+    kneeL: [-110, 0, 0],
+    footL: [70, 0, 0],
+  },
+  雙手放下: { upR: [0, 0, -70], upL: [0, 0, 70] },
+};
+function hLegs(th, kn) {
+  const o = {};
+  for (const U of ['R', 'L']) {
+    o['thigh' + U] = [th, 0, 0];
+    o['knee' + U] = [kn, 0, 0];
+    o['foot' + U] = [-(th + kn), 0, 0];
+  }
+  return o;
+}
+const builtinPoses = () => (sk && sk.kind === 'human' ? HUMAN_POSES : MECH_POSES);
 function legs2(th, kn) {
   const o = {};
   for (const U of ['R', 'L']) {
@@ -110,7 +140,8 @@ let soma = null,
   view = null,
   rig = null,
   rig2 = null, // 並排比較的第二台
-  pe = null; // 擺姿勢
+  pe = null, // 擺姿勢
+  sk = null; // 骨架的說明（rig.spec()）
 
 // ───────── 3D 檢視 ─────────
 class View {
@@ -203,18 +234,18 @@ function poseAt(ph) {
   const m = st.cur && st.cur.motion;
   if (!m) return null;
   if (st.mode === 'gen' && st.cur.result && st.cur.result.clip)
-    return MR.clipPose(finalOf(st.cur.result).clip, ph);
-  return MR.clipPose(clipOf(m), ph);
+    return sk.pose(finalOf(st.cur.result).clip, ph);
+  return sk.pose(clipOf(m), ph);
 }
 // 生成的版本 → 套上遮罩、上下限之後的片段（依設定快取）
 const finCache = new WeakMap();
 function finalOf(res) {
   const m = st.cur.motion,
     g = m.gen || {};
-  const key = JSON.stringify([g.mask || {}, g.clamp !== false, m.edit || 0]);
+  const key = JSON.stringify([sk.kind, g.mask || {}, g.clamp !== false, m.edit || 0]);
   const c = finCache.get(res);
   if (c && c.key === key) return c.v;
-  const v = finalClip(MR, res.clip, clipOf(m), { mask: g.mask, clamp: g.clamp !== false });
+  const v = finalClip(sk, res.clip, clipOf(m), { mask: g.mask, clamp: g.clamp !== false });
   finCache.set(res, { key, v });
   return v;
 }
@@ -231,7 +262,7 @@ function toDeg(P) {
 function keyPoses(m) {
   const clip = clipOf(m);
   return m.keys.map((k) => {
-    rig.apply(MR.clipPose(clip, k.t));
+    rig.apply(sk.pose(clip, k.t));
     return soma.solve(rig.measure());
   });
 }
@@ -369,14 +400,17 @@ function edited() {
 // ───────── 新的動作 ─────────
 async function newMotion() {
   if (!st.sources) st.sources = (await api('/api/motion/sources')).mbsrc;
-  const g = MR.sources();
-  const groups = [
-    ['flair', '遊戲：情境動作（flair-clips）', g.flair],
-    ['melee', '遊戲：近戰招式', g.melee],
-    ['mb', '遊戲：MotionBricks 片段（mb-clips）', g.mb],
-  ];
-  for (const f in st.sources)
-    if (!st.sources[f].error) groups.push(['src:' + f, `手寫檔：scripts/mb-src/${f}.js`, st.sources[f]]);
+  const groups = [];
+  if (sk && sk.kind === 'mech') {
+    const g = MR.sources();
+    groups.push(
+      ['flair', '遊戲：情境動作（flair-clips）', g.flair],
+      ['melee', '遊戲：近戰招式', g.melee],
+      ['mb', '遊戲：MotionBricks 片段（mb-clips）', g.mb],
+    );
+    for (const f in st.sources)
+      if (!st.sources[f].error) groups.push(['src:' + f, `手寫檔：scripts/mb-src/${f}.js`, st.sources[f]]);
+  }
   const opt = (k, c) =>
     `<option value="${esc(k)}">${esc(k)}${c && c.name ? '　' + esc(c.name) : ''}</option>`;
   modal(
@@ -464,21 +498,22 @@ function renderHeader() {
 }
 function renderMain() {
   const c = st.cur;
+  if (st.rigSetup || !sk) return renderRigSetup();
   if (!c) {
     $('#main').innerHTML = '<p class="dim">左邊選一個動作，或建立新的動作。</p>';
     return;
   }
   const m = c.motion;
   $('#main').innerHTML = `
-  <div class="row"><input id="mName" value="${esc(m.name)}" style="flex:1" />
+  <div class="row"><input id="mName" value="${esc(m.name)}" style="flex:1" />${sk.kind === 'human' ? '<button id="btnRig" class="btn">角色骨架</button>' : ''}
     <button id="btnSave" class="btn">儲存</button><button id="btnDel" class="btn danger">刪除</button></div>
   <div class="mwrap">
     <div>
       <div class="vp" id="vp"><div class="vTools">
-        <label><input type="checkbox" id="vMech" checked /> 機甲</label>
+        <label><input type="checkbox" id="vMech" checked /> ${sk.kind === 'human' ? '角色' : '機甲'}</label>
         <label><input type="checkbox" id="vSkel" checked /> 人體骨架</label>
         <label><input type="checkbox" id="vGhost" /> 目標姿勢</label>
-        <label><input type="checkbox" id="vWpn" /> 武器</label>
+        ${sk.kind === 'mech' ? '<label><input type="checkbox" id="vWpn" /> 武器</label>' : ''}
         <label><select id="vPlace"><option value="side">並排</option><option value="over">重疊</option></select></label>
       </div><div class="vInfo" id="vInfo"></div></div>
       <div class="play">
@@ -498,6 +533,11 @@ function renderMain() {
     </div>
     <div class="side" id="side"></div>
   </div>`;
+  if ($('#btnRig'))
+    $('#btnRig').onclick = () => {
+      st.rigSetup = true;
+      renderMain();
+    };
   $('#mName').oninput = () => {
     m.name = $('#mName').value;
     st.dirty = true;
@@ -520,32 +560,11 @@ function renderMain() {
       },
       '刪除',
     );
-  // 3D
-  if (!view) view = new View($('#vp'));
-  else {
-    $('#vp').appendChild(view.renderer.domElement);
-    view.el = $('#vp');
-    new ResizeObserver(() => view.resize()).observe(view.el);
-  }
-  view.resize();
-  if (!rig) {
-    rig = new MechRig(MR);
-    view.scene.add(rig.root);
-    rig.showWeapons(false);
-    rig2 = new MechRig(MR);
-    rig2.showWeapons(false);
-    rig2.root.visible = false;
-    view.scene.add(rig2.root);
-    pe = new PoseEditor({
-      view,
-      mech: rig,
-      MR,
-      onEdit: poseEdit,
-      onPick: () => renderPosePanel(),
-    });
-  }
+  mountView();
+  attachRigs();
   pe.setOn(st.posing);
-  $('#vWpn').onchange = () => (rig.showWeapons($('#vWpn').checked), rig2.showWeapons($('#vWpn').checked));
+  if ($('#vWpn'))
+    $('#vWpn').onchange = () => (rig.showWeapons($('#vWpn').checked), rig2.showWeapons($('#vWpn').checked));
   $('#btnPose').onclick = () => {
     st.posing = !st.posing;
     if (st.posing) {
@@ -573,7 +592,7 @@ function renderMain() {
       renderModes();
     };
   $('#btnAddKey').onclick = () => {
-    const P = MR.clipPose(clipOf(m), st.ph);
+    const P = sk.pose(clipOf(m), st.ph);
     const t = +st.ph.toFixed(4);
     if (m.keys.some((k) => Math.abs(k.t - t) < 0.005)) return toast('這個時間已經有關鍵影格', true);
     m.keys.push({ t, e: 'io', p: toDeg(P) });
@@ -591,7 +610,7 @@ function renderMain() {
   };
   $('#btnMirror').onclick = () => {
     const k = m.keys[st.sel];
-    k.p = toDeg(MR.mirrorPose(MotionRigRad(k.p)));
+    k.p = toDeg(sk.mirror(sk.toRad(k.p)));
     edited();
     renderAll();
   };
@@ -599,7 +618,6 @@ function renderMain() {
   renderModes();
   renderSide();
 }
-const MotionRigRad = (p) => MechRig.toRad(p);
 function renderModes() {
   for (const b of $('#modeSeg').querySelectorAll('button')) b.classList.toggle('on', b.dataset.m === st.mode);
 }
@@ -724,7 +742,7 @@ function renderSide() {
       <div class="row"><button class="btn small" id="btnVerDel"${st.cur.versions.length > 1 ? '' : ' disabled'}>刪掉選中的版本</button></div></div>`
       : ''
   }
-  <div class="panel"><h3>修整</h3><div class="kv">${Object.entries(GROUPS)
+  <div class="panel"><h3>修整</h3><div class="kv">${Object.entries(sk.groups)
     .map(([gk, o]) => {
       const v = (g.mask || {})[gk] ?? 'gen';
       return `<span>${o.name}</span><select data-mask="${gk}">${[
@@ -747,12 +765,12 @@ function renderSide() {
     ).join('')}</select></div>
     <div id="pePanel"${st.posing ? '' : ' hidden'}></div>
     <div class="kv" style="margin-top:6px"><span>姿勢庫</span><span class="sl"><select id="plSel">${Object.keys(
-      { ...BUILTIN_POSES, ...st.poses },
+      { ...builtinPoses(), ...st.poses },
     )
       .map((n) => `<option>${esc(n)}</option>`)
       .join('')}</select><button class="btn small" id="plUse">套用</button></span>
       <span></span><span class="sl"><button class="btn small" id="plSave">存成姿勢…</button><button class="btn small" id="plDel">刪除</button></span></div>
-    <p class="dim" style="margin:6px 0 2px">姿勢（度；drop 是舊尺度的公尺）：</p>
+    <p class="dim" style="margin:6px 0 2px">姿勢（度；drop 是骨盆往下，髖高＝1.93）：</p>
     <textarea id="kP" spellcheck="false">${esc(JSON.stringify(k.p, null, 0).replace(/\],/g, '],\n'))}</textarea>
     <div class="row"><button id="btnKApply" class="btn small">套用姿勢</button></div>
   </div>
@@ -764,7 +782,13 @@ function renderSide() {
   <div class="row" style="margin-top:8px">
     ${st.proj === 'mech_cordon' ? '<button id="btnOutGame" class="btn primary">輸出到遊戲</button>' : ''}
     <button id="btnOutJson" class="btn">下載片段 JSON</button></div>
-  <p class="dim">輸出到遊戲＝寫進 src/render/mb-clips.js（MB_CLIPS），之後 npm run build。遊戲裡用到它的地方另外接。</p></div>`;
+  ${
+    sk.kind === 'human'
+      ? `<div class="kv" style="margin-top:8px"><span>格率</span><select id="oFps">${[24, 30, 60].map((n) => `<option${(g.fps || 30) === n ? ' selected' : ''}>${n}</option>`).join('')}</select></div>
+  <div class="row"><button id="btnOutGlb" class="btn primary">GLB（含動畫）</button><button id="btnOutBvh" class="btn">BVH</button><button id="btnOutAnim" class="btn">動畫 JSON</button></div>
+  <p class="dim">GLB＝角色模型＋這段動畫（Unity、Godot、Blender、three.js 直接讀）；BVH 的單位是公分；動畫 JSON＝每格每根骨頭的局部旋轉（四元數）與骨盆位置。</p>`
+      : '<p class="dim">輸出到遊戲＝寫進 src/render/mb-clips.js（MB_CLIPS），之後 npm run build。遊戲裡用到它的地方另外接。</p>'
+  }</div>`;
   const num = (id, f) =>
     ($(id).onchange = () => {
       f(+$(id).value);
@@ -823,7 +847,7 @@ function renderSide() {
   renderPosePanel();
   $('#plUse').onclick = () => {
     const n = $('#plSel').value;
-    const p = { ...BUILTIN_POSES, ...st.poses }[n];
+    const p = { ...builtinPoses(), ...st.poses }[n];
     if (!p) return;
     k.p = JSON.parse(JSON.stringify(p));
     edited();
@@ -835,7 +859,7 @@ function renderSide() {
       async () => {
         const n = $('#plName').value.trim();
         if (!n) throw new Error('要有名稱');
-        if (BUILTIN_POSES[n]) throw new Error('和內建的姿勢同名');
+        if (builtinPoses()[n]) throw new Error('和內建的姿勢同名');
         st.poses[n] = JSON.parse(JSON.stringify(k.p));
         await api(`/api/motion/poses?p=${st.proj}`, { method: 'PUT', body: { poses: st.poses } });
         renderSide();
@@ -844,7 +868,7 @@ function renderSide() {
     );
   $('#plDel').onclick = async () => {
     const n = $('#plSel').value;
-    if (BUILTIN_POSES[n]) return toast('內建的姿勢不能刪', true);
+    if (builtinPoses()[n]) return toast('內建的姿勢不能刪', true);
     delete st.poses[n];
     await api(`/api/motion/poses?p=${st.proj}`, { method: 'PUT', body: { poses: st.poses } });
     renderSide();
@@ -853,7 +877,7 @@ function renderSide() {
   $('#btnKApply').onclick = () => {
     try {
       const p = JSON.parse($('#kP').value);
-      for (const j in p) if (!MR.MJ_AXES[j] || !Array.isArray(p[j])) throw new Error(`不認得的關節：${j}`);
+      for (const j in p) if (!sk.axes[j] || !Array.isArray(p[j])) throw new Error(`不認得的關節：${j}`);
       k.p = p;
       edited();
       renderAll();
@@ -882,6 +906,20 @@ function renderSide() {
         toast(e.message, true);
       }
     };
+  if ($('#oFps')) $('#oFps').onchange = () => ((g.fps = +$('#oFps').value), (st.dirty = true));
+  const outAnim = async (fn, ext) => {
+    try {
+      const clip = outClip();
+      clip.T /= g.speed || 1;
+      const data = await fn(rig, sk, clip, g.fps || 30);
+      download(data, `${(g.outKey || m.id).trim() || m.id}.${ext}`);
+    } catch (e) {
+      toast(e.message, true);
+    }
+  };
+  if ($('#btnOutGlb')) $('#btnOutGlb').onclick = () => outAnim(exportGlb, 'glb');
+  if ($('#btnOutBvh')) $('#btnOutBvh').onclick = () => outAnim(exportBvh, 'bvh');
+  if ($('#btnOutAnim')) $('#btnOutAnim').onclick = () => outAnim(exportJson, 'anim.json');
   $('#btnOutJson').onclick = () => {
     try {
       const blob = new Blob([JSON.stringify(outClip(), null, 1)], { type: 'application/json' });
@@ -944,6 +982,9 @@ function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
+  if (st.rigSetup || !sk) return setupFrame();
+  if (view && view.mark) view.mark.visible = false;
+  if (view && view.skh) view.skh.visible = false;
   if (!view || !st.cur || !rig || !document.getElementById('vp')) return;
   const m = st.cur.motion,
     r = st.cur.result;
@@ -967,7 +1008,7 @@ function frame(now) {
       : null;
   rig2.root.visible = !!cv && $('#vMech').checked;
   if (cv) {
-    rig2.apply(MR.clipPose(finalOf(cv).clip, st.ph));
+    rig2.apply(sk.pose(finalOf(cv).clip, st.ph));
     rig2.root.position.copy(rig.ax.mR).multiplyScalar(11);
   }
   if (pe) pe.tick();
@@ -1012,6 +1053,183 @@ function frame(now) {
   view.render();
 }
 
+// ───────── 骨架（專案的 rig：機甲或人形 GLB） ─────────
+const curProj = () => st.projects.find((p) => p.id === st.proj) || { rig: { kind: 'mech' } };
+const parseGlb = (buf) => new Promise((res, rej) => new THREE.GLTFLoader().parse(buf, '', res, rej));
+async function buildRigs() {
+  if (view) for (const r of [rig, rig2]) if (r) view.scene.remove(r.root);
+  if (pe) pe.dispose();
+  if (view && view.skh) {
+    view.scene.remove(view.skh);
+    view.skh = null;
+  }
+  rig = rig2 = pe = sk = null;
+  st.rigInfo = null;
+  st.rigEdit = null;
+  const R = curProj().rig || { kind: 'mech' };
+  if (R.kind !== 'human') {
+    rig = new MechRig(MR);
+    rig.showWeapons(false);
+    rig2 = new MechRig(MR);
+    rig2.showWeapons(false);
+    sk = rig.spec();
+    st.rigSetup = false;
+    return;
+  }
+  if (!R.glb) {
+    st.rigInfo = { none: true };
+    st.rigSetup = true;
+    return;
+  }
+  const r = await fetch(`/api/motion/rig?p=${st.proj}&t=${R.t || 0}`);
+  if (!r.ok) throw new Error('讀不到角色模型');
+  const buf = await r.arrayBuffer();
+  const g1 = await parseGlb(buf.slice(0));
+  const g2 = await parseGlb(buf.slice(0));
+  const bones = [];
+  g1.scene.traverse((o) => o.isBone && bones.push(o));
+  const det = await detectBones(g1, bones);
+  const saved = R.map && Object.keys(R.map).length;
+  const map = saved ? { ...R.map } : { ...det.map };
+  st.rigInfo = {
+    name: R.name || 'rig.glb',
+    src: saved ? '手動（存在專案裡）' : det.src,
+    bones: bones.map((b) => b.name),
+    auto: det.map,
+    map,
+  };
+  rig = new HumanRig(g1, map);
+  if (!rig.ok) {
+    st.rigInfo.missing = rig.missing;
+    st.rigSetup = true;
+    return;
+  }
+  rig2 = new HumanRig(g2, map);
+  sk = rig.spec();
+}
+function mountView() {
+  if (!view) view = new View($('#vp'));
+  else {
+    $('#vp').appendChild(view.renderer.domElement);
+    view.el = $('#vp');
+    new ResizeObserver(() => view.resize()).observe(view.el);
+  }
+  view.resize();
+}
+function attachRigs() {
+  for (const r of [rig, rig2]) if (r && r.root.parent !== view.scene) view.scene.add(r.root);
+  if (rig2) rig2.root.visible = false;
+  if (!pe && sk) pe = new PoseEditor({ view, mech: rig, onEdit: poseEdit, onPick: () => renderPosePanel() });
+}
+// 角色骨架的設定頁：上傳 GLB／VRM、骨頭對應
+function renderRigSetup() {
+  const I = st.rigInfo || {};
+  if (curProj().rig.kind !== 'human') {
+    st.rigSetup = false;
+    return renderMain();
+  }
+  const map = (st.rigEdit = st.rigEdit || { ...(I.map || {}) });
+  const miss = SLOTS.filter(([k]) => !OPTIONAL.has(k) && !map[k]);
+  $('#main').innerHTML = `
+  <div class="row"><b>角色骨架</b><span class="dim">${I.none ? '還沒有角色模型' : `${esc(I.name)}・${I.bones.length} 根骨頭・對應：${esc(I.src)}`}</span><span style="flex:1"></span>
+    <label class="btn">上傳角色（GLB／VRM）<input type="file" id="rigFile" accept=".glb,.vrm" hidden /></label>
+    ${sk ? '<button id="rigBack" class="btn primary">回到動作</button>' : ''}</div>
+  ${
+    I.none
+      ? '<p class="dim">上傳一個人形的 GLB 或 VRM（Mixamo、VRoid、Unity Humanoid、UE 的人形都可以）。骨頭會照 VRM 的設定或名稱自動對應，缺的再自己選。</p>'
+      : `<div class="mwrap"><div><div class="vp" id="vp"><div class="vInfo" id="vInfo"></div></div></div><div class="side"><div class="panel"><h3>骨頭對應</h3>
+    ${miss.length ? `<p class="stale">還缺：${miss.map(([, n]) => n).join('、')}</p>` : '<p class="dim">必要的骨頭都對應到了。</p>'}
+    <div class="kv">${SLOTS.map(
+      ([k, n]) =>
+        `<span${!OPTIONAL.has(k) && !map[k] ? ' class="stale"' : ''}>${n}</span><select data-slot="${k}"><option value="">（沒有）</option>${I.bones
+          .map((b) => `<option${map[k] === b ? ' selected' : ''}>${esc(b)}</option>`)
+          .join('')}</select>`,
+    ).join('')}</div>
+    <div class="row" style="margin-top:8px"><button id="rigSave" class="btn primary">套用對應</button><button id="rigAuto" class="btn">重新自動對應</button></div>
+    <p class="dim">選單停住的那根骨頭會在模型上標出來。</p></div></div></div>`
+  }`;
+  $('#rigFile').onchange = async () => {
+    const f = $('#rigFile').files[0];
+    if (!f) return;
+    try {
+      const r = await fetch(`/api/motion/rig?p=${st.proj}&name=${encodeURIComponent(f.name)}`, {
+        method: 'PUT',
+        body: await f.arrayBuffer(),
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error || '上傳失敗');
+      await refreshState();
+      await buildRigs();
+      st.rigSetup = !sk;
+      toast(sk ? `已換成 ${f.name}（${st.rigInfo.src}）` : '骨頭還有缺，請選好再套用', !sk);
+      renderAll();
+    } catch (e) {
+      toast(e.message, true);
+    }
+  };
+  if ($('#rigBack'))
+    $('#rigBack').onclick = () => {
+      st.rigSetup = false;
+      renderAll();
+    };
+  if (I.none) return;
+  mountView();
+  if (rig && rig.root.parent !== view.scene) view.scene.add(rig.root);
+  if (rig2) rig2.root.visible = false;
+  if (!view.skh && rig) {
+    view.skh = new THREE.SkeletonHelper(rig.scene);
+    view.scene.add(view.skh);
+  }
+  for (const el of $('#main').querySelectorAll('select[data-slot]')) {
+    el.onchange = () => {
+      if (el.value) map[el.dataset.slot] = el.value;
+      else delete map[el.dataset.slot];
+      st.rigSel = el.dataset.slot;
+    };
+    el.onfocus = () => (st.rigSel = el.dataset.slot);
+  }
+  $('#rigAuto').onclick = () => {
+    st.rigEdit = { ...I.auto };
+    renderRigSetup();
+  };
+  $('#rigSave').onclick = async () => {
+    try {
+      await api(`/api/motion/rigmap?p=${st.proj}`, { method: 'PUT', body: { map } });
+      await refreshState();
+      await buildRigs();
+      if (!sk) throw new Error('還缺：' + (st.rigInfo.missing || []).join('、'));
+      st.rigSetup = false;
+      toast('已套用骨頭對應');
+      renderAll();
+    } catch (e) {
+      toast(e.message, true);
+    }
+  };
+}
+// 設定頁的每格：模型站著、標出選中的骨頭
+function setupFrame() {
+  if (!view || !rig || !document.getElementById('vp')) return;
+  if (sk) rig.zero();
+  let mk = view.mark;
+  if (!mk) {
+    mk = view.mark = new THREE.Mesh(
+      new THREE.SphereGeometry(0.35, 16, 12),
+      new THREE.MeshBasicMaterial({ color: 0xffb020, depthTest: false }),
+    );
+    mk.renderOrder = 9;
+    view.scene.add(mk);
+  }
+  const name = st.rigSel && st.rigEdit && st.rigEdit[st.rigSel];
+  const b = name && rig.byName[name];
+  mk.visible = !!b;
+  if (b) b.getWorldPosition(mk.position);
+  if (view.skh) view.skh.visible = true;
+  view.skel.visible = view.ghost.visible = false;
+  if (rig2) rig2.root.visible = false;
+  $('#vInfo').textContent = st.rigSel ? (SLOTS.find(([k]) => k === st.rigSel) || [])[1] || '' : '';
+  view.render();
+}
+
 // ───────── 開始 ─────────
 async function loadPoses() {
   try {
@@ -1046,22 +1264,33 @@ async function main() {
     st.proj = $('#projSel').value;
     localStorage.setItem('mech_cordon_motion_proj', st.proj);
     st.cur = null;
-    await loadPoses();
-    await loadList();
-    renderAll();
+    location.hash = '';
+    st.switching = true;
+    try {
+      await buildRigs().catch((e) => toast(e.message, true));
+      await loadPoses();
+      await loadList();
+      renderAll();
+    } finally {
+      st.switching = false;
+    }
   };
   $('#btnProj').onclick = () =>
     modal(
-      `<h3>新的專案</h3><div class="kv"><span>代號</span><input id="pjId" placeholder="英數字" /><span>名稱</span><input id="pjName" /></div>
-      <p class="dim">第 1 期只有機甲骨架；一般的人形 GLB（Mixamo／VRM）在第 3 期。</p>`,
+      `<h3>新的專案</h3><div class="kv"><span>代號</span><input id="pjId" placeholder="英數字" /><span>名稱</span><input id="pjName" />
+      <span>骨架</span><select id="pjRig"><option value="human">人形的 GLB／VRM（別的遊戲）</option><option value="mech">MECH CORDON 的機甲</option></select></div>
+      <p class="dim">人形的專案建好之後上傳角色模型（Mixamo、VRoid、Unity、UE 的人形）。</p>`,
       async () => {
         const p = await api('/api/motion/project', {
-          body: { id: $('#pjId').value.trim(), name: $('#pjName').value.trim() },
+          body: { id: $('#pjId').value.trim(), name: $('#pjName').value.trim(), rig: $('#pjRig').value },
         });
         st.proj = p.id;
         localStorage.setItem('mech_cordon_motion_proj', st.proj);
         await refreshState();
         st.cur = null;
+        location.hash = '';
+        await buildRigs();
+        await loadPoses();
         await loadList();
         renderAll();
       },
@@ -1072,6 +1301,7 @@ async function main() {
     if (st.dirty) e.preventDefault();
   });
   await refreshState();
+  await buildRigs().catch((e) => toast(e.message, true));
   await loadPoses();
   await loadList();
   const h = location.hash.slice(1).split('/');
@@ -1098,6 +1328,11 @@ async function main() {
     get soma() {
       return soma;
     },
+    get sk() {
+      return sk;
+    },
+    buildRigs,
+    mods: { HumanRig, detectByName, exportGlb, exportBvh, exportJson },
   };
 }
 main().catch((e) => {

@@ -270,11 +270,57 @@ module.exports = function motion({ base, env, readBody, log, mechsheet }) {
       if (!ID_RE.test(id) || id === BUILTIN)
         return json(resp, { error: '專案的代號只能用英數字、- 與 _' }, 400);
       if (projMeta(id)) return json(resp, { error: '已經有這個專案' }, 409);
-      const m = { id, name: clean(b.name, 60) || id, rig: { kind: 'mech' }, t: Date.now() };
+      const m = {
+        id,
+        name: clean(b.name, 60) || id,
+        rig: { kind: b.rig === 'mech' ? 'mech' : 'human' },
+        t: Date.now(),
+      };
       writeJson(path.join(DATA, id, 'project.json'), m);
       return json(resp, m);
     }
     if (u === '/api/motion/motions' && M === 'GET') return json(resp, { items: motions(p) });
+    // 人形專案的角色模型（GLB／VRM，存成 rig.glb）與骨頭對應
+    if (u === '/api/motion/rig') {
+      const meta = projMeta(p);
+      if (!meta) return json(resp, { error: '沒有這個專案' }, 404);
+      const f = path.join(projDir(p), 'rig.glb');
+      if (M === 'GET') {
+        if (!fs.existsSync(f)) return json(resp, { error: '還沒有角色模型' }, 404);
+        resp.writeHead(200, { 'Content-Type': 'model/gltf-binary', 'Cache-Control': 'no-store' });
+        return fs.createReadStream(f).pipe(resp);
+      }
+      if (M === 'PUT') {
+        if (!meta.rig || meta.rig.kind !== 'human') return json(resp, { error: '這個專案是機甲骨架' }, 400);
+        const buf = await readBody(req, 256 << 20);
+        if (!buf || buf.length < 20 || buf.readUInt32LE(0) !== 0x46546c67)
+          return json(resp, { error: '不是 GLB（VRM 也是 GLB 格式）' }, 400);
+        fs.mkdirSync(projDir(p), { recursive: true });
+        fs.writeFileSync(f + '.tmp', buf);
+        fs.renameSync(f + '.tmp', f);
+        meta.rig = {
+          kind: 'human',
+          glb: 'rig.glb',
+          name: clean(q.get('name'), 120) || 'rig.glb',
+          t: Date.now(),
+        };
+        writeJson(path.join(projDir(p), 'project.json'), meta);
+        return json(resp, { ok: true, rig: meta.rig });
+      }
+    }
+    if (u === '/api/motion/rigmap' && M === 'PUT') {
+      const meta = projMeta(p);
+      if (!meta || !meta.rig || meta.rig.kind !== 'human')
+        return json(resp, { error: '不是人形的專案' }, 400);
+      const b = await body(req);
+      if (!b || typeof b.map !== 'object') return json(resp, { error: '內容不對' }, 400);
+      const map = {};
+      for (const k of Object.keys(b.map).slice(0, 64))
+        if (/^[A-Za-z]{2,16}$/.test(k) && b.map[k]) map[k] = clean(b.map[k], 120);
+      meta.rig.map = map;
+      writeJson(path.join(projDir(p), 'project.json'), meta);
+      return json(resp, { ok: true });
+    }
     // 姿勢庫：{ 名稱: 姿勢 }（專案的資料夾 poses.json）
     if (u === '/api/motion/poses') {
       const f = path.join(projDir(p), 'poses.json');

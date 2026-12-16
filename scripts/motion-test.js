@@ -334,6 +334,447 @@ async function testUi(browser) {
   await page.close();
 }
 
+// ───────── 第 3 期：人形 GLB ─────────
+// GLB 的 JSON 區塊改寫（骨頭改名、加 VRM 的擴充）→ 新的 GLB
+function glbEdit(buf, fn) {
+  const jl = buf.readUInt32LE(12);
+  const json = JSON.parse(buf.slice(20, 20 + jl).toString('utf8'));
+  const rest = buf.slice(20 + jl);
+  fn(json);
+  let js = Buffer.from(JSON.stringify(json), 'utf8');
+  const pad = (4 - (js.length % 4)) % 4;
+  js = Buffer.concat([js, Buffer.alloc(pad, 0x20)]);
+  const head = Buffer.alloc(20);
+  head.writeUInt32LE(0x46546c67, 0);
+  head.writeUInt32LE(2, 4);
+  head.writeUInt32LE(20 + js.length + rest.length, 8);
+  head.writeUInt32LE(js.length, 12);
+  head.writeUInt32LE(0x4e4f534a, 16);
+  return Buffer.concat([head, js, rest]);
+}
+const MIXAMO = {
+  Hips: 'Hips',
+  Abdomen: 'Spine',
+  Torso: 'Spine1',
+  Chest: 'Spine2',
+  Neck: 'Neck',
+  Head: 'Head',
+};
+for (const [q, m] of [
+  ['Shoulder', 'Shoulder'],
+  ['UpperArm', 'Arm'],
+  ['LowerArm', 'ForeArm'],
+  ['Wrist', 'Hand'],
+  ['UpperLeg', 'UpLeg'],
+  ['LowerLeg', 'Leg'],
+  ['Foot', 'Foot'],
+]) {
+  MIXAMO[q + '.L'] = 'Left' + m;
+  MIXAMO[q + '.R'] = 'Right' + m;
+}
+async function putRig(p, buf, name) {
+  const r = await fetch(SRV.url + `api/motion/rig?p=${p}&name=${name}`, { method: 'PUT', body: buf });
+  return { status: r.status, j: await r.json() };
+}
+async function testHuman(browser) {
+  console.log('人形 GLB（第 3 期）');
+  const src = fs.readFileSync(path.join(ROOT, 'src', 'assets', 'people', 'biz.glb'));
+  const mixamo = glbEdit(src, (j) => {
+    for (const n of j.nodes) if (MIXAMO[n.name]) n.name = 'mixamorig:' + MIXAMO[n.name];
+  });
+  const vrm = glbEdit(src, (j) => {
+    const ix = (n) => j.nodes.findIndex((x) => x.name === n);
+    const hb = {};
+    const V = {
+      hips: 'Hips',
+      spine: 'Abdomen',
+      chest: 'Torso',
+      upperChest: 'Chest',
+      neck: 'Neck',
+      head: 'Head',
+    };
+    for (const [s, q] of [
+      ['Left', 'L'],
+      ['Right', 'R'],
+    ])
+      Object.assign(V, {
+        [s.toLowerCase() + 'Shoulder']: 'Shoulder.' + q,
+        [s.toLowerCase() + 'UpperArm']: 'UpperArm.' + q,
+        [s.toLowerCase() + 'LowerArm']: 'LowerArm.' + q,
+        [s.toLowerCase() + 'Hand']: 'Wrist.' + q,
+        [s.toLowerCase() + 'UpperLeg']: 'UpperLeg.' + q,
+        [s.toLowerCase() + 'LowerLeg']: 'LowerLeg.' + q,
+        [s.toLowerCase() + 'Foot']: 'Foot.' + q,
+      });
+    for (const k in V) hb[k] = { node: ix(V[k]) };
+    // 名稱改成對不上的，確定是照 VRM 的設定
+    for (const n of j.nodes)
+      if (n.name && /Leg|Arm|Wrist|Foot/.test(n.name)) n.name = 'b_' + n.name.length + '_' + n.name;
+    j.extensions = {
+      ...(j.extensions || {}),
+      VRMC_vrm: { specVersion: '1.0', humanoid: { humanBones: hb } },
+    };
+    j.extensionsUsed = [...(j.extensionsUsed || []), 'VRMC_vrm'];
+  });
+  const noHead = glbEdit(src, (j) => {
+    for (const n of j.nodes) if (n.name === 'Head') n.name = 'Kopf';
+  });
+  check(
+    (await api('POST', 'project', { id: 'hgame', name: '人形', rig: 'human' })).j.rig.kind === 'human',
+    '建立人形的專案',
+  );
+  const bad = await putRig('hgame', Buffer.from('hello world, not a glb'), 'x.glb');
+  check(bad.status === 400, '上傳不是 GLB 的檔案時拒絕');
+  const up = await putRig('hgame', mixamo, 'mixamo.glb');
+  check(up.status === 200 && up.j.rig.glb === 'rig.glb', '上傳角色模型（Mixamo 命名）');
+  check((await putRig('othergame', mixamo, 'x.glb')).status === 200, '別的人形專案也可以上傳');
+  await api('POST', 'project', { id: 'vgame', name: 'VRM', rig: 'human' });
+  await putRig('vgame', vrm, 'avatar.vrm');
+  await api('POST', 'project', { id: 'kgame', name: '缺頭', rig: 'human' });
+  await putRig('kgame', noHead, 'nohead.glb');
+
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  const errs = [];
+  page.on('pageerror', (e) => errs.push(e.message));
+  page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
+  await page.goto(SRV.url + 'motion/');
+  await page.waitForFunction(() => window.__motion && window.__motion.soma, null, { timeout: 30000 });
+  const sel = async (p) => {
+    await page.selectOption('#projSel', p);
+    await page.waitForFunction((p) => window.__motion.st.proj === p && !window.__motion.st.switching, p, {
+      timeout: 30000,
+    });
+    await page.waitForTimeout(300);
+  };
+  // 名稱的自動對應（UE、Unity、Rigify、Quaternius）
+  const names = await page.evaluate(() => {
+    const { detectByName } = window.__motion.mods;
+    const mk = (spec) => {
+      // spec：[名稱, 父的索引]
+      const os = spec.map(([n]) => Object.assign(new THREE.Bone(), { name: n }));
+      spec.forEach(([, p], i) => p >= 0 && os[p].add(os[i]));
+      return os;
+    };
+    const ue = mk([
+      ['pelvis', -1],
+      ['spine_01', 0],
+      ['spine_02', 1],
+      ['spine_03', 2],
+      ['neck_01', 3],
+      ['head', 4],
+      ['clavicle_l', 3],
+      ['upperarm_l', 6],
+      ['lowerarm_l', 7],
+      ['hand_l', 8],
+      ['clavicle_r', 3],
+      ['upperarm_r', 10],
+      ['lowerarm_r', 11],
+      ['hand_r', 12],
+      ['thigh_l', 0],
+      ['calf_l', 14],
+      ['foot_l', 15],
+      ['ball_l', 16],
+      ['thigh_r', 0],
+      ['calf_r', 18],
+      ['foot_r', 19],
+      ['ball_r', 20],
+      ['calf_twist_01_l', 15],
+    ]);
+    const rig = mk([
+      ['DEF-spine', -1],
+      ['DEF-spine001', 0],
+      ['DEF-spine002', 1],
+      ['DEF-spine004', 2],
+      ['DEF-spine006', 3],
+      ['DEF-upper_armL', 2],
+      ['DEF-forearmL', 5],
+      ['DEF-handL', 6],
+      ['DEF-thighL', 0],
+      ['DEF-shinL', 8],
+      ['DEF-footL', 9],
+    ]);
+    const uni = mk([
+      ['Hips', -1],
+      ['Spine', 0],
+      ['Chest', 1],
+      ['Neck', 2],
+      ['Head', 3],
+      ['Left_Upper_Leg', 0],
+      ['Left_Lower_Leg', 5],
+      ['LeftFoot', 6],
+      ['RightUpperArm', 2],
+      ['RightLowerArm', 8],
+      ['RightHand', 9],
+    ]);
+    return { ue: detectByName(ue), rig: detectByName(rig), uni: detectByName(uni) };
+  });
+  check(
+    names.ue.hips === 'pelvis' &&
+      names.ue.spine === 'spine_01' &&
+      names.ue.chest === 'spine_02' &&
+      names.ue.upperChest === 'spine_03' &&
+      names.ue.lLowerLeg === 'calf_l' &&
+      names.ue.rToes === 'ball_r' &&
+      names.ue.lShoulder === 'clavicle_l' &&
+      names.ue.neck === 'neck_01',
+    'UE 的命名自動對應（pelvis、spine_01～03、calf_l、ball_r；twist 骨不算）',
+  );
+  check(
+    names.rig.lUpperArm === 'DEF-upper_armL' &&
+      names.rig.lLowerLeg === 'DEF-shinL' &&
+      names.rig.lHand === 'DEF-handL',
+    'Rigify 的命名（three.js 拿掉點之後的 DEF-upper_armL）',
+  );
+  check(
+    names.uni.lUpperLeg === 'Left_Upper_Leg' &&
+      names.uni.rLowerArm === 'RightLowerArm' &&
+      names.uni.chest === 'Chest',
+    'Unity Humanoid 的命名',
+  );
+  // Mixamo 的專案
+  await sel('hgame');
+  const info = await page.evaluate(() => ({
+    kind: window.__motion.sk && window.__motion.sk.kind,
+    i: window.__motion.st.rigInfo,
+    setup: window.__motion.st.rigSetup,
+  }));
+  check(
+    info.kind === 'human' &&
+      info.i.src === 'Mixamo' &&
+      !info.setup &&
+      info.i.map.lUpperLeg === 'mixamorigLeftUpLeg',
+    `Mixamo 的骨頭自動對應（${info.i && info.i.src}；${info.i && Object.keys(info.i.map).length} 個槽位）`,
+  );
+  // 量測 → SOMA → 擬合 的一致性：幾個姿勢套上去、解成人體、再擬合回來，四肢方向的誤差
+  const cons = await page.evaluate(() => {
+    const W = window.__motion,
+      rig = W.rig,
+      soma = W.soma,
+      sk = W.sk;
+    const poses = [
+      {},
+      {
+        drop: [0.55],
+        spine: [-14, 0, 0],
+        thighR: [55, 0, 0],
+        kneeR: [-100, 0, 0],
+        thighL: [55, 0, 0],
+        kneeL: [-100, 0, 0],
+      },
+      { upR: [0, 0, -70], upL: [40, 0, 70], foreL: [-60, 0, 0], head: [10, 20, 0], hips: [0, 25, 0] },
+      { thighR: [80, 0, 0], kneeR: [-80, 0, 0], thighL: [-10, 0, 0], kneeL: [-110, 0, 0], spine: [-8, 0, 5] },
+    ];
+    const frames = poses.map((p) => {
+      rig.apply(sk.toRad(p));
+      return soma.world(soma.solve(rig.measure()));
+    });
+    const fit = rig.fit(frames, soma.refPos(), { names: soma.names, hz: 30, ts: 1 });
+    // 擬合的結果套回去，和原本的姿勢比較骨頭方向
+    const wp = (o) => o.getWorldPosition(new THREE.Vector3());
+    const PAIRS = [
+      ['rUpperArm', 'rLowerArm'],
+      ['rLowerArm', 'rHand'],
+      ['lUpperArm', 'lLowerArm'],
+      ['lLowerArm', 'lHand'],
+      ['rUpperLeg', 'rLowerLeg'],
+      ['rLowerLeg', 'rFoot'],
+      ['lUpperLeg', 'lLowerLeg'],
+      ['lLowerLeg', 'lFoot'],
+    ];
+    const dirs = () => PAIRS.map(([a, b]) => wp(rig.B[b]).sub(wp(rig.B[a])).normalize());
+    let worst = 0;
+    poses.forEach((p, i) => {
+      rig.apply(sk.toRad(p));
+      const a = dirs();
+      rig.apply(sk.toRad(fit.clip.keys[i].p));
+      const b = dirs();
+      a.forEach((v, n) => (worst = Math.max(worst, (Math.acos(Math.min(1, v.dot(b[n]))) * 180) / Math.PI)));
+    });
+    rig.zero();
+    return { err: fit.err, worst, keys: fit.clip.keys.length, drop: fit.clip.keys[1].p.drop[0] };
+  });
+  check(
+    cons.keys === 4 && cons.worst < 12 && cons.err < 0.03,
+    `量測 → 人體 → 擬合回來（四肢最差 ${cons.worst.toFixed(1)}°、誤差 ${cons.err}、蹲低的 drop ${cons.drop}）`,
+  );
+  // 新的動作（空白）→ 中間加一格蹲低 → 生成
+  await page.click('#btnNew');
+  await page.fill('#nmId', 'squat');
+  check(
+    (await page.$$eval('#nmSrc option', (o) => o.length)) === 1,
+    '人形的專案沒有遊戲的片段來源（只有空白）',
+  );
+  await page.click('#modal [data-ok]');
+  await page.waitForFunction(() => window.__motion.st.cur && window.__motion.st.cur.motion.id === 'squat');
+  await page.evaluate(() => {
+    const m = window.__motion.st.cur.motion;
+    m.keys.splice(1, 0, {
+      t: 0.5,
+      e: 'io',
+      p: {
+        drop: [0.55],
+        spine: [-14, 0, 0],
+        thighR: [55, 0, 0],
+        kneeR: [-100, 0, 0],
+        footR: [45, 0, 0],
+        thighL: [55, 0, 0],
+        kneeL: [-100, 0, 0],
+        footL: [45, 0, 0],
+      },
+    });
+  });
+  await page.click('#btnGen');
+  await page.waitForFunction(() => window.__motion.st.cur.result && !window.__motion.st.busy, null, {
+    timeout: 120000,
+  });
+  const g = await page.evaluate(() => {
+    const r = window.__motion.st.cur.result;
+    return { n: r.frames.length, err: r.err, ks: Object.keys(r.clip.keys[0].p).sort().join(',') };
+  });
+  check(
+    g.n > 10 && g.ks.includes('thighR') && g.ks.includes('hips'),
+    `人形：生成並擬合（${g.n} 格、誤差 ${g.err}）`,
+  );
+  await page.click('#modeSeg button[data-m="gen"]');
+  await page.evaluate(() => (window.__motion.st.ph = 0.5));
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(SHOTS, 'human.png') });
+  // 擺姿勢：IK 與旋轉環（代理物件）
+  await page.click('#btnPose');
+  const pose = await page.evaluate(() => {
+    const W = window.__motion,
+      pe = W.pe;
+    W.st.sel = 1;
+    pe.tick();
+    const h = pe.handles.handR;
+    const before = h.position.clone();
+    h.position.y += 2.5;
+    h.position.z += 1.5;
+    pe.solveIk('handR');
+    const e = pe.eff('handR').getWorldPosition(new THREE.Vector3());
+    const r1 = { d0: before.distanceTo(h.position), d: e.distanceTo(h.position) };
+    // 旋轉環：上身的代理物件轉 −0.4（往前彎）
+    pe.select('spine');
+    const o = pe.obj.spine;
+    o.rotation.set(-0.4, 0, 0);
+    pe.fromGizmo();
+    const sp = W.st.cur.motion.keys[1].p.spine;
+    // 頭的世界位置應該往前（身體的前方）
+    const head = W.rig.B.head.getWorldPosition(new THREE.Vector3());
+    const hip = W.rig.B.hips.getWorldPosition(new THREE.Vector3());
+    const fwd = head.sub(hip).dot(W.rig.ax.mF);
+    return { ...r1, sp, fwd, up: W.st.cur.motion.keys[1].p.upR };
+  });
+  check(pose.d < pose.d0 * 0.35 && pose.up, `人形的 IK：拖右手（剩 ${pose.d.toFixed(2)}）`);
+  check(
+    pose.sp && Math.abs(pose.sp[0] + 22.9) < 0.6 && pose.fwd > 0.3,
+    `人形的旋轉環：上身前彎（${pose.sp}，頭往前 ${pose.fwd.toFixed(2)}）`,
+  );
+  await page.screenshot({ path: path.join(SHOTS, 'human-posing.png') });
+  await page.click('#btnPose');
+  // 鏡像
+  const mir = await page.evaluate(() => {
+    const W = window.__motion;
+    const k = W.st.cur.motion.keys[1];
+    k.p = { upR: [10, 20, -30] };
+    document.querySelector('#btnMirror').click();
+    return k.p;
+  });
+  check(
+    mir.upL && mir.upL.join() === '10,-20,30' && !mir.upR,
+    '人形的左右鏡像（上臂 10,20,-30 → 左 10,-20,30）',
+  );
+  // 重新生成後輸出：GLB（讀回來播放比對）、BVH、JSON
+  await page.evaluate(() => {
+    const k = window.__motion.st.cur.motion.keys[1];
+    k.p = {
+      drop: [0.55],
+      spine: [-14, 0, 0],
+      thighR: [55, 0, 0],
+      kneeR: [-100, 0, 0],
+      thighL: [55, 0, 0],
+      kneeL: [-100, 0, 0],
+    };
+  });
+  await page.click('#btnGen');
+  await page.waitForFunction(() => !window.__motion.st.busy && !window.__motion.st.stale, null, {
+    timeout: 120000,
+  });
+  const ex = await page.evaluate(async () => {
+    const W = window.__motion,
+      { exportGlb, exportBvh, exportJson } = W.mods;
+    const clip = W.finalOf(W.st.cur.result).clip;
+    const glb = await exportGlb(W.rig, W.sk, clip, 30);
+    const bvh = await exportBvh(W.rig, W.sk, clip, 30);
+    const js = JSON.parse(await exportJson(W.rig, W.sk, clip, 30));
+    const g = await new Promise((res, rej) => new THREE.GLTFLoader().parse(glb.slice(0), '', res, rej));
+    const an = g.animations[0];
+    // 讀回來的模型播到一半，和工坊的骨架比：右膝相對骨盆的位置（原本的單位）
+    const mixer = new THREE.AnimationMixer(g.scene);
+    mixer.clipAction(an).play();
+    mixer.setTime(an.duration * 0.5);
+    g.scene.updateMatrixWorld(true);
+    const wp = (o) => o.getWorldPosition(new THREE.Vector3());
+    const nm = (s) => W.rig.B[s].name;
+    const a = wp(g.scene.getObjectByName(nm('rLowerLeg'))).sub(wp(g.scene.getObjectByName(nm('hips'))));
+    W.rig.apply(W.sk.pose(clip, 0.5));
+    const b = wp(W.rig.B.rLowerLeg).sub(wp(W.rig.B.hips)).divideScalar(W.rig.showK);
+    const hipDrop = wp(W.rig.B.hips).y;
+    W.rig.zero();
+    const hip0 = wp(W.rig.B.hips).y;
+    return {
+      magic: new DataView(glb).getUint32(0, true),
+      tracks: an.tracks.length,
+      dur: an.duration,
+      T: clip.T,
+      diff: a.distanceTo(b),
+      len: b.length(),
+      down: hip0 - hipDrop,
+      bvh: bvh.slice(0, 9),
+      bvhFrames: +(/Frames: (\d+)/.exec(bvh) || [])[1],
+      jsFrames: js.frames,
+      jsBones: js.bones.length,
+      jsRot: js.rotations[0].length,
+    };
+  });
+  check(
+    ex.magic === 0x46546c67 && ex.tracks > 20 && Math.abs(ex.dur - ex.T) < 0.05,
+    `輸出 GLB（${ex.tracks} 條軌跡、${ex.dur.toFixed(2)} 秒）`,
+  );
+  check(
+    ex.diff < ex.len * 0.03 && ex.down > 0.5,
+    `GLB 讀回來播到一半和工坊的姿勢一樣（差 ${ex.diff.toFixed(4)}／${ex.len.toFixed(3)}，骨盆壓低 ${ex.down.toFixed(2)}）`,
+  );
+  check(ex.bvh === 'HIERARCHY' && ex.bvhFrames === ex.jsFrames, `輸出 BVH（${ex.bvhFrames} 格）`);
+  check(ex.jsBones > 20 && ex.jsRot === ex.jsFrames * 4, `輸出動畫 JSON（${ex.jsBones} 根骨頭）`);
+  await page.evaluate(() => window.__motion.save(true));
+  // VRM：照擴充對應
+  await sel('vgame');
+  const v = await page.evaluate(() => ({ src: window.__motion.st.rigInfo.src, ok: !!window.__motion.sk }));
+  check(v.ok && v.src === 'VRM 1.0', `VRM 的 humanBones 對應（${v.src}）`);
+  // 缺頭：設定頁、手動選、套用
+  await sel('kgame');
+  const k0 = await page.evaluate(() => ({
+    setup: window.__motion.st.rigSetup,
+    sk: !!window.__motion.sk,
+    miss: window.__motion.st.rigInfo.missing,
+  }));
+  check(k0.setup && !k0.sk && k0.miss.join() === 'head', `缺骨頭時開設定頁（缺 ${k0.miss}）`);
+  await page.selectOption('select[data-slot="head"]', 'Kopf');
+  await page.screenshot({ path: path.join(SHOTS, 'human-rig.png') });
+  await page.click('#rigSave');
+  await page.waitForFunction(() => window.__motion.sk && !window.__motion.st.rigSetup, null, {
+    timeout: 30000,
+  });
+  const meta = JSON.parse(fs.readFileSync(path.join(WORK, 'motion', 'kgame', 'project.json'), 'utf8'));
+  check(meta.rig.map.head === 'Kopf', '手動對應存進專案（重新整理之後照樣）');
+  // 回到機甲的專案
+  await sel('mech_cordon');
+  check(await page.evaluate(() => window.__motion.sk.kind === 'mech'), '切回 MECH CORDON 專案是機甲骨架');
+  check(!errs.length, '人形：沒有頁面錯誤' + (errs.length ? '：' + errs.slice(0, 3).join(' / ') : ''));
+  await page.close();
+}
+
 (async () => {
   const t0 = Date.now();
   SRV = await startServer();
@@ -351,6 +792,7 @@ async function testUi(browser) {
   try {
     await testApi();
     await testUi(browser);
+    await testHuman(browser);
   } catch (e) {
     check(false, '例外：' + e.message);
     console.log(SRV.log().slice(-2000));
