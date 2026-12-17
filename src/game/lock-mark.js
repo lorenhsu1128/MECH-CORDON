@@ -284,7 +284,10 @@ Object.assign(Game.prototype, {
   },
   // 描邊模式：鎖定目標的每個網格掛發光外殼（換目標、換模型、模型的網格重組時重建），每格呼叫（renderMain 之前）
   lockGlowTick(p) {
-    const want = p && !p.dead && this.lockMarkMode() === 'glow' && p.lock && !p.lock.dead ? p.lock : null;
+    // 暗黑式（top-d4.js）：游標下的敵人紅色描邊（優先於鎖定的描邊）
+    const hov = p && !p.dead && this.topD4() && this.d4Hov && !this.d4Hov.dead ? this.d4Hov : null;
+    const want =
+      hov || (p && !p.dead && this.lockMarkMode() === 'glow' && p.lock && !p.lock.dead ? p.lock : null);
     const cur = this.lockGlow;
     const mesh = want && want.mesh;
     let stale = cur && (cur.e !== want || cur.mesh !== mesh);
@@ -339,7 +342,9 @@ Object.assign(Game.prototype, {
       this.lockGlow = { e: want, mesh, list };
     }
     const t = this.time || 0;
-    GLOW_U.uK.value = 0.65 + 0.3 * Math.sin(t * 5);
+    if (hov) GLOW_U.uCol.value.setRGB(1.0, 0.16, 0.1);
+    else GLOW_U.uCol.value.setRGB(1.0, 0.62, 0.12);
+    GLOW_U.uK.value = hov ? 0.9 : 0.65 + 0.3 * Math.sin(t * 5);
     GLOW_U.uRes.value.set(innerWidth, innerHeight);
     GLOW_U.uCtr.value.copy(want.center());
     GLOW_U.uZ.value = Math.max(0.4, ((want.model && want.model.height) || 4) * 0.25);

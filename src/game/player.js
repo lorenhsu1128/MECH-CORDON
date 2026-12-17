@@ -58,6 +58,13 @@ Object.assign(Game.prototype, {
       }
     } else if (this.chase || this.topAim()) {
       out.push(...this.chaseLockCands(p, reach)); // 俯視的面向游標：框跟著準星（top-aim.js）
+    } else if (this.topD4()) {
+      // 暗黑式（top-d4.js）：只有畫面內的，由近到遠（不看機體的面向）
+      for (const e of this.lockPool(p)) {
+        if (e.dead || e.noLock || !this.onScreen(e)) continue;
+        const dist = e.pos.distanceTo(p.pos);
+        if (dist <= reach) out.push({ e, k: dist });
+      }
     } else {
       const fwd = new THREE.Vector3(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
       for (const e of this.lockPool(p)) {
@@ -234,6 +241,7 @@ Object.assign(Game.prototype, {
     const i = list.indexOf(p.lock);
     p.lock = list[(i + 1) % list.length];
     p.lockT = 0;
+    if (this.topD4()) this.d4Cycle(p); // 暗黑式：換到的目標留著，直到擊破或離開畫面
     if (!SFX.aiPlay('lock_switch', 0.5, 1, 0.03, 0.05, null, 'ui')) SFX.ui();
   },
 
@@ -258,8 +266,12 @@ Object.assign(Game.prototype, {
       return;
     }
     // mouse → world at player's height
+    const d4 = this.topD4(); // 俯視的暗黑式（top-d4.js）：左鍵移動與交戰、鎖定只限畫面內
+    if (!d4) this.d4Act = null;
     const byCam = this.camAim() || this.topAim(); // 瞄準點由鏡頭或俯視的游標決定（不做舊的自動瞄準）
-    if (this.camAim()) {
+    if (d4) {
+      this.d4Input(p, dt);
+    } else if (this.camAim()) {
       this.camAimInput(p, dt);
     } else if (this.topAim()) {
       this.topAimInput(p, dt); // 俯視的面向游標：游標、吸附、面向、鎖定（top-aim.js）
@@ -276,8 +288,10 @@ Object.assign(Game.prototype, {
       this.autoLock(p);
     }
     // 俯視的傳統操作：瞄準點來自滑鼠游標或右搖桿時，上半身一律面向它、下半身照移動方向（2026-12-10）
-    let cur = !byCam;
-    if (this.touchActive && byCam) this.padActive = true;
+    let cur = d4 ? this.d4Face : !byCam;
+    if (d4) {
+      // 暗黑式：游標、鎖定、移動都在 d4Input
+    } else if (this.touchActive && byCam) this.padActive = true;
     else if (this.touchActive) {
       this.padActive = true;
       cur = false;
@@ -302,7 +316,7 @@ Object.assign(Game.prototype, {
       this.mouseWorld.copy(p.center()).addScaledVector(fwd, 20);
       cur = false; // 手把沒推右搖桿：沒有游標，照舊跑動時面向移動方向
     }
-    if (this.ctrl.aim === 'auto' && !p.lock && !byCam) {
+    if (this.ctrl.aim === 'auto' && !p.lock && !byCam && !d4) {
       const fwd = new THREE.Vector3(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
       this.mouseWorld.copy(p.center()).addScaledVector(fwd, 20);
       cur = false;
@@ -339,9 +353,12 @@ Object.assign(Game.prototype, {
     if (this.tutVirt && this.tutVirt.wish && this.tutVirt.wish.lengthSq() > 0.01) {
       const [ax, az] = this.tutAxes(this.tutVirt.wish.clone().normalize());
       p.inKey = this.meleeInKey(ax, az);
+    } else if (d4) {
+      p.inKey = this.d4InKey; // 暗黑式：WASD 只給方向派生
+      wish.copy(this.d4Wish);
     } else p.inKey = this.meleeInKey(wish.x, wish.z);
     if (p.air) this.airInput(p, wish); // 空域：推力與橫移照按鍵本身（game/air.js）
-    if (this.moveRelOn() && wish.lengthSq() > 0) {
+    if (!d4 && this.moveRelOn() && wish.lengthSq() > 0) {
       const yy = this.moveYaw(p); // 追尾＝鏡頭、俯視的面向游標＝往游標（top-aim.js）
       const fwd = new THREE.Vector3(-Math.sin(yy), 0, -Math.cos(yy)),
         right = new THREE.Vector3(-fwd.z, 0, fwd.x);
@@ -349,8 +366,8 @@ Object.assign(Game.prototype, {
     } // 機體相對方向
     if (this.tutVirt && this.tutVirt.wish) wish = this.tutVirt.wish.clone(); // 近戰訓練的示範（game/tutorial.js）
     const qb = this.act('qb');
-    if (qb) {
-      this.down[this.keymap.qb] = false;
+    if (qb && !d4) {
+      this.down[this.keymap.qb] = false; // 暗黑式的 QB 模式是按住（d4Act 給脈衝）
     }
     if (this.fp) {
       p.fpFace = true;

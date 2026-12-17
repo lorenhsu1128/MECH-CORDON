@@ -229,7 +229,8 @@ Object.assign(Game.prototype, {
       `把「${SET_TABS[k]}」這一頁恢復成預設值？${note[k] || ''}`,
       () => {
         if (k === 'keys') {
-          this.keymap = this.defaultKeys();
+          this.keymap = this.keymapStd = this.defaultKeys();
+          this.keymapD4 = this.defaultKeysD4();
           this.padmap = this.defaultPad();
           this.saveKeys();
         }
@@ -254,13 +255,52 @@ Object.assign(Game.prototype, {
   },
   // 「瞄準」「移動方向基準」只在俯視的傳統操作時顯示；游標吸附只在面向游標時顯示
   setTopRows() {
-    const classic = this.ctrl.topCtl !== 'aim';
+    const classic = this.ctrl.topCtl !== 'aim' && this.ctrl.topCtl !== 'd4';
     for (const id of ['ctrlAim', 'ctrlMove']) {
       const r = $(id) && $(id).closest('.krow');
       if (r) r.style.display = classic ? '' : 'none';
     }
     const r = $('ctrlTopSnap') && $('ctrlTopSnap').closest('.krow');
-    if (r) r.style.display = classic ? 'none' : '';
+    if (r) r.style.display = this.ctrl.topCtl === 'aim' ? '' : 'none';
+  },
+  // 按鍵分頁：暗黑式（俯視的點擊移動，top-d4.js）的一組；只有鍵盤與滑鼠（手把照傳統的操作）
+  d4KeyRows() {
+    const rows = [
+      ['move', '移動／交戰／互動'],
+      ['fire', '雙手武器（邊走邊打）'],
+      ['stand', '原地站定'],
+      ['qb', 'QB 模式（按住）'],
+      ['jump', '跳躍／懸浮'],
+      ['backL', '左背武器'],
+      ['backR', '右背武器'],
+      ['kick', '踢擊'],
+      ['ab', '突擊推進'],
+      ['kit', '修復套件'],
+      ['cs1', '消耗品 1'],
+      ['cs2', '消耗品 2'],
+      ['interact', '互動（地圖裝置，按住）'],
+      ['lock', '換目標（畫面內）'],
+      ['up', '方向派生：前'],
+      ['down', '方向派生：後'],
+      ['left', '方向派生：左'],
+      ['right', '方向派生：右'],
+      ['wing', '僚機的指令'],
+      ['view', '切換視角'],
+      ['pause', '暫停'],
+    ];
+    const K = this.keymapD4 || {},
+      def = this.defaultKeysD4();
+    return (
+      `<h4 style="margin-top:14px">暗黑式（俯視的操作選「暗黑式」時）</h4>` +
+      `<p class="dim" style="font-size:11px">左鍵點地面＝移動（按住跟著游標）、點敵人＝交戰（按住自動攻擊）、點裝置＝互動；站定＋左鍵＝原地開火；按住 QB 模式移動＝連續 QB；WASD 不移動，只給近戰的方向派生</p>` +
+      rows
+        .map(([k, l]) => {
+          const id = 'd4:' + k,
+            w = this.rebinding === id;
+          return `<div class="krow ${K[k] !== def[k] ? 'chg' : ''}"><span>${l}</span><span style="display:flex;gap:8px"><button data-k="${id}" class="kbtn ${w ? 'wait' : ''}">${w ? '請按鍵…' : this.keyLabel(K[k])}</button><span class="kbtn dim" style="display:inline-block;text-align:center;padding:8px 6px;border:1px solid var(--line)">—</span></span></div>`;
+        })
+        .join('')
+    );
   },
   applyPreset(map) {
     for (const id in map) {
@@ -350,15 +390,17 @@ Object.assign(Game.prototype, {
     const padOnly = { up: '左搖桿', down: '左搖桿', left: '左搖桿', right: '左搖桿' };
     const defK = this.defaultKeys(),
       defP = this.defaultPad();
-    const chg = (k) => this.keymap[k] !== defK[k] || (!padOnly[k] && this.padmap[k] !== defP[k]);
+    const KS = this.keymapStd || this.keymap; // 一般的一組（暗黑式的另外列在下面）
+    const chg = (k) => KS[k] !== defK[k] || (!padOnly[k] && this.padmap[k] !== defP[k]);
     $('keyRows').innerHTML =
       `<div class="krow dim" style="font-size:11px"><span>動作</span><span style="display:flex;gap:8px"><span style="min-width:120px;text-align:center">鍵盤／滑鼠</span><span style="min-width:120px;text-align:center">手把</span></span></div>` +
       rows
         .map(
           ([k, l]) =>
-            `<div class="krow ${chg(k) ? 'chg' : ''}"><span>${l}</span><span style="display:flex;gap:8px"><button data-k="${k}" class="kbtn ${this.rebinding === k ? 'wait' : ''}">${this.rebinding === k ? '請按鍵…' : this.keyLabel(this.keymap[k])}</button><span class="kbtn dim" style="display:inline-block;text-align:center;padding:8px 6px;border:1px solid var(--line)">${padOnly[k] || this.padLabel(this.padmap[k])}</span></span></div>`,
+            `<div class="krow ${chg(k) ? 'chg' : ''}"><span>${l}</span><span style="display:flex;gap:8px"><button data-k="${k}" class="kbtn ${this.rebinding === k ? 'wait' : ''}">${this.rebinding === k ? '請按鍵…' : this.keyLabel(KS[k])}</button><span class="kbtn dim" style="display:inline-block;text-align:center;padding:8px 6px;border:1px solid var(--line)">${padOnly[k] || this.padLabel(this.padmap[k])}</span></span></div>`,
         )
         .join('') +
+      this.d4KeyRows() +
       `<p class="dim" style="font-size:11px">手把：左搖桿移動、右搖桿瞄準（俯視的面向游標＝機體面向推的方向；傳統操作放開時自動瞄準鎖定目標）；選單畫面：十字鍵／左搖桿移動、A 決定、B 返回、LB／RB 切換分頁、左右改選項、右搖桿捲動；改鍵時直接按手把按鈕即可指定給手把。${this.padConnected ? '　✔ 已連接' : '　（尚未偵測到手把，按任一鍵喚醒）'}</p>`;
     for (const b of $('keyRows').querySelectorAll('.kbtn'))
       b.onclick = (ev) => {
@@ -368,7 +410,7 @@ Object.assign(Game.prototype, {
       };
     $('ctrlAim').value = this.ctrl.aim;
     $('ctrlMove').value = this.ctrl.moveRel;
-    $('ctrlTopCtl').value = this.ctrl.topCtl === 'aim' ? 'aim' : 'classic';
+    $('ctrlTopCtl').value = ['aim', 'd4'].includes(this.ctrl.topCtl) ? this.ctrl.topCtl : 'classic';
     $('ctrlTopSnap').checked = this.ctrl.topSnap !== false;
     this.setTopRows();
     $('ctrlHold').checked = this.ctrl.holdFire;
@@ -557,12 +599,15 @@ Object.assign(Game.prototype, {
       this.renderSettings();
       return true;
     }
-    const map = code.startsWith('Pad') ? this.padmap : this.keymap;
+    // 暗黑式的一組（d4: 開頭，top-d4.js）只收鍵盤與滑鼠
+    const d4 = this.rebinding.startsWith('d4:');
+    if (d4 && code.startsWith('Pad')) return true;
+    const map = d4 ? this.keymapD4 : code.startsWith('Pad') ? this.padmap : this.keymapStd || this.keymap;
+    const rb = d4 ? this.rebinding.slice(3) : this.rebinding;
     // 同一顆按鍵只給一個動作；例外：切換視角與空戰導彈不會同時用到（空域只有追尾視角），可以共用
     const share = { view: 'aam', aam: 'view' };
-    for (const k in map)
-      if (map[k] === code && k !== this.rebinding && share[this.rebinding] !== k) map[k] = '';
-    map[this.rebinding] = code;
+    for (const k in map) if (map[k] === code && k !== rb && share[rb] !== k) map[k] = '';
+    map[rb] = code;
     if (this.settingsFrom === 'pause') (this.setChanged = this.setChanged || new Set()).add('按鍵');
     this.rebinding = null;
     this.saveKeys();

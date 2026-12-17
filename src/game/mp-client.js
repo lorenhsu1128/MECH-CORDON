@@ -721,7 +721,12 @@ Object.assign(Game.prototype, {
     if (!p) return { t: 'in', mv: [0, 0], aim: [0, 0, 0], b: 0, lock: -1 };
     this.applySmartAttack(p, dt); // 與 updatePlayer 相同的瞄準／移動計算，但不開火、不判定，只送輸入並做本地預測
     const byCam = this.camAim() || this.topAim();
-    if (this.camAim()) {
+    const d4 = this.topD4(); // 俯視的暗黑式（top-d4.js）
+    if (!d4) this.d4Act = null;
+    if (d4) {
+      this.d4Input(p, dt);
+      p.fpFace = !!this.d4Face;
+    } else if (this.camAim()) {
       this.camAimInput(p, dt);
       p.fpFace = true;
     } else if (this.topAim()) {
@@ -739,8 +744,10 @@ Object.assign(Game.prototype, {
       this.cursorDead(p);
       this.autoLock(p);
     }
-    let cur = !byCam; // 俯視的傳統操作：瞄準點來自游標或右搖桿時機體面向它（player.js 的 updatePlayer）
-    if (this.touchActive && byCam) this.padActive = true;
+    let cur = d4 ? !!this.d4Face : !byCam; // 俯視的傳統操作：瞄準點來自游標或右搖桿時機體面向它（player.js 的 updatePlayer）
+    if (d4) {
+      // 暗黑式：d4Input
+    } else if (this.touchActive && byCam) this.padActive = true;
     else if (this.touchActive) {
       this.padActive = true;
       cur = false;
@@ -763,7 +770,7 @@ Object.assign(Game.prototype, {
       this.mouseWorld.copy(p.center()).addScaledVector(fwd, 20);
       cur = false;
     }
-    if (this.ctrl.aim === 'auto' && !p.lock && !byCam) {
+    if (this.ctrl.aim === 'auto' && !p.lock && !byCam && !d4) {
       const fwd = new THREE.Vector3(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
       this.mouseWorld.copy(p.center()).addScaledVector(fwd, 20);
       cur = false;
@@ -793,8 +800,10 @@ Object.assign(Game.prototype, {
       wish.copy(this.touchMove);
       if (wish.length() > 1) wish.normalize();
     }
-    const mk = this.meleeInKey(wish.x, wish.z); // 方向派生的按鍵方向（送給房主）
-    if (this.moveRelOn() && wish.lengthSq() > 0) {
+    const mk = d4 ? this.d4InKey : this.meleeInKey(wish.x, wish.z); // 方向派生的按鍵方向（送給房主）
+    if (d4)
+      wish.copy(this.d4Wish); // 暗黑式：點擊移動的方向（世界座標）
+    else if (this.moveRelOn() && wish.lengthSq() > 0) {
       const yy = this.moveYaw(p);
       const fwd = new THREE.Vector3(-Math.sin(yy), 0, -Math.cos(yy)),
         right = new THREE.Vector3(-fwd.z, 0, fwd.x);

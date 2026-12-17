@@ -514,6 +514,36 @@ const SHOTS = {
     await wait(600);
   },
   'hud-boss': async (page) => hudShot(page, 'top', 3),
+  // 俯視的暗黑式（docs/topdown-d4-design.md）：Boss 關、游標指著敵人＝紅色描邊與上方的目標條（在 Boss 血條下面）
+  'hud-d4': async (page) => {
+    await page.evaluate(() => {
+      window.__game.ctrl.topCtl = 'd4';
+    });
+    await hudShot(page, 'top', 3, true);
+    const s = await page.evaluate(() => {
+      const g = window.__game;
+      // 一台雜兵擺到機體右上方、不動（Boss 常在畫面外）：游標指著它
+      const p = g.player;
+      const e = g.enemies.find((x) => !x.dead && !x.isBoss) || g.enemies[0];
+      e.updateAI = () => {};
+      e.pos.set(p.pos.x + 25, g.world.groundAt(p.pos.x + 25, p.pos.z - 20, p.pos.y), p.pos.z - 20);
+      e.mesh.position.copy(e.pos);
+      e.mesh.updateMatrixWorld(true);
+      const q = g.proj(e.center());
+      return { x: q.x, y: q.y };
+    });
+    await page.mouse.move(s.x, s.y);
+    await wait(600);
+  },
+  // 設定的按鍵分頁：暗黑式的一組（捲到它的標題）
+  'settings-keys-d4': async (page) => {
+    await page.click('#btnSettings');
+    await page.click('#setTabs button[data-st="keys"]');
+    await page.evaluate(() => {
+      const h = [...document.querySelectorAll('#keyRows h4')].pop();
+      if (h) h.scrollIntoView({ block: 'start' });
+    });
+  },
   // 主線的導航標記（出口的定位針：一個在畫面內、其他在畫面外；敵人的畫面外箭頭一起看）
   'hud-exits': async (page) => {
     await page.evaluate(() => {
@@ -578,16 +608,26 @@ async function hubGarage(page) {
   });
   await wait(2500);
 }
-async function hudShot(page, view, level = 1) {
+async function hudShot(page, view, level = 1, god = false) {
   await page.evaluate(
-    ([view, level]) => {
+    ([view, level, god]) => {
       const g = window.__game;
       g.save.level = level;
       g.startMission();
+      // god：等待期間不被 Boss 打倒（大螢幕的截圖比較慢），受傷時把 AP 補回來
+      if (god) {
+        const pl = g.player;
+        const td = pl.takeDamage.bind(pl);
+        pl.takeDamage = (...a) => {
+          const r = td(...a);
+          pl.hp = pl.maxHp * 0.72;
+          return r;
+        };
+      }
       g.player.hp = g.player.maxHp * 0.72;
       g.setView(view, true);
     },
-    [view, level],
+    [view, level, god],
   );
   await wait(5000);
   // 開場的過關條件卡片收起來之後（慢的時候等到它收起）

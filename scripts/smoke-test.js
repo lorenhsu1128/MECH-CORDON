@@ -11095,6 +11095,303 @@ async function testHudMode(browser, base) {
 
 // 俯視的「面向游標」操作（game/top-aim.js，docs/topdown-control-design.md）：機體面向游標、上／下＝往游標前進／後退、
 // 左右＝側移，鎖定框跟著游標，游標吸附（靠近就鎖定、遲滯、最近的、切換鎖定後放開、設定關閉）、手把右搖桿的角度吸附
+// 俯視的暗黑式（docs/topdown-d4-design.md）：按鍵的另一組、鏡頭、點地面移動與按住跟著走、WASD 不移動、懸停鎖定與寬限、
+// 交戰（走到射程、按住開火）、站定、QB 模式、卡住的自動跳、Tab 只換畫面內的、實際的滑鼠
+async function testTopD4(browser, base) {
+  console.log('俯視的暗黑式：點擊移動、交戰、站定、QB 模式、鎖定只限畫面內、暗黑式的鏡頭');
+  const { ctx, page } = await newPage(browser, 'topd4');
+  await seededRandom(page);
+  await page.goto(base + '?test');
+  await waitVisible(page, 'title');
+  await freezeLoop(page);
+  const r = await page.evaluate((SC) => {
+    const g = window.__game;
+    window.__reseed(4271);
+    g.ctrl.topCtl = 'd4';
+    g.save.level = 1;
+    g.startMission();
+    g.state = 'play';
+    g.waves = [];
+    g.wavePend = null;
+    g.padActive = g.touchActive = false;
+    const pl = g.player;
+    pl.hp = pl.maxHp = 1e7;
+    const y0 = g.world.terrainHeight(0, 0);
+    const home = () => {
+      pl.pos.set(0, y0, 0);
+      pl.vel.set(0, 0, 0);
+      pl.yaw = pl.aimYaw = 0;
+    };
+    home();
+    for (const e of g.enemies) e.pos.set(200 * SC, -50, 200 * SC);
+    g.devClear();
+    g.world.obstacles.length = 0; // 平地上測移動
+    g.world._og = null;
+    const es = g.enemies.slice(0, 3);
+    while (es.length < 3) es.push(g.spawnEnemy({ name: 'T', asm: pl.asm, pal: 'enemy', ai: 'mt' }));
+    for (const e of es) {
+      e.hp = e.maxHp = 1e7;
+      e.updateAI = () => {};
+    }
+    const put = (e, x, z) => {
+      e.pos.set(x, y0, z);
+      e.vel.set(0, 0, 0);
+      e.mesh.position.copy(e.pos);
+      e.mesh.updateMatrixWorld(true);
+    };
+    put(es[0], 200 * SC, -50);
+    put(es[1], 200 * SC, -50);
+    put(es[2], 200 * SC, -50);
+    const out = {};
+    g.keymapSync();
+    out.on = g.topD4() && g.keymap === g.keymapD4 && g.keymap.move === 'Mouse0';
+    const step = (n = 1) => {
+      for (let i = 0; i < n; i++) {
+        g.keymapSync();
+        g.updatePlayer(1 / 60);
+        g.updateCamera(1 / 60);
+        g.camera.updateMatrixWorld(true);
+      }
+    };
+    step(40);
+    out.pitch = +g.camPitch0.toFixed(2);
+    const setMouse = (x, y) => {
+      g.mouse.x = x;
+      g.mouse.y = y;
+    };
+    const P = (v) => g.proj(v);
+    const K = g.keymap;
+    // 1) 點一下地面：走到落點附近停下
+    const dst = new THREE.Vector3(0, y0, -18 * SC);
+    let s = P(dst);
+    setMouse(s.x, s.y);
+    g.d4PressEv(s.x, s.y);
+    step(1);
+    out.mark = !!(g.d4 && g.d4.mark);
+    for (let i = 0; i < 360 && g.d4.cmd; i++) step(1);
+    out.clickDist = +Math.hypot(pl.pos.x - dst.x, pl.pos.z - dst.z).toFixed(1);
+    out.clickDone = !g.d4.cmd;
+    // 2) 按住左鍵：跟著游標走（往東），放開就停
+    home();
+    step(10);
+    const east = new THREE.Vector3(14 * SC, y0, 0);
+    s = P(east);
+    setMouse(s.x, s.y);
+    g.down[K.move] = true;
+    g.d4PressEv(s.x, s.y);
+    for (let i = 0; i < 40; i++) {
+      s = P(new THREE.Vector3(pl.pos.x + 14 * SC, y0, pl.pos.z));
+      setMouse(s.x, s.y);
+      step(1);
+    }
+    out.holdDx = +(pl.pos.x / SC).toFixed(1);
+    out.holdDz = +(Math.abs(pl.pos.z) / SC).toFixed(1);
+    g.down[K.move] = false;
+    step(2);
+    out.relStop = !g.d4.cmd && g.d4Wish.lengthSq() === 0;
+    // 3) WASD 不移動
+    home();
+    step(5);
+    g.down[K.up] = true;
+    g.down[K.right] = true;
+    step(40);
+    g.down[K.up] = g.down[K.right] = false;
+    out.wasd = +(Math.hypot(pl.pos.x, pl.pos.z) / SC).toFixed(2);
+    // 4) 懸停：游標下的敵人＝鎖定，紅色描邊；移開之後寬限，過了就放掉
+    home();
+    put(es[0], 6 * SC, -6 * SC);
+    step(20);
+    s = P(es[0].center());
+    setMouse(s.x, s.y);
+    step(2);
+    out.hov = g.d4Hov === es[0] && pl.lock === es[0];
+    g.lockGlowTick(pl);
+    out.glow = !!(g.lockGlow && g.lockGlow.e === es[0]);
+    s = P(new THREE.Vector3(-10 * SC, y0, 6 * SC));
+    setMouse(s.x, s.y);
+    step(30);
+    out.grace = pl.lock === es[0];
+    step(60);
+    out.graceEnd = !pl.lock;
+    // 5) 交戰：點遠處的敵人＋按住 → 走到射程內、雙手開火
+    home();
+    put(es[0], 0, -20 * SC);
+    step(20);
+    out.farOn = g.onScreen(es[0]);
+    // 起始武器的理想射程比畫面還遠：測試把射程暫時改成 10 m×SC，看得出「先走過去」
+    const reach = { melee: null, mR: 0, R: 10 * SC };
+    g.d4Reach = () => reach;
+    out.R = +(reach.R / SC).toFixed(1);
+    s = P(es[0].center());
+    setMouse(s.x, s.y);
+    g.down[K.move] = true;
+    g.d4PressEv(s.x, s.y);
+    let fired = false,
+      firedFar = false;
+    for (let i = 0; i < 600; i++) {
+      s = P(es[0].center());
+      setMouse(s.x, s.y);
+      step(1);
+      const d = Math.hypot(es[0].pos.x - pl.pos.x, es[0].pos.z - pl.pos.z);
+      if (g.d4Act.fireR || g.d4Act.fireL) {
+        fired = true;
+        if (d > reach.R * 1.2) firedFar = true;
+      }
+      if (fired && i > 60) break;
+    }
+    out.engLock = pl.lock === es[0];
+    out.engDist = +(Math.hypot(es[0].pos.x - pl.pos.x, es[0].pos.z - pl.pos.z) / SC).toFixed(1);
+    out.fired = fired && !firedFar;
+    delete g.d4Reach;
+    g.down[K.move] = false;
+    step(2);
+    // 6) 站定（Alt）＋左鍵：不移動、原地開火
+    home();
+    put(es[0], 200 * SC, -50);
+    step(5);
+    s = P(new THREE.Vector3(12 * SC, y0, 0));
+    setMouse(s.x, s.y);
+    g.down[K.stand] = true;
+    g.down[K.move] = true;
+    g.d4PressEv(s.x, s.y);
+    let sf = false;
+    for (let i = 0; i < 30; i++) {
+      step(1);
+      sf = sf || (g.d4Act.fireR && g.d4Act.fireL);
+    }
+    out.stand = +(Math.hypot(pl.pos.x, pl.pos.z) / SC).toFixed(2);
+    out.standFire = sf;
+    g.down[K.stand] = g.down[K.move] = false;
+    step(2);
+    // 7) QB 模式：按住 Shift＋按住左鍵移動 → 連續 QB
+    home();
+    step(5);
+    pl.en = pl.stats.en || pl.en;
+    g.down[K.qb] = true;
+    g.down[K.move] = true;
+    g.d4PressEv(s.x, s.y);
+    let qbs = 0,
+      prev = false;
+    for (let i = 0; i < 90; i++) {
+      s = P(new THREE.Vector3(pl.pos.x + 14 * SC, y0, pl.pos.z));
+      setMouse(s.x, s.y);
+      step(1);
+      const q = pl.qbT > 0;
+      if (q && !prev) qbs++;
+      prev = q;
+    }
+    out.qbs = qbs;
+    out.shiftHeld = !!g.down[K.qb]; // 暗黑式不會把 Shift 清掉
+    g.down[K.qb] = g.down[K.move] = false;
+    step(2);
+    // 8) 卡住：機體動不了 → 自動跳（覆寫 2＝爬升）
+    home();
+    step(5);
+    const mv0 = pl.move;
+    pl.move = function () {
+      this.vel.set(0, 0, 0);
+    };
+    s = P(new THREE.Vector3(12 * SC, y0, 0));
+    setMouse(s.x, s.y);
+    g.d4PressEv(s.x, s.y);
+    let jumped = false;
+    for (let i = 0; i < 60; i++) {
+      step(1);
+      if (g.d4Act.jump === 2) jumped = true;
+    }
+    pl.move = mv0;
+    out.stuckJump = jumped;
+    g.d4.cmd = null;
+    // 9) Tab：只換畫面內的（畫面外的不列）
+    home();
+    put(es[0], 6 * SC, -6 * SC);
+    put(es[1], -6 * SC, -4 * SC);
+    put(es[2], 0, 40 * SC); // 畫面外（南方很遠）
+    step(10);
+    setMouse(innerWidth * 0.95, innerHeight * 0.95);
+    step(2);
+    const seen = new Set();
+    for (let i = 0; i < 6; i++) {
+      g.cycleLock();
+      step(1);
+      if (pl.lock) seen.add(pl.lock);
+    }
+    out.tab = seen.has(es[0]) && seen.has(es[1]) && !seen.has(es[2]);
+    // 10) 鏡頭永遠置中：有鎖定也不偏移
+    out.pan = +(g.camPan ? g.camPan.length() : 0).toFixed(2);
+    // 11) 改回傳統：按鍵回到一般的一組
+    g.ctrl.topCtl = 'classic';
+    g.keymapSync();
+    out.classic = !g.topD4() && g.keymap === g.keymapStd && !g.d4Act;
+    g.ctrl.topCtl = 'd4';
+    g.keymapSync();
+    return out;
+  }, SC);
+  console.log('  ', JSON.stringify(r));
+  check(r.on, '設定成暗黑式時啟用，按鍵換成暗黑式的一組');
+  check(Math.abs(r.pitch - 0.87) < 0.05, `鏡頭的俯角照暗黑式（${r.pitch}）`);
+  check(
+    r.mark && r.clickDone && r.clickDist < 3 * SC,
+    `點一下地面：落點標記、走到落點附近停下（差 ${r.clickDist} m）`,
+  );
+  check(
+    r.holdDx > 3 && r.holdDz < r.holdDx * 0.3 && r.relStop,
+    `按住左鍵跟著游標走（東 ${r.holdDx}），放開就停`,
+  );
+  check(r.wasd < 0.2, `WASD 不移動（${r.wasd}）`);
+  check(r.hov && r.glow, '游標下的敵人：鎖定並紅色描邊');
+  check(r.grace && r.graceEnd, '游標離開目標：寬限之後放掉鎖定');
+  check(r.farOn && r.engLock && r.fired, `點敵人並按住：走到射程內（${r.engDist}／${r.R}）才開火`);
+  check(r.stand < 0.3 && r.standFire, `站定＋左鍵：不移動（${r.stand}）、原地開火`);
+  check(r.qbs >= 2 && r.shiftHeld, `按住 Shift 移動：連續 QB（${r.qbs} 次）`);
+  check(r.stuckJump, '卡住時自動跳');
+  check(r.tab, 'Tab 只換畫面內的目標');
+  check(r.pan < 0.5, `鏡頭不往鎖定目標偏移（${r.pan}）`);
+  check(r.classic, '改回傳統時按鍵回到一般的一組');
+  // 實際的滑鼠：點地面移動、截圖（游標指著敵人：紅色描邊與資訊條）
+  await thawLoop(page);
+  const sp = await page.evaluate((SC) => {
+    const g = window.__game;
+    const pl = g.player;
+    const y0 = g.world.terrainHeight(0, 0);
+    pl.pos.set(0, y0, 0);
+    pl.vel.set(0, 0, 0);
+    for (const e of g.enemies) {
+      e.updateAI = () => {};
+    }
+    for (let i = 0; i < 20; i++) g.updateCamera(1 / 60);
+    const s = g.proj(new THREE.Vector3(10 * SC, y0, -6 * SC));
+    return { x: s.x, y: s.y };
+  }, SC);
+  await page.mouse.move(sp.x, sp.y);
+  await page.mouse.down();
+  await page.waitForTimeout(60);
+  await page.mouse.up();
+  await page.waitForTimeout(1500);
+  const moved = await page.evaluate(() => {
+    const p = window.__game.player.pos;
+    return +Math.hypot(p.x, p.z).toFixed(1);
+  });
+  check(moved > 6, `實際的滑鼠：點地面之後機體走過去（${moved} m）`);
+  const hp = await page.evaluate(() => {
+    const g = window.__game;
+    const e = g.enemies.find((x) => !x.dead && g.onScreen(x));
+    if (!e) return null;
+    const s = g.proj(e.center());
+    return { x: s.x, y: s.y };
+  });
+  if (hp) {
+    await page.mouse.move(hp.x, hp.y);
+    await page.waitForTimeout(500);
+  }
+  await page.screenshot({ path: path.join(SHOT_DIR, 'topd4.png') });
+  await page.evaluate(() => {
+    const g = window.__game;
+    g.clearMission();
+    g.state = 'title';
+  });
+  await ctx.close();
+}
 async function testTopAim(browser, base) {
   console.log('俯視的面向游標：面向游標與相對移動、跟著游標的鎖定框、游標吸附、手把的角度吸附');
   const { ctx, page } = await newPage(browser, 'topaim');
@@ -42945,6 +43242,7 @@ const STEPS = [
   ['testLockOn', (c) => testLockOn(c.browser, c.base)],
   ['testHudMode', (c) => testHudMode(c.browser, c.base)],
   ['testTopAim', (c) => testTopAim(c.browser, c.base)],
+  ['testTopD4', (c) => testTopD4(c.browser, c.base)],
   ['testCamOcclusion', (c) => testCamOcclusion(c.browser, c.base)],
   ['testChase', (c) => testChase(c.browser, c.base)],
   ['testPadUi', (c) => testPadUi(c.browser, c.base)],

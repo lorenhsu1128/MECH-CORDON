@@ -29,6 +29,10 @@ const PAN_KEEP = 0.42; // 鏡頭往鎖定目標偏移時，機體最多離畫面
 const PAN_RATE = 2.5; // 偏移的平滑速度
 // 平時的鏡頭距離（倍率，設定的「鏡頭距離」ctrl.camDist）：標準 0.65＝機體約佔畫面高度的 18%
 const CAM_DIST = { near: 0.5, std: 0.65, far: 0.85 };
+// 暗黑式（ctrl.topCtl＝'d4'，docs/topdown-d4-design.md）：俯角比較低、距離遠一點（機體約佔畫面高度 13%），
+// 鏡頭永遠置中：不往鎖定目標偏移、不因鎖定或近戰拉遠拉近；距離照設定的「鏡頭距離」近／標準／遠
+const D4_PITCH = 0.87; // 約 50°
+const D4_DIST = { near: 0.9, std: 1.12, far: 1.38 };
 const MELEE_ZK = 0.62; // 近戰時最近拉到平時距離的這個倍率（標準＝0.4，機體約佔畫面 30%）
 const MELEE_HOLD = 0.9; // 近戰結束後維持近戰鏡頭的秒數（連段之間不一直伸縮）
 const CAM_PITCH_MELEE = 0.8; // 近戰時的俯角（約 46°，從比較側面的角度看揮刀）
@@ -171,13 +175,16 @@ Object.assign(Game.prototype, {
   },
   // 平時的鏡頭距離（倍率）
   camBase() {
+    if (this.topD4Cam()) return D4_DIST[this.ctrl.camDist] || D4_DIST.std;
     return (CAM_DIST[this.ctrl.camDist] || CAM_DIST.std) * (this.ctrl.camAngle === 'wide' ? WIDE_DIST : 1);
   },
   // 第三人稱（俯視）的視角與俯角：設定「鏡頭的角度」ctrl.camAngle（std 標準／wide 廣角）
   tpFov() {
+    if (this.topD4Cam()) return TP_FOV;
     return this.ctrl.camAngle === 'wide' ? WIDE_FOV : TP_FOV;
   },
   camPitchStd() {
+    if (this.topD4Cam()) return D4_PITCH;
     return this.ctrl.camAngle === 'wide' ? WIDE_PITCH : CAM_PITCH;
   },
   // 特寫鏡頭：foe＝對手（可以沒有），sec＝秒數；exec＝處決（每格延長，不看間隔）
@@ -451,7 +458,11 @@ Object.assign(Game.prototype, {
         return;
       }
     }
-    if (meleeFoe) {
+    const d4 = this.topD4Cam() && !this.spectator;
+    if (d4) {
+      zoomT = B; // 暗黑式：永遠置中、距離固定
+      this.camMode = 'default';
+    } else if (meleeFoe) {
       zoomT = this.fitZoom(focus, [p.center(), meleeFoe.center()], ZMELEE, ZMAX);
       this.camMode = 'melee';
     } else if (p.lock && !p.lock.dead) {
@@ -503,7 +514,7 @@ Object.assign(Game.prototype, {
     const mst =
       p.melee.active && p.weapons[p.melee.slot] && meleeMove(p.weapons[p.melee.slot].def, p.melee.stage);
     if (mst && mst.exec) {
-      zoomT = Math.min(zoomT, EXEC_ZOOM * B);
+      if (!d4) zoomT = Math.min(zoomT, EXEC_ZOOM * B);
       if (!this.spectator) this.camCloseup(meleeFoe, 0.35, true);
     }
     // 拉近快、拉遠慢

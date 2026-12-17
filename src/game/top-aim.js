@@ -53,6 +53,7 @@ Object.assign(Game.prototype, {
     this.topRet = null;
     this.topYaw = undefined;
     this.topNoSnap = null;
+    if (this.d4Reset) this.d4Reset(); // 暗黑式（top-d4.js）
   },
   // 每格的瞄準輸入（單機 updatePlayer 與客機 buildLocalInput 共用）：決定游標、吸附、面向與鎖定
   topAimInput(p, dt) {

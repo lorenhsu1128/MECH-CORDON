@@ -49,6 +49,9 @@ Object.assign(Game.prototype, {
       const k = JSON.parse(localStorage.getItem('mech_cordon_keys') || 'null');
       const o = JSON.parse(localStorage.getItem('mech_cordon_ctrl') || 'null');
       this.keymap = Object.assign(this.defaultKeys(), k || {});
+      // 暗黑式（俯視的點擊移動）的按鍵另存一組（top-d4.js 的 keymapSync 依場合把 this.keymap 指過去）
+      const k4 = JSON.parse(localStorage.getItem('mech_cordon_keys_d4') || 'null');
+      this.keymapD4 = Object.assign(this.defaultKeysD4(), k4 || {});
       this.ctrl = Object.assign(
         {
           aim: 'mouse',
@@ -87,9 +90,11 @@ Object.assign(Game.prototype, {
       }
       const pm = JSON.parse(localStorage.getItem('mech_cordon_pad') || 'null');
       this.padmap = Object.assign(this.defaultPad(), pm || {});
+      this.keymapStd = this.keymap;
       SFX.setVol(this.ctrl.vol); // 音量（設定的「聲音」）
     } catch (e) {
-      this.keymap = this.defaultKeys();
+      this.keymap = this.keymapStd = this.defaultKeys();
+      this.keymapD4 = this.defaultKeysD4();
       this.padmap = this.defaultPad();
       this.ctrl = { aim: 'mouse', moveRel: 'screen', holdFire: true, rumble: true, touch: 'auto' };
     }
@@ -120,13 +125,16 @@ Object.assign(Game.prototype, {
   },
   saveKeys() {
     try {
-      localStorage.setItem('mech_cordon_keys', JSON.stringify(this.keymap));
+      localStorage.setItem('mech_cordon_keys', JSON.stringify(this.keymapStd || this.keymap));
+      if (this.keymapD4) localStorage.setItem('mech_cordon_keys_d4', JSON.stringify(this.keymapD4));
       localStorage.setItem('mech_cordon_ctrl', JSON.stringify(this.ctrl));
       localStorage.setItem('mech_cordon_pad', JSON.stringify(this.padmap));
     } catch (e) {}
   },
   act(name) {
     if (this.tutVirt) return !!this.tutVirt[name]; // 近戰訓練的示範：照腳本的虛擬輸入（game/tutorial.js）
+    const o = this.d4Act; // 暗黑式的覆寫（top-d4.js：移動鍵不移動、左鍵的交戰開火、QB 模式、自動跳）
+    if (o && name in o) return o[name];
     return (
       !!this.down[this.keymap[name]] ||
       !!this.down[this.padmap[name]] ||
@@ -799,6 +807,8 @@ Object.assign(Game.prototype, {
       .replace('ShiftLeft', '左 Shift')
       .replace('ShiftRight', '右 Shift')
       .replace('ControlLeft', '左 Ctrl')
+      .replace('AltLeft', '左 Alt')
+      .replace('AltRight', '右 Alt')
       .replace('Space', '空白鍵')
       .replace('Escape', 'Esc')
       .replace('Arrow', '方向鍵 ');
@@ -933,6 +943,7 @@ Object.assign(Game.prototype, {
       this.saveKeys();
       this.topAimReset();
       this.setTopRows();
+      if (this.state === 'settings') this.renderSettings(); // 暗黑式的按鍵（按鍵分頁）
       this.updateVpad();
     };
     document.getElementById('ctrlTopSnap').onchange = (e) => {
@@ -1241,6 +1252,8 @@ Object.assign(Game.prototype, {
       this.keys[e.code] = true;
       this.down[e.code] = true;
       const km = this.keymap;
+      if (e.code === km.move && this.state === 'play' && this.topD4())
+        this.d4PressEv(this.mouse.x, this.mouse.y);
       if (this.lab && this.lab.mode === 'watch' && e.code !== km.pause) return; // 實驗室觀看模式：WASD 給自由鏡頭
       if (e.code === km.lock || e.code === 'Tab' || e.code === km.look || e.code.startsWith('Alt'))
         e.preventDefault();
@@ -1359,6 +1372,7 @@ Object.assign(Game.prototype, {
       }
       const code = 'Mouse' + e.button;
       this.down[code] = true;
+      if (code === this.keymap.move && this.topD4()) this.d4PressEv(e.clientX, e.clientY); // 暗黑式：左鍵的指令（top-d4.js）
       if (e.button === 1) e.preventDefault(); // 中鍵：不要自動捲動
       if ((code === this.keymap.fireR || code === this.keymap.fireL) && !this.plocked)
         this.tryClickLock(e.clientX, e.clientY);

@@ -192,8 +192,8 @@ Object.assign(Game.prototype, {
             lback: this.padLabel(this.padmap.backL),
           }
         : {
-            rarm: this.keyLabel(this.keymap.fireR),
-            larm: this.keyLabel(this.keymap.fireL),
+            rarm: this.keyLabel(this.keymap.fireR || this.keymap.fire), // 暗黑式：雙手共用一顆（top-d4.js）
+            larm: this.keyLabel(this.keymap.fireL || this.keymap.fire),
             rback: this.keyLabel(this.keymap.backR),
             lback: this.keyLabel(this.keymap.backL),
           },
@@ -765,6 +765,8 @@ Object.assign(Game.prototype, {
       if (this.airMode) this.drawAirHud(c, W, H, p, true); // 空域的第一人稱：速度、高度、俯仰在駕駛艙裡，這裡只畫其他的
     } else if (this.topAim() && !p.dead) {
       this.drawTopAimHud(c, W, H, p); // 俯視的面向游標：跟著準星的鎖定框（top-aim.js）
+    } else if (this.topD4() && !p.dead) {
+      this.drawD4Hud(c, W, H, p); // 俯視的暗黑式：游標、落點、懸停目標的資訊條（top-d4.js）
     } else {
       let rx = this.mouse.x,
         ry = this.mouse.y;
