@@ -29,6 +29,7 @@ module.exports = function motion({ base, env, readBody, log, mechsheet }) {
   const REF = path.join(base, 'tools', 'motion', 'soma-ref.json');
   const WORKER = path.join(base, 'tools', 'motion', 'wsl', 'worker.py');
   const KWORKER = path.join(base, 'tools', 'motion', 'wsl', 'kimodo_worker.py');
+  const SWORKER = path.join(base, 'tools', 'motion', 'wsl', 'sam3d_worker.py');
   // 測試的伺服器把內建專案與遊戲的片段檔換到暫存資料夾（MECH_CORDON_MOTION_BUILTIN／MOTION_GAMECLIPS）
   const BUILTIN_DIR = path.resolve(
     env('MOTION_BUILTIN') || path.join(base, 'tools', 'motion', 'projects', BUILTIN),
@@ -251,9 +252,18 @@ module.exports = function motion({ base, env, readBody, log, mechsheet }) {
     loadMs: 600000,
     jobMs: 300000,
   });
+  // SAM 3D Body：照片取姿勢的精準模式（11d）；權重約 2.8 GB
+  const SB = makeWorker({
+    name: 'SAM 3D Body ',
+    wsl: `cd ~/sam3db && exec .venv/bin/python '${S.toWsl(SWORKER)}'`,
+    fake: [path.join(base, 'tools', 'motion', 'fake-sam3d.js')],
+    loadMs: 300000,
+    jobMs: 300000,
+  });
   const wStop = () => {
     MB.stop();
     KM.stop();
+    SB.stop();
   };
 
   // ───────── API ─────────
@@ -268,6 +278,7 @@ module.exports = function motion({ base, env, readBody, log, mechsheet }) {
         fake: FAKE,
         worker: MB.state(),
         kimodo: KM.state(),
+        sam3d: SB.state(),
         gpuJob: st.job || null,
         projects: projects(),
       });
@@ -438,9 +449,46 @@ module.exports = function motion({ base, env, readBody, log, mechsheet }) {
         return json(resp, { error: e.message }, 500);
       }
     }
+    // 照片 → SAM 3D Body（11d）：{ images: [base64 JPEG／PNG…]（影片最多 120 格）, box, points: { MHR70 編號: [x, y] } }
+    // → 每張圖 70 個點的 3D 位置（公尺，x 往右、y 往下、z 往前，以骨盆為原點）與 2D 位置（像素）
+    if (u === '/api/motion/photo' && M === 'POST') {
+      const b = await body(req, 96 << 20);
+      const imgs = Array.isArray(b && b.images)
+        ? b.images.filter((x) => typeof x === 'string' && x.length)
+        : [];
+      if (!imgs.length) return json(resp, { error: '沒有圖' }, 400);
+      if (imgs.length > 120) return json(resp, { error: '一次最多 120 張' }, 400);
+      const box =
+        Array.isArray(b.box) && b.box.length === 4 && b.box.every(Number.isFinite) ? b.box.map(Number) : null;
+      const points = {};
+      if (b.points && typeof b.points === 'object')
+        for (const k in b.points) {
+          const v = b.points[k];
+          if (
+            /^\d{1,2}$/.test(k) &&
+            +k < 70 &&
+            Array.isArray(v) &&
+            v.length === 2 &&
+            v.every(Number.isFinite)
+          )
+            points[k] = v.map(Number);
+        }
+      try {
+        const r = await SB.call({
+          op: 'pose',
+          images: imgs,
+          box,
+          points: Object.keys(points).length ? points : null,
+          clicks: Math.max(1, Math.min(17, b.clicks | 0 || 8)),
+        });
+        return json(resp, { results: r.results, ms: r.ms });
+      } catch (e) {
+        return json(resp, { error: e.message }, 500);
+      }
+    }
     if (u === '/api/motion/worker' && M === 'POST') {
       const b = (await body(req)) || {};
-      const w = b.kind === 'kimodo' ? KM : MB;
+      const w = b.kind === 'kimodo' ? KM : b.kind === 'sam3d' ? SB : MB;
       if (b.stop) w.stop();
       else w.start();
       return json(resp, { ok: true });

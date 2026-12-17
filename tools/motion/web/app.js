@@ -9,6 +9,7 @@ import { HumanRig, detectBones, detectByName, SLOTS, OPTIONAL } from './humanoid
 import { exportGlb, exportBvh, exportJson, download } from './export.js';
 import { rootTrack, rootAt, rootToWorld, footLock } from './foot.js';
 import { toBody, detectImage, detectVideo, drawPose } from './pose-photo.js';
+import { toWl, encodeImage, pointEditor, grabFrames, EDIT_PTS } from './pose-sam.js';
 import { quality, drawStrip, qualityHtml, qualityAdvice } from './quality.js';
 import { POSE_GROUPS, MECH_POSES } from './poses.js';
 import { startTour, tourSeen } from './tour.js';
@@ -788,21 +789,29 @@ function resample(F, from, to) {
   }
   return out;
 }
+// 照片／影片取姿勢：精準＝WSL 的 SAM 3D Body（伺服器的顯示卡；動漫圖可以拖點修正後重推），快速＝瀏覽器的 MediaPipe
+const PH_MODE_KEY = 'mech_cordon_motion_phmode';
 function photoDialog() {
   const m = st.cur.motion;
+  const mode0 = localStorage.getItem(PH_MODE_KEY) || 'sam';
   modal(
     `<h3>從照片／影片取姿勢</h3>
     <p class="dim">照片＝選中的關鍵影格（第 ${st.sel + 1} 個）換成照片的姿勢；影片＝每隔幾秒取一個關鍵影格，取代這個動作的關鍵影格。
-    全身入鏡、側面或斜前方拍比較準；看不到的手腳照原本的姿勢。</p>
-    <div class="kv"><span>檔案</span><input type="file" id="phFile" accept="image/*,video/*" />
+    全身入鏡比較準；看不到的手腳照原本的姿勢。</p>
+    <div class="kv"><span>方式</span><span class="sl" style="flex-wrap:wrap"><label class="ck"><input type="radio" name="phMode" value="sam"${mode0 === 'sam' ? ' checked' : ''} /> 精準（SAM 3D Body；動漫圖、插畫也可以，點不對可以拖）</label>
+      <label class="ck"><input type="radio" name="phMode" value="mp"${mode0 === 'mp' ? ' checked' : ''} /> 快速（瀏覽器，真人照片）</label></span>
+      <span>檔案</span><input type="file" id="phFile" accept="image/*,video/*" />
       <span>鏡像</span><label class="ck"><input type="checkbox" id="phMirror" /> 左右對調（自拍、鏡子裡的）</label>
       <span>影片間隔</span><input type="number" id="phStep" step="0.1" min="0.2" value="0.5" title="秒" />
     </div>
     <canvas id="phCv" style="max-width:100%;margin-top:6px;display:block"></canvas>
+    <div class="row" id="phFix" hidden><button class="btn small" id="phRedo" disabled>用修正的點重推</button>
+      <button class="btn small" id="phClear">還原自動的點</button></div>
     <p class="dim" id="phMsg"></p>`,
     async (box) => {
       const got = box._got;
       if (!got) throw new Error('先選一張照片或一段影片');
+      localStorage.setItem(PH_MODE_KEY, mode());
       const mirror = $('#phMirror', box).checked;
       if (got.kind === 'image') {
         const k = m.keys[st.sel];
@@ -817,8 +826,7 @@ function photoDialog() {
           span = Math.max(0.2, fr[fr.length - 1].t - t0);
         let prev = m.keys[0] ? m.keys[0].p : {};
         m.keys = fr.map((x) => {
-          const { b } = toBody(x.wl);
-          prev = poseFromBody(b, prev, mirror);
+          prev = poseFromBody(x.b, prev, mirror);
           return { t: +((x.t - t0) / span).toFixed(4), e: 'lin', p: prev };
         });
         m.T = +span.toFixed(2);
@@ -832,28 +840,100 @@ function photoDialog() {
     '套用',
   );
   const box = $('#modal');
+  const msg = $('#phMsg'),
+    cv = $('#phCv');
+  const mode = () => (box.querySelector('input[name=phMode]:checked') || {}).value || 'sam';
+  for (const r of box.querySelectorAll('input[name=phMode]'))
+    r.onchange = () => {
+      localStorage.setItem(PH_MODE_KEY, mode());
+      if ($('#phFile').files[0]) $('#phFile').onchange();
+    };
+  let ed = null,
+    enc = null;
+  const samGot = (res) => {
+    const { b, miss } = toBody(toWl(res));
+    return { b, miss };
+  };
+  const samRun = async (points) => {
+    const r = await api('/api/motion/photo', { body: { images: [enc.b64], points } });
+    const res = r.results[0];
+    ed.set(res.k2);
+    const g = samGot(res);
+    box._got = { kind: 'image', ...g };
+    return { res, ms: r.ms };
+  };
+  $('#phRedo').onclick = async () => {
+    const pts = {};
+    for (const i of ed.moved) pts[i] = ed.pts[i].map((v) => +v.toFixed(1));
+    if (!Object.keys(pts).length) return;
+    $('#phRedo').disabled = true;
+    msg.textContent = `用 ${Object.keys(pts).length} 個修正的點重推…`;
+    try {
+      const { res } = await samRun(pts);
+      msg.textContent = `重推好了（用了 ${res.used.length} 個點當提示）。還不對就再拖、再重推。`;
+    } catch (e) {
+      msg.textContent = '失敗：' + e.message;
+    }
+    $('#phRedo').disabled = false;
+  };
+  $('#phClear').onclick = async () => {
+    ed.reset();
+    msg.textContent = '重推…';
+    try {
+      await samRun(null);
+      msg.textContent = '還原成自動推的點';
+    } catch (e) {
+      msg.textContent = '失敗：' + e.message;
+    }
+  };
   $('#phFile').onchange = async () => {
     const file = $('#phFile').files[0];
     if (!file) return;
-    const msg = $('#phMsg'),
-      cv = $('#phCv');
     box._got = null;
+    $('#phFix').hidden = true;
+    const sam = mode() === 'sam';
     try {
+      const step = Math.max(0.1, +$('#phStep').value || 0.5);
       if (file.type.startsWith('video/')) {
-        msg.textContent = '抓影片的每一格…';
-        const step = Math.max(0.1, +$('#phStep').value || 0.5);
-        const r = await detectVideo(
-          file,
-          step,
-          (u) => (msg.textContent = `抓影片的每一格… ${Math.round(u * 100)}%`),
-        );
-        box._got = { kind: 'video', frames: r.frames };
-        msg.textContent = `影片 ${r.dur.toFixed(1)} 秒：抓到人的 ${r.frames.length} 格`;
         cv.width = 0;
+        if (sam) {
+          msg.textContent = '截影片的每一格…';
+          const g = await grabFrames(
+            file,
+            step,
+            (u) => (msg.textContent = `截影片的每一格… ${Math.round(u * 100)}%`),
+          );
+          if (!g.frames.length) return (msg.textContent = '影片裡沒有畫面');
+          msg.textContent = `SAM 3D Body 推 ${g.frames.length} 格（第一次要載入模型，約 1 分鐘）…`;
+          const r = await api('/api/motion/photo', { body: { images: g.frames.map((x) => x.b64) } });
+          box._got = { kind: 'video', frames: g.frames.map((x, i) => ({ t: x.t, ...samGot(r.results[i]) })) };
+          msg.textContent = `影片 ${g.dur.toFixed(1)} 秒：推了 ${g.frames.length} 格（${(r.ms / 1000).toFixed(1)} 秒）`;
+        } else {
+          msg.textContent = '抓影片的每一格…';
+          const r = await detectVideo(
+            file,
+            step,
+            (u) => (msg.textContent = `抓影片的每一格… ${Math.round(u * 100)}%`),
+          );
+          box._got = { kind: 'video', frames: r.frames.map((x) => ({ t: x.t, ...toBody(x.wl) })) };
+          msg.textContent = `影片 ${r.dur.toFixed(1)} 秒：抓到人的 ${r.frames.length} 格`;
+        }
+        return;
+      }
+      const img = new Image();
+      img.src = URL.createObjectURL(file);
+      await img.decode();
+      if (sam) {
+        enc = encodeImage(img);
+        ed = pointEditor(cv, img, enc.k, () => ($('#phRedo').disabled = false));
+        box._ed = ed; // 測試用
+        msg.textContent = 'SAM 3D Body 推姿勢（第一次要載入模型，約 1 分鐘）…';
+        const { ms } = await samRun(null);
+        $('#phFix').hidden = false;
+        $('#phRedo').disabled = true;
+        const miss = box._got.miss;
+        msg.textContent = `推好了（${(ms / 1000).toFixed(1)} 秒）${miss.length ? '；圖外的照原本的姿勢：' + miss.join('、') : ''}。點的位置不對就拖到正確的地方，再按「用修正的點重推」。`;
       } else {
-        const img = new Image();
-        img.src = URL.createObjectURL(file);
-        await img.decode();
         msg.textContent = '找人…';
         const d = await detectImage(img);
         drawPose(cv, img, d && d.lm);
@@ -863,7 +943,7 @@ function photoDialog() {
         msg.textContent = '抓到了' + (miss.length ? '；看不到：' + miss.join('、') + '（照原本的姿勢）' : '');
       }
     } catch (e) {
-      msg.textContent = '失敗：' + e.message;
+      msg.textContent = '失敗：' + e.message + (sam ? '（可以改用「快速」）' : '');
     }
   };
 }
@@ -1017,7 +1097,7 @@ const START_CARDS = [
   [
     'photo',
     '從照片／影片',
-    '上傳一張動作照片當作姿勢，或一段影片每隔幾秒取一個姿勢。全身入鏡、斜前方拍比較準。',
+    '上傳一張動作照片（動漫圖、插畫也可以）當作姿勢，或一段影片每隔幾秒取一個姿勢；點不對可以拖過去重推。',
   ],
   [
     'file',
@@ -1150,7 +1230,7 @@ function renderMain() {
         <button id="btnAddKey" class="btn small" title="在目前的時間加一個關鍵影格（姿勢＝目前畫面上的）">＋ 關鍵影格</button>
         <button id="btnDelKey" class="btn small">刪除選中的</button>
         <button id="btnMirror" class="btn small" title="選中的關鍵影格左右鏡像">左右鏡像</button>
-        <button id="btnPhoto" class="btn small" title="從照片取選中的關鍵影格的姿勢，或從影片取一串關鍵影格（MediaPipe Pose）">照片／影片</button>
+        <button id="btnPhoto" class="btn small" title="從照片取選中的關鍵影格的姿勢，或從影片取一串關鍵影格（SAM 3D Body／MediaPipe Pose）">照片／影片</button>
         <button id="btnPose" class="btn small${st.posing ? ' primary' : ''}" title="在 3D 裡擺選中的關鍵影格的姿勢">${st.posing ? '擺姿勢中（點這裡結束）' : '擺姿勢'}</button>
         <span class="dim" id="keyInfo"></span>
       </div>
@@ -2168,10 +2248,11 @@ async function main() {
     poseFromBody,
     libPose,
     textCreate,
+    createMotion,
     qa: { qualityAdvice },
     renderAll,
     quality: { quality },
-    photo: { toBody, detectImage, detectVideo },
+    photo: { toBody, detectImage, detectVideo, toWl, grabFrames, EDIT_PTS },
     st,
     api,
     generate,

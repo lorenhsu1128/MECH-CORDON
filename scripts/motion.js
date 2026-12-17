@@ -10,10 +10,12 @@
 //       [--warp=1|0] [--ts=放慢] [--T=秒]
 //   node scripts/motion.js gen <id> [--p] [--variants=time,long,auto]       生成（WSL 的 MotionBricks；版本照網頁的規則）
 //   node scripts/motion.js check <id> [--p] [--sheet=<檔案.png>] [--n=8]     品質指標＋總表（n 格）
-//   node scripts/motion.js photo <id> <圖檔> [--p] [--key=第幾個（從 1）] [--mirror]   照片的姿勢 → 關鍵影格
+//   node scripts/motion.js photo <id> <圖檔> [--p] [--key=第幾個（從 1）] [--mirror] [--fast] [--points=JSON] [--shot=png]
+//        照片的姿勢 → 關鍵影格（預設 SAM 3D Body；--fast＝瀏覽器的 MediaPipe；--points＝修正的 2D 點 {MHR70 編號: [x, y]} 重推；
+//        --shot＝存下點的預覽）
 //   node scripts/motion.js text <id> "<英文描述>" [--p] [--T=秒（1～10）] [--name=名稱] [--tol=疏|標準|密] [--seed=整數] [--force]
 //       文字描述 → WSL 的 Kimodo → 關鍵姿勢＋整段的版本（「A person …」開頭；中文先改寫成英文）
-//   node scripts/motion.js video <id> <影片> [--p] [--step=0.5] [--mirror]  影片 → 一串關鍵影格（取代原本的）
+//   node scripts/motion.js video <id> <影片> [--p] [--step=0.5] [--mirror] [--fast]  影片 → 一串關鍵影格（取代原本的）
 //   node scripts/motion.js out <id> [--p] --game=<鍵> [--step=2] [--speed=1] [--split] [--gmask=armR,armL] [--arms]
 //       寫進 src/render/mb-clips.js（MECH CORDON）；--gmask＝遊戲播的時候不播的群組（改用同名的手寫片段），--arms＝只動手臂的片段
 //   node scripts/motion.js out <id> [--p] --glb=<檔> | --bvh=<檔> | --json=<檔> [--fps=30] [--move]   人形專案的輸出
@@ -277,17 +279,37 @@ const CMDS = {
     await pg.evaluate((k) => (window.__motion.st.sel = k), k);
     await pg.evaluate(() => window.__motion.renderAll && window.__motion.renderAll());
     await pg.click('#btnPhoto');
+    await pg.check(`#modal input[name=phMode][value=${opt.fast ? 'mp' : 'sam'}]`);
     if (opt.mirror) await pg.check('#phMirror');
     await pg.setInputFiles('#phFile', path.resolve(file));
-    await pg.waitForFunction(
-      () => /抓到了|找不到|失敗/.test(document.querySelector('#phMsg').textContent),
-      null,
-      {
-        timeout: 120000,
-      },
-    );
-    const msg = await pg.textContent('#phMsg');
-    if (!/抓到了/.test(msg)) throw new Error(msg);
+    const done = () => /抓到了|推好了|找不到|失敗/.test(document.querySelector('#phMsg').textContent);
+    await pg.waitForFunction(done, null, { timeout: 600000 });
+    let msg = await pg.textContent('#phMsg');
+    if (!/抓到了|推好了/.test(msg)) throw new Error(msg);
+    // --points='{"41":[x,y],…}'（MHR70 編號：送出的圖的像素）＝修正的點，重推一次
+    if (opt.points && !opt.fast) {
+      const pts = JSON.parse(String(opt.points));
+      await pg.evaluate((pts) => {
+        const ed = document.querySelector('#modal')._ed;
+        for (const k in pts) {
+          ed.pts[k] = pts[k];
+          ed.moved.add(+k);
+        }
+        document.querySelector('#phMsg').textContent = '';
+        document.querySelector('#phRedo').disabled = false;
+        document.querySelector('#phRedo').click();
+      }, pts);
+      await pg.waitForFunction(
+        () => /重推好了|失敗/.test(document.querySelector('#phMsg').textContent),
+        null,
+        {
+          timeout: 600000,
+        },
+      );
+      msg = await pg.textContent('#phMsg');
+      if (!/重推好了/.test(msg)) throw new Error(msg);
+    }
+    if (opt.shot) await (await pg.$('#phCv')).screenshot({ path: path.resolve(String(opt.shot)) });
     await pg.click('#modal [data-ok]');
     await pg.evaluate(() => window.__motion.save(false));
     console.log(`第 ${k + 1} 個關鍵影格換成照片的姿勢（${msg}）；之後 gen 重新生成`);
@@ -318,18 +340,19 @@ const CMDS = {
     if (!file) throw new Error('要給影片');
     const pg = await openMotion(id);
     await pg.click('#btnPhoto');
+    await pg.check(`#modal input[name=phMode][value=${opt.fast ? 'mp' : 'sam'}]`);
     if (opt.mirror) await pg.check('#phMirror');
     if (opt.step) await pg.fill('#phStep', String(opt.step));
     await pg.setInputFiles('#phFile', path.resolve(file));
     await pg.waitForFunction(
-      () => /抓到人的|失敗|讀不了/.test(document.querySelector('#phMsg').textContent),
+      () => /抓到人的|推了|失敗|讀不了|沒有畫面/.test(document.querySelector('#phMsg').textContent),
       null,
       {
         timeout: 600000,
       },
     );
     const msg = await pg.textContent('#phMsg');
-    if (!/抓到人的/.test(msg)) throw new Error(msg);
+    if (!/抓到人的|推了/.test(msg)) throw new Error(msg);
     await pg.click('#modal [data-ok]');
     await pg.evaluate(() => window.__motion.save(false));
     const m = await pg.evaluate(() => window.__motion.st.cur.motion);

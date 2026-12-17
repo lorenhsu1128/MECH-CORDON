@@ -157,7 +157,9 @@ export function toBody(wl, o = {}) {
       len(sub(W[P.lAn], W[P.lKn]))) /
     2;
   const ank = Math.min(W[P.rAn][1], W[P.lAn][1]);
-  out.hipY = Math.max(0.15, Math.min(1.05, (mh[1] - ank) / (legLen || 1)));
+  // 兩隻腳都看得到才算（半身照的腳是猜的）
+  if (vis(P.rKn) && vis(P.rAn) && vis(P.lKn) && vis(P.lAn))
+    out.hipY = Math.max(0.15, Math.min(1.05, (mh[1] - ank) / (legLen || 1)));
   return { b: out, miss };
 }
 

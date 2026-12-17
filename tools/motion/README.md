@@ -22,6 +22,9 @@
 | `wsl/worker.py`                           | WSL 的常駐推論程序（stdin／stdout 一行一個 JSON）                                                             |
 | `wsl/kimodo_worker.py`、`kimodo-setup.sh` | 文字描述（Kimodo，WSL 的 `~/kimodo`）的常駐推論程序與環境的安裝                                               |
 | `fake-kimodo.js`                          | 測試用的假 Kimodo（往前走的動作）                                                                             |
+| `web/pose-sam.js`                         | 照片的精準模式：SAM 3D Body 的 70 個點換成 MediaPipe 的 33 個點、拖曳修正 2D 點的編輯器、影片截圖             |
+| `wsl/sam3d_worker.py`、`sam3d-setup.sh`   | 照片取姿勢（SAM 3D Body，WSL 的 `~/sam3db`）的常駐推論程序與環境的安裝                                        |
+| `fake-sam3d.js`                           | 測試用的假 SAM 3D Body（固定的姿勢）                                                                          |
 | `fake-worker.js`                          | 測試用的假推論（`MECH_CORDON_MECHSHEET_FAKE=1`）                                                              |
 | `projects/mech_cordon/`                   | 內建專案的動作（關鍵影格與設定，進 git）                                                                      |
 | `../../server-motion.js`                  | 伺服器端（`/api/motion/…`）                                                                                   |
@@ -70,6 +73,7 @@
 ## 第 5 期：照片／影片、品質、命令列
 
 - 關鍵影格的「照片／影片」：照片＝選中的關鍵影格換成照片裡的姿勢；影片＝每隔幾秒取一個關鍵影格。全身入鏡、斜前方拍比較準。
+- **兩種方式**（11d）：「精準」＝WSL 的 SAM 3D Body（預設；動漫圖、插畫、半身照也可以，圖外的手腳照原本的姿勢）——推好之後圖上畫出它找到的點，點不對就拖到正確的位置、按「用修正的點重推」（拖過的點是白色空心圈，虛線連到模型目前放的位置）；「快速」＝瀏覽器的 MediaPipe（只認得真人照片）。第一次用精準要載入模型（約 10 秒），一張圖約 0.2 秒、顯示卡記憶體約 4～5 GB，閒置 10 分鐘自動放掉。環境：`wsl -d Ubuntu-22.04 -- bash /mnt/c/<專案>/tools/motion/wsl/sam3d-setup.sh`（`~/sam3db`；權重用 jetjodh 的未上鎖鏡像，和官方 `facebook/sam-3d-body-dinov3` 同一個 SHA-256，SAM License）。
 - 時間軸下方的色帶＝每格的品質（綠好、黃注意、紅嚴重），修整的統計列出擬合誤差、腳滑、穿地、超出上下限、抖動。
 - 命令列 `node scripts/motion.js`（不帶參數印出用法；要有執行中的伺服器）；Claude Code 的技能 `motion-workshop`。
 

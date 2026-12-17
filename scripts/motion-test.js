@@ -1526,6 +1526,7 @@ async function testPhoto(browser) {
   await page.waitForFunction(() => window.__motion.st.cur && window.__motion.st.cur.motion.id === 'walkLoop');
   const before = await page.evaluate(() => JSON.stringify(window.__motion.st.cur.motion.keys[0].p));
   await page.click('#btnPhoto');
+  await page.check('#modal input[name=phMode][value=mp]');
   await page.setInputFiles('#phFile', file);
   await page.waitForFunction(
     () => /抓到了|找不到|失敗/.test(document.querySelector('#phMsg').textContent),
@@ -1603,6 +1604,283 @@ async function testPhoto(browser) {
     `影片：${vid.n} 格抓到人，右膝的彎曲 ${vid.knee.join('→')}°`,
   );
   check(!errs.length, '照片：沒有頁面錯誤' + (errs.length ? '：' + errs.slice(0, 3).join(' / ') : ''));
+  await page.evaluate(() => (window.__motion.st.dirty = false));
+  await page.close();
+}
+
+// 11d：照片取姿勢的精準模式（SAM 3D Body）。假推論＝固定的姿勢（右腳往前抬、右手往前伸）；--real＝WSL 實際推，和算繪的正確答案比
+async function testPhotoSam(browser) {
+  console.log('照片取姿勢：SAM 3D Body（11d）');
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  const errs = [];
+  page.on('pageerror', (e) => errs.push(e.message));
+  page.on(
+    'console',
+    (m) => m.type() === 'error' && !/TensorFlow|XNNPACK|delegate/i.test(m.text()) && errs.push(m.text()),
+  );
+  await page.goto(SRV.url + 'motion/#mech_cordon');
+  await page.waitForFunction(
+    () => window.__motion && window.__motion.sk && window.__motion.sk.kind === 'mech',
+    null,
+    {
+      timeout: 30000,
+    },
+  );
+  const b64 = fs.readFileSync(path.join(ROOT, 'src', 'assets', 'people', 'biz.glb')).toString('base64');
+  // 和 testPhoto 同一個人物與姿勢，斜前方 35°
+  const r = await page.evaluate(async (b64) => {
+    const W = window.__motion,
+      { HumanRig, detectByName } = W.mods;
+    const s = atob(b64),
+      u = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+    const g = await new Promise((res, rej) => new THREE.GLTFLoader().parse(u.buffer, '', res, rej));
+    const bones = [];
+    g.scene.traverse((o) => o.isBone && bones.push(o));
+    const rig = new HumanRig(g, detectByName(bones));
+    const sk = rig.spec();
+    rig.apply(
+      sk.toRad({
+        thighR: [50, 0, 0],
+        kneeR: [-70, 0, 0],
+        thighL: [-15, 0, 0],
+        upR: [0, 0, 70],
+        foreR: [0, 0, 30],
+        upL: [35, 0, 0],
+        spine: [-8, 0, 0],
+      }),
+    );
+    const truth = rig.measure();
+    rig.root.rotation.y = 0.6;
+    rig.root.updateMatrixWorld(true);
+    const sc = new THREE.Scene();
+    sc.background = new THREE.Color(0xd8d8d8);
+    sc.add(new THREE.HemisphereLight(0xffffff, 0x666666, 1.2));
+    const dl = new THREE.DirectionalLight(0xffffff, 1.2);
+    dl.position.set(3, 8, 6);
+    sc.add(dl);
+    sc.add(rig.root);
+    const box = new THREE.Box3().setFromObject(rig.root);
+    const c = box.getCenter(new THREE.Vector3()),
+      h = box.max.y - box.min.y;
+    const cam = new THREE.PerspectiveCamera(30, 0.75, 0.1, 1000);
+    cam.position.set(c.x, c.y, c.z + h * 2.4);
+    cam.lookAt(c);
+    const cv = document.createElement('canvas');
+    cv.width = 600;
+    cv.height = 800;
+    const rd = new THREE.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
+    rd.render(sc, cam);
+    return { truth, png: cv.toDataURL('image/png') };
+  }, b64);
+  const png = Buffer.from(r.png.split(',')[1], 'base64');
+  const file = path.join(WORK, 'pose-sam.png');
+  fs.writeFileSync(file, png);
+  fs.writeFileSync(path.join(SHOTS, 'photo-sam-src.png'), png);
+  // API：一張圖 → 70 個點 → 33 個點 → 骨頭方向
+  const a = await page.evaluate(
+    async ({ b64, truth, real }) => {
+      const W = window.__motion;
+      const t0 = performance.now();
+      const res = await fetch('/api/motion/photo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ images: [b64, b64, b64] }),
+      }).then((x) => x.json());
+      if (res.error) return { error: res.error };
+      const one = res.results[0];
+      const { b, miss } = W.photo.toBody(W.photo.toWl(one));
+      const ang = (a, x) =>
+        (Math.acos(Math.max(-1, Math.min(1, a[0] * x[0] + a[1] * x[1] + a[2] * x[2]))) * 180) / Math.PI;
+      const keys = ['thighr', 'shinr', 'thighl', 'shinl', 'upr', 'forer', 'upl', 'forel'];
+      const errsA = real
+        ? Object.fromEntries(keys.map((k) => [k, b[k] ? Math.round(ang(b[k], truth[k])) : null]))
+        : null;
+      return {
+        n: res.results.length,
+        k3: one.k3.length,
+        k2: one.k2.length,
+        wh: [one.w, one.h],
+        b,
+        miss,
+        errsA,
+        ms: res.ms,
+        wall: Math.round(performance.now() - t0),
+        p: W.poseFromBody(b, {}, false),
+      };
+    },
+    { b64: png.toString('base64'), truth: r.truth, real: REAL },
+  );
+  if (!check(!a.error, '推論：/api/motion/photo' + (a.error ? '：' + a.error : ''))) {
+    await page.close();
+    return;
+  }
+  check(
+    a.n === 3 && a.k3 === 70 && a.k2 === 70 && a.wh[0] === 600 && a.wh[1] === 800,
+    `一次 3 張、每張 70 個點、圖的大小對（${a.n} 張、${a.wh.join('×')}；推論 ${a.ms} ms、含載入 ${a.wall} ms）`,
+  );
+  if (REAL) {
+    const vals = Object.values(a.errsA).filter((x) => x != null);
+    const mean = vals.reduce((s, x) => s + x, 0) / (vals.length || 1);
+    check(
+      vals.length === 8 && mean < 20,
+      `骨頭方向和正確答案平均差 ${mean.toFixed(1)}°（${Object.entries(a.errsA)
+        .map(([k, v]) => `${k} ${v}`)
+        .join('、')}）`,
+    );
+  } else {
+    check(a.b.thighr[2] > 0.5 && a.b.shinr[1] < -0.3, '座標換算：右大腿往前、小腿往下（假推論的姿勢）');
+  }
+  check(
+    a.p && a.p.thighR && a.p.kneeR && a.p.kneeR[0] < -25,
+    `換成機甲的姿勢（右膝 ${a.p.kneeR && a.p.kneeR[0]}°）`,
+  );
+  // 網頁：精準模式 → 預覽的點 → 拖右腕 → 重推 → 套用
+  // 單獨跑（--only=testPhotoSam）時沒有 walkLoop：建一個兩個關鍵影格的動作
+  const mid = await page.evaluate(async () => {
+    const W = window.__motion;
+    if (W.st.items.some((x) => x.id === 'walkLoop')) {
+      W.open('walkLoop');
+      return 'walkLoop';
+    }
+    await W.createMotion({
+      id: 'photoSam',
+      name: '照片測試',
+      T: 1.2,
+      keys: [
+        { t: 0, e: 'io', p: {} },
+        { t: 1, e: 'io', p: {} },
+      ],
+    });
+    return 'photoSam';
+  });
+  await page.waitForFunction((id) => window.__motion.st.cur && window.__motion.st.cur.motion.id === id, mid);
+  const before = await page.evaluate(() => JSON.stringify(window.__motion.st.cur.motion.keys[0].p));
+  await page.click('#btnPhoto');
+  await page.check('#modal input[name=phMode][value=sam]');
+  await page.setInputFiles('#phFile', file);
+  await page.waitForFunction(() => /推好了|失敗/.test(document.querySelector('#phMsg').textContent), null, {
+    timeout: REAL ? 300000 : 60000,
+  });
+  const msg = await page.textContent('#phMsg');
+  check(/推好了/.test(msg) && (await page.isVisible('#phFix')), `對話框：推好了、可以修點（${msg}）`);
+  const pt = await page.evaluate(() => {
+    const ed = document.querySelector('#modal')._ed,
+      cv = document.querySelector('#phCv'),
+      rc = cv.getBoundingClientRect();
+    const p = ed.pts[41],
+      s = rc.width / cv.width;
+    // 送出的像素 → 畫布：照 pointEditor 的換算（圖長邊 460 以內；送出的圖長邊 1280 以內）
+    const img = { w: 600, h: 800 };
+    const sc = Math.min(1, 460 / Math.max(img.w, img.h)),
+      k = Math.min(1, 1280 / Math.max(img.w, img.h));
+    return {
+      x: rc.left + (p[0] / k) * sc * s,
+      y: rc.top + (p[1] / k) * sc * s,
+      forer: JSON.stringify(document.querySelector('#modal')._got.b.forer),
+    };
+  });
+  await page.mouse.move(pt.x, pt.y);
+  await page.mouse.down();
+  await page.mouse.move(pt.x + 10, pt.y - 20, { steps: 3 });
+  await page.mouse.move(pt.x + 20, pt.y - 40, { steps: 3 });
+  await page.mouse.up();
+  const dr = await page.evaluate(() => ({
+    moved: [...document.querySelector('#modal')._ed.moved],
+    redo: !document.querySelector('#phRedo').disabled,
+  }));
+  check(dr.moved.includes(41) && dr.redo, `拖曳右腕的點（拖過：${dr.moved.join(',')}）、可以重推`);
+  await page.click('#phRedo');
+  await page.waitForFunction(() => /重推好了|失敗/.test(document.querySelector('#phMsg').textContent), null, {
+    timeout: REAL ? 300000 : 60000,
+  });
+  const m2 = await page.textContent('#phMsg');
+  const forer2 = await page.evaluate(() => JSON.stringify(document.querySelector('#modal')._got.b.forer));
+  check(/重推好了/.test(m2) && /用了 [1-9]/.test(m2), `重推：${m2}`);
+  if (!REAL) check(forer2 !== pt.forer, '重推之後右前臂的方向變了');
+  await page.screenshot({ path: path.join(SHOTS, 'photo-sam-dialog.png') });
+  await page.click('#modal [data-ok]');
+  const after = await page.evaluate(() => ({
+    p: JSON.stringify(window.__motion.st.cur.motion.keys[0].p),
+    stale: window.__motion.st.stale,
+  }));
+  check(after.p !== before, '套用：選中的關鍵影格換成照片的姿勢');
+  check(
+    (await page.evaluate(() => window.localStorage.getItem('mech_cordon_motion_phmode'))) === 'sam',
+    '記住選的方式（精準）',
+  );
+  // 影片：同一個人物膝蓋慢慢彎下去，錄成 webm → 每 0.25 秒截一格 → 一次送去推
+  const vid = await page.evaluate(async (b64) => {
+    const W = window.__motion,
+      { HumanRig, detectByName } = W.mods;
+    const s = atob(b64),
+      u = new Uint8Array(s.length);
+    for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+    const g = await new Promise((res, rej) => new THREE.GLTFLoader().parse(u.buffer, '', res, rej));
+    const bones = [];
+    g.scene.traverse((o) => o.isBone && bones.push(o));
+    const rig = new HumanRig(g, detectByName(bones));
+    const sk = rig.spec();
+    rig.root.rotation.y = 0.6;
+    const sc = new THREE.Scene();
+    sc.background = new THREE.Color(0xd8d8d8);
+    sc.add(new THREE.HemisphereLight(0xffffff, 0x666666, 1.4));
+    sc.add(rig.root);
+    const box = new THREE.Box3().setFromObject(rig.root);
+    const c = box.getCenter(new THREE.Vector3()),
+      h = box.max.y - box.min.y;
+    const cam = new THREE.PerspectiveCamera(30, 0.75, 0.1, 1000);
+    cam.position.set(c.x, c.y, c.z + h * 2.4);
+    cam.lookAt(c);
+    const cv = document.createElement('canvas');
+    cv.width = 480;
+    cv.height = 640;
+    const rd = new THREE.WebGLRenderer({ canvas: cv, preserveDrawingBuffer: true });
+    const rec = new MediaRecorder(cv.captureStream(30), { mimeType: 'video/webm' });
+    const chunks = [];
+    rec.ondataavailable = (e) => chunks.push(e.data);
+    const done = new Promise((r) => (rec.onstop = r));
+    rec.start();
+    const t0 = performance.now();
+    await new Promise((res) => {
+      const tick = () => {
+        const t = Math.min(1, (performance.now() - t0) / 1600);
+        rig.apply(sk.toRad({ thighR: [60 * t, 0, 0], kneeR: [-80 * t, 0, 0], upR: [0, 0, 70 * t] }));
+        rd.render(sc, cam);
+        if (t < 1) requestAnimationFrame(tick);
+        else res();
+      };
+      tick();
+    });
+    rec.stop();
+    await done;
+    const blob = new Blob(chunks, { type: 'video/webm' });
+    const gf = await W.photo.grabFrames(blob, 0.25);
+    const r = await fetch('/api/motion/photo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ images: gf.frames.map((x) => x.b64) }),
+    }).then((x) => x.json());
+    if (r.error) return { error: r.error };
+    const knee = r.results.map((res) => {
+      const { b } = W.photo.toBody(W.photo.toWl(res));
+      const sh = b.shinr,
+        th = b.thighr;
+      return Math.round((Math.acos(sh[0] * th[0] + sh[1] * th[1] + sh[2] * th[2]) * 180) / Math.PI);
+    });
+    return { n: gf.frames.length, knee, ms: r.ms };
+  }, b64);
+  check(
+    !vid.error &&
+      vid.n >= 4 &&
+      vid.knee.length === vid.n &&
+      (!REAL || Math.max(...vid.knee) - vid.knee[0] > 20),
+    `影片：截了 ${vid.n} 格一次推完（${vid.ms} ms）${REAL ? '，右膝的彎曲 ' + (vid.knee || []).join('→') + '°' : ''}${vid.error ? '：' + vid.error : ''}`,
+  );
+  check(
+    !errs.length,
+    '照片（SAM 3D Body）：沒有頁面錯誤' + (errs.length ? '：' + errs.slice(0, 3).join(' / ') : ''),
+  );
   await page.evaluate(() => (window.__motion.st.dirty = false));
   await page.close();
 }
@@ -1693,6 +1971,7 @@ function testCli() {
     if (want('testHuman')) await testHuman(browser);
     if (want('testFlow')) await testFlow(browser);
     if (want('testPhoto')) await testPhoto(browser);
+    if (want('testPhotoSam')) await testPhotoSam(browser);
     if (want('testGuide')) await testGuide(browser);
     if (want('testImport')) await testImport(browser);
     if (want('testText')) await testText(browser);

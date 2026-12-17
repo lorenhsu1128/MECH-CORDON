@@ -25,7 +25,11 @@ description: 用動作工坊（MotionBricks，WSL）幫使用者做角色的連�
      大腿往前抬是正、膝彎是負、上身前傾是負；腳掌要平就寫 `foot = −(大腿＋膝)`。
    - 人形的關節：`hips`、`drop`、`spine`、`head`、`upR/foreR/handR`、`upL/foreL/handL`、`thighR/kneeR/footR`、`thighL/kneeL/footL`（每個 [x,y,z]，正負同機甲）。
    - 要移動位置的動作在關鍵影格加 `root: [往前, 往右, 轉向（度）]`（人體尺度的公尺）。
-   - 也可以從照片或影片取：`node scripts/motion.js photo <id> <圖> --key=<第幾個>`、`video <id> <影片> --step=0.5`。
+   - 也可以從照片或影片取：`node scripts/motion.js photo <id> <圖> --key=<第幾個> --shot=<預覽.png>`、`video <id> <影片> --step=0.5`。
+     預設用 SAM 3D Body（動漫圖、插畫、半身照都可以）；**一定要看 `--shot` 的預覽**：點不對（左右手對調、被武器擋住的手）就用
+     `--points='{"41":[x,y],"8":[x,y]}'`（MHR70 的編號：鼻 0、左肩 5、右肩 6、左肘 7、右肘 8、左腕 62、右腕 41、左髖 9、右髖 10、
+     左膝 11、右膝 12、左踝 13、右踝 14、左跟 17、右跟 20、左尖 15、右尖 18；座標＝原圖的像素，長邊超過 1280 時要乘 1280／長邊）重推；
+     `--fast` 改用 MediaPipe（只認得真人照片）。
 3. **建立**：`node scripts/motion.js new <id> --keys=<檔案>:<鍵> [--name=…]`；從遊戲現有的片段改：`--src=flair:vault`（`melee:…`、`mb:…`、`src:<檔名>:<鍵>`）。
 4. **設定**（需要時）：`node scripts/motion.js set <id> …`
    - 循環（走路、跛行、待機）：`--loop=1 --stride=1.2,0,0`（一個循環往前 1.2 m）
