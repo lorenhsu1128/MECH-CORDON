@@ -12,7 +12,15 @@ import { toBody, detectImage, detectVideo, drawPose } from './pose-photo.js';
 import { quality, drawStrip, qualityHtml, qualityAdvice } from './quality.js';
 import { POSE_GROUPS, MECH_POSES } from './poses.js';
 import { startTour, tourSeen } from './tour.js';
-import { ANIM_EXT, readAnimFile, mapBones, sampleAnim, pickKeys, contactsOf } from './anim-import.js';
+import {
+  ANIM_EXT,
+  readAnimFile,
+  mapBones,
+  sampleAnim,
+  sampleJoints,
+  pickKeys,
+  contactsOf,
+} from './anim-import.js';
 
 // 內建的姿勢（姿勢庫裡永遠有的；專案自己存的在伺服器 poses.json）：機甲格式在 poses.js，人形用下面這幾個手調的，其他的由 libPose 換算
 // 人形 GLB（身體座標的 Euler：x＋＝大腿往前／上身往後，膝往後彎是負的）
@@ -105,11 +113,16 @@ function modal(html, onOk, okText = '確定') {
   m.hidden = false;
   const close = () => (m.hidden = true);
   m.querySelector('[data-x]').onclick = close;
-  m.querySelector('[data-ok]').onclick = async () => {
+  const ok = m.querySelector('[data-ok]');
+  ok.onclick = async () => {
+    if (ok.disabled) return;
+    ok.disabled = true; // 等待中（產生、換算）不能再按
     try {
       if ((await onOk(m)) !== false) close();
     } catch (e) {
       toast(e.message, true);
+    } finally {
+      ok.disabled = false;
     }
   };
 }
@@ -591,9 +604,19 @@ function animDialog() {
   };
   for (const id of ['#anT0', '#anT1', '#anTol']) $(id).onchange = preview;
 }
-// 取樣 → 關鍵姿勢＋整段的版本 → 建立動作
+// 動畫檔 → 取樣 → 建立動作
 async function importAnim(A, clip, o) {
   const s = sampleAnim(A.file, clip, A.map, { t0: o.t0, t1: o.t1, hz: soma.hz });
+  await importSamples(s, {
+    name: o.name,
+    tol: o.tol,
+    label: '匯入的原始動作',
+    src: { kind: A.file.kind, file: A.fileName, clip: clip.name || '', t0: o.t0, t1: o.t1, skel: A.src },
+    msg: '匯入完成',
+  });
+}
+// 取樣結果（sampleAnim／sampleJoints，soma.hz 一格）→ 關鍵姿勢＋整段的版本（不經過 AI）→ 建立動作
+async function importSamples(s, o) {
   const idx = pickKeys(s, { tol: o.tol });
   const n = s.n;
   // 來源 → SOMA 的尺度：腿長的比
@@ -623,7 +646,7 @@ async function importAnim(A, clip, o) {
     T,
     keys,
     gen: { tok: null, warp: false, ts: 1, correct: true, footLock: true },
-    src: { kind: A.file.kind, file: A.fileName, clip: clip.name || '', t0: o.t0, t1: o.t1, skel: A.src },
+    src: o.src,
   };
   // 整段直接擬合（不經過 AI）
   const pos = frames.map((f) => soma.world(f));
@@ -655,7 +678,7 @@ async function importAnim(A, clip, o) {
   const res = {
     root: rootTrack(pos, soma.ix),
     loop: false,
-    label: '匯入的原始動作',
+    label: o.label,
     frames,
     seg,
     contacts: inPlace ? pos.map(() => [0, 0, 0, 0]) : contactsOf(pos, soma.ix, soma.hz),
@@ -668,7 +691,7 @@ async function importAnim(A, clip, o) {
     targets: idx.map((i) => frames[i]),
     imported: true,
   };
-  mo.id = autoId();
+  mo.id = o.id || autoId();
   st.cur = { motion: mo, result: res, versions: [res], pick: 0 };
   st.sel = 0;
   st.ph = 0;
@@ -678,8 +701,92 @@ async function importAnim(A, clip, o) {
   location.hash = `${st.proj}/${mo.id}`;
   renderAll();
   toast(
-    `匯入完成：${n} 格（${T} 秒）、挑出 ${keys.length} 個關鍵姿勢${inPlace ? '・原地的動作（腳底不鎖定）' : ''}`,
+    `${o.msg}：${n} 格（${T} 秒）、挑出 ${keys.length} 個關鍵姿勢${inPlace ? '・原地的動作（腳底不鎖定）' : ''}`,
   );
+}
+// ───────── 文字描述（第 11 節的 11c：Kimodo）─────────
+// Kimodo 是用英文的描述訓練的（「A person ...」開頭、一兩個動作、中等的細節）；例句點一下填進去
+const TEXT_EX = [
+  ['往前走', 'A person walks forward.'],
+  ['跑步', 'A person runs forward.'],
+  ['蹲下撿東西再站起來', 'A person crouches down, picks something up from the ground and stands up.'],
+  ['揮手打招呼', 'A person stands and waves with the right hand.'],
+  ['往前跳', 'A person jumps forward with both feet.'],
+  ['倒地後爬起來', 'A person gets up from lying on the ground.'],
+  ['踢擊', 'A person kicks forward with the right leg.'],
+  ['出拳連打', 'A person throws a left punch and then a right punch.'],
+  ['受傷跛行', 'An injured person limps forward.'],
+  ['躲避後翻滾', 'A person dodges to the left and rolls on the ground.'],
+  ['伸懶腰', 'A person stretches both arms over the head.'],
+  ['跳舞', 'A person dances happily.'],
+];
+function textDialog() {
+  modal(
+    `<h3>打一句話描述</h3>
+    <p class="dim">AI（Kimodo）照描述產生一段人的動作，自動挑出關鍵姿勢；整段原本的動作另外存成一個版本「文字生成的原始動作」。
+    英文最準：用「A person …」開頭，一句一兩個動作。下面的例句點一下就填進去。第一次產生要先載入模型（1～3 分鐘）。</p>
+    <div class="chips">${TEXT_EX.map(([zh], i) => `<button class="btn" data-ex="${i}">${zh}</button>`).join('')}</div>
+    <div class="kv"><span>描述</span><textarea id="txPrompt" rows="3" placeholder="A person crouches down, picks something up from the ground and stands up."></textarea>
+      <span>名稱</span><input id="txName" placeholder="空白＝用描述" />
+      <span>長度（秒）</span><input type="number" id="txT" step="0.5" min="1" max="10" value="4" style="width:6em" />
+      <span>關鍵影格</span><select id="txTol">${Object.keys(TOL)
+        .map((k) => `<option${k === '標準' ? ' selected' : ''}>${k}</option>`)
+        .join('')}</select>
+    </div>
+    <p class="dim" id="txMsg">每次產生的結果都不一樣，不滿意就再建一次。</p>`,
+    async (box) => {
+      const prompt = $('#txPrompt', box).value.trim();
+      if (!prompt) throw new Error('先寫一句描述');
+      $('#txMsg', box).textContent = '產生中…（第一次要先載入模型，1～3 分鐘）';
+      await textCreate({
+        prompt,
+        T: +$('#txT', box).value,
+        name: $('#txName', box).value.trim(),
+        tol: $('#txTol', box).value,
+      });
+    },
+    '產生',
+  );
+  const box = $('#modal');
+  for (const b of box.querySelectorAll('[data-ex]'))
+    b.onclick = () => {
+      const [zh, en] = TEXT_EX[+b.dataset.ex];
+      $('#txPrompt').value = en;
+      if (!$('#txName').value.trim()) $('#txName').placeholder = zh;
+    };
+}
+// 文字 → Kimodo → 建立動作（網頁的對話框與命令列 scripts/motion.js text 共用）
+async function textCreate({ prompt, T = 4, name = '', tol = '標準', seed = null, id = null }) {
+  T = Math.max(1, Math.min(10, +T || 4));
+  if (!Number.isFinite(seed)) seed = Math.floor(Math.random() * 1e9);
+  const r = await api('/api/motion/text', { body: { prompts: [prompt], durations: [T], n: 1, seed } });
+  const J = r.samples[0].joints;
+  if (!J.length || J[0].length !== r.names.length || !soma.names.every((k) => r.names.includes(k)))
+    throw new Error(`骨架對不上（${r.names.length} 個名稱、${J.length ? J[0].length : 0} 個關節）`);
+  const s = sampleJoints(r.names, resample(J, r.fps, soma.hz), soma.hz, soma.refPos());
+  const ex = TEXT_EX.find(([, en]) => en === prompt);
+  await importSamples(s, {
+    id,
+    name: name || (ex ? ex[0] : prompt.slice(0, 40)),
+    tol: TOL[tol] ?? 0.22,
+    label: '文字生成的原始動作',
+    src: { kind: 'text', prompt, T, seed, ms: r.ms },
+    msg: '產生完成',
+  });
+}
+// 每格的關節位置換取樣頻率（線性內插）
+function resample(F, from, to) {
+  if (Math.abs(from - to) < 1e-6) return F;
+  const n = Math.max(2, Math.round(((F.length - 1) * to) / from) + 1);
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const x = (i * from) / to,
+      a = Math.min(F.length - 1, Math.floor(x)),
+      b = Math.min(F.length - 1, a + 1),
+      t = x - a;
+    out.push(F[a].map((p, j) => p.map((v, k) => v + (F[b][j][k] - v) * t)));
+  }
+  return out;
 }
 function photoDialog() {
   const m = st.cur.motion;
@@ -917,7 +1024,7 @@ const START_CARDS = [
     '匯入動畫檔',
     'Mixamo（FBX）、BVH、GLB 的人形動畫，自動挑出關鍵姿勢；原本的動作也留一份可以直接用。',
   ],
-  ['text', '打一句話描述', '例如「蹲下撿東西再站起來」，AI 產生動作。', '即將加入'],
+  ['text', '打一句話描述', '例如「蹲下撿東西再站起來」，AI（Kimodo）產生整段動作、自動挑出關鍵姿勢。'],
   ['copy', '從現有的動作或範本', '複製遊戲裡的動作、這個專案的動作，或做轉場、動作串。'],
 ];
 function renderStart() {
@@ -947,6 +1054,7 @@ function renderStart() {
       const k = b.dataset.k;
       if (k === 'copy') return newMotion().catch((e) => toast(e.message, true));
       if (k === 'file') return animDialog();
+      if (k === 'text') return textDialog();
       if (k === 'pose') {
         for (const x of $('#main').querySelectorAll('.card')) x.classList.toggle('on', x === b);
         $('#cardBody').hidden = false;
@@ -2059,6 +2167,7 @@ async function main() {
     splitClip,
     poseFromBody,
     libPose,
+    textCreate,
     qa: { qualityAdvice },
     renderAll,
     quality: { quality },

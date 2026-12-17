@@ -28,6 +28,7 @@ module.exports = function motion({ base, env, readBody, log, mechsheet }) {
   const WEB = path.join(base, 'tools', 'motion', 'web');
   const REF = path.join(base, 'tools', 'motion', 'soma-ref.json');
   const WORKER = path.join(base, 'tools', 'motion', 'wsl', 'worker.py');
+  const KWORKER = path.join(base, 'tools', 'motion', 'wsl', 'kimodo_worker.py');
   // 測試的伺服器把內建專案與遊戲的片段檔換到暫存資料夾（MECH_CORDON_MOTION_BUILTIN／MOTION_GAMECLIPS）
   const BUILTIN_DIR = path.resolve(
     env('MOTION_BUILTIN') || path.join(base, 'tools', 'motion', 'projects', BUILTIN),
@@ -122,126 +123,138 @@ module.exports = function motion({ base, env, readBody, log, mechsheet }) {
   }
 
   // ───────── 推論程序（常駐） ─────────
-  const W = {
-    proc: null,
-    ready: false,
-    starting: false,
-    err: '',
-    buf: '',
-    waits: new Map(),
-    seq: 1,
-    idle: null,
-    since: 0,
-  };
-  function wStop() {
-    if (!W.proc) return;
-    try {
-      W.proc.stdin.write(JSON.stringify({ op: 'quit' }) + '\n');
-    } catch (e) {}
-    const p = W.proc;
-    setTimeout(() => {
+  // 每一種一個實例：MotionBricks（關鍵姿勢補中間）與 Kimodo（文字描述，11c）。第一次用到時啟動，閒置 10 分鐘結束。
+  function makeWorker({ name, wsl, fake, loadMs, jobMs }) {
+    const W = {
+      proc: null,
+      ready: false,
+      starting: false,
+      err: '',
+      buf: '',
+      waits: new Map(),
+      seq: 1,
+      idle: null,
+      since: 0,
+    };
+    function stop() {
+      if (!W.proc) return;
       try {
-        p.kill();
+        W.proc.stdin.write(JSON.stringify({ op: 'quit' }) + '\n');
       } catch (e) {}
-    }, 3000);
-    W.proc = null;
-    W.ready = false;
-  }
-  function wIdle() {
-    clearTimeout(W.idle);
-    W.idle = setTimeout(() => {
-      log('[motion] 推論程序閒置，結束');
-      wStop();
-    }, IDLE_MS);
-  }
-  function wStart() {
-    if (W.proc) return;
-    W.err = '';
-    W.starting = true;
-    W.ready = false;
-    W.since = Date.now();
-    let cmd, args;
-    if (FAKE) {
-      cmd = process.execPath;
-      args = [path.join(base, 'tools', 'motion', 'fake-worker.js'), REF];
-    } else {
-      cmd = 'wsl.exe';
-      args = [
-        '-d',
-        DISTRO,
-        '--',
-        'bash',
-        '-lc',
-        `cd ~/motionbricks && exec ~/.local/bin/uv run python '${S.toWsl(WORKER)}'`,
-      ];
-    }
-    const p = spawn(cmd, args, { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
-    W.proc = p;
-    let errTail = '';
-    p.stdout.on('data', (d) => {
-      W.buf += d.toString('utf8');
-      let i;
-      while ((i = W.buf.indexOf('\n')) >= 0) {
-        const line = W.buf.slice(0, i).replace(/\0/g, '').trim();
-        W.buf = W.buf.slice(i + 1);
-        if (!line.startsWith('@@')) continue;
-        let o;
+      const p = W.proc;
+      setTimeout(() => {
         try {
-          o = JSON.parse(line.slice(2));
-        } catch (e) {
-          continue;
-        }
-        if (o.ready) {
-          W.ready = true;
-          W.starting = false;
-          log(`[motion] 推論程序就緒（${((Date.now() - W.since) / 1000).toFixed(0)} 秒）`);
-          continue;
-        }
-        const w = W.waits.get(o.id);
-        if (w) {
-          W.waits.delete(o.id);
-          w(o);
-        }
-      }
-    });
-    p.stderr.on('data', (d) => {
-      errTail = (errTail + d.toString('utf8').replace(/\0/g, '')).slice(-3000);
-    });
-    p.on('exit', (code) => {
-      if (W.proc === p) {
-        W.proc = null;
-        W.ready = false;
-        W.starting = false;
-        if (code) W.err = `推論程序結束（${code}）：` + errTail.split('\n').slice(-6).join('\n');
-      }
-      for (const [, w] of W.waits) w({ ok: false, error: W.err || '推論程序結束了' });
-      W.waits.clear();
-    });
-    wIdle();
-  }
-  async function wCall(job, timeout = 180000) {
-    wStart();
-    const t0 = Date.now();
-    while (!W.ready) {
-      if (!W.proc) throw new Error(W.err || '推論程序沒有啟動');
-      if (Date.now() - t0 > timeout) throw new Error('推論程序啟動逾時');
-      await new Promise((r) => setTimeout(r, 200));
+          p.kill();
+        } catch (e) {}
+      }, 3000);
+      W.proc = null;
+      W.ready = false;
     }
-    wIdle();
-    const id = W.seq++;
-    return new Promise((res, rej) => {
-      const tm = setTimeout(() => {
-        W.waits.delete(id);
-        rej(new Error('生成逾時'));
-      }, 120000);
-      W.waits.set(id, (o) => {
-        clearTimeout(tm);
-        if (o.ok) res(o);
-        else rej(new Error(o.error || '生成失敗'));
+    function idle() {
+      clearTimeout(W.idle);
+      W.idle = setTimeout(() => {
+        log(`[motion] ${name}的推論程序閒置，結束`);
+        stop();
+      }, IDLE_MS);
+    }
+    function start() {
+      if (W.proc) return;
+      W.err = '';
+      W.starting = true;
+      W.ready = false;
+      W.since = Date.now();
+      const [cmd, args] = FAKE
+        ? [process.execPath, fake]
+        : ['wsl.exe', ['-d', DISTRO, '--', 'bash', '-lc', wsl]];
+      const p = spawn(cmd, args, { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+      W.proc = p;
+      let errTail = '';
+      p.stdout.on('data', (d) => {
+        W.buf += d.toString('utf8');
+        let i;
+        while ((i = W.buf.indexOf('\n')) >= 0) {
+          const line = W.buf.slice(0, i).replace(/\0/g, '').trim();
+          W.buf = W.buf.slice(i + 1);
+          if (!line.startsWith('@@')) continue;
+          let o;
+          try {
+            o = JSON.parse(line.slice(2));
+          } catch (e) {
+            continue;
+          }
+          if (o.ready) {
+            W.ready = true;
+            W.starting = false;
+            log(`[motion] ${name}的推論程序就緒（${((Date.now() - W.since) / 1000).toFixed(0)} 秒）`);
+            continue;
+          }
+          const w = W.waits.get(o.id);
+          if (w) {
+            W.waits.delete(o.id);
+            w(o);
+          }
+        }
       });
-      W.proc.stdin.write(JSON.stringify({ ...job, id }) + '\n');
-    });
+      p.stderr.on('data', (d) => {
+        errTail = (errTail + d.toString('utf8').replace(/\0/g, '')).slice(-3000);
+      });
+      p.on('exit', (code) => {
+        if (W.proc === p) {
+          W.proc = null;
+          W.ready = false;
+          W.starting = false;
+          if (code) W.err = `推論程序結束（${code}）：` + errTail.split('\n').slice(-6).join('\n');
+        }
+        for (const [, w] of W.waits) w({ ok: false, error: W.err || '推論程序結束了' });
+        W.waits.clear();
+      });
+      idle();
+    }
+    async function call(job) {
+      start();
+      const t0 = Date.now();
+      while (!W.ready) {
+        if (!W.proc) throw new Error(W.err || '推論程序沒有啟動');
+        if (Date.now() - t0 > loadMs) throw new Error('推論程序啟動逾時');
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      idle();
+      const id = W.seq++;
+      return new Promise((res, rej) => {
+        const tm = setTimeout(() => {
+          W.waits.delete(id);
+          rej(new Error('生成逾時'));
+        }, jobMs);
+        W.waits.set(id, (o) => {
+          clearTimeout(tm);
+          if (o.ok) res(o);
+          else rej(new Error(o.error || '生成失敗'));
+        });
+        W.proc.stdin.write(JSON.stringify({ ...job, id }) + '\n');
+      });
+    }
+    const state = () => ({ up: !!W.proc, ready: W.ready, starting: W.starting, err: W.err });
+    return { start, stop, call, state };
   }
+  const MB = makeWorker({
+    name: 'MotionBricks ',
+    wsl: `cd ~/motionbricks && exec ~/.local/bin/uv run python '${S.toWsl(WORKER)}'`,
+    fake: [path.join(base, 'tools', 'motion', 'fake-worker.js'), REF],
+    loadMs: 180000,
+    jobMs: 120000,
+  });
+  // Kimodo：文字編碼器（Llama 3 8B）載入要 1～3 分鐘；顯示卡記憶體約 17 GB
+  const KM = makeWorker({
+    name: 'Kimodo ',
+    wsl: `cd ~/kimodo && exec .venv/bin/python '${S.toWsl(KWORKER)}'`,
+    fake: [path.join(base, 'tools', 'motion', 'fake-kimodo.js'), REF],
+    loadMs: 600000,
+    jobMs: 300000,
+  });
+  const wStop = () => {
+    MB.stop();
+    KM.stop();
+  };
 
   // ───────── API ─────────
   async function api(req, resp, u, q) {
@@ -253,7 +266,8 @@ module.exports = function motion({ base, env, readBody, log, mechsheet }) {
       return json(resp, {
         dev: true,
         fake: FAKE,
-        worker: { up: !!W.proc, ready: W.ready, starting: W.starting, err: W.err },
+        worker: MB.state(),
+        kimodo: KM.state(),
         gpuJob: st.job || null,
         projects: projects(),
       });
@@ -374,7 +388,7 @@ module.exports = function motion({ base, env, readBody, log, mechsheet }) {
         return json(resp, { error: '要有起點與至少一個目標姿勢' }, 400);
       if (b.targets.length > 64) return json(resp, { error: '目標姿勢太多' }, 400);
       try {
-        const r = await wCall({
+        const r = await MB.call({
           op: 'gen',
           start: b.start,
           ctx: b.ctx,
@@ -393,10 +407,42 @@ module.exports = function motion({ base, env, readBody, log, mechsheet }) {
         return json(resp, { error: e.message }, 500);
       }
     }
+    // 文字描述 → Kimodo（11c）：英文最好；回傳每格 77 個關節的世界位置，網頁照匯入動畫檔的流程挑關鍵姿勢
+    if (u === '/api/motion/text' && M === 'POST') {
+      const b = await body(req, 1 << 20);
+      const prompts = Array.isArray(b && b.prompts)
+        ? b.prompts
+            .map((t) =>
+              String(t || '')
+                .trim()
+                .slice(0, 400),
+            )
+            .filter(Boolean)
+        : [];
+      if (!prompts.length) return json(resp, { error: '要有一句描述' }, 400);
+      if (prompts.length > 4) return json(resp, { error: '最多 4 句' }, 400);
+      const durs = (Array.isArray(b.durations) ? b.durations : [4]).map((d) =>
+        Math.max(1, Math.min(10, +d || 4)),
+      );
+      try {
+        const r = await KM.call({
+          op: 'text',
+          prompts,
+          durations: durs,
+          n: Math.max(1, Math.min(4, b.n | 0 || 1)),
+          seed: Number.isFinite(b.seed) ? b.seed | 0 : null,
+          steps: Math.max(10, Math.min(200, b.steps | 0 || 100)),
+        });
+        return json(resp, { fps: r.fps, names: r.names, samples: r.samples, ms: r.ms });
+      } catch (e) {
+        return json(resp, { error: e.message }, 500);
+      }
+    }
     if (u === '/api/motion/worker' && M === 'POST') {
       const b = (await body(req)) || {};
-      if (b.stop) wStop();
-      else wStart();
+      const w = b.kind === 'kimodo' ? KM : MB;
+      if (b.stop) w.stop();
+      else w.start();
       return json(resp, { ok: true });
     }
     // 輸出到遊戲（只有 mech_cordon 專案）：{ clips: { 鍵: 片段（工坊的格式） }, step, speed } → src/render/mb-clips.js

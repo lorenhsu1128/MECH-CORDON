@@ -412,3 +412,18 @@ ul.advice {
 .plRow button {
   white-space: nowrap;
 }
+/* 文字描述的例句 */
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 6px 0;
+}
+.chips .btn {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+#txPrompt {
+  width: 100%;
+  resize: vertical;
+}

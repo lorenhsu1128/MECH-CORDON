@@ -373,3 +373,12 @@
 - **整段直接用**：每一格 `soma.solve` → `withRoot` 放回位置與朝向 → `rig.fit` 擬合到角色，存成一個版本「匯入的原始動作」（`result.imported`），和 AI 生成的版本一樣可以檢查、修整、輸出；改了關鍵姿勢再按「生成」就多 AI 的版本。著地（`contactsOf`）照腳的高度與水平速度；**原地的動作**（骨盆不動、腳在動：Mixamo 的 In Place、遊戲的動作庫常見）不標著地、不鎖腳底（`src.inPlace`）。
 - 動作記下來源 `src`（檔名、動作名稱、範圍、骨架種類），原始檔不存（Mixamo 的 FBX 不進 git）。一次最多 20 秒。
 - 測試 `testImport`：GLB（`src/assets/people/anims/ual.glb`，Quaternius 的 CC0 動作庫）、FBX／BVH（`scripts/fixtures/anim-walk.*`：同一個走路動作以 `scripts/blender/anim-fixture.py` 轉出來）、交給 AI 再生成、人形的專案。
+
+### 11.5 第 11c 期（完成）：打一句話描述（Kimodo）
+
+- **環境**（`tools/motion/wsl/kimodo-setup.sh`）：WSL 的 `~/kimodo`（NVIDIA Kimodo，`Kimodo-SOMA-RP-v1.2`），uv 自己管理的 Python 3.10（Kimodo 的腳步修正要編譯 C++ 擴充，需要 Python 的開發標頭檔與 pip 裝的 CMake）＋PyTorch cu128；和 `~/motionbricks` 分開，不動 Windows 的 ComfyUI。soma 選用套件（`py-soma-x`）GitHub 的倉庫缺 LFS 檔、裝不起來，改從 PyPI 裝（0.3.6；只有顯示人體網格用，推論用不到）。Hugging Face 的 xet 傳輸在這台會卡住，腳本設 `HF_HUB_DISABLE_XET=1`。
+- **文字編碼器**：LLM2Vec（McGill-NLP 的 mntp＋supervised 轉接層），底層是 Meta Llama 3 8B Instruct。官方的要申請，**使用者定案用 NousResearch 的未上鎖鏡像**（2026-12-17；和官方的 `config.json`、`tokenizer.json` 雜湊相同、四個權重檔逐位元組同大小；Llama 3 社群授權）。轉接層複製一份到 `~/kimodo/text_encoders/`（Kimodo 的 `TEXT_ENCODERS_DIR`），`adapter_config.json` 的底層改指到鏡像，不改 Kimodo 的原始碼。載入時 transformers 5 會印一大段 MISSING／UNEXPECTED 的轉接層警告：那是 transformers 自己先試掛一次失敗，LLM2Vec 接著用 PeftModel 正確載入；實測第 0 層的權重＝Llama＋mntp 合併（bf16 的誤差內）、supervised 轉接層和檔案完全一樣，所以不影響。
+- **推論**（`tools/motion/wsl/kimodo_worker.py`，和 `worker.py` 同一個 stdin／stdout 協定）：伺服器的 `/api/motion/text`（`server-motion.js` 的推論程序改成 `makeWorker`，MotionBricks 與 Kimodo 各一個、各自閒置 10 分鐘結束）。輸出每格 77 個關節（somaskel77，**模型內部是 30 個關節的骨架，名稱要用 `output_skeleton` 的**）的世界位置（Y 朝上、公尺、30 fps）。實測（RTX 5090）：載入約 30 秒、一段 4 秒的動作約 2 秒（取樣 100 步＋腳步修正）、顯示卡記憶體約 17.4 GB。
+- **網頁**：起始畫面的「打一句話描述」：描述、名稱、長度 1～10 秒、關鍵影格的疏密；12 句中文名稱 → 英文描述的例句。結果照匯入動畫檔的流程（`anim-import.js` 的 `sampleJoints`：SOMA 的關節位置排成同一組 33 個點 → `toBody`；腳跟與鼻子照靜止姿勢裡腳掌、頭的傾角推出來 → 共用的 `importSamples`）自動挑關鍵姿勢，整段存成版本「文字生成的原始動作」；動作記下 `src`＝{ kind: 'text', prompt, T, seed }。等待中對話框的按鈕鎖住。命令列 `node scripts/motion.js text <id> "A person …" --T=秒`（技能：中文由 Claude 改寫成英文）。
+- **實測**（`node scripts/motion-test.js --real --only=testText`）：「A person walks forward.」4 秒走 5.4 m、品質 90；「蹲下撿東西再站起來」原地、大腿擺動 79°、品質 100；中文「一個人往前走」也照樣往前走 5.4 m、品質 90（簡單的中文可以用，複雜的建議英文）。Kimodo 只學過一般人的動作（走跑、手勢、日常、打鬥、跳舞、各種情緒），機甲特有的動作照舊手寫關鍵姿勢。
+- 測試：假推論 `tools/motion/fake-kimodo.js`（往前走、擺腿）；`scripts/motion-test.js` 的 `testText`，`--only=<測試,…>` 只跑幾項。

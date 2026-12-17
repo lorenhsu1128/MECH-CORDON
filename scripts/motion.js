@@ -11,6 +11,8 @@
 //   node scripts/motion.js gen <id> [--p] [--variants=time,long,auto]       生成（WSL 的 MotionBricks；版本照網頁的規則）
 //   node scripts/motion.js check <id> [--p] [--sheet=<檔案.png>] [--n=8]     品質指標＋總表（n 格）
 //   node scripts/motion.js photo <id> <圖檔> [--p] [--key=第幾個（從 1）] [--mirror]   照片的姿勢 → 關鍵影格
+//   node scripts/motion.js text <id> "<英文描述>" [--p] [--T=秒（1～10）] [--name=名稱] [--tol=疏|標準|密] [--seed=整數] [--force]
+//       文字描述 → WSL 的 Kimodo → 關鍵姿勢＋整段的版本（「A person …」開頭；中文先改寫成英文）
 //   node scripts/motion.js video <id> <影片> [--p] [--step=0.5] [--mirror]  影片 → 一串關鍵影格（取代原本的）
 //   node scripts/motion.js out <id> [--p] --game=<鍵> [--step=2] [--speed=1] [--split] [--gmask=armR,armL] [--arms]
 //       寫進 src/render/mb-clips.js（MECH CORDON）；--gmask＝遊戲播的時候不播的群組（改用同名的手寫片段），--arms＝只動手臂的片段
@@ -289,6 +291,28 @@ const CMDS = {
     await pg.click('#modal [data-ok]');
     await pg.evaluate(() => window.__motion.save(false));
     console.log(`第 ${k + 1} 個關鍵影格換成照片的姿勢（${msg}）；之後 gen 重新生成`);
+  },
+  async text(id, prompt) {
+    if (!id || !prompt) throw new Error('要給代號與描述');
+    const ex = await api(`api/motion/motions?p=${enc(P)}`);
+    if (ex.items.some((x) => x.id === id) && !opt.force) throw new Error(`已經有 ${id}（--force 覆蓋）`);
+    const pg = await openPage();
+    const t0 = Date.now();
+    await pg.evaluate((o) => window.__motion.textCreate(o), {
+      id,
+      prompt,
+      T: +opt.T || 4,
+      name: opt.name || '',
+      tol: opt.tol || '標準',
+      seed: opt.seed != null ? +opt.seed : null,
+    });
+    const m = await pg.evaluate(() => {
+      const c = window.__motion.st.cur;
+      return { n: c.motion.keys.length, f: c.result.frames.length, T: c.motion.T, seed: c.motion.src.seed };
+    });
+    console.log(
+      `${id}：${m.f} 格（${m.T} 秒）、${m.n} 個關鍵姿勢、種子 ${m.seed}（${((Date.now() - t0) / 1000).toFixed(0)} 秒）；之後 check 看品質、gen 交給 MotionBricks 重新生成`,
+    );
   },
   async video(id, file) {
     if (!file) throw new Error('要給影片');

@@ -149,6 +149,13 @@ export function sampleAnim(file, clip, map, o = {}) {
   }
   mixer.stopAllAction();
   mixer.uncacheRoot(root);
+  return fromPoints(raw, hz, H);
+}
+
+// 每格的點（THREE.Vector3，Y 朝上：hips、spine、左右的 Hip／Kn／An／Toe／Heel／Sh／El／Wr、nose、lEar、rEar）→ 樣本
+function fromPoints(raw, hz, H) {
+  const n = raw.length;
+  const U = new THREE.Vector3(0, 1, 0);
   // 腿長與地面（整段最低的腳踝：跳起來的時候骨盆高度照樣算，不會被夾掉）
   const d = (a, b) => a.distanceTo(b);
   const P0 = raw[0];
@@ -206,6 +213,53 @@ export function sampleAnim(file, clip, map, o = {}) {
     return { b, root: [dv.dot(F0), dv.dot(R0), hAcc] };
   });
   return { b: out.map((x) => x.b), root: out.map((x) => x.root), leg, n, hz, dur: (n - 1) / hz, H };
+}
+
+// SOMA 77 關節的世界位置（文字生成的 Kimodo 輸出：每格 [77][3]，Y 朝上、公尺）→ 樣本（和動畫檔同一個格式）。
+// names＝關節名稱；ref＝SOMA 靜止姿勢的位置（soma.refPos()，Y 朝上），量腳掌與頭在靜止時往下／往上偏的角度
+export function sampleJoints(names, frames, hz, ref) {
+  const I = Object.fromEntries(names.map((k, i) => [k, i]));
+  const v = (a) => new THREE.Vector3(a[0], a[1], a[2]);
+  const U = new THREE.Vector3(0, 1, 0);
+  // 靜止姿勢裡「腳踝 → 腳尖」「頭 → 兩眼中間」偏離水平的角度：每格照這個角度轉回來，才是「正前方」
+  const pitch0 = (a, b) => {
+    const d = v(ref[b]).sub(v(ref[a]));
+    return Math.atan2(d.y, Math.hypot(d.x, d.z));
+  };
+  const eyes = (R) => v(R[I.LeftEye]).add(v(R[I.RightEye])).multiplyScalar(0.5);
+  const footP = pitch0(I.LeftFoot, I.LeftToeBase);
+  const hd = eyes(ref).sub(v(ref[I.Head]));
+  const headP = Math.atan2(hd.y, Math.hypot(hd.x, hd.z));
+  const level = (d, p) => {
+    const ax = new THREE.Vector3().crossVectors(d, U);
+    if (ax.lengthSq() < 1e-8) return d;
+    return d.clone().applyAxisAngle(ax.normalize(), p); // 往上轉 −p（p 負＝原本往下）
+  };
+  const J = (F, k) => v(F[I[k]]);
+  const raw = frames.map((F) => {
+    const P = { hips: J(F, 'Hips'), spine: J(F, 'Spine1') };
+    for (const [s, S] of [
+      ['l', 'Left'],
+      ['r', 'Right'],
+    ]) {
+      P[s + 'Hip'] = J(F, S + 'Leg');
+      P[s + 'Kn'] = J(F, S + 'Shin');
+      P[s + 'An'] = J(F, S + 'Foot');
+      P[s + 'Toe'] = J(F, S + 'ToeBase');
+      P[s + 'Heel'] = P[s + 'Toe'].clone().sub(level(P[s + 'Toe'].clone().sub(P[s + 'An']), -footP));
+      P[s + 'Sh'] = J(F, S + 'Arm');
+      P[s + 'El'] = J(F, S + 'ForeArm');
+      P[s + 'Wr'] = J(F, S + 'Hand');
+    }
+    const h = J(F, 'Head');
+    const e = eyes(F);
+    P.lEar = h.clone();
+    P.rEar = h.clone();
+    P.nose = h.clone().add(level(e.sub(h), -headP));
+    return P;
+  });
+  const H = v(ref[I.Head]).y - Math.min(ref[I.LeftFoot][1], ref[I.RightFoot][1]);
+  return fromPoints(raw, hz, H);
 }
 
 // 挑關鍵姿勢：頭尾＋貪婪地加「用前後兩個關鍵姿勢內插、誤差最大」的那一格，到誤差低於 tol 或關鍵影格到上限。

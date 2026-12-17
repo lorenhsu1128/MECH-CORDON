@@ -15,6 +15,9 @@ const ROOT = path.join(__dirname, '..');
 const args = process.argv.slice(2);
 const KEEP = args.includes('--keep'),
   REAL = args.includes('--real');
+// --only=testText,testImport：只跑這幾項（testApi 一定跑）
+const ONLY = (args.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
+const want = (n) => !ONLY.length || ONLY.includes(n);
 const SHOTS = path.join(ROOT, 'test-results', 'motion');
 fs.mkdirSync(SHOTS, { recursive: true });
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), 'motion-test-'));
@@ -1348,6 +1351,83 @@ async function testImport(browser) {
   await page.close();
 }
 
+// 11c：打一句話描述（假推論＝假 Kimodo 的往前走；--real＝WSL 的 Kimodo）
+async function testText(browser) {
+  const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
+  page.on('pageerror', (e) => check(false, '頁面錯誤：' + e.message));
+  await page.goto(SRV.url + 'motion/#mech_cordon');
+  await page.waitForFunction(
+    () => window.__motion && window.__motion.sk && window.__motion.sk.kind === 'mech',
+    null,
+    {
+      timeout: 30000,
+    },
+  );
+  const prompts = REAL
+    ? [
+        ['A person walks forward.', 4],
+        ['A person crouches down, picks something up from the ground and stands up.', 4],
+        ['一個人往前走', 4],
+      ]
+    : [['A person walks forward.', 2]];
+  for (const [prompt, T] of prompts) {
+    await page.click('#btnNew');
+    await page.click('.card[data-k="text"]');
+    const en = await page.evaluate(() => document.querySelectorAll('#modal [data-ex]').length);
+    check(en >= 8, `文字描述：對話框與例句（${en} 句）`);
+    await page.fill('#txPrompt', prompt);
+    await page.fill('#txT', String(T));
+    if (prompt === prompts[0][0]) await page.screenshot({ path: path.join(SHOTS, 'text-dialog.png') });
+    const t0 = Date.now();
+    await page.click('#modal [data-ok]');
+    await page.waitForFunction(
+      () =>
+        (window.__motion.st.cur &&
+          window.__motion.st.cur.result &&
+          window.__motion.st.cur.result.label === '文字生成的原始動作' &&
+          document.querySelector('#steps .on')) ||
+        document.querySelector('#toast:not(.info)[style*="block"]'),
+      null,
+      { timeout: REAL ? 900000 : 60000 },
+    );
+    const r = await page.evaluate(() => {
+      const M = window.__motion,
+        c = M.st.cur;
+      if (!c || !c.result || c.result.label !== '文字生成的原始動作')
+        return { err: document.querySelector('#toast').textContent };
+      const f = M.finalOf(c.result);
+      const th = f.clip.keys.map((k) => (k.p.thighR || [0])[0]);
+      const root = c.result.root[c.result.root.length - 1];
+      const ct = c.result.contacts.flat().filter((x) => x).length / c.result.contacts.length;
+      return {
+        nk: c.motion.keys.length,
+        nf: c.result.frames.length,
+        q: f.q && f.q.score,
+        span: Math.max(...th) - Math.min(...th),
+        dist: Math.hypot(root[0], root[1]),
+        ct,
+        src: c.motion.src,
+        name: c.motion.name,
+      };
+    });
+    if (r.err) {
+      check(false, `文字描述「${prompt}」：${r.err}`);
+      continue;
+    }
+    const sec = ((Date.now() - t0) / 1000).toFixed(0);
+    check(
+      r.nk >= 2 && r.nf > 20 && r.src && r.src.kind === 'text' && r.src.prompt === prompt,
+      `文字描述「${prompt}」：${sec} 秒、${r.nf} 格、${r.nk} 個關鍵姿勢、大腿擺動 ${r.span.toFixed(0)}°、位移 ${r.dist.toFixed(2)}、著地 ${(r.ct * 100).toFixed(0)}%、品質 ${r.q}`,
+    );
+    if (/walks/.test(prompt)) check(r.dist > 1 && r.span > 15, '走路：往前走而且腿有擺動');
+    const tag = prompt.replace(/[^a-z]+/gi, '-').slice(0, 30) || 'zh';
+    await page.evaluate(() => (window.__motion.st.ph = 0.4));
+    await wait(300);
+    await page.screenshot({ path: path.join(SHOTS, `text-${tag}.png`) });
+  }
+  await page.close();
+}
+
 async function testPhoto(browser) {
   console.log('照片取姿勢（第 5 期）');
   const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
@@ -1609,12 +1689,13 @@ function testCli() {
   });
   try {
     await testApi();
-    await testUi(browser);
-    await testHuman(browser);
-    await testFlow(browser);
-    await testPhoto(browser);
-    await testGuide(browser);
-    await testImport(browser);
+    if (want('testUi')) await testUi(browser);
+    if (want('testHuman')) await testHuman(browser);
+    if (want('testFlow')) await testFlow(browser);
+    if (want('testPhoto')) await testPhoto(browser);
+    if (want('testGuide')) await testGuide(browser);
+    if (want('testImport')) await testImport(browser);
+    if (want('testText')) await testText(browser);
     testCli();
   } catch (e) {
     check(false, '例外：' + e.message);

@@ -10,20 +10,22 @@
 
 ## 檔案
 
-| 檔案                                     | 內容                                                                                                          |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `web/index.html`、`app.js`、`motion.css` | 網頁（伺服器的 `/motion/`）                                                                                   |
-| `web/soma.js`                            | SOMA 人體骨架：正向運算、從骨頭方向解姿勢（和 `tools/motionbricks/fromkeys.py` 的 Solver 相同，差 1e-5 以內） |
-| `web/poses.js`                           | 姿勢庫（7 類 33 個，機甲的格式；人形專案自動換算）                                                            |
-| `web/anim-import.js`                     | 匯入動畫檔（FBX／BVH／GLB）：骨頭對應、取樣、自動挑關鍵姿勢；讀取器 `/lib/motion-anim.js`                     |
-| `web/tour.js`                            | 第一次開啟的導覽                                                                                              |
-| `web/mech.js`                            | MECH CORDON 的機甲骨架：套姿勢、量骨頭方向、逐格擬合（從 `scripts/mb-keys.js`、`mb-retarget.js` 搬過來）      |
-| `soma-ref.json`                          | SOMA 的參考資料（`wsl/dump_soma.py` 匯出）                                                                    |
-| `wsl/worker.py`                          | WSL 的常駐推論程序（stdin／stdout 一行一個 JSON）                                                             |
-| `fake-worker.js`                         | 測試用的假推論（`MECH_CORDON_MECHSHEET_FAKE=1`）                                                              |
-| `projects/mech_cordon/`                  | 內建專案的動作（關鍵影格與設定，進 git）                                                                      |
-| `../../server-motion.js`                 | 伺服器端（`/api/motion/…`）                                                                                   |
-| `../../src/motion/rig-entry.js`          | 機甲骨架與片段的打包 → `dist/lib/motion-rig.js`（全域 `MotionRig`）                                           |
+| 檔案                                      | 內容                                                                                                          |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `web/index.html`、`app.js`、`motion.css`  | 網頁（伺服器的 `/motion/`）                                                                                   |
+| `web/soma.js`                             | SOMA 人體骨架：正向運算、從骨頭方向解姿勢（和 `tools/motionbricks/fromkeys.py` 的 Solver 相同，差 1e-5 以內） |
+| `web/poses.js`                            | 姿勢庫（7 類 33 個，機甲的格式；人形專案自動換算）                                                            |
+| `web/anim-import.js`                      | 匯入動畫檔（FBX／BVH／GLB）：骨頭對應、取樣、自動挑關鍵姿勢；讀取器 `/lib/motion-anim.js`                     |
+| `web/tour.js`                             | 第一次開啟的導覽                                                                                              |
+| `web/mech.js`                             | MECH CORDON 的機甲骨架：套姿勢、量骨頭方向、逐格擬合（從 `scripts/mb-keys.js`、`mb-retarget.js` 搬過來）      |
+| `soma-ref.json`                           | SOMA 的參考資料（`wsl/dump_soma.py` 匯出）                                                                    |
+| `wsl/worker.py`                           | WSL 的常駐推論程序（stdin／stdout 一行一個 JSON）                                                             |
+| `wsl/kimodo_worker.py`、`kimodo-setup.sh` | 文字描述（Kimodo，WSL 的 `~/kimodo`）的常駐推論程序與環境的安裝                                               |
+| `fake-kimodo.js`                          | 測試用的假 Kimodo（往前走的動作）                                                                             |
+| `fake-worker.js`                          | 測試用的假推論（`MECH_CORDON_MECHSHEET_FAKE=1`）                                                              |
+| `projects/mech_cordon/`                   | 內建專案的動作（關鍵影格與設定，進 git）                                                                      |
+| `../../server-motion.js`                  | 伺服器端（`/api/motion/…`）                                                                                   |
+| `../../src/motion/rig-entry.js`           | 機甲骨架與片段的打包 → `dist/lib/motion-rig.js`（全域 `MotionRig`）                                           |
 
 其他專案與生成的結果在 gitignore 的 `motion-data/`（環境變數 `MECH_CORDON_MOTION_DIR`）。
 
@@ -32,6 +34,8 @@
 打開之後照起始畫面「你想怎麼做這段動作？」選一種開始的方式（第一次建議「擺姿勢開始」），進到編輯畫面照上方的步驟列 ① 關鍵姿勢 → ② 生成 → ③ 檢查 → ④ 輸出 做；右上角的「？ 導覽」一步一步介紹。不常用的參數都收在各面板的「進階」裡。
 
 **匯入動畫檔**：起始畫面的「匯入動畫檔」選 Mixamo 的 FBX（下載時選 Without Skin 比較小；In Place 也可以）、BVH 或 GLB，自動挑出關鍵姿勢，原本的整段動作另外存成版本「匯入的原始動作」，可以直接輸出，或改了關鍵姿勢再交給 AI 生成。設計見 `docs/motion-workshop-design.md` 第 11 節。
+
+**打一句話描述**：起始畫面的「打一句話描述」寫一句英文（「A person …」開頭、一兩個動作；例句點一下就填進去），WSL 的 Kimodo 產生整段動作，照匯入動畫檔的流程自動挑出關鍵姿勢，整段存成版本「文字生成的原始動作」。每次產生的結果都不一樣。第一次要先載入模型（文字編碼器是 Llama 3 8B，1～3 分鐘），顯示卡記憶體約 17 GB，閒置 10 分鐘自動放掉。環境：`wsl -d Ubuntu-22.04 -- bash /mnt/c/<專案>/tools/motion/wsl/kimodo-setup.sh`（`~/kimodo`，和 `~/motionbricks` 分開；Llama 3 用 NousResearch 的未上鎖鏡像，Llama 3 社群授權）。
 
 ## 流程（第 1 期）
 
