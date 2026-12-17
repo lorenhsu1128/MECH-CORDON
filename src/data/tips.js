@@ -5,7 +5,8 @@
 //
 // 每一則：{ id, c 分類, t 文字（字串，或依裝置 { kb, pad, touch }：少了的裝置不抽）, ...條件 }
 //   文字裡的 {按鈕} 換成「功能名稱」＋鍵帽（BTN），例如 {jump}、{qb}、{fire}、{melee}
-//   only：都要符合才抽（theme 主題清單、seg 區段類型清單、dev 裝置清單、camp 主線中、air 空域、boss 下一段是 Boss）
+//   only：都要符合才抽（theme 主題清單、seg 區段類型清單、dev 裝置清單、camp 主線中、air 空域、boss 下一段是 Boss、
+//         d4 俯視的暗黑式（鍵鼠、預設視角是俯視；docs/topdown-d4-design.md））
 //   boost：符合時權重 ×4（seg、theme、boss、equip 裝備的特徵）
 //   ch：至少到第幾章（主線的進度）、cyc：至少第幾周目、seenBoss：遇過 Boss 或下一段就是 Boss
 //   w：基本權重（預設 1）
@@ -46,6 +47,9 @@ export const BTN = {
   aam: { name: '空戰導彈', k: ['aam'], touch: '導彈' },
   view: { name: '切換視角', k: ['view'], touch: '視角' },
   pause: { name: '暫停', k: ['pause'], touch: '暫停' },
+  // 俯視的暗黑式才有（只用在 only.d4 的提示）
+  move: { name: '移動', k: ['move'], touch: null, pad: null },
+  stand: { name: '原地站定', k: ['stand'], touch: null, pad: null },
 };
 
 export const TIPS = [
@@ -83,6 +87,47 @@ export const TIPS = [
   { id: 'op_high', c: 'op', t: '比對手高 4 m 以上開火，打出的衝擊更大。高處是好位置，前提是你不被集火。' },
   { id: 'op_cs', c: 'op', t: '{cs}是出擊時帶的消耗品：空襲、友軍支援。數量少，用在場面失控的時候。' },
   { id: 'op_pause', c: 'op', t: '{pause}可以暫停，任務中改的大部分設定回到遊戲就生效。' },
+  // 俯視的暗黑式（鍵鼠）
+  {
+    id: 'd4_move',
+    c: 'op',
+    t: '{move}點地面就走過去；按住不放，機體跟著游標走。',
+    only: { d4: true },
+    w: 1.5,
+  },
+  {
+    id: 'd4_eng',
+    c: 'op',
+    t: '{move}點敵人就是交戰：射程外先走過去，按住不放就一直打下去。',
+    only: { d4: true },
+    w: 1.5,
+  },
+  {
+    id: 'd4_fire',
+    c: 'op',
+    t: '{fire}邊走邊打，腳步不會停。目標進到近戰距離，自動換成近戰。',
+    only: { d4: true },
+    w: 1.5,
+  },
+  {
+    id: 'd4_stand',
+    c: 'op',
+    t: '按住{stand}再按{move}，原地朝游標開火，一步都不會往前。',
+    only: { d4: true },
+  },
+  {
+    id: 'd4_qb',
+    c: 'op',
+    t: '按住{qb}移動，就是一路連續 QB。站著的時候按一下，往游標的方向 QB。',
+    only: { d4: true },
+  },
+  {
+    id: 'd4_dir',
+    c: 'op',
+    t: '暗黑式的方向鍵不會移動機體，只決定近戰的派生：按著「上」揮刀是前派生。',
+    only: { d4: true },
+  },
+  { id: 'd4_lock', c: 'op', t: '暗黑式只鎖畫面裡的敵人：游標指著它，或用{lock}換。', only: { d4: true } },
 
   // ---------- 射擊 ----------
   { id: 'gun_qbshot', c: 'gun', t: 'QB 的瞬間開火，這一發的衝擊更大。邊閃邊打，不是邊逃邊打。' },
@@ -665,6 +710,7 @@ export function tipWeight(tip, ctx) {
     if (o.air && !ctx.air) return 0;
     if (o.boss && !ctx.boss) return 0;
     if (o.equip && !o.equip.some((e) => ctx.equip.has(e))) return 0;
+    if (o.d4 && !ctx.d4) return 0;
   }
   if (tip.ch && (ctx.ch || 0) < tip.ch) return 0;
   if (tip.cyc && (ctx.cyc || 1) < tip.cyc) return 0;

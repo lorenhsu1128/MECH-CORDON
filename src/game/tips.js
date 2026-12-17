@@ -9,7 +9,7 @@ import { BEAST_DEFS, BEAST_TIPS } from '../data/beasts.js';
 import { BOSS_DEFS, ENEMY_TYPES } from '../data/enemies.js';
 import { ACES, FOES } from '../data/foes.js';
 import { weaponById } from '../data/parts.js';
-import { BTN, TIPS, TIP_CATS, tipPick, tipText } from '../data/tips.js';
+import { BTN, TIPS, TIP_CATS, tipPick, tipText, tipWeight } from '../data/tips.js';
 import { Game } from './game.js';
 
 const TIP_ROT = 6; // 停留幾秒換下一則
@@ -88,6 +88,11 @@ function intelTips() {
 
 Object.assign(Game.prototype, {
   // 目前的操作裝置：觸控（虛擬按鈕）／手把／鍵盤
+  // 俯視的暗黑式（鍵鼠、預設視角是俯視或正在俯視）：鍵帽照暗黑式的一組
+  tipD4(dev = this.tipDev()) {
+    if (dev !== 'kb' || !this.ctrl || this.ctrl.topCtl !== 'd4') return false;
+    return this.player ? !this.fp && !this.chase : (this.ctrl.view || 'tps') === 'tps';
+  },
   tipDev() {
     if (this.touchActive || (this.vpadWanted && this.vpadWanted())) return 'touch';
     if (this.padActive && this.padConnected) return 'pad';
@@ -129,8 +134,10 @@ Object.assign(Game.prototype, {
     for (const a of attrs) equip.add(a);
     if (attrs.size >= 2) equip.add('mix');
     else if (attrs.size === 1) equip.add('mono');
+    const dev = this.tipDev();
     return {
-      dev: this.tipDev(),
+      dev,
+      d4: this.tipD4(dev),
       theme,
       seg,
       boss: seg === 'boss',
@@ -143,6 +150,10 @@ Object.assign(Game.prototype, {
       seen,
       equip,
     };
+  },
+  // 這則提示在這個情境的權重（冒煙測試用）
+  tipWeightOf(tip, ctx) {
+    return tipWeight(tip, ctx || this.tipCtx());
   },
   // 這個情境能抽的全部提示：手寫的＋情報（沒遇過的拿掉，下一段的主題與 Boss 加權）
   tipList(ctx) {
@@ -194,8 +205,11 @@ Object.assign(Game.prototype, {
     return b.k ? this.tipKeys(b.k, dev) : '';
   },
   tipKeys(acts, dev) {
-    const m = dev === 'pad' ? this.padmap || {} : this.keymap || {};
+    const d4 = dev === 'kb' && this.tipD4(dev) && this.keymapD4;
+    const m = dev === 'pad' ? this.padmap || {} : d4 ? this.keymapD4 : this.keymapStd || this.keymap || {};
     const lab = (c) => (dev === 'pad' ? this.padLabel(c) : this.keyLabel(c));
+    // 暗黑式沒有另外指定左右手：兩隻手都是「武器」鍵
+    if (d4) acts = [...new Set(acts.map((a) => ((a === 'fireR' || a === 'fireL') && !m[a] ? 'fire' : a)))];
     return acts
       .map((a) => m[a])
       .filter(Boolean)

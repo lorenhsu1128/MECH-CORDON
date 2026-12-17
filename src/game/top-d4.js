@@ -32,7 +32,7 @@ const _v = new THREE.Vector3(),
   _pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
 Object.assign(Game.prototype, {
-  // 俯視而且設定是暗黑式（鏡頭與按鍵的切換：手把、觸控也照這個鏡頭）；訓練課程、空域、觀戰不算
+  // 俯視而且設定是暗黑式（鏡頭與按鍵的切換：手把、觸控也照這個鏡頭）；空域、觀戰不算
   topD4Cam() {
     return !!(
       this.ctrl &&
@@ -40,13 +40,12 @@ Object.assign(Game.prototype, {
       !this.fp &&
       !this.chase &&
       !this.airMode &&
-      !this.spectator &&
-      !this.tut
+      !this.spectator
     );
   },
-  // 暗黑式的輸入（鍵鼠才有：手把、觸控照傳統的操作）
+  // 暗黑式的輸入（鍵鼠才有：手把、觸控照傳統的操作）；訓練課程的示範（tutVirt）照腳本的虛擬輸入
   topD4() {
-    return this.topD4Cam() && !this.padActive && !this.touchActive;
+    return this.topD4Cam() && !this.padActive && !this.touchActive && !this.tutVirt;
   },
   // 暗黑式的按鍵（另存一組 keymapD4；settings.js 的按鍵分頁也列出）
   defaultKeysD4() {
@@ -271,9 +270,17 @@ Object.assign(Game.prototype, {
       if (this.d4Valid(p, D.cmd.e, true)) lock = D.cmd.e;
       else D.cmd = null; // 擊破、離開畫面：交戰結束、停下
     }
+    // Tab 換過的目標：游標還停在換之前的那個敵人上時以 Tab 的為準（游標移到別的敵人才改回游標下的）
+    if (D.manual && hov !== D.manualHov) D.manualHov = undefined;
+    const tabFirst = D.manual && D.manualHov !== undefined;
+    if (!lock && tabFirst) {
+      if (this.d4Valid(p, D.manual)) lock = D.manual;
+      else D.manual = null;
+    }
     if (!lock && hov && hov.pos.distanceTo(p.pos) <= this.lockReach(p)) {
       lock = hov;
       D.lockT = LOCK_GRACE;
+      if (D.manual && D.manual !== hov) D.manual = null;
     }
     if (!lock && D.manual) {
       if (this.d4Valid(p, D.manual)) lock = D.manual;
@@ -290,14 +297,16 @@ Object.assign(Game.prototype, {
     // ---- 移動與攻擊 ----
     const wish = this.d4Wish || (this.d4Wish = new THREE.Vector3());
     wish.set(0, 0, 0);
-    let fR = fireK,
-      fL = fireK,
+    // 右鍵：近戰距離內用近戰、否則用遠程武器（同觸控的攻擊鍵）；暗黑式也指定了左右手的按鍵時直接照它
+    const sm = this.d4Smart(p, fireK || (stand && mv), D); // 站定＋左鍵＝原地開火
+    let fR = sm.r || this.rawAct('fireR'),
+      fL = sm.l || this.rawAct('fireL'),
       interact = this.rawAct('interact');
     let tgt = null,
       arrive = ARRIVE;
     const c = D.cmd;
     if (stand) {
-      if (mv) fR = fL = true; // 站定＋左鍵＝原地開火
+      // 站定：不移動（左鍵的開火在上面的 d4Smart）
     } else if (c && c.k === 'move') {
       tgt = c.pt;
       if (c.held) arrive = CUR_DEAD;
@@ -365,12 +374,25 @@ Object.assign(Game.prototype, {
       if (wish.lengthSq() > 0) wish.applyAxisAngle(THREE.Object3D.DEFAULT_UP, SIDE_ANG * D.side);
     }
     if (D.jumpT > 0) D.jumpT -= dt;
-    // ---- QB 模式：按住 Shift＋移動中＝連續 QB ----
+    // ---- QB 模式：按住 Shift＋移動中＝連續 QB；沒在移動時按一下 Shift＝往游標 QB 一次 ----
     D.qbGap -= dt;
     D.qbT -= dt;
+    const qbEdge = shift && !D.shiftPrev;
+    D.shiftPrev = shift;
     if (shift && wish.lengthSq() > 0 && D.qbGap <= 0 && !(p.qbT > 0)) {
       D.qbT = QB_PULSE;
       D.qbGap = QB_GAP;
+      D.qbW = null;
+    } else if (qbEdge && wish.lengthSq() === 0 && !(p.qbT > 0)) {
+      _v.set(gp.x - p.pos.x, 0, gp.z - p.pos.z);
+      if (_v.lengthSq() < 1e-4) _v.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw));
+      D.qbW = _v.normalize().clone();
+      D.qbT = QB_PULSE;
+      D.qbGap = QB_GAP;
+    }
+    if (D.qbW) {
+      if (D.qbT > 0) wish.copy(D.qbW);
+      else D.qbW = null;
     }
     // 面向：開火、交戰、站定、有目標時上半身面向目標／游標；只是移動時整台面向移動方向
     this.d4Face = !!(fR || fL || stand || p.lock || this.rawAct('backL') || this.rawAct('backR'));
@@ -390,11 +412,54 @@ Object.assign(Game.prototype, {
       if (D.mark.t > 0.6) D.mark = null;
     }
   },
+  // 右鍵（雙手武器）：鎖定的目標在近戰距離內（含失衡時的突進距離）、盾擊、近戰中＝那隻近戰的手；
+  // 否則遠程的手（沒有遠程武器時近戰的手）。同一次按住期間近戰的手一直按著（長按＝處決）
+  d4Smart(p, held, D) {
+    const out = { r: false, l: false };
+    const lock = p.lock && !p.lock.dead ? p.lock : null;
+    const dist = lock ? lock.pos.distanceTo(p.pos) : 1e9;
+    let ms = null;
+    for (const s of ['rarm', 'larm']) {
+      const def = p.weapons[s].def;
+      if (def.type !== 'melee' || (def.id === 'w_fist' && this.tutRanged && this.tutRanged())) continue;
+      const st = def.combo[0];
+      const rng = (st.dash || 0) * (lock && lock.staggerT > 0 ? LUNGE_K : 1) + (st.reach || 3) + 2;
+      // 突擊推進中有鎖定＝衝刺斬（遠處也是近戰）
+      const dash = p.abT > 0 && lock && def.dashMove !== undefined;
+      if (dist <= rng || dash || (p.shield && p.shieldHitT > 0) || (p.melee.active && p.melee.slot === s)) {
+        ms = s;
+        break;
+      }
+    }
+    if (held && !D.fPrev) D.fHold = ms;
+    if (!held) D.fHold = null;
+    D.fPrev = held;
+    if (!held) return out;
+    const key = (s) => (s === 'rarm' ? 'r' : 'l');
+    if (ms) {
+      if (D.fHold === ms) out[key(ms)] = true;
+      return out;
+    }
+    let any = false;
+    for (const s of ['rarm', 'larm']) {
+      const t = p.weapons[s].def.type;
+      if (t === 'none' || t === 'melee' || t === 'shield') continue;
+      out[key(s)] = any = true;
+    }
+    if (!any) for (const s of ['rarm', 'larm']) if (p.weapons[s].def.type === 'melee') out[key(s)] = true;
+    return out;
+  },
+  // 暗黑式的左右手要分開按嗎（沒有另外指定左右手的按鍵時，右鍵一次只用一種：左右手交替、近戰接射擊做不到）
+  d4OneFire() {
+    const K = this.keymapD4 || {};
+    return !(K.fireR && K.fireL);
+  },
   // Tab：畫面內的目標由近到遠換（player.js 的 lockCands 在暗黑式只列畫面內）
   d4Cycle(p) {
     const D = this.d4;
     if (!D) return;
     D.manual = p.lock;
+    D.manualHov = this.d4Hov; // 游標還在這個敵人上時以 Tab 的為準
     if (D.cmd && D.cmd.k === 'eng') D.cmd = null;
   },
   // ---------- 畫面 ----------

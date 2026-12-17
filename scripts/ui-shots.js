@@ -472,6 +472,28 @@ const SHOTS = {
     });
     await wait(800);
   },
+  // 暗黑式的載入提示（鍵帽照暗黑式的一組）
+  'load-tip-d4': async (page) => {
+    await page.evaluate(() => {
+      const g = window.__game;
+      g.ctrl.topCtl = 'd4';
+      g.levelName = '冰原・白夜';
+      g.loadCover(true);
+      g.tipStart('lcTip', 'd4_stand');
+    });
+    await wait(800);
+  },
+  // 暗黑式的近戰訓練：面板的按鍵與「暗黑式」的說明（第 2 課的前派生）
+  'tut-d4': async (page) => {
+    await page.evaluate(() => {
+      const g = window.__game;
+      g.ctrl.topCtl = 'd4';
+      g.tutAuto = false;
+      g.tutNoDemo = true;
+      g.tutStart('L2', 'w_blade');
+    });
+    await wait(2500);
+  },
   'load-free': async (page) => {
     await page.evaluate(() => {
       const g = window.__game;

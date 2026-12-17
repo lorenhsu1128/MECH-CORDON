@@ -11319,8 +11319,15 @@ async function testTopD4(browser, base) {
     out.tab = seen.has(es[0]) && seen.has(es[1]) && !seen.has(es[2]);
     // 10) 鏡頭永遠置中：有鎖定也不偏移
     out.pan = +(g.camPan ? g.camPan.length() : 0).toFixed(2);
+    // 載入提示：暗黑式的提示只在暗黑式出現，鍵帽照暗黑式的一組（武器＝右鍵）
+    const ctx4 = g.tipCtx();
+    const ids4 = g.tipList(ctx4).filter((t) => /^d4_/.test(t.id));
+    const w4 = ids4.map((t) => g.tipWeightOf(t, ctx4));
+    out.tips = ctx4.d4 && ids4.length >= 5 && w4.every((w) => w > 0);
+    out.tipChip = g.tipChip('fire', 'kb');
     // 11) 改回傳統：按鍵回到一般的一組
     g.ctrl.topCtl = 'classic';
+    out.tipsOff = g.tipWeightOf(ids4[0]) === 0;
     g.keymapSync();
     out.classic = !g.topD4() && g.keymap === g.keymapStd && !g.d4Act;
     g.ctrl.topCtl = 'd4';
@@ -11348,6 +11355,8 @@ async function testTopD4(browser, base) {
   check(r.tab, 'Tab 只換畫面內的目標');
   check(r.pan < 0.5, `鏡頭不往鎖定目標偏移（${r.pan}）`);
   check(r.classic, '改回傳統時按鍵回到一般的一組');
+  check(r.tips && r.tipsOff, '載入提示：暗黑式的提示只在暗黑式出現');
+  check(r.tipChip === '滑鼠右鍵', `載入提示的武器鍵帽照暗黑式（${r.tipChip}）`);
   // 實際的滑鼠：點地面移動、截圖（游標指著敵人：紅色描邊與資訊條）
   await thawLoop(page);
   const sp = await page.evaluate((SC) => {
@@ -37322,12 +37331,13 @@ async function testFlairTut(browser, base) {
   });
   check(done.every(Boolean), '模擬器的四課都打勾');
   // 三種裝置真正的輸入（踢擊鍵：鍵盤 B、手把 B＋A、觸控「踢」；長按、連按）
-  for (const dev of ['kb', 'pad', 'touch']) {
+  for (const dev of ['kb', 'pad', 'touch', 'd4']) {
     await page.evaluate((dev) => {
       const g = window.__game;
       g.ctrl.touch = dev === 'touch' ? 'on' : 'off';
       document.body.classList.toggle('touchDev', dev === 'touch');
       g.padActive = dev === 'pad';
+      g.ctrl.topCtl = dev === 'd4' ? 'd4' : 'classic'; // 俯視的暗黑式
     }, dev);
     const r1 = await tutRun(page, 'X1', 'w_blade', dev);
     const txt = await page.evaluate(() => document.getElementById('tutPanel').textContent);
@@ -37359,19 +37369,21 @@ async function testFlairTut(browser, base) {
     g.tutAuto = false;
     g.tutNoDemo = true;
     g.tutStart('X1', 'w_blade');
-    for (const dev of ['kb', 'pad', 'touch']) {
+    for (const dev of ['kb', 'pad', 'touch', 'd4']) {
       g.ctrl.touch = dev === 'touch' ? 'on' : 'off';
       document.body.classList.toggle('touchDev', dev === 'touch');
       g.padActive = dev === 'pad';
       g.touchActive = dev === 'touch';
+      g.ctrl.topCtl = dev === 'd4' ? 'd4' : 'classic';
       o[dev] = g.tutText('[kick]').replace(/<[^>]+>/g, '');
     }
+    g.ctrl.topCtl = 'classic';
     g.tutExit();
     return o;
   });
   check(
-    keys.kb === 'B' && /B＋A/.test(keys.pad) && keys.touch === '踢鍵',
-    `踢擊鍵的說明依裝置（${keys.kb}／${keys.pad}／${keys.touch}）`,
+    keys.kb === 'B' && /B＋A/.test(keys.pad) && keys.touch === '踢鍵' && keys.d4 === '3',
+    `踢擊鍵的說明依裝置（${keys.kb}／${keys.pad}／${keys.touch}／暗黑式 ${keys.d4}）`,
   );
   await ctx.close();
 }
@@ -37379,7 +37391,7 @@ async function testFlairTut(browser, base) {
 // 近戰訓練的三種操作方式：以鍵盤滑鼠／手把／觸控真正的輸入（按鍵、手把的按鈕與搖桿、觸控的按鈕與搖桿）自動跑 8 課，
 // 按鍵對應、觸控攻擊鍵依距離切換射擊與斬擊、觸控 QB 鍵長按變突擊推進都照實際的流程；說明文字依裝置
 async function testMeleeTutDev(browser, base, dev) {
-  const NM = { kb: '鍵盤滑鼠', pad: '手把', touch: '手機觸控' }[dev];
+  const NM = { kb: '鍵盤滑鼠', pad: '手把', touch: '手機觸控', d4: '暗黑式' }[dev];
   console.log(`近戰訓練課程（${NM}）：以${NM}的輸入自動跑 8 課、依裝置的說明`);
   const { ctx, page } = await newPage(browser, 'melee-tut-' + dev);
   await seededRandom(page);
@@ -37389,6 +37401,7 @@ async function testMeleeTutDev(browser, base, dev) {
     const g = window.__game;
     g.ctrl.touch = dev === 'touch' ? 'on' : 'off';
     if (dev === 'touch') document.body.classList.add('touchDev');
+    if (dev === 'd4') g.ctrl.topCtl = 'd4'; // 俯視的暗黑式（docs/topdown-d4-design.md）
   }, dev);
   await freezeLoop(page);
   // 說明文字：移動與方向的按鍵依裝置
@@ -37407,15 +37420,19 @@ async function testMeleeTutDev(browser, base, dev) {
     g.tutExit(false);
     return { near, fwd, dev4 };
   }, dev);
-  const want = { kb: /W A S D/, pad: /左搖桿/, touch: /左下的搖桿/ }[dev];
+  const want = { kb: /W A S D/, pad: /左搖桿/, touch: /左下的搖桿/, d4: /點地面/ }[dev];
   check(want.test(txt.near), `第 1 課的移動依裝置（${txt.near.slice(0, 22)}）`);
   check(
-    dev === 'kb' ? /^W$/.test(txt.fwd) : /搖桿往上/.test(txt.fwd),
+    dev === 'kb' || dev === 'd4' ? /^W$/.test(txt.fwd) : /搖桿往上/.test(txt.fwd),
     `方向派生的「前」＝按上，依裝置標出按鍵（${txt.fwd}）`,
   );
   check(
-    dev === 'touch' ? /斬擊/.test(txt.dev4) : !txt.dev4,
-    dev === 'touch' ? '觸控多一句說明：衝刺斬要等攻擊鍵變成斬擊' : '觸控以外不顯示觸控的說明',
+    dev === 'touch' ? /斬擊/.test(txt.dev4) : dev === 'd4' ? /^暗黑式：/.test(txt.dev4) : !txt.dev4,
+    dev === 'touch'
+      ? '觸控多一句說明：衝刺斬要等攻擊鍵變成斬擊'
+      : dev === 'd4'
+        ? `暗黑式多一句說明（${txt.dev4.slice(0, 30)}）`
+        : '觸控以外不顯示觸控的說明',
   );
   // 觸控：在攻擊鍵上往下滑＝後派生（上挑），滑動不會移動機體
   if (dev === 'touch') {
@@ -37472,7 +37489,7 @@ async function testMeleeTutDev(browser, base, dev) {
   }
   // 8 課（每個裝置從不同的武器開始輪）
   const W = ['w_blade', 'w_saber', 'w_claw', 'w_pile', 'w_none'];
-  const off = { kb: 1, pad: 2, touch: 3 }[dev];
+  const off = { kb: 1, pad: 2, touch: 3, d4: 4 }[dev];
   for (let i = 0; i < 8; i++) {
     const w = W[(i + off) % W.length];
     const r = await tutRun(page, 'L' + (i + 1), w, dev);
@@ -37480,12 +37497,11 @@ async function testMeleeTutDev(browser, base, dev) {
     check(r.state === 'tutdone' && !stuck.length, `${NM}：第 ${i + 1} 課 × ${w}（${tutRunTxt(r)}）`);
     if (i === 4) {
       const sk = r.out.filter((s) => s.sk).map((s) => s.id);
+      const one = dev === 'touch' || dev === 'd4'; // 只有一個攻擊鍵
       check(
-        dev === 'touch'
-          ? sk.includes('link') && sk.includes('swap')
-          : !sk.includes('link') && !sk.includes('swap'),
-        dev === 'touch'
-          ? `觸控跳過近戰接射擊與左右手交替（${sk.join('、')}）`
+        one ? sk.includes('link') && sk.includes('swap') : !sk.includes('link') && !sk.includes('swap'),
+        one
+          ? `${NM}跳過近戰接射擊與左右手交替（${sk.join('、')}）`
           : `近戰接射擊與左右手交替都有練（跳過：${sk.join('、') || '無'}）`,
       );
     }
@@ -37985,7 +38001,7 @@ async function testRangedTut(browser, base) {
 
 // 遠程訓練課程的三種操作方式：以鍵盤滑鼠／手把／觸控真正的輸入自動跑 7 課，按鍵的說明依裝置、觸控跳過做不到的練習
 async function testRangedTutDev(browser, base, dev) {
-  const NM = { kb: '鍵盤滑鼠', pad: '手把', touch: '手機觸控' }[dev];
+  const NM = { kb: '鍵盤滑鼠', pad: '手把', touch: '手機觸控', d4: '暗黑式' }[dev];
   console.log(`遠程訓練課程（${NM}）：以${NM}的輸入自動跑 7 課、依裝置的說明`);
   const { ctx, page } = await newPage(browser, 'ranged-tut-' + dev);
   await seededRandom(page);
@@ -37995,6 +38011,7 @@ async function testRangedTutDev(browser, base, dev) {
     const g = window.__game;
     g.ctrl.touch = dev === 'touch' ? 'on' : 'off';
     if (dev === 'touch') document.body.classList.add('touchDev');
+    if (dev === 'd4') g.ctrl.topCtl = 'd4';
   }, dev);
   await freezeLoop(page);
   const txt = await page.evaluate((dev) => {
@@ -38008,10 +38025,10 @@ async function testRangedTutDev(browser, base, dev) {
     return t;
   }, dev);
   // 教學的主武器在右手：滑鼠的右鍵（2026-12-10 起左鍵＝左手、右鍵＝右手）、手把的 RT
-  const want = { kb: /滑鼠右鍵/, pad: /RT/, touch: /攻擊鍵/ }[dev];
+  const want = { kb: /滑鼠右鍵/, pad: /RT/, touch: /攻擊鍵/, d4: /滑鼠右鍵/ }[dev];
   check(want.test(txt), `開火的按鍵依裝置標出（${txt.slice(0, 40)}）`);
   const W = ['w_rifle', 'w_hg', 'w_sg', 'w_bz', 'w_mg'];
-  const off = { kb: 1, pad: 2, touch: 3 }[dev];
+  const off = { kb: 1, pad: 2, touch: 3, d4: 4 }[dev];
   const skips = [];
   for (let i = 0; i < 7; i++) {
     const w = i < 2 ? W[(i + off) % W.length] : null;
@@ -38028,10 +38045,14 @@ async function testRangedTutDev(browser, base, dev) {
   check(
     dev === 'touch'
       ? ['reaim', 'hold', 'jam'].every((x) => sk.includes(x))
-      : !['reaim', 'hold', 'jam'].some((x) => sk.includes(x)),
+      : dev === 'd4'
+        ? sk.includes('jam') && !['reaim', 'hold'].some((x) => sk.includes(x))
+        : !['reaim', 'hold', 'jam'].some((x) => sk.includes(x)),
     dev === 'touch'
       ? `觸控跳過改瞄、按住蓄力、EMP 干擾（${sk.join('、')}）`
-      : `改瞄、按住蓄力、EMP 干擾都有練（跳過：${sk.join('、') || '無'}）`,
+      : dev === 'd4'
+        ? `暗黑式只跳過 EMP 干擾（${sk.join('、')}）`
+        : `改瞄、按住蓄力、EMP 干擾都有練（跳過：${sk.join('、') || '無'}）`,
   );
   await page.evaluate(() => {
     const g = window.__game;
@@ -43442,13 +43463,13 @@ const STEPS = [
   ['testRangedTut', (c) => testRangedTut(c.browser, c.base)],
   ['testFlairTut', (c) => testFlairTut(c.browser, c.base)],
   // 遠程訓練的三種操作方式各自跑 7 課
-  ...['kb', 'pad', 'touch'].map((d) => [
+  ...['kb', 'pad', 'touch', 'd4'].map((d) => [
     'testRangedTutDev:' + d,
     (c) => testRangedTutDev(c.browser, c.base, d),
     { family: 'testRangedTutDev' },
   ]),
   // 近戰訓練的三種操作方式（鍵盤滑鼠、手把、手機觸控）各自跑 8 課
-  ...['kb', 'pad', 'touch'].map((d) => [
+  ...['kb', 'pad', 'touch', 'd4'].map((d) => [
     'testMeleeTutDev:' + d,
     (c) => testMeleeTutDev(c.browser, c.base, d),
     { family: 'testMeleeTutDev' },

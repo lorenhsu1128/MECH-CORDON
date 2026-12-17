@@ -274,6 +274,7 @@ Object.assign(Game.prototype, {
   tutStep(i) {
     const T = this.tut;
     this.tutDevRelease();
+    if (this.d4Reset) this.d4Reset(); // 暗黑式：上一步的移動與交戰的指令不帶過來
     T.li = i;
     const step = T.L.steps[i];
     if (!step) return this.tutLessonDone();
@@ -598,7 +599,11 @@ Object.assign(Game.prototype, {
       d = this.down;
     const [x, z] = V.wish.lengthSq() > 0.01 ? this.tutAxes(V.wish.clone().normalize()) : [0, 0];
     const on = (k) => !!V[k];
-    if (dev === 'kb') {
+    if (dev === 'd4' && this.topD4Cam()) {
+      this.tutDevD4(V, x, z);
+    } else if (dev === 'kb' || dev === 'd4') {
+      // 暗黑式但不是俯視（遠程課的追尾）：照一般的鍵盤；暗黑式的左鍵與右鍵先放開
+      if (dev === 'd4') for (const k of ['move', 'fire', 'stand']) d[this.keymapD4[k]] = false;
       const K = this.keymap,
         t = 0.38; // 八方向
       d[K.right] = x > t;
@@ -627,6 +632,76 @@ Object.assign(Game.prototype, {
       if (V.qb === 1) this.qbPulse = 2; // 點一下 QB 鍵
     }
   },
+  // 暗黑式（冒煙測試）：方向＝WASD（方向派生）＋按住左鍵、游標放在那個方向的地面上（移動）；
+  // 沒有移動時游標指著假人（鎖定）；武器＝右鍵；QB＝Shift 按一下
+  tutDevD4(V, x, z) {
+    const d = this.down,
+      K = this.keymapD4,
+      p = this.player,
+      e = this.tut && this.tut.dummy,
+      t = 0.38;
+    const on = (k) => !!V[k];
+    d[K.right] = x > t;
+    d[K.left] = x < -t;
+    d[K.down] = z > t;
+    d[K.up] = z < -t;
+    for (const k of ['jump', 'ab']) d[K[k]] = on(k);
+    d[K.kick] = V.kick === 1;
+    d[K.qb] = V.qb === 1;
+    d[K.fire] = on('fireR') || on('fireL');
+    this.padActive = false;
+    this.touchActive = false;
+    // 移動：游標移到移動方向的地面上點一下（走到落點），每 0.2 秒或方向變了再點；
+    // 其他時候游標指著鎖定的目標（沒有時指著假人）——像玩家一樣「點地面走、游標回到敵人身上打」
+    const mv = V.wish.lengthSq() > 0.01;
+    const S = (this._d4dev = this._d4dev || { t: 9, w: new THREE.Vector3() });
+    S.t += 1 / 60;
+    d[K.move] = false;
+    let sp = null;
+    if (mv && p) {
+      const w = V.wish.clone().normalize();
+      const D = this.d4;
+      const going = D && D.cmd && D.cmd.k === 'move';
+      if (!going || S.t > 0.2 || w.dot(S.w) < 0.94) {
+        // 那裡是敵人（按下去會變成交戰）就近一點、再不行轉一點
+        for (const [k, a] of [
+          [6, 0],
+          [4, 0],
+          [3, 0],
+          [4, 0.6],
+          [4, -0.6],
+        ]) {
+          const v = w.clone().applyAxisAngle(THREE.Object3D.DEFAULT_UP, a);
+          const q = this.proj(p.pos.clone().addScaledVector(v, k * DS));
+          if (!this.d4HoverAt(p, q.x, q.y)) {
+            sp = q;
+            break;
+          }
+        }
+        if (sp) {
+          this.mouse.x = sp.x;
+          this.mouse.y = sp.y;
+          d[K.move] = true;
+          this.d4PressEv(sp.x, sp.y);
+          S.t = 0;
+          S.w.copy(w);
+          S.mv = true;
+          return;
+        }
+      }
+    } else if (S.mv) {
+      // 腳本的移動停了：停下（不要走到上一次點的落點）
+      this.d4Q = 0;
+      if (this.d4 && this.d4.cmd && this.d4.cmd.k === 'move') this.d4.cmd = null;
+    }
+    S.mv = mv;
+    const tg = p && p.lock && !p.lock.dead ? p.lock : e && !e.dead ? e : null;
+    if (tg && this.onScreen(tg)) {
+      const q = this.proj(tg.center ? tg.center() : tg.pos);
+      this.mouse.x = q.x;
+      this.mouse.y = q.y;
+    }
+  },
   // 裝置模式的輸入全部放開（換練習、過關、離開）
   tutDevRelease() {
     if (!this.tutAutoDev) return;
@@ -635,6 +710,8 @@ Object.assign(Game.prototype, {
       d[this.keymap[k]] = false;
       d[this.padmap[k]] = false;
     }
+    if (this.keymapD4)
+      for (const k of ['move', 'fire', 'stand', 'qb', 'jump', 'ab', 'kick']) d[this.keymapD4[k]] = false;
     for (const k of ['Touch_attack', 'Touch_jump', 'Touch_qbHold', 'Touch_ab', 'Touch_kick']) d[k] = false;
     d[this.keymap.kick] = false;
     this.padKick = false;
@@ -1312,9 +1389,21 @@ Object.assign(Game.prototype, {
   },
   // ---------- 畫面 ----------
   // 按鍵的標示（依裝置）
+  // 說明用的鍵盤按鍵表（暗黑式另一組；this.keymap 要到下一格才換組）
+  tutKm() {
+    return (this.tutD4() ? this.keymapD4 : this.keymapStd) || this.keymap;
+  },
+  // 暗黑式的鍵鼠（俯視的操作選「暗黑式」；示範中也照它標按鍵）
+  tutD4() {
+    return this.topD4Cam() && !this.padActive && !this.vpadWanted();
+  },
   tutKey(act) {
     const touch = this.vpadWanted(),
       pad = !touch && this.padActive;
+    if (!touch && !pad && this.tutD4()) {
+      const d = this.tutKeyD4(act);
+      if (d) return d;
+    }
     // 方向派生的方向就是按鍵本身的方向（上＝前、下＝後、左右＝側），和目標在哪裡無關
     const dirTxt = { f: '上', s: '左或右', b: '下' };
     if (dirTxt[act])
@@ -1322,7 +1411,7 @@ Object.assign(Game.prototype, {
     if (act === 'move') {
       if (touch) return '<kbd>左下的搖桿</kbd>';
       if (pad) return '<kbd>左搖桿</kbd>';
-      const K = this.keymap;
+      const K = this.tutKm();
       return `<kbd>${['up', 'left', 'down', 'right'].map((k) => escHtml(this.keyLabel(K[k]))).join(' ')}</kbd>`;
     }
     if (touch) {
@@ -1352,8 +1441,20 @@ Object.assign(Game.prototype, {
         jump: 'jump',
         ab: 'ab',
       }[act] || act;
-    const lbl = pad ? this.padLabel(this.padmap[name]) : this.keyLabel(this.keymap[name]);
+    const lbl = pad ? this.padLabel(this.padmap[name]) : this.keyLabel(this.tutKm()[name]);
     return `<kbd>${escHtml(lbl)}</kbd>`;
+  },
+  // 暗黑式的按鍵標示（沒有特別的回傳 ''，照一般的按鍵表）
+  tutKeyD4(act) {
+    const K = this.keymapD4 || {},
+      L = (k) => escHtml(this.keyLabel(K[k]));
+    if (act === 'move') return `<kbd>${L('move')}點地面（按住＝跟著游標）</kbd>`;
+    if (act === 'lock') return `<kbd>游標指著敵人</kbd>／<kbd>${L('lock')}</kbd>`;
+    const hand = { melee: 'fireR', fire: 'fireR', melee2: 'fireL', fire2: 'fireL', shot: 'fireL' }[act];
+    if (hand) return `<kbd>${K[hand] ? L(hand) : L('fire')}</kbd>`;
+    if (act === 'qb') return `<kbd>${L('qb')}</kbd>`;
+    if (act === 'f' || act === 's' || act === 'b') return '';
+    return K[act] ? `<kbd>${L(act)}</kbd>` : '';
   },
   // 世界座標的方向 → 畫面（或機體）的軸 [右, 下]（player.js 的移動換算反過來）
   tutAxes(w) {
@@ -1367,7 +1468,7 @@ Object.assign(Game.prototype, {
   },
   // 鍵盤：方向派生要按的移動鍵（f＝上、b＝下、s＝左或右）
   tutDirKeys(dir) {
-    const K = this.keymap,
+    const K = this.tutKm(),
       L = (k) => this.keyLabel(K[k]);
     return dir === 'f' ? L('up') : dir === 'b' ? L('down') : `${L('left')} 或 ${L('right')}`;
   },
@@ -1379,6 +1480,16 @@ Object.assign(Game.prototype, {
       )
       .replace(/\{w\}/g, escHtml(wName(this.tut.wid || '')))
       .replace(/\{(\w+)\}/g, (m, t) => `<b class="mv">${escHtml((d.combo && tagName(d, t)) || t)}</b>`);
+  },
+  // 暗黑式的說明（每一步一句；step.d4 有寫時用它）
+  tutD4Note(step) {
+    if (step.d4) return '暗黑式：' + step.d4;
+    const K = this.keymapD4 || {},
+      L = (k) => this.keyLabel(K[k]);
+    return (
+      `暗黑式：游標指著假人＝鎖定；${L('fire')}＝武器（近戰距離內是近戰）；${L('move')}點地面移動；` +
+      `${L('up')}${L('left')}${L('down')}${L('right')} 只是方向派生；按住 ${L('qb')}＝移動時連續 QB，原地按一下＝往游標 QB`
+    );
   },
   tutPanelRender(force) {
     const T = this.tut,
@@ -1414,6 +1525,7 @@ Object.assign(Game.prototype, {
     h += `<div class="tpText">${this.tutText(step.text)}</div>`;
     if (step.tip) h += `<div class="tpTip">${escHtml(step.tip)}</div>`;
     if (step.touch && this.vpadWanted()) h += `<div class="tpDev">${escHtml(step.touch)}</div>`;
+    if (this.tutD4()) h += `<div class="tpDev">${escHtml(this.tutD4Note(step))}</div>`;
     if (T.phase === 'demo') h += '<div class="tpDemo">▶ 示範中——看清楚按鍵的順序</div>';
     else if (T.phase === 'ok') h += '<div class="tpOk">✓ 過關</div>';
     else {
