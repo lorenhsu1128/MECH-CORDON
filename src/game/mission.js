@@ -362,6 +362,7 @@ Object.assign(Game.prototype, {
       // 節奏調整室：一般大小、從中間出發（很快就打得到）
       big: !bd0 && !pvp0 && !air0 && !this.paceLab ? 1 : undefined,
       edge: !bd0 && !pvp0 && !air0 && !this.paceLab ? 1 : undefined,
+      ...(this.testWorldOpt || null), // 冒煙測試：指定變體（含交界）、地標（testTopD4Maps）
     });
     this.isClient = false;
     const mp = !!(this.net && this.net.role === 'host');

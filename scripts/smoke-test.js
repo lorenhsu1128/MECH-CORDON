@@ -13,6 +13,7 @@ const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 const { chromium } = require('playwright-core');
+const { runD4Map, d4MapPlan } = require('./d4-path-lib.js');
 
 const ROOT = path.resolve(__dirname, '..');
 // 尺度的倍率（src/core/scale.js 的 MS／WS／DS，三倍高改版都是 3）：舊尺度的數字乘它
@@ -11266,7 +11267,7 @@ async function testTopD4(browser, base) {
     // 7) QB 模式：按住 Shift＋按住左鍵移動 → 連續 QB
     home();
     step(5);
-    pl.en = pl.stats.en || pl.en;
+    pl.en = pl.enMax;
     g.down[K.qb] = true;
     g.down[K.move] = true;
     g.d4PressEv(s.x, s.y);
@@ -11399,6 +11400,381 @@ async function testTopD4(browser, base) {
     g.clearMission();
     g.state = 'title';
   });
+  await ctx.close();
+}
+async function testTopD4Path(browser, base) {
+  console.log(
+    '俯視的暗黑式：尋路（繞牆、U 形死路、跳過矮牆、爬上貨櫃、被圍住、接縫、高甲板走坡道、甲板底下、階梯、從高台下來、窄縫、踩平雜物、效能）',
+  );
+  const { ctx, page } = await newPage(browser, 'topd4path');
+  await seededRandom(page);
+  await page.goto(base + '?test');
+  await waitVisible(page, 'title');
+  await freezeLoop(page);
+  const r = await page.evaluate((SC) => {
+    const g = window.__game;
+    window.__reseed(4272);
+    g.ctrl.topCtl = 'd4';
+    g.save.level = 1;
+    g.startMission();
+    g.state = 'play';
+    g.waves = [];
+    g.wavePend = null;
+    g.padActive = g.touchActive = false;
+    const pl = g.player;
+    pl.hp = pl.maxHp = 1e7;
+    const w = g.world;
+    const out = {};
+    // 實際的地圖：效能（第一次＝要算格子、第二次＝格子已經算好）
+    {
+      const nav = g.d4NavOf(pl);
+      const T = [];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const goal = new THREE.Vector3(
+          pl.pos.x + Math.cos(a) * 35 * SC,
+          pl.pos.y,
+          pl.pos.z + Math.sin(a) * 35 * SC,
+        );
+        goal.y = w.groundAt(goal.x, goal.z, pl.pos.y + 6);
+        const t0 = performance.now();
+        const a1 = nav.plan(pl.pos, goal, {});
+        const t1 = performance.now();
+        nav.plan(pl.pos, goal, {});
+        const t2 = performance.now();
+        T.push([+(t1 - t0).toFixed(1), +(t2 - t1).toFixed(1), a1 ? a1.pts.length : -1, a1 && a1.ok]);
+      }
+      out.perf = T;
+      out.cold = Math.max(...T.map((t) => t[0]));
+      out.warm = Math.max(...T.map((t) => t[1]));
+      out.okN = T.filter((t) => t[3]).length;
+    }
+    // 之後在清空的平地上測
+    const y0 = w.terrainHeight(0, 0);
+    const home = (sy = y0) => {
+      pl.pos.set(0, sy, 0);
+      pl.vel.set(0, 0, 0);
+      pl.yaw = pl.aimYaw = 0;
+      pl.en = pl.enMax;
+      g.d4Reset();
+    };
+    for (const e of g.enemies) {
+      e.pos.set(200 * SC, -50, 200 * SC);
+      e.updateAI = () => {};
+    }
+    g.devClear();
+    const clear = () => {
+      w.obstacles.length = 0;
+      w._og = null;
+      w.ramps = [];
+    };
+    // 甲板（從底下過得去）、坡道（side＝高的那一頭的反方向；高度是離 y0 的倍數）
+    const deck = (x, z, bw, bd, top, th = 1) => {
+      const o = {
+        kind: 'box',
+        deck: true,
+        x: x * SC,
+        z: z * SC,
+        w: bw * SC,
+        d: bd * SC,
+        y: y0 + (top - th) * SC,
+        top: y0 + top * SC,
+      };
+      w.obstacles.push(o);
+      return o;
+    };
+    const ramp = (x, z, bw, bd, side, h0, h1, len, lift = false) =>
+      w.ramps.push({
+        x: x * SC,
+        z: z * SC,
+        w: bw * SC,
+        d: bd * SC,
+        side,
+        y0: y0 + h0 * SC,
+        y1: y0 + h1 * SC,
+        len: len * SC,
+        lift,
+      });
+    const box = (x, z, bw, bd, h) => {
+      const o = { kind: 'box', x: x * SC, z: z * SC, w: bw * SC, d: bd * SC, y: y0, top: y0 + h * SC };
+      w.obstacles.push(o);
+      return o;
+    };
+    const step = (n = 1) => {
+      for (let i = 0; i < n; i++) {
+        g.keymapSync();
+        g.updatePlayer(1 / 60);
+        g.updateCamera(1 / 60);
+        g.camera.updateMatrixWorld(true);
+      }
+    };
+    g.mouse.x = innerWidth * 0.5;
+    g.mouse.y = innerHeight * 0.02;
+    // 走到 pt：回傳到達的距離、用了路線沒有、跳了沒有、有沒有穿進牆裡
+    const go = (pt, frames, walls = [], sy) => {
+      home(sy);
+      step(2);
+      g.d4.cmd = { k: 'move', pt: pt.clone(), held: false };
+      let used = false,
+        jumped = false,
+        inside = false,
+        i = 0;
+      for (; i < frames && g.d4.cmd; i++) {
+        step(1);
+        if (g.d4.path) used = true;
+        if (g.d4Act && g.d4Act.jump === 2) jumped = true;
+        for (const o of walls)
+          if (
+            Math.abs(pl.pos.x - o.x) < o.w / 2 &&
+            Math.abs(pl.pos.z - o.z) < o.d / 2 &&
+            pl.pos.y < o.top - 1
+          )
+            inside = true;
+      }
+      const t = i;
+      step(60); // 落地
+      i = t;
+      return {
+        d: +(Math.hypot(pl.pos.x - pt.x, pl.pos.z - pt.z) / SC).toFixed(1),
+        dy: +((pl.pos.y - pt.y) / SC).toFixed(1),
+        done: !g.d4.cmd,
+        used,
+        jumped,
+        inside,
+        t: +(i / 60).toFixed(1),
+      };
+    };
+    const P = (x, z, h) =>
+      new THREE.Vector3(x * SC, h === undefined ? w.groundAt(x * SC, z * SC, y0) : y0 + h * SC, z * SC);
+    // A) 擋在中間的高牆：繞過去
+    clear();
+    let W = [box(0, -12, 40, 2, 40)];
+    out.wall = go(P(0, -24), 900, W);
+    // B) U 形的死路（開口朝南）、目標在北邊：先往回走出 U 再繞
+    clear();
+    W = [box(0, -10, 32, 2, 40), box(-15, -1, 2, 20, 40), box(15, -1, 2, 20, 40)];
+    out.u = go(P(0, -25), 1500, W);
+    // C) 很長的矮牆（繞不過去）：跳過去
+    clear();
+    W = [box(0, -12, 260, 3, 4)];
+    out.jump = go(P(0, -26), 1200, W);
+    // D) 點貨櫃的頂面：爬上去站著
+    clear();
+    W = [box(0, -14, 10, 10, 5)];
+    out.climb = go(P(0, -14, 5), 1200);
+    // E) 目標被高牆圍住：走到最接近的地方就停（不來回晃）
+    clear();
+    W = [box(0, -14, 16, 2, 40), box(0, -28, 16, 2, 40), box(-7, -21, 2, 14, 40), box(7, -21, 2, 14, 40)];
+    out.enclosed = go(P(0, -21), 900, W);
+    // F) 相接的地圖：接縫另一邊的那一份牆也擋得住（座標一律用 World.dx 算）
+    clear();
+    if (w.torus) {
+      const S = w.size;
+      box(-S / 2 / SC, 0, 2, 30, 40); // 牆在 x＝−S/2（另一份）
+      const nav = g.d4NavOf(pl);
+      const a = new THREE.Vector3(S / 2 - 15 * SC, y0, 0),
+        b = new THREE.Vector3(S / 2 + 15 * SC, y0, 0);
+      a.y = w.groundAt(a.x, a.z, y0 + 50);
+      b.y = w.groundAt(b.x, b.z, y0 + 50);
+      const res = nav.plan(a, b, {});
+      let len = 0,
+        px = a.x,
+        pz = a.z;
+      for (const q of (res && res.pts) || []) {
+        len += Math.hypot(w.dx(q.x, px), w.dx(q.z, pz));
+        px = q.x;
+        pz = q.z;
+      }
+      out.seam = { ok: !!(res && res.ok), len: +(len / SC).toFixed(1) };
+    } else out.seam = { ok: true, len: 99 };
+    // G) 空曠的地方不用路線（直線過得去）
+    clear();
+    out.open = go(P(10, -18), 600);
+    // H) 很高的甲板（72 m：跳不上去、也超過飛行高度上限）：走到坡道的低處、沿坡道上去
+    clear();
+    deck(40, -30, 24, 24, 24);
+    ramp(-2, -30, 60, 8, [-1, 0], 0, 24, 60);
+    out.ramp = go(P(40, -30, 24), 2400);
+    // I) 高牆中間的缺口上方蓋著甲板：從甲板底下穿過去（不跳到甲板上）
+    clear();
+    W = [box(-58, -12, 144, 2, 25), box(78, -12, 104, 2, 25)];
+    deck(20, -12, 30, 30, 8);
+    out.under = go(P(0, -26), 1800, W);
+    // J) 階梯（30／60／90 m）：一階一階跳上去（直接跳不到 90 m）
+    clear();
+    box(0, -14, 12, 12, 10);
+    box(12, -14, 12, 12, 20);
+    box(24, -14, 12, 12, 30);
+    out.stairs = go(P(24, -14, 30), 2400);
+    // K) 從高台（30 m）上下來
+    clear();
+    box(0, 0, 30, 30, 10);
+    out.down = go(P(0, -40), 1200, [], y0 + 10 * SC);
+    // L) 窄縫：機體過得去的（15 m）走進去；過不去的（4.5 m）停在外面
+    const pen = (gw) => {
+      const a = 8 - gw / 2;
+      return [
+        box(-(8 + gw / 2) / 2, -14, a, 2, 40),
+        box((8 + gw / 2) / 2, -14, a, 2, 40),
+        box(0, -28, 16, 2, 40),
+        box(-7, -21, 2, 14, 40),
+        box(7, -21, 2, 14, 40),
+      ];
+    };
+    clear();
+    W = pen(5);
+    out.gap = go(P(0, -21), 1500, W);
+    clear();
+    W = pen(1.5);
+    out.slit = go(P(0, -21), 1200, W);
+    // M) 一整排踩得平的雜物（高 4 m）：直接踩過去；地圖物件的破壞關掉時（踩不平）跳過去
+    {
+      clear();
+      for (let x = -130; x <= 130; x += 2) {
+        const o = box(x, -12, 2, 2, 4 / SC);
+        o.prop = {
+          kind: 'crate',
+          dead: false,
+          shape: { x0: o.x - SC, x1: o.x + SC, y0: y0, y1: y0 + 4, z0: o.z - SC, z1: o.z + SC },
+        };
+      }
+      const a = new THREE.Vector3(0, y0, 0),
+        b = P(0, -24);
+      const plan = () => {
+        const nav = g.d4NavOf(pl);
+        const q = nav.plan(a, b, { maxExp: 200000, budgetMs: 200 });
+        return {
+          ok: !!(q && q.ok),
+          cr: !!(q && q.pts.some((t) => t.cr)),
+          j: !!(q && q.pts.some((t) => t.j)),
+          n: q ? q.pts.length : -1,
+        };
+      };
+      const d0 = g.ctrl.destruct;
+      g.ctrl.destruct = 'easy';
+      out.crush = plan();
+      g.ctrl.destruct = 'off';
+      out.noCrush = plan();
+      g.ctrl.destruct = d0;
+    }
+    g.clearMission();
+    g.state = 'title';
+    return out;
+  }, SC);
+  console.log('  ', JSON.stringify(r));
+  check(
+    r.okN >= 4 && r.warm < 12 && r.cold < 80,
+    `實際地圖的尋路：${r.okN}/6 條到得了、第一次最多 ${r.cold} ms、之後 ${r.warm} ms`,
+  );
+  check(
+    r.wall.done && r.wall.d < 3 && r.wall.used && !r.wall.inside,
+    `高牆擋在中間：繞過去（${r.wall.t} 秒、差 ${r.wall.d}）`,
+  );
+  check(
+    r.u.done && r.u.d < 3 && r.u.used && !r.u.inside,
+    `U 形的死路：走出來再繞（${r.u.t} 秒、差 ${r.u.d}）`,
+  );
+  check(
+    r.jump.done && r.jump.d < 3 && r.jump.jumped,
+    `繞不過去的矮牆：跳過去（${r.jump.t} 秒、差 ${r.jump.d}）`,
+  );
+  check(
+    r.climb.done && r.climb.d < 3 && Math.abs(r.climb.dy) < 1,
+    `點貨櫃的頂面：爬上去（高度差 ${r.climb.dy}）`,
+  );
+  check(
+    r.enclosed.done && r.enclosed.d < 12 && !r.enclosed.inside,
+    `目標被圍住：走到最接近的地方停下（差 ${r.enclosed.d}、${r.enclosed.t} 秒）`,
+  );
+  check(r.seam.ok && r.seam.len > 34, `相接地圖的接縫：另一份的牆也繞過去（${r.seam.len}）`);
+  check(r.open.done && r.open.d < 3 && !r.open.used, '空曠的地方直線走（不用路線）');
+  check(
+    r.ramp.done && r.ramp.d < 3 && Math.abs(r.ramp.dy) < 1.5 && r.ramp.used,
+    `跳不上去的高甲板：沿坡道上去（${r.ramp.t} 秒、差 ${r.ramp.d}、高度差 ${r.ramp.dy}）`,
+  );
+  check(
+    r.under.done && r.under.d < 3 && Math.abs(r.under.dy) < 1.5 && !r.under.inside,
+    `缺口上方的甲板：從底下穿過去（${r.under.t} 秒、高度差 ${r.under.dy}）`,
+  );
+  check(
+    r.stairs.done && r.stairs.d < 3 && Math.abs(r.stairs.dy) < 1.5 && r.stairs.jumped,
+    `階梯：一階一階跳上 90 m（${r.stairs.t} 秒、高度差 ${r.stairs.dy}）`,
+  );
+  check(
+    r.down.done && r.down.d < 3 && Math.abs(r.down.dy) < 1.5,
+    `從高台下來（${r.down.t} 秒、高度差 ${r.down.dy}）`,
+  );
+  check(r.gap.done && r.gap.d < 3 && !r.gap.inside, `過得去的窄縫：走進去（${r.gap.t} 秒、差 ${r.gap.d}）`);
+  check(
+    r.slit.done && r.slit.d > 4 && r.slit.d < 14 && !r.slit.inside,
+    `過不去的窄縫：停在外面（差 ${r.slit.d}、${r.slit.t} 秒）`,
+  );
+  check(
+    r.crush.ok && !r.crush.j && r.crush.n <= 2 && r.noCrush.ok && r.noCrush.j,
+    `一整排踩得平的雜物：直接踩過去；不能破壞時跳過去（${JSON.stringify([r.crush, r.noCrush])}）`,
+  );
+  await ctx.close();
+}
+// 實際的地圖：每個主題的每個變體（含交界）與每個地標（scripts/d4-path-lib.js）：直線走不過去的地面落點＋高處的頂面
+// （貨櫃、平台、甲板、建築），照尋路走過去；走到或「真的到不了而停在最接近的地方」才算過
+const D4_THEMES = [
+  'industrial',
+  'grid',
+  'desert',
+  'snow',
+  'wasteland',
+  'dunes',
+  'flooded',
+  'dam',
+  'spaceport',
+  'grid086',
+  'xylem',
+  'orbit',
+  'institute',
+  'volcano',
+  'ark',
+];
+async function testTopD4Maps(browser, base, theme) {
+  console.log(`俯視的暗黑式：實際地圖的尋路（${theme}：全部變體與地標）`);
+  const { ctx, page } = await newPage(browser, 'topd4maps-' + theme);
+  await seededRandom(page);
+  await page.goto(base + '?test&tile=32');
+  await waitVisible(page, 'title');
+  await freezeLoop(page);
+  const plan = await d4MapPlan(page, [theme]);
+  let n = 0,
+    ok = 0,
+    legit = 0,
+    lava = 0;
+  const bad = [];
+  for (const [i, m] of plan.entries()) {
+    await page.evaluate((s) => window.__reseed(s), 5200 + i);
+    const r = await runD4Map(page, { ...m, ground: 3, high: 2, secs: 14, seed: 300 + i, trace: -1 });
+    const tag = `${m.theme}／${r.variant || 'base'}${r.landmark ? '＋' + r.landmark : ''}`;
+    if (r.err) {
+      bad.push(`${tag}：${r.err}`);
+      continue;
+    }
+    for (const x of r.res) {
+      n++;
+      lava += x.lava || 0;
+      if (x.ok) ok++;
+      else if (x.legit) legit++;
+      else
+        bad.push(
+          `${tag}：${x.k} ${JSON.stringify({ g: x.g, s: x.s, d: x.d, dy: x.dy, t: x.t, path: x.path, end: x.endAt, gp: x.gp, tr: (x.tr || []).slice(-5) })}`,
+        );
+    }
+  }
+  console.log(
+    `   ${plan.length} 張圖、${n} 個落點：走到 ${ok}、到不了 ${legit}、失敗 ${bad.length}、踩熔岩 ${lava} 格`,
+  );
+  for (const b of bad) console.log('   ', b);
+  check(
+    n >= plan.length * 3 && bad.length === 0,
+    `${theme} 的尋路：${plan.length} 張圖、${n} 個落點都走到或停在最接近的地方（失敗 ${bad.length}）`,
+  );
+  if (theme === 'volcano') check(lava < 60 * n * 0.5, `火山：繞開熔岩（踩到 ${lava} 格）`);
   await ctx.close();
 }
 async function testTopAim(browser, base) {
@@ -37553,13 +37929,14 @@ async function testMeleeTut(browser, base) {
   check(pick.length === 5, '選課後列出 5 把近戰武器（' + pick.join('、') + '）');
   await freezeLoop(page);
   // 一課 × 一把武器：回傳每一步的耗時（遊戲秒；-1＝時限內沒過）
-  const run = (lid, w) => tutRun(page, lid, w);
+  const run = (lid, w, dev) => tutRun(page, lid, w, dev);
   const W = ['w_blade', 'w_saber', 'w_claw', 'w_pile', 'w_none'];
   const L = ['L1', 'L2', 'L3', 'L4', 'L5', 'L6', 'L7', 'L8'];
   const all = process.env.TUT_ALL === '1';
   // 除錯：TUT_ONLY=L6:w_blade 只跑這一課這把武器，印出事件紀錄
   if (process.env.TUT_ONLY) {
-    const [lid, w] = process.env.TUT_ONLY.split(':');
+    const [lid, w, dev] = process.env.TUT_ONLY.split(':'); // dev＝裝置（kb／pad／touch／d4）
+    if (dev === 'd4') await page.evaluate(() => (window.__game.ctrl.topCtl = 'd4'));
     await page.evaluate(() => {
       const g = window.__game;
       window.__tr = [];
@@ -37589,7 +37966,7 @@ async function testMeleeTut(browser, base) {
         return r;
       };
     });
-    const r = await run(lid, w);
+    const r = await run(lid, w, dev);
     console.log(JSON.stringify(r.out));
     console.log(
       'exam',
@@ -43264,6 +43641,12 @@ const STEPS = [
   ['testHudMode', (c) => testHudMode(c.browser, c.base)],
   ['testTopAim', (c) => testTopAim(c.browser, c.base)],
   ['testTopD4', (c) => testTopD4(c.browser, c.base)],
+  ['testTopD4Path', (c) => testTopD4Path(c.browser, c.base)],
+  ...D4_THEMES.map((k) => [
+    'testTopD4Maps:' + k,
+    (c) => testTopD4Maps(c.browser, c.base, k),
+    { family: 'testTopD4Maps' },
+  ]),
   ['testCamOcclusion', (c) => testCamOcclusion(c.browser, c.base)],
   ['testChase', (c) => testChase(c.browser, c.base)],
   ['testPadUi', (c) => testPadUi(c.browser, c.base)],

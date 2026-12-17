@@ -6,8 +6,11 @@
 //  d4Input 算出移動方向 d4Wish 與動作的覆寫 d4Act（act() 先看它），之後照原本的流程走——多人的客機照原本的輸入送出
 // ============================================================
 import { clamp } from '../core/math.js';
-import { DS } from '../core/scale.js';
+import { DS, MS } from '../core/scale.js';
 import { LUNGE_K } from '../data/melee.js';
+import { jumpSpec } from '../data/parts.js';
+import { propCrushable } from '../data/destruct.js';
+import { D4Nav, NAV_C } from '../world/nav.js';
 import { Game } from './game.js';
 
 const CLICK_T = 0.25, // 左鍵按這麼久以內放開＝點一下（走到落點）；更久＝按住跟著走，放開就停
@@ -24,7 +27,25 @@ const CLICK_T = 0.25, // 左鍵按這麼久以內放開＝點一下（走到落�
   JUMP_T = 0.7, // 卡住時自動跳（按住＝爬升）幾秒
   LOS_DT = 0.3, // 交戰：檢查視線的間隔
   DEV_PX = 48, // 點地圖裝置：畫面上離裝置中心這麼近
-  DEV_TIMEOUT = 10; // 走過去互動最多幾秒
+  DEV_TIMEOUT = 10, // 走過去互動最多幾秒
+  // 尋路（第 3 期，world/nav.js）
+  NAV_DIRECT_DT = 0.25, // 每隔幾秒看一次「直線走得過去」（過得去就不用路線）
+  NAV_CD = 0.15, // 兩次搜尋至少隔幾秒
+  NAV_AGE_MOVE = 0.7, // 目標會動（按住跟著游標、交戰）：路線最多用幾秒就重算
+  NAV_AGE = 4, // 目標不動：路線最多用幾秒就重算（地圖物件被打壞、殘骸）
+  NAV_WP_R = 1.6 * NAV_C, // 到達路點的距離
+  NAV_DEV = 5 * NAV_C, // 離開路線這麼遠（被踢飛、被推）就重算
+  NAV_LOOK_DT = 0.2, // 每隔幾秒看下一個路點是不是已經直線走得到
+  NAV_PEN = 8 * NAV_C, // 卡住的地方：暫時的代價
+  NAV_PEN_T = 5, // 卡住的地方的代價留幾秒
+  NAV_GIVEUP = 3, // 路線上連續卡住幾次（4 秒內）就暫時改回直線＋側移
+  BRAKE_K = 4.5, // 點一下的落點：最後一段的目標速度＝這個 × 剩下的距離（m/s）
+  STOP_V = 4 * MS, // 到了落點：水平速度降到這以下才算停好
+  STOP_MAX = 1.2, // 最多煞車幾秒
+  NAV_NOGAIN = 3, // 到不了的路線重算幾次都沒有更接近目標就停下
+  NAV_SLICE_MS = 3, // 分格搜尋：每格最多幾毫秒
+  NAV_SLICE_EXP = 200000, // 分格搜尋：最多展開幾次（整個視窗約 11 萬個節點）
+  NAV_WARM_MS = 0.6; // 背景先算好附近的格子：每格最多幾毫秒
 
 const _v = new THREE.Vector3(),
   _ray = new THREE.Raycaster(),
@@ -113,10 +134,42 @@ Object.assign(Game.prototype, {
     this.d4Hov = null;
     this.d4Q = 0;
   },
-  // 游標的地面點：先打在機體腳下的平面，再依那裡的地面高度修正幾次
+  // 游標的地面點：沿著游標的射線往下走（每 NAV_C 公尺取樣 groundAt，含貨櫃、平台的頂面），第一個低於地面的點；
+  // 射線打在牆的側面時會穿進去、拿到牆底下的地面（尋路再找旁邊站得住的地方）。射線太平時退回機體腳下的平面
   d4Ground(sx, sy, p, out) {
     _ndc.set((sx / innerWidth) * 2 - 1, -(sy / innerHeight) * 2 + 1);
     _ray.setFromCamera(_ndc, this.camera);
+    const w = this.world,
+      o = _ray.ray.origin,
+      d = _ray.ray.direction;
+    const hl = Math.hypot(d.x, d.z);
+    if (w && d.y < -0.15) {
+      const yT = p.pos.y + 15 * MS,
+        yB = p.pos.y - 15 * MS;
+      const t0 = Math.max(0, (yT - o.y) / d.y),
+        t1 = (yB - o.y) / d.y;
+      const dt = NAV_C / Math.max(0.05, hl);
+      let tp = t0;
+      for (let t = t0; t <= t1 + dt; t += dt) {
+        const y = o.y + d.y * t;
+        const g = w.groundAt(o.x + d.x * t, o.z + d.z * t, y);
+        if (y <= g) {
+          // 二分找交點
+          let a = tp,
+            b = t;
+          for (let i = 0; i < 5; i++) {
+            const m = (a + b) / 2,
+              ym = o.y + d.y * m;
+            if (ym <= w.groundAt(o.x + d.x * m, o.z + d.z * m, ym)) b = m;
+            else a = m;
+          }
+          const x = o.x + d.x * b,
+            z = o.z + d.z * b;
+          return out.set(x, w.groundAt(x, z, o.y + d.y * b), z);
+        }
+        tp = t;
+      }
+    }
     let y = p.pos.y;
     for (let i = 0; i < 3; i++) {
       _pl.constant = -y;
@@ -219,7 +272,17 @@ Object.assign(Game.prototype, {
         los: true,
         mark: null,
         gp: new THREE.Vector3(),
+        path: null, // 尋路的路線（d4Steer）
+        pJump: false, // 路線上的跳躍點：按住跳（爬升）
+        navCD: 0,
+        clrT: 0,
+        lookT: 0,
+        direct: true,
+        stuckN: 0,
+        stuckAt: 0,
+        noNavT: 0,
       });
+    this.d4Time = (this.d4Time || 0) + dt;
     const sx = this.mouse.x,
       sy = this.mouse.y;
     // 瞄準點：機體中段高度的平面（和傳統相同）；地面點：移動的落點
@@ -307,6 +370,7 @@ Object.assign(Game.prototype, {
     const c = D.cmd;
     if (stand) {
       // 站定：不移動（左鍵的開火在上面的 d4Smart）
+      D.path = null;
     } else if (c && c.k === 'move') {
       tgt = c.pt;
       if (c.held) arrive = CUR_DEAD;
@@ -350,23 +414,104 @@ Object.assign(Game.prototype, {
         }
       }
     }
+    D.pJump = false;
     if (tgt) {
-      const dx = tgt.x - p.pos.x,
-        dz = tgt.z - p.pos.z;
-      const d = Math.hypot(dx, dz);
-      if (d > arrive && d > 1e-3) wish.set(dx / d, 0, dz / d);
-      else if (c && c.k === 'move' && !c.held) D.cmd = null;
+      const w = this.world;
+      const d = Math.hypot(w.dx(tgt.x, p.pos.x), w.dx(tgt.z, p.pos.z));
+      // 點了高處（平台、貨櫃的頂面）：水平到了、高度還差很多（在平台底下）也還沒到
+      // 高度以搜尋到的終點為準（點在方塊的範圍裡＝站到頂面上就算到了）
+      const P0 = D.path && D.path.c === c && D.path.ok ? D.path : null;
+      const gy = P0 ? P0.pts[P0.pts.length - 1].y : tgt.y;
+      // 還在空中（跳上去的途中、越過頂面的邊）也還沒到：落地才算——不然在最高點前、或還沒越過頂面的邊就停手，掉回地面
+      const climb = !p.grounded && (gy - p.pos.y > 0.5 * MS || d < arrive * 3);
+      const high = c.k === 'move' && !c.held && D.noNavT <= 0 && (Math.abs(gy - p.pos.y) > 2 * MS || climb);
+      if ((d > arrive && d > 1e-3) || high) {
+        // 尋路：繞過貨櫃與建築、跳上平台（world/nav.js）；直線過得去時直接走
+        const low = c.k === 'move' && c.held,
+          moving = c.k === 'eng' || low;
+        const wp = this.d4Steer(p, D, tgt, c, low, moving, dt) || p.pos; // null＝原地爬升
+        const dx = w.dx(wp.x, p.pos.x),
+          dz = w.dx(wp.z, p.pos.z);
+        const dw = Math.hypot(dx, dz);
+        if (dw > 1e-3) wish.set(dx / dw, 0, dz / dw);
+        else if (d > 1e-3 && !D.pJump) wish.set(w.dx(tgt.x, p.pos.x) / d, 0, w.dx(tgt.z, p.pos.z) / d);
+        // 點一下的落點、最後一段：照煞車距離減速（機甲速度快、有慣性，到了才放開會滑過頭——窄的頂面、坑的邊）。
+        // 目標速度＝BRAKE_K × 剩下的距離（臨界阻尼：BRAKE_K ≈ 地面的加速度 18 的 1/4），所以只有最後十幾公尺才慢下來；
+        // QB、突擊推進中不管（那時不看移動量）
+        if (c.k === 'move' && !c.held && wp === tgt && p.grounded && !(p.qbT > 0) && !(p.abT > 0)) {
+          const hv = Math.hypot(p.vel.x, p.vel.z);
+          if (hv > 1) wish.multiplyScalar(Math.min(1, (BRAKE_K * d) / hv));
+        }
+        D.stopT = 0;
+      } else if (c && c.k === 'move' && !c.held) {
+        // 到了：落地、慢下來才算停好（機甲有慣性，直接放開會滑過頭——窄的頂面、坑的邊）。到落點的距離縮小的同時把移動量往 0 收
+        const hv = Math.hypot(p.vel.x, p.vel.z);
+        if (p.grounded && hv > STOP_V && d > 0.5 && (D.stopT = (D.stopT || 0) + dt) < STOP_MAX)
+          wish
+            .set(w.dx(tgt.x, p.pos.x) / d, 0, w.dx(tgt.z, p.pos.z) / d)
+            .multiplyScalar((0.6 * d) / Math.max(arrive, 1e-3));
+        else {
+          D.cmd = null;
+          D.stopT = 0;
+        }
+      }
+      // 到不了的落點（被圍住）：走到最接近的地方就停；按住跟著游標、交戰、互動照樣等
+      if (D.unreach === c && c.k === 'move' && !c.held) {
+        D.cmd = null;
+        wish.set(0, 0, 0);
+      }
     }
-    // ---- 卡住：輪流往左右偏著走＋自動跳 ----
-    if (wish.lengthSq() > 0 && !p.melee.active && !(p.qbT > 0) && !p.dead) {
-      const v = Math.hypot(p.vel.x, p.vel.z);
+    if (!tgt) {
+      D.path = null;
+      D.navJob = null;
+    }
+    // 背景先算好附近的格子（之後點哪裡都不用邊找邊算）
+    if (!p.dead) {
+      const nav = this.d4NavOf(p);
+      if (nav && !nav.job) nav.warm(p.pos.x, p.pos.z, NAV_WARM_MS);
+    }
+    // ---- 卡住：照著路線時＝那裡暫時加代價、重算路線＋跳；直線時＝輪流往左右偏著走＋自動跳 ----
+    if (D.noNavT > 0) D.noNavT -= dt;
+    if (D.noDirT > 0) D.noDirT -= dt;
+    const lpx = D.lpx,
+      lpz = D.lpz;
+    D.lpx = p.pos.x;
+    D.lpz = p.pos.z;
+    if (wish.lengthSq() > 0 && !p.melee.active && !(p.qbT > 0) && !p.dead && !D.pJump && !(p.vel.y > 1)) {
+      // 跳躍點的爬升中（貼著牆往上）不算卡住
+      // 速度看實際移動了多少（貼著擋住的東西推時速度不是 0、位置卻不動）
+      const mv =
+        lpx === undefined || dt <= 0
+          ? Infinity
+          : Math.hypot(this.world.dx(p.pos.x, lpx), this.world.dx(p.pos.z, lpz)) / dt;
+      const v = Math.min(Math.hypot(p.vel.x, p.vel.z), mv);
       if (v < STUCK_V) D.stuckT += dt;
       else D.stuckT = Math.max(0, D.stuckT - dt * 2);
       if (D.stuckT > STUCK_T) {
         D.stuckT = 0;
-        D.side = -D.side;
-        D.sideT = SIDE_T;
         D.jumpT = JUMP_T;
+        const now = this.d4Time || 0;
+        D.stuckN = now - D.stuckAt < 4 ? D.stuckN + 1 : 1;
+        D.stuckAt = now;
+        const nav = (D.path || D.direct) && this.world._d4nav;
+        if (nav && D.stuckN < NAV_GIVEUP) {
+          const r = p.radius * 0.8 + NAV_C;
+          nav.penalize(p.pos.x + wish.x * r, p.pos.z + wish.z * r, 1.5 * NAV_C, NAV_PEN, NAV_PEN_T);
+          if (D.path) D.path.bad = true;
+          // 直線走卻卡住（格子上看不到的東西擋著：車輛、機體）：一段時間改用路線（繞過加了代價的地方）
+          if (D.direct) {
+            D.direct = false;
+            D.noDirT = NAV_PEN_T;
+          }
+          D.navCD = 0;
+        } else {
+          if (D.path) {
+            D.path = null;
+            D.noNavT = 2; // 尋路也走不出去：暫時照舊的方式
+          }
+          D.side = -D.side;
+          D.sideT = SIDE_T;
+        }
       }
     } else D.stuckT = 0;
     if (D.sideT > 0) {
@@ -379,7 +524,7 @@ Object.assign(Game.prototype, {
     D.qbT -= dt;
     const qbEdge = shift && !D.shiftPrev;
     D.shiftPrev = shift;
-    if (shift && wish.lengthSq() > 0 && D.qbGap <= 0 && !(p.qbT > 0)) {
+    if (shift && wish.lengthSq() > 0 && !(D.stopT > 0) && D.qbGap <= 0 && !(p.qbT > 0)) {
       D.qbT = QB_PULSE;
       D.qbGap = QB_GAP;
       D.qbW = null;
@@ -404,13 +549,212 @@ Object.assign(Game.prototype, {
       fireR: fR,
       fireL: fL,
       qb: D.qbT > 0,
-      jump: this.rawAct('jump') || (D.jumpT > 0 ? 2 : false),
+      jump: this.rawAct('jump') || (D.jumpT > 0 || D.pJump ? 2 : false),
       interact,
     };
     if (D.mark) {
       D.mark.t += dt;
       if (D.mark.t > 0.6) D.mark = null;
     }
+  },
+  // ---------- 尋路（第 3 期） ----------
+  // 這張地圖的尋路（world/nav.js；掛在 World 上，換地圖就換）：機體的碰撞半徑、跳得上去的高度、踩平的設定
+  d4NavOf(p) {
+    const w = this.world;
+    if (!w || !w.obstacles || !w.obsAt) return null;
+    const n = w._d4nav || (w._d4nav = new D4Nav(w));
+    const legs = p.stats && p.stats.parts && p.stats.parts.legs;
+    const J = legs ? jumpSpec(legs) : null;
+    // 跳得上去的高度：會懸浮的腳＝爬升到飛行高度上限（離地 22×dk＝66 m）以內、留一點；EN 剩不到三成或坦克＝跳躍＋空中跳的高度
+    const enLow = p.en < (p.enMax || 1) * 0.3;
+    const jumpMax = !J ? 0 : J.canHover && !enLow ? 20 * MS : J.maxH * (p.dk || DS) * 0.9;
+    const mode = this.destructMode ? this.destructMode() : 'off';
+    if (!this._d4crush || this._d4crushM !== mode) {
+      this._d4crushM = mode;
+      this._d4crush =
+        mode === 'off' || this.range || this.cine ? null : (pr) => propCrushable(pr, mode === 'easy');
+    }
+    n.setAgent(p.radius * 0.8, jumpMax, this._d4crush, mode);
+    return n;
+  },
+  // 往目標 goal 走的下一個點：直線走得過去＝goal 本身；否則照 A* 的路線（拉直過），到了路點換下一個，
+  // 跳躍點前按住跳（D.pJump）。目標會動（moving）時路線定期重算；離開路線、掉下平台、卡住也重算
+  d4Steer(p, D, goal, c, low, moving, dt) {
+    const w = this.world;
+    const nav = D.noNavT > 0 ? null : this.d4NavOf(p);
+    if (!nav) {
+      D.path = null;
+      return goal;
+    }
+    nav.tick(dt);
+    D.navCD -= dt;
+    D.clrT -= dt;
+    D.lookT -= dt;
+    const pos = p.pos;
+    if (D.navC !== c) {
+      // 新的指令：馬上看一次直線過不過得去
+      D.navC = c;
+      D.path = null;
+      D.clrT = 0;
+    }
+    let P = D.path;
+    // 直線過得去：不用路線（按住跟著游標走、空曠的地方大多是這樣）
+    if (D.clrT <= 0 || (!P && !D.direct)) {
+      D.clrT = NAV_DIRECT_DT;
+      nav.sync(pos.x, pos.z);
+      const ay = nav.layerY(pos.x, pos.y, pos.z);
+      const e = nav.walkClear(pos.x, ay, pos.z, goal.x, goal.z, { drop: true, crush: true });
+      D.direct = !(D.noDirT > 0) && e !== null && (low || moving || Math.abs(e - goal.y) <= 1.2 * MS);
+      if (D.direct) P = D.path = null;
+    }
+    if (D.direct) return goal;
+    // 搜尋：第一次、目標動了、路線太舊、走偏了
+    const dist = Math.hypot(w.dx(goal.x, pos.x), w.dx(goal.z, pos.z));
+    const need =
+      !P ||
+      (D.navCD <= 0 &&
+        (P.bad ||
+          Math.hypot(w.dx(goal.x, P.gx), w.dx(goal.z, P.gz)) > Math.max(2 * NAV_C, dist * 0.1) ||
+          P.age > (moving ? NAV_AGE_MOVE : NAV_AGE)));
+    const near0 = (q) =>
+      q &&
+      q.pts.length &&
+      Math.hypot(w.dx(q.pts[q.pts.length - 1].x, pos.x), w.dx(q.pts[q.pts.length - 1].z, pos.z)) <
+        2.5 * NAV_C;
+    let r; // undefined＝這一格沒有新的結果
+    if (D.navJob === c && nav.job) {
+      // 分格搜尋中（同一個指令）：接著算；還沒算完就照舊的路線走，沒有路線就先站著
+      r = nav.planMore(NAV_SLICE_MS);
+      if (r && r.pending) {
+        if (!P) return null;
+        r = undefined;
+      } else D.navJob = null;
+    } else if (need && D.navCD <= 0) {
+      D.navCD = NAV_CD;
+      D.navJob = null;
+      r = nav.plan(pos, goal, { low });
+      // 一格算不完（多層的平台：坡道在很遠的地方；第一次走進這片區域）：分好幾格算完再走——照半途的路線走的話，
+      // 常常走到平台的正下方（離目標的水平距離最近）又得走回去。目標在視窗外（clamped）的照半途的路線先走
+      if (r && r.cut && !r.ok && !(r.clamped && r.pts.length && !near0(r))) {
+        r = nav.plan(pos, goal, { low, maxExp: NAV_SLICE_EXP, budgetMs: NAV_SLICE_MS, slice: true });
+        if (r && r.pending) {
+          D.navJob = c;
+          if (!P) return null;
+          r = undefined;
+        }
+      }
+    }
+    if (r !== undefined) {
+      if (!r || !r.pts.length) {
+        D.path = null;
+        if (r && r.partial && !r.clamped && !r.cut) D.unreach = c; // 已經在最接近的地方
+        return goal;
+      }
+      // 到不了、而且路線的終點就在腳下（已經是最接近的地方）：停下
+      if (r.partial && !r.clamped && !r.cut && near0(r)) D.unreach = c;
+      // 到不了、重算了幾次終點都沒有更接近目標（例如點在跳不上去的高處、搜尋走到視窗的邊）：停下，不在幾個點之間來回
+      if (r.partial && !r.clamped && !r.cut) {
+        const e = r.pts[r.pts.length - 1];
+        const gd = Math.hypot(w.dx(e.x, goal.x), w.dx(e.z, goal.z), e.y - goal.y);
+        if (D.partC !== c || gd < D.partD - 2 * NAV_C) {
+          D.partC = c;
+          D.partD = gd;
+          D.partN = 0;
+        } else if (++D.partN >= NAV_NOGAIN) D.unreach = c;
+      }
+      // 真的到不了（被圍住）：走到最接近的地方就停（cut／clamped／edge＝搜尋的上限、視窗外：走近了再算）
+      P = D.path = {
+        c,
+        pts: r.pts,
+        k: 0,
+        gx: goal.x,
+        gz: goal.z,
+        age: 0,
+        ok: r.ok,
+        sub: !!r.sub,
+        dead: r.partial && !r.cut && !r.clamped && !r.edge,
+      };
+    }
+    if (!P) return goal;
+    P.age += dt;
+    const pts = P.pts,
+      last = pts.length - 1;
+    // 到了路點（跳躍點要高度也到了）、或已經走過頭（往下一個路點的方向投影是正的）就換下一個
+    while (P.k < last) {
+      const a = pts[P.k],
+        b = pts[P.k + 1];
+      const ax = w.dx(pos.x, a.x),
+        az = w.dx(pos.z, a.z);
+      const d = Math.hypot(ax, az);
+      const up = !a.j || pos.y >= a.y - 0.6 * MS;
+      const past = !a.j && d < 4 * NAV_C && ax * w.dx(b.x, a.x) + az * w.dx(b.z, a.z) > 0;
+      let adv = (d < NAV_WP_R && up) || past;
+      // 下一段要爬升（坡道）：從現在的位置直線走得上去才算到了（不然沿著坡道的側面在地上走），否則再靠近一點
+      // 還沒到這個路點的高度（在坡道的半途就「越過」了）也一樣：直線走過去會從坡道的側面掉下去
+      if (adv && !b.j && d > 0.5 && (b.y - pos.y > 1.2 * MS || Math.abs(pos.y - a.y) > 0.3 * MS)) {
+        const e = nav.walkClear(pos.x, nav.layerY(pos.x, pos.y, pos.z), pos.z, b.x, b.z, { crush: !!b.cr });
+        if (e === null || Math.abs(e - b.y) > 1.2 * MS) adv = false;
+      }
+      if (adv) P.k++;
+      else break;
+    }
+    // 往前看：下一個路點已經直線走得到（而且不是跳躍點）就直接往那裡
+    if (D.lookT <= 0 && P.k < last) {
+      D.lookT = NAV_LOOK_DT;
+      const a = pts[P.k],
+        b = pts[P.k + 1];
+      if (!a.j && !b.j && p.grounded) {
+        const ay = nav.layerY(pos.x, pos.y, pos.z);
+        const e = nav.walkClear(pos.x, ay, pos.z, b.x, b.z, { crush: !!b.cr });
+        if (e !== null && Math.abs(e - b.y) <= 1.2 * MS) P.k++;
+      }
+    }
+    const wp = pts[P.k];
+    // 跳躍點：靠近了就按住跳（爬升到頂面的高度）
+    if (wp.j && pos.y < wp.y + 0.3 * MS) {
+      const d = Math.hypot(w.dx(wp.x, pos.x), w.dx(wp.z, pos.z));
+      if (d < p.radius * 0.8 + 3 * NAV_C || !p.grounded) D.pJump = true;
+    }
+    // 爬升卻沒有變高（頭上有東西、EN 用完）：當成卡住，那裡加代價重算
+    if (D.pJump) {
+      if (pos.y > (D.pjY || -1e9) + 0.3) {
+        D.pjY = pos.y;
+        D.pjT = 0;
+      } else if ((D.pjT = (D.pjT || 0) + dt) > 0.6) {
+        D.pjT = 0;
+        D.pjY = -1e9;
+        nav.penalize(wp.x, wp.z, 2 * NAV_C, NAV_PEN * 4, NAV_PEN_T * 2);
+        P.bad = true;
+        D.navCD = 0;
+      }
+    } else D.pjY = -1e9;
+    // 走偏了（被踢飛、被推）、從平台上掉下來：重算
+    if (P.k > 0) {
+      const a = pts[P.k - 1];
+      const vx = w.dx(wp.x, a.x),
+        vz = w.dx(wp.z, a.z),
+        px = w.dx(pos.x, a.x),
+        pz = w.dx(pos.z, a.z);
+      const l2 = vx * vx + vz * vz;
+      const t = l2 > 1e-6 ? clamp((px * vx + pz * vz) / l2, 0, 1) : 0;
+      if (Math.hypot(px - vx * t, pz - vz * t) > NAV_DEV) P.bad = true;
+    }
+    if (p.grounded && !wp.j && wp.y - pos.y > 2 * MS && !(P.k > 0 && pts[P.k - 1].j)) P.bad = true;
+    // 爬升中、還沒高過頂面：停在起跳點往上爬（往前走的話會鑽到平台底下、撞到底面）
+    if (D.pJump && pos.y < wp.y - 0.3 * MS) {
+      const tk = P.k > 0 ? pts[P.k - 1] : null;
+      return tk && Math.hypot(w.dx(tk.x, pos.x), w.dx(tk.z, pos.z)) > NAV_C ? tk : null;
+    }
+    // 最後一個路點：完整的路線直接往目標本身；到不了的（被圍住、目標在視窗外）走到了就再算一次
+    if (P.k === last) {
+      if (P.ok && !P.sub) return goal;
+      if (Math.hypot(w.dx(wp.x, pos.x), w.dx(wp.z, pos.z)) < NAV_WP_R) {
+        if (P.dead || P.sub)
+          D.unreach = c; // 被圍住、目標那一格站不住：這裡就是最接近的地方
+        else if (P.age > 0.5) P.bad = true;
+      }
+    }
+    return wp;
   },
   // 右鍵（雙手武器）：鎖定的目標在近戰距離內（含失衡時的突進距離）、盾擊、近戰中＝那隻近戰的手；
   // 否則遠程的手（沒有遠程武器時近戰的手）。同一次按住期間近戰的手一直按著（長按＝處決）
@@ -487,6 +831,34 @@ Object.assign(Game.prototype, {
       }
       c.stroke();
       c.restore();
+      // 路線的預覽：點下去的那一下，沿著路線的小點跟著落點標記一起淡出
+      const P = D.path;
+      if (P && P.pts.length > 1 && this.world) {
+        const w = this.world;
+        c.save();
+        c.fillStyle = `rgba(120,220,255,${(1 - k) * 0.7})`;
+        let ax = p.pos.x,
+          ay = p.pos.y,
+          az = p.pos.z;
+        for (let i = P.k; i < P.pts.length; i++) {
+          const b = P.pts[i];
+          const bx = p.pos.x + w.dx(b.x, p.pos.x),
+            bz = p.pos.z + w.dx(b.z, p.pos.z);
+          const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / (3 * NAV_C)));
+          for (let s = 1; s <= n; s++) {
+            const t = s / n;
+            const q = this.proj(_v.set(ax + (bx - ax) * t, ay + (b.y - ay) * t + 0.3, az + (bz - az) * t));
+            if (!q.in) continue;
+            c.beginPath();
+            c.arc(q.x, q.y, 2.2, 0, Math.PI * 2);
+            c.fill();
+          }
+          ax = bx;
+          ay = b.y;
+          az = bz;
+        }
+        c.restore();
+      }
     }
     // 游標
     c.save();

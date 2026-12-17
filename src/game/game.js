@@ -16,6 +16,9 @@ import { Effects } from '../fx/effects.js';
 import { clearFxLights } from '../render/style/shader.js';
 import { setPieceCache } from '../render/mech-model.js';
 import { targetDist } from '../world/prop-hit.js';
+import { THEMES } from '../world/world.js';
+import { VARIANTS } from '../world/variants.js';
+import { LANDMARKS } from '../world/landmarks.js';
 import { loadLevel } from '../level/known.js';
 
 // 距離分級（lodTick）與 AI 分批（aiStep）的門檻
@@ -156,6 +159,7 @@ export class Game {
       window.__MELEE = { FIST_DEF, MELEE_HR, REACT_T, meleeAll, meleeReactOf }; // 近戰每一招的受擊變化
       window.__FOES = { FOES, FOE_HR }; // 專屬敵人的受擊（第 4 期）
       window.__loadLevel = loadLevel; // 自訂關卡的讀檔驗證（小人單位）
+      window.__WORLD_DATA = { THEMES, VARIANTS, LANDMARKS }; // 主題、變體、地標的清單（暗黑式尋路的地形測試）
     }
     const sp = new URLSearchParams(location.search).get('spectate');
     if (sp && window.MECH_CORDON_SERVER) {
