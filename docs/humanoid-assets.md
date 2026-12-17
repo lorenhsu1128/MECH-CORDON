@@ -66,7 +66,7 @@
 
 ### 不建議
 
-- **Mixamo（Adobe）**：可以用在遊戲裡，但禁止散布原始檔與再授權（[Adobe 社群的整理](https://community.adobe.com/questions-696/mixamo-faq-licensing-royalties-ownership-eula-and-tos-589400)）。本專案把素材原樣放在 git 和 `dist/lib/`，等於散布，所以**不要用 Mixamo 的人物與動畫**。
+- **Mixamo（Adobe）**：可以用在遊戲裡，但禁止散布原始檔與再授權（[Adobe 社群的整理](https://community.adobe.com/questions-696/mixamo-faq-licensing-royalties-ownership-eula-and-tos-589400)）。本專案把素材原樣放在 git 和 `dist/lib/`，等於散布，所以**不要用 Mixamo 的人物與動畫**（內嵌的素材）。例外：動作工坊（2026-12-17 使用者定案）可以匯入 Mixamo 的動畫當作關鍵姿勢的來源、輸出的片段可以進遊戲（只放工坊產生的關鍵影格與片段，原始的 FBX 不進 git），見 docs/motion-workshop-design.md 第 11 節。
 - Sketchfab、CGTrader 上的「免費」人物大多是 CC-BY 或各自的授權（不是 CC0），要一隻一隻確認；付費包（例如 Dystopia Soldiers Pack）不考慮。
 
 ## 三、建議的用法

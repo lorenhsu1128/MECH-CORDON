@@ -549,6 +549,40 @@ async function writeMotionRig() {
   });
   fs.mkdirSync(LIB, { recursive: true });
   fs.writeFileSync(path.join(LIB, 'motion-rig.js'), r.outputFiles[0].text);
+  // 匯入動畫檔（第 11b 期）：three.js 的 FBXLoader、BVHLoader（window.MotionAnimLib）。'three' 指到頁面上已經載入的
+  // lib/three/three.js（window.THREE），不再打包一份；遊戲不載入這個檔
+  const an = await esbuild.build({
+    stdin: {
+      contents:
+        "import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';\n" +
+        "import { BVHLoader } from 'three/examples/jsm/loaders/BVHLoader.js';\n" +
+        'window.MotionAnimLib = { FBXLoader, BVHLoader };\n',
+      resolveDir: ROOT,
+    },
+    bundle: true,
+    format: 'iife',
+    target: 'es2020',
+    minify: true,
+    write: false,
+    logLevel: 'warning',
+    plugins: [
+      {
+        name: 'global-three',
+        setup(b) {
+          b.onResolve({ filter: /^three$/ }, () => ({ path: 'three', namespace: 'gthree' }));
+          b.onLoad({ filter: /.*/, namespace: 'gthree' }, () => ({
+            contents: 'module.exports = window.THREE;',
+            loader: 'js',
+          }));
+        },
+      },
+    ],
+  });
+  fs.writeFileSync(
+    path.join(LIB, 'motion-anim.js'),
+    '// 動作工坊：three.js（MIT）的 FBXLoader、BVHLoader，由 scripts/build.js 產生\n' +
+      an.outputFiles[0].text,
+  );
   // 從照片／影片取姿勢（第 5 期）：MediaPipe 的 PoseLandmarker（window.MotionPoseLib）；
   // wasm 沿用 lib/gaze-assets.js 的，模型由伺服器提供（tools/motion/models/）
   if (fs.existsSync(path.join(NODE_MODULES, '@mediapipe/tasks-vision'))) {

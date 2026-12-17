@@ -131,3 +131,40 @@ export function qualityHtml(q) {
       .join('<br>')
   );
 }
+// 白話的建議（第 11 節的 11a：「檢查」面板）：q＝quality() 的結果、g＝動作的設定 → [{ lv 0 好／1 注意／2 嚴重, t 文字 }]
+export function qualityAdvice(q, g = {}) {
+  if (!q) return [];
+  const S = q.sum,
+    out = [];
+  const n = (k) => S[k].bad;
+  if (n('pen'))
+    out.push({
+      lv: S.pen.max >= Q_TH.pen[1] ? 2 : 1,
+      t: `腳穿進地面（${n('pen')} 格）→ ${g.footLock ? '把那附近的關鍵影格蹲低（drop）調小一點' : '勾下面的「腳底」鎖住，或把那附近的關鍵影格蹲低一點'}。`,
+    });
+  if (n('slide'))
+    out.push({
+      lv: S.slide.max >= Q_TH.slide[1] ? 2 : 1,
+      t: g.footLock
+        ? `著地的腳還有一點滑（${n('slide')} 格）→ 在腳該踩住的地方多加一個關鍵影格。`
+        : `著地的腳在滑（${n('slide')} 格）→ 勾下面的「腳底」鎖住，馬上就會套用。`,
+    });
+  if (n('jit'))
+    out.push({
+      lv: S.jit.max >= Q_TH.jit[1] ? 2 : 1,
+      t: `有抖動（${n('jit')} 格，時間軸下方黃紅的地方）→ 按「三個版本」挑最順的，或把那一段的時間拉長。`,
+    });
+  if (n('err'))
+    out.push({
+      lv: S.err.max >= Q_TH.err[1] ? 2 : 1,
+      t: `生成的動作和你擺的姿勢差比較多（${n('err')} 格）→ 兩個關鍵姿勢差太多時，在中間多加一個。`,
+    });
+  if (n('over'))
+    out.push({
+      lv: 1,
+      t: `有關節轉過頭（${n('over')} 格）${g.clamp !== false ? '，已經自動夾回' : ''} → 看起來不自然的話，調整那附近的關鍵影格。`,
+    });
+  if (!out.length) out.push({ lv: 0, t: '動作很順，可以直接到「④ 輸出」。' });
+  else if (q.score >= 90) out.unshift({ lv: 0, t: '整體很順，下面幾點有空再修。' });
+  return out;
+}
